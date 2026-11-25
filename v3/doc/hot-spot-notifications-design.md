@@ -22,7 +22,7 @@ other notifications. That helper adds `operation`, `id` (the map tile's v2 id), 
 | `change hot spot resolution` | a Resolution slider change is committed | `from`, `to` |
 | `change hot spot opacity` | an Opacity slider change is committed | `from`, `to` |
 | `change hot spot color ramp` | a different ramp is chosen from the Color menu | `from`, `to` |
-| `change hot spot custom color` | the Low color or High color is changed | `which`, `from`, `to` |
+| `change hot spot custom color` | the Low color or High color is changed | `end`, `from`, `to` |
 | `change hot spot color binning` | a Color binning slider change is committed | `from`, `to` |
 
 Every one also carries the dataset (see [Dataset](#dataset)).
@@ -56,7 +56,7 @@ Example:
   so nothing is lost.
 - **Color ramp.** `from` and `to` are ramp names from `HotSpotColorRamps`: `heat`, `viridis`, `cividis`,
   `monochrome`, or `custom`. These are the model's values, not translated menu text.
-- **Custom color.** `which` is `"low"` or `"high"`. `from` and `to` are the color strings the model stores,
+- **Custom color.** `end` is `"low"` or `"high"`, as in `change attribute color`. `from` and `to` are the color strings the model stores,
   as the color picker produces them: hex, with an alpha channel when the color isn't opaque.
 - **Color binning.** `from` and `to` are each `"continuous"` or a class count. `from` is the model's
   `effectiveColorBins`, so a saved out-of-range count is reported as the limit it is treated as (15 as 10),
@@ -104,7 +104,7 @@ showHideHotSpotNotification(mapTile, dataset, op: "show" | "hide")
 changeHotSpotResolutionNotification(mapTile, dataset, from: number, to: number)
 changeHotSpotOpacityNotification(mapTile, dataset, from: number, to: number)
 changeHotSpotColorRampNotification(mapTile, dataset, from: HotSpotColorRamp, to: HotSpotColorRamp)
-changeHotSpotCustomColorNotification(mapTile, dataset, which: "low" | "high", from: string, to: string)
+changeHotSpotCustomColorNotification(mapTile, dataset, end: "low" | "high", from: string, to: string)
 changeHotSpotColorBinningNotification(mapTile, dataset, from: HotSpotColorBins, to: HotSpotColorBins)
 ```
 
