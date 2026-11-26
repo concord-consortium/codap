@@ -26,7 +26,7 @@ There is deliberately **no Source column** in the output.
 The mechanical work is done by committed scripts so this does not have to be re-derived
 from the code each time:
 
-- **`extract-log-events.mjs`** parses every non-test file under `v3/src` with the
+- **`extract-log-events.mjs`** parses every non-test file under `src` with the
   TypeScript compiler API and emits one record per distinct Event. It captures every
   log-emitting form: the `logMessageWithReplacement` / `logStringifiedObjectMessage` /
   `logModelChangeFn` helpers, `Logger.log`, and `log:` / `log =` / `const log =` payloads
@@ -49,7 +49,7 @@ fills them in.
 ## Steps
 
 1. **Run the generator** (requires v3 deps installed so `typescript` resolves; run
-   `npm install` in `v3` first if needed):
+   `npm install` at the repo root first if needed):
 
    ```bash
    ./.claude/skills/generate-log-events-csv/generate-log-events-csv.sh

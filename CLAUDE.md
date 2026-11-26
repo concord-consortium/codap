@@ -12,13 +12,11 @@ When performing an action that includes a message visible to others — git comm
 
 ## Repository Structure
 
-This repository contains two versions of CODAP (Common Online Data Analysis Platform):
-- **v2 (legacy)**: Root directory, SproutCore-based, uses `master` branch
-- **v3 (active development)**: Located in `/v3`, React/TypeScript/MobX-State-Tree, uses `main` branch
+The `main` branch holds CODAP v3 (React/TypeScript/MobX-State-Tree) at the repository root. All npm, Jest, lint and git commands run from the root.
 
-**Active development is in v3.** Most work should be done in the `/v3` directory.
+The legacy CODAP v2 (SproutCore) code lives on the `master` branch, which is where v2 development and deployment happen. It is no longer on `main`.
 
-**Important:** Git commands must be run from the repository root (`/v3`'s parent), not from inside `/v3`. Since npm/jest/lint commands run from `/v3`, the working directory often drifts there. Always use absolute paths or `cd` back to the repo root before running git commands to avoid `v3/v3/...` path errors.
+Until production runs a build from the root layout, `v3/LICENSE` remains on `main` as a copy of `LICENSE`, because the About dialog in the current production build links to it. CI fails if any other file appears under `v3/`, which can happen when merging a branch that predates the move. To merge such a branch, merge `main` up to the commit before the move first, then merge the move commit by itself.
 
 ## Development Workflow
 
@@ -104,9 +102,9 @@ When the work is ready for initial CI validation:
   - **In Project Team Review** → **Done**: When Project Team Approver approves
   - **Any review status** → **In Progress**: If more work is required after rejection
 
-## Build and Development Commands (v3)
+## Build and Development Commands
 
-All commands should be run from the `/v3` directory:
+All commands run from the repository root:
 
 ```bash
 # Install dependencies
@@ -129,7 +127,7 @@ npm run lint
 npm run lint:fix
 ```
 
-## Testing Commands (v3)
+## Testing Commands
 
 ```bash
 # Run all Jest unit tests
@@ -157,7 +155,7 @@ npm run test:cypress -- --spec cypress/e2e/specific-test.spec.ts
 npm run test:cypress:open
 ```
 
-## Architecture Overview (v3)
+## Architecture Overview
 
 ### Technology Stack
 - **React 18** with TypeScript

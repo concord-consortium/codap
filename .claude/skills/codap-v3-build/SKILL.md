@@ -88,7 +88,7 @@ self-DM ([Slack Posts](#slack-posts)).
 
 3. **Get current build number:**
    ```bash
-   cat v3/build_number.json
+   cat build_number.json
    ```
 
    Needed for the version string only in the pre-release phase (see step 6), but always
@@ -394,9 +394,7 @@ self-DM ([Slack Posts](#slack-posts)).
 **Goal:** Sync translations, update all version-related files, and create release branch.
 
 **IMPORTANT — Working Directory Awareness:**
-- Scripts in `v3/scripts/` use `cd v3` internally, which changes the shell's working directory for subsequent commands in the same Bash call.
-- After running a v3 script, always verify your working directory with `pwd` before running git commands.
-- **All `git` commands must be run from the repository root** (`/path/to/codap`), not from `v3/`.
+- **All commands, `npm` and `git` alike, run from the repository root** (`/path/to/codap`).
 - If a `git diff` or `git status` command produces **no output**, do NOT assume "no changes" — verify by checking the working directory and trying again with correct paths. Empty output from git commands that should show changes is a red flag that something is wrong.
 
 ### Steps
@@ -429,7 +427,6 @@ branch must be created before any commits (translations, version files, etc.).
    against the local `en-US.json5` so the user can validate the changes.
 
    ```bash
-   cd v3
    # Pull current English strings from POEditor to a temp file
    ./scripts/strings-pull.sh -p 125447 -l en-US -o /tmp
    # Convert local JSON5 to JSON for comparison
@@ -508,8 +505,8 @@ branch must be created before any commits (translations, version files, etc.).
 
    Return to the repository root before running git commands:
    ```bash
-   cd /path/to/codap   # repository root, NOT v3/
-   git status -- v3/src/utilities/translation/lang/
+   cd /path/to/codap   # repository root
+   git status -- src/utilities/translation/lang/
    ```
    Report results to the user. Every language normally gains the new English keys from 2b
    (untranslated keys arrive with the English text). **Also review changes to existing
@@ -517,7 +514,7 @@ branch must be created before any commits (translations, version files, etc.).
    straight into the release, and nothing else checks them. List them, filtering out the new
    keys:
    ```bash
-   git diff -U0 -- v3/src/utilities/translation/lang/ | grep -E '^(\+\+\+|[-+] )' \
+   git diff -U0 -- src/utilities/translation/lang/ | grep -E '^(\+\+\+|[-+] )' \
      | grep -vE '<new-key-pattern>'   # e.g. 'pointShape|section\.graph|...' from 2a's NEW KEYS
    ```
    A changed line can also be just a trailing comma, where a new key was appended after what
@@ -539,7 +536,7 @@ branch must be created before any commits (translations, version files, etc.).
 
    Then commit:
    ```bash
-   git add v3/src/utilities/translation/lang/
+   git add src/utilities/translation/lang/
    git commit -m "Update translations from POEditor"
    ```
 
@@ -555,7 +552,6 @@ branch must be created before any commits (translations, version files, etc.).
 
 3. **Update package.json version:**
    ```bash
-   cd v3
    npm version --no-git-tag-version {version}
    ```
 
@@ -574,7 +570,7 @@ branch must be created before any commits (translations, version files, etc.).
 
 6. **Stage version files:**
    ```bash
-   git add v3/package.json v3/package-lock.json v3/versions.md v3/CHANGELOG.md
+   git add package.json package-lock.json versions.md CHANGELOG.md
    ```
 
 ## Phase 4: Create Release PR
@@ -585,12 +581,12 @@ branch must be created before any commits (translations, version files, etc.).
 
 1. **Run build:**
    ```bash
-   cd v3 && npm run build
+   npm run build
    ```
 
 2. **Get asset sizes:**
    ```bash
-   ls -la v3/dist/assets
+   ls -la dist/assets
    ```
 
    - Find `main.*.css` file, get its size
@@ -613,7 +609,7 @@ branch must be created before any commits (translations, version files, etc.).
 
 5. **Commit and push:**
    ```bash
-   git add v3/CHANGELOG.md
+   git add CHANGELOG.md
    git commit -m "Release {version}"
    git push -u origin release-{version}
    ```
@@ -751,6 +747,17 @@ build number" commit that follows the merge must have landed on `main` (see step
 
 **Goal:** Stage, test, deploy to production and beta, publish the GitHub release, finalize Jira,
 and announce.
+
+> **One-time step: the first production release built from the root layout.** Until production runs
+> a build made after `v3/` moved to the repo root, two things remain from the old layout. Once this
+> release is live in production (step 5 or later), do both, then delete this note:
+> - Clear the Rollbar project's **Project Root** setting (it is `v3/`), then check that a
+>   production error's stack frame links to the right file on GitHub. Also update the Rollbar
+>   comment in `webpack.config.js`, which describes the setting.
+> - Open a PR that deletes `v3/LICENSE` and the `':!v3/LICENSE'` exception in the "Check that no
+>   files came back under v3/" step of `.github/workflows/v3.yml`, and the `v3/LICENSE` paragraph
+>   in `CLAUDE.md`. The About dialog in builds before the move links to `main/v3/LICENSE`; later
+>   builds link to their own `LICENSE.txt`.
 
 ### Steps
 
@@ -916,7 +923,7 @@ When invoked, introduce the situation:
 
 2. **Get current build number and verify the fix is present:**
    ```bash
-   cat v3/build_number.json
+   cat build_number.json
    git log --oneline {old-version}..HEAD
    ```
 
@@ -1018,7 +1025,6 @@ Follow the same working directory rules as Phase 3.
 
 3. **Update package.json:**
    ```bash
-   cd v3
    npm version --no-git-tag-version {new-version}
    ```
 
@@ -1034,7 +1040,7 @@ Follow the same working directory rules as Phase 3.
 6. **Commit version file changes:**
    ```bash
    cd /path/to/codap
-   git add v3/package.json v3/package-lock.json v3/versions.md v3/CHANGELOG.md
+   git add package.json package-lock.json versions.md CHANGELOG.md
    git commit -m "Release {new-version}"
    ```
 
@@ -1044,7 +1050,7 @@ Follow the same process as Phase 4:
 
 1. **Build:**
    ```bash
-   cd v3 && npm run build
+   npm run build
    ```
 
 2. **Update asset sizes** in CHANGELOG.md (same process as Phase 4, steps 2–4).
@@ -1053,7 +1059,7 @@ Follow the same process as Phase 4:
 3. **Commit, push, and create PR:**
    ```bash
    cd /path/to/codap
-   git add v3/CHANGELOG.md
+   git add CHANGELOG.md
    git commit --amend --no-edit
    git push -u origin {respin-branch}
    gh pr create \
@@ -1258,12 +1264,12 @@ Slack themselves.
 
 | File | Purpose |
 |------|---------|
-| `v3/build_number.json` | Current build number. Part of the version string **only** in the pre-release phase (Phase 1, step 6). In the production phase it is independent of the version, but its auto-increment commit is always the tag target (Phase 5). |
-| `v3/package.json` | Version field |
-| `v3/versions.md` | Version history table |
-| `v3/CHANGELOG.md` | Release notes |
-| `v3/dist/assets/` | Built assets (after `npm run build`) |
-| `v3/src/utilities/translation/lang/en-US.json5` | All English strings (DG + V3, JSON5, source of truth) |
+| `build_number.json` | Current build number. Part of the version string **only** in the pre-release phase (Phase 1, step 6). In the production phase it is independent of the version, but its auto-increment commit is always the tag target (Phase 5). |
+| `package.json` | Version field |
+| `versions.md` | Version history table |
+| `CHANGELOG.md` | Release notes |
+| `dist/assets/` | Built assets (after `npm run build`) |
+| `src/utilities/translation/lang/en-US.json5` | All English strings (DG + V3, JSON5, source of truth) |
 
 ## Jira Integration
 

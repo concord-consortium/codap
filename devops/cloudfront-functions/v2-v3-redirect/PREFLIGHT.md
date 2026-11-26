@@ -252,7 +252,7 @@ both must be overridden on the command line. Also requires `npm start` to be run
 (some tests use a local harness page that iframes the temp subdomain):
 
 ```bash
-cd ../../../v3
+cd ../../..
 npm install
 # In a separate terminal, leave this running:
 #   npm start    # webpack dev server at http://localhost:8080

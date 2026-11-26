@@ -28,11 +28,11 @@ or [The MIT License (MIT)](https://opensource.org/licenses/MIT). CODAP was initi
 
 ## Developer instructions
 
-CODAP v3 is being developed alongside CODAP v2 in the same [codap](https://github.com/concord-consortium/codap) repository. During this period of active development on both versions, `master` continues to be the master/main branch for v2 development while `main` is the master/main branch for v3 development.
+The `main` branch holds CODAP v3, at the root of the repository. The legacy CODAP v2 code lives on the `master` branch.
 
 ### Initial steps
 
-1. Clone [this repo](https://github.com/concord-consortium/codap) and `cd` into its `v3` directory
+1. Clone [this repo](https://github.com/concord-consortium/codap) and `cd` into it
 2. Checkout the `main` branch
 3. Run `npm install` to install dependencies
 4. Run `npm start` to run `webpack-dev-server` in development mode with hot module replacement
@@ -81,7 +81,7 @@ Other branches are deployed to https://codap3.concord.org/branch/{branch-name}/,
 
 To deploy a new release:
 
-The [codap-v3-build](../.claude/skills/codap-v3-build/SKILL.md) skill can be invoked to initiate an interactive walkthrough of the process of building a release of CODAP v3. The process has 6 phases:
+The [codap-v3-build](.claude/skills/codap-v3-build/SKILL.md) skill can be invoked to initiate an interactive walkthrough of the process of building a release of CODAP v3. The process has 6 phases:
 
 1. **Prepare the Release** - Set up Jira version and gather context
 2. **Prepare Release Notes** - Interactive walkthrough to create CHANGELOG entry
@@ -102,7 +102,7 @@ The prior manual steps for building a release are listed below for posterity:
 6. Create `v3-release-<version>` branch and stage `versions.md`, `package.json` and `package-lock.json`.
 7. Run `npm run release-notes 3.0.0-pre.<new-version>` in the `dev-templates/scripts` repo.
 8. Run `npm run build`.
-9. Copy asset size markdown table from previous release and change sizes to match new sizes in `dist`. In the Terminal from the `v3` folder, the command is `ls -la dist/assets`.
+9. Copy asset size markdown table from previous release and change sizes to match new sizes in `dist`. In the Terminal from the repo root, the command is `ls -la dist/assets`.
 10. Stage `CHANGELOG.md`, commit changes, push to GitHub, and create PR for the release. Add `v3` and `run regression` labels so cypress tests are run. Merge PR once tests complete.
 11. Checkout `main` and pull.
 12. Make a new version tag using your local git client with the version number in the description (e.g. `git tag -a 3.0.0-pre.<new-version> -m "version 3.0.0-pre.<new-version>"`) and push the tag to the remote origin (e.g., `git push origin 3.0.0-pre.<new-version>`).
@@ -114,7 +114,7 @@ The prior manual steps for building a release are listed below for posterity:
 18. In the `Manage Releases` tab of the CODAPv3 project in Jira, mark the new release as `Released`. Clicking on the release shows a list of all stories tagged as fixed in this version.
 
 ### Versions
-[Here](https://github.com/concord-consortium/codap/blob/main/v3/versions.md) is a link to the various versions of CODAP along with their release dates.
+[Here](versions.md) is a link to the various versions of CODAP along with their release dates.
 
 ### Testing
 - run `npm run lint` to lint the source files
@@ -136,7 +136,7 @@ On a 16-core Mac the full suite takes about 4.5 minutes with 8 workers, compared
 
 Options (after `--`, e.g. `npm run test:cypress:parallel -- --workers 4`):
 - `--workers N`: how many specs run at once. The default is half the CPU cores, up to 8.
-- `--spec <glob>`: run only the matching specs, e.g. `cypress/e2e/graph*.spec.ts` (relative to `v3/`). Separate several globs with commas.
+- `--spec <glob>`: run only the matching specs, e.g. `cypress/e2e/graph*.spec.ts` (relative to the repo root). Separate several globs with commas.
 - `--rerun-failed`: run only the specs that failed or crashed in the last run.
 - `--base-url <url>`: test CODAP at another address than `http://localhost:8080`, e.g. a static production build.
 - `--spec-timeout <minutes>`: stop a spec that runs longer than this and report it as crashed (default 15).
@@ -190,8 +190,28 @@ To debug React rendering problems, the [why-did-you-render](https://www.npmjs.co
 
 Remember not to commit any of these debug-only changes to the repository.
 
+## More Information
+
+* [CODAP Product Site](https://codap.concord.org/)
+* [CODAP Project Site](https://concord.org/projects/codap/)
+* [CODAP Plugin API Reference](doc/plugin-api/README.md): how plugins exchange data and context information with CODAP
+* [CODAP Forum](https://groups.google.com/a/concord.org/forum/#!forum/codap) for questions and discussions on the use of CODAP
+
+For help, send email to <codap-help@concord.org>
+
+## Translations
+
+The Chinese translation was contributed by Dr. Silvia Wen-Yu Lee’s research team
+at National Changhua University of Education.
+
+繁體中文部分由國立彰化師範大學李文瑜博士研究團隊翻譯完成
+
+Translation hosting services graciously provided by [POEditor](https://poeditor.com).
+
+Many thanks.
+
 ## License
 
 CODAP is Copyright 2025 (c) by the Concord Consortium and is distributed under the [MIT license](http://www.opensource.org/licenses/MIT).
 
-See license.md for the complete license text.
+See [LICENSE](LICENSE) for the complete license text.
