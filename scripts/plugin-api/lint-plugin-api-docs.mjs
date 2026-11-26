@@ -2,7 +2,7 @@
 //
 // lint-plugin-api-docs.mjs
 //
-// Checks the reference in v3/doc/plugin-api/ against the code and against its own conventions,
+// Checks the reference in doc/plugin-api/ against the code and against its own conventions,
 // so "the docs are accurate" is a build-time fact rather than a review-time judgment.
 //
 // Checks:
@@ -41,8 +41,8 @@ import { readInventory } from "./inventory.mjs"
 import { buildTesterTemplates } from "./tester-templates.mjs"
 
 const here = dirname(fileURLToPath(import.meta.url))
-const v3Dir = join(here, "..", "..")
-const docsDir = join(v3Dir, "doc", "plugin-api")
+const appDir = join(here, "..", "..")
+const docsDir = join(appDir, "doc", "plugin-api")
 const strict = process.argv.includes("--strict")
 
 const inventory = readInventory()
@@ -178,7 +178,7 @@ const llmsPath = join(docsDir, "llms.txt")
 if (!existsSync(llmsPath)) fail("llms.txt", "missing")
 else {
   const listed = new Set()
-  const prefix = "https://raw.githubusercontent.com/concord-consortium/codap/main/v3/doc/plugin-api/"
+  const prefix = "https://raw.githubusercontent.com/concord-consortium/codap/main/doc/plugin-api/"
   for (const [, url] of readFileSync(llmsPath, "utf8").matchAll(/\]\((https:[^)]+)\)/g)) {
     if (!url.startsWith(prefix)) {
       if (/^https:\/\/raw\.githubusercontent\.com\//.test(url)) fail("llms.txt", `not under ${prefix}: ${url}`)

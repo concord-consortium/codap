@@ -1,6 +1,6 @@
 # Quick reference
 
-> **Applies to:** CODAP v3 · The tables on this page are generated from `v3/src/` — see
+> **Applies to:** CODAP v3 · The tables on this page are generated from `src/` — see
 > [conventions](conventions.md). Edit only outside the generated blocks.
 
 Three tables that answer the questions people get wrong most often: whether a resource supports

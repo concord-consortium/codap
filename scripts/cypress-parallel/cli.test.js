@@ -5,7 +5,7 @@ const {
   checkBaseUrl, checkPlatform, defaultWorkers, keepAwake, main, makeInterruptHandler, parseArgs, selectSpecs
 } = require("./cli")
 
-const v3Root = path.resolve(__dirname, "../..")
+const appRoot = path.resolve(__dirname, "../..")
 
 describe("defaultWorkers", () => {
   it("uses half the cores, at most 8 and at least 1", () => {
@@ -151,7 +151,7 @@ describe("selectSpecs", () => {
   })
   afterEach(() => { fs.rmSync(dir, { recursive: true, force: true }) })
 
-  const select = args => selectSpecs({ ...parseArgs([]), ...args }, { cwd: v3Root, lastRunFile })
+  const select = args => selectSpecs({ ...parseArgs([]), ...args }, { cwd: appRoot, lastRunFile })
 
   it("selects every spec by default", () => {
     expect(select({}).specs).toContain("cypress/e2e/graph.spec.ts")

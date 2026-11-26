@@ -50,9 +50,9 @@ context("CloudFileManager", () => {
     cy.title().should("equal", "Mammals - CODAP")
   })
   it("Opens a local document using different methods", () => {
-    const fileName = "../v3/cypress/fixtures/mammals.codap"
-    const CSVFileName = "../v3/cypress/fixtures/map-data.csv"
-    const invalidDocsFolder = "../v3/cypress/fixtures/invalid-docs/"
+    const fileName = "cypress/fixtures/mammals.codap"
+    const CSVFileName = "cypress/fixtures/map-data.csv"
+    const invalidDocsFolder = "cypress/fixtures/invalid-docs/"
     const erroringDocuments = [
       "invalid-content",
       "invalid-json",

@@ -61,7 +61,9 @@ const { buildNumber } = require('./build_number.json')
 // Rollbar links (source-mapped) stack trace files to GitHub. For this it needs two values:
 // - the code version (`rollbarCodeVersion`), which must be the git commit SHA, to pick the commit
 // - `server.root` (`rollbarServerRoot`), the prefix of the file names in the source maps, which it
-//   strips to get the path in the repo (the Rollbar project's Project Root setting adds `v3/`)
+//   strips to get the path in the repo. The Rollbar project's Project Root setting prepends a folder: it
+//   is `v3/`, from when the app lived in a v3/ folder, until production runs a build from the root layout,
+//   and is cleared then
 
 // GITHUB_SHA is set in CI; since the v3 workflow only runs on `push`, it is the pushed commit
 // (not a pull request merge commit).
@@ -119,6 +121,8 @@ module.exports = (env, argv) => {
       additionalFiles: {
         'oss-libraries.json': ossLibrariesJson,
         'THIRD-PARTY-NOTICES.md': thirdPartyNoticesMarkdown,
+        // CODAP's own license, which the About dialog links to. The .txt extension makes browsers display it.
+        'LICENSE.txt': () => fs.readFileSync(path.join(__dirname, 'LICENSE'), 'utf8'),
       },
       // CODAP's own code is in the bundle too, but it isn't a third-party library
       excludedPackageTest: (name) => name === packageName,

@@ -2,7 +2,7 @@
 // tester-templates.mjs
 //
 // Builds the plugin API Tester's request templates from the request examples in
-// v3/doc/plugin-api/resources/, and finds the problems that would leave a template out. Used by
+// doc/plugin-api/resources/, and finds the problems that would leave a template out. Used by
 // generate-tester-templates.mjs, which writes them, and by the lint, which reports the problems.
 //
 // Every ```json block on a resource page whose `action` is one the inventory lists for its
@@ -28,7 +28,7 @@ import { buildPageFor, listPages } from "./coverage.mjs"
 import { headingsOf, jsonBlocksOf, maskFences } from "./markdown.mjs"
 
 const sourceBaseUrl =
-  "https://github.com/concord-consortium/codap/blob/main/v3/doc/plugin-api/resources/"
+  "https://github.com/concord-consortium/codap/blob/main/doc/plugin-api/resources/"
 
 // `dataContext[Mammals].collection[Cases].attribute[Height]` -> `attribute`
 const resourceTypeOf = resource => resource.replace(/\[[^\]]*]/g, "").replace(/.*\./, "")

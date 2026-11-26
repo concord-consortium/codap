@@ -1,5 +1,5 @@
 // Runs the Cypress specs locally, several at a time, each in its own Cypress process.
-// Nothing is reported to Cypress Cloud. Run from v3/ with CODAP already running (npm start):
+// Nothing is reported to Cypress Cloud. Run from the repo root with CODAP already running (npm start):
 //   npm run test:cypress:parallel -- [--workers N] [--spec <glob>[,<glob>…]] [--rerun-failed]
 //     [--base-url <url>] [--spec-timeout <minutes>]
 
@@ -27,8 +27,8 @@ const MAX_SPEC_TIMEOUT_MINUTES = Math.floor((2 ** 31 - 1) / 60000)
 // Under npm run, one Ctrl-C arrives twice (from the terminal and forwarded by npm), so a second
 // interrupt this soon after the first is the same keypress.
 const REPEAT_INTERRUPT_MS = 1000
-const v3Root = path.resolve(__dirname, "../..")
-const outDir = path.join(v3Root, ".cache", "cypress-parallel")
+const appRoot = path.resolve(__dirname, "../..")
+const outDir = path.join(appRoot, ".cache", "cypress-parallel")
 const timingsFile = path.join(outDir, "timings.json")
 const lastRunFile = path.join(outDir, "last-run.json")
 
@@ -171,7 +171,7 @@ async function main(argv) {
     return 1
   }
 
-  const { specs, message, exitCode } = selectSpecs(args, { cwd: v3Root, lastRunFile })
+  const { specs, message, exitCode } = selectSpecs(args, { cwd: appRoot, lastRunFile })
   if (!specs.length) {
     console.log(message)
     return exitCode
@@ -212,7 +212,7 @@ async function main(argv) {
 
   const start = Date.now()
   keepAwake()
-  const runOptions = { baseUrl: args.baseUrl, outDir, cwd: v3Root, timeoutMs: args.specTimeoutMinutes * 60000 }
+  const runOptions = { baseUrl: args.baseUrl, outDir, cwd: appRoot, timeoutMs: args.specTimeoutMinutes * 60000 }
   const results = await runPool(ordered, workers, spec => runSpec(spec, runOptions), {
     signal: controller.signal,
     onResult: (result, done, total) => console.log(formatProgress(result, done, total))

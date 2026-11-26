@@ -18,7 +18,7 @@ These conventions exist to satisfy three constraints at once:
 ## Folder layout
 
 ```
-doc/plugin-api/            (currently under v3/, moving with it)
+doc/plugin-api/
   README.md           index: terminology, request envelope, selector rules, resource table
   conventions.md      this page
   resources/          one page per resource

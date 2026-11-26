@@ -2,7 +2,7 @@
 //
 // generate-plugin-api-docs.mjs
 //
-// Rewrites the generated blocks in v3/doc/plugin-api/ from the extractor's inventory, and
+// Rewrites the generated blocks in doc/plugin-api/ from the extractor's inventory, and
 // reports drift between the documented reference and the code.
 //
 // Generated blocks are delimited by
@@ -44,8 +44,8 @@ import { readInventory } from "./inventory.mjs"
 import { dirname, join, relative } from "node:path"
 
 const here = dirname(fileURLToPath(import.meta.url))
-const v3Dir = join(here, "..", "..")
-const docsDir = join(v3Dir, "doc", "plugin-api")
+const appDir = join(here, "..", "..")
+const docsDir = join(appDir, "doc", "plugin-api")
 const resourcesDir = join(docsDir, "resources")
 const inventoryPath = join(docsDir, "plugin-api-inventory.json")
 
@@ -488,10 +488,10 @@ function buildSchema() {
     $id: "https://codap.concord.org/schemas/plugin-api-request.schema.json",
     title: "CODAP Data Interactive request",
     description:
-      "Generated from v3/src by v3/scripts/plugin-api. Validates the request envelope a plugin " +
+      "Generated from src by scripts/plugin-api. Validates the request envelope a plugin " +
       "sends to CODAP. `values` is not yet validated: its shape varies by resource and action, " +
       "and the mapping from those to a value interface is not yet extracted. It is documented " +
-      "per resource in v3/doc/plugin-api/resources/.",
+      "per resource in doc/plugin-api/resources/.",
     // A request is one action or a batch of them: DIRequest = DIAction | DIAction[].
     oneOf: [{ $ref: "#/$defs/action" }, { type: "array", items: { $ref: "#/$defs/action" }, minItems: 1 }],
     $defs: {

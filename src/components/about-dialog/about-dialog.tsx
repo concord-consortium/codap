@@ -14,7 +14,7 @@ import { displayVersion } from "../../utilities/version-utils"
 import { CodapModal } from "../codap-modal"
 import { ExternalLink } from "../common/external-link"
 import {
-  kLicensingEmail, kLicensingUrl, kMitLicenseUrl, kSourceCodeUrl, kTermsOfUseUrl, kThirdPartyNoticesFile
+  kLicensingEmail, kLicensingUrl, kMitLicenseFile, kSourceCodeUrl, kTermsOfUseUrl, kThirdPartyNoticesFile
 } from "./about-dialog-constants"
 import { IOssLibrary, OssLibrariesState, useOssLibraries } from "./use-oss-libraries"
 
@@ -187,7 +187,7 @@ function AboutView({ acknowledgementsButtonRef, librariesState, onShowLibraries 
         {translateToElements("V3.AboutDialog.license.p1", {
           freeOpenSource: <strong>{t("V3.AboutDialog.license.freeOpenSource")}</strong>,
           mitLicense:
-            <ExternalLink href={kMitLicenseUrl} data-testid="about-dialog-license-mit">
+            <ExternalLink href={getBuildAssetUrl(kMitLicenseFile)} data-testid="about-dialog-license-mit">
               {t("V3.AboutDialog.license.mitLicense")}
             </ExternalLink>
         })}
