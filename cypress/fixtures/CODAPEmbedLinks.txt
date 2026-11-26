@@ -1,1 +1,0 @@
-centers.html,numbers.html,bestfit.html,tournament.html,planets.html,selection.html,mammals.html,elements.html,heatingCooling.html,presidents.html,time_series.html
