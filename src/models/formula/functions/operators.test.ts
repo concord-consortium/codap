@@ -1,3 +1,4 @@
+import { displayToCanonical } from "../utils/canonicalization-utils"
 import { math } from "./math"
 
 describe("= operator", () => {
@@ -447,6 +448,10 @@ describe("unary + operator", () => {
   })
 })
 
+// Evaluates a formula as it's typed, so symbol operators such as ! go through canonicalization.
+const evaluateDisplay = (formula: string, scope: Record<string, any> = {}) =>
+  math.evaluate(displayToCanonical(formula, { localNames: {}, dataSet: {} }), scope)
+
 describe("and operator", () => {
   it("returns logical AND of two values", () => {
     expect(math.evaluate("true and true")).toBe(true)
@@ -457,6 +462,26 @@ describe("and operator", () => {
   it("works in compound expressions", () => {
     expect(math.evaluate("1 < 2 and 3 < 4")).toBe(true)
     expect(math.evaluate("1 < 2 and 3 > 4")).toBe(false)
+  })
+  it("treats the text true and false as booleans", () => {
+    expect(math.evaluate("x and true", { x: "false" })).toBe(false)
+    expect(math.evaluate("x and true", { x: "FALSE" })).toBe(false)
+    expect(math.evaluate("x and true", { x: "true" })).toBe(true)
+    expect(math.evaluate("true and x", { x: "TRUE" })).toBe(true)
+  })
+  it("converts other values as boolean() does", () => {
+    expect(math.evaluate("'abc' and true")).toBe(true)
+    expect(math.evaluate("1 and true")).toBe(true)
+    expect(math.evaluate("0 and true")).toBe(false)
+    expect(math.evaluate("'0' and true")).toBe(false)
+  })
+  it("returns empty for an empty operand unless the other operand is false", () => {
+    expect(math.evaluate("'' and true")).toBe("")
+    expect(math.evaluate("true and ''")).toBe("")
+    expect(math.evaluate("'' and ''")).toBe("")
+    expect(math.evaluate("x and true", { x: undefined })).toBe("")
+    expect(math.evaluate("'' and false")).toBe(false)
+    expect(math.evaluate("false and ''")).toBe(false)
   })
 })
 
@@ -471,12 +496,62 @@ describe("or operator", () => {
     expect(math.evaluate("1 > 2 or 3 < 4")).toBe(true)
     expect(math.evaluate("1 > 2 or 3 > 4")).toBe(false)
   })
+  it("treats the text true and false as booleans", () => {
+    expect(math.evaluate("x or false", { x: "false" })).toBe(false)
+    expect(math.evaluate("x or false", { x: "true" })).toBe(true)
+    expect(math.evaluate("false or x", { x: "FALSE" })).toBe(false)
+  })
+  it("converts other values as boolean() does", () => {
+    expect(math.evaluate("'abc' or false")).toBe(true)
+    expect(math.evaluate("0 or false")).toBe(false)
+    expect(math.evaluate("'0' or false")).toBe(false)
+  })
+  it("returns empty for an empty operand unless the other operand is true", () => {
+    expect(math.evaluate("'' or false")).toBe("")
+    expect(math.evaluate("false or ''")).toBe("")
+    expect(math.evaluate("'' or ''")).toBe("")
+    expect(math.evaluate("'' or true")).toBe(true)
+    expect(math.evaluate("true or ''")).toBe(true)
+  })
 })
 
 describe("not operator", () => {
   it("returns logical NOT of a value", () => {
     expect(math.evaluate("not true")).toBe(false)
     expect(math.evaluate("not false")).toBe(true)
+    expect(math.evaluate("not(1 > 2)")).toBe(true)
+  })
+  it("treats the text true and false as booleans", () => {
+    expect(math.evaluate("not(x)", { x: "false" })).toBe(true)
+    expect(math.evaluate("not(x)", { x: "TRUE" })).toBe(false)
+  })
+  it("converts other values as boolean() does", () => {
+    expect(math.evaluate("not('abc')")).toBe(false)
+    expect(math.evaluate("not(0)")).toBe(true)
+    expect(math.evaluate("not('0')")).toBe(true)
+  })
+  it("returns empty for an empty operand", () => {
+    expect(math.evaluate("not('')")).toBe("")
+    expect(math.evaluate("not(x)", { x: undefined })).toBe("")
+  })
+})
+
+describe("! operator", () => {
+  it("returns logical NOT of a value", () => {
+    expect(evaluateDisplay("!true")).toBe(false)
+    expect(evaluateDisplay("!(1 > 2)")).toBe(true)
+    expect(evaluateDisplay("!!(1 > 2)")).toBe(false)
+    expect(evaluateDisplay("!x", { x: "false" })).toBe(true)
+    expect(evaluateDisplay("!x", { x: "" })).toBe("")
+  })
+  it("binds more tightly than and/or", () => {
+    expect(evaluateDisplay("!x & y", { x: false, y: false })).toBe(false)
+    expect(evaluateDisplay("!x | y", { x: true, y: true })).toBe(true)
+  })
+  it("doesn't affect the != operator", () => {
+    expect(evaluateDisplay("1 != 2")).toBe(true)
+    expect(evaluateDisplay("1 != 1")).toBe(false)
+    expect(evaluateDisplay("!(1 != 1)")).toBe(true)
   })
 })
 

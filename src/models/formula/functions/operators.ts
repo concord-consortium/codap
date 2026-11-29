@@ -1,6 +1,6 @@
 import { checkDate, formatDate } from '../../../utilities/date-utils'
 import { checkNumber, isValueEmpty } from '../../../utilities/math-utils'
-import { equal } from './function-utils'
+import { equal, toBoolean, UNDEF_RESULT } from './function-utils'
 
 function addError(a: any, b: any) {
   return new Error(`Invalid arguments for add operator: ${a}, ${b}`)
@@ -237,6 +237,41 @@ export const operators = {
       }
 
       return aNumber % bNumber
+    }
+  },
+
+  // The logical operators convert their operands as `boolean()` does, so "true"/"false" text counts as boolean.
+  // An empty operand means "unknown": the result is empty unless the other operand decides it on its own.
+  and: {
+    isOperator: true,
+    numOfRequiredArguments: 2,
+    evaluateOperator: (a: any, b: any) => {
+      const aBool = toBoolean(a)
+      const bBool = toBoolean(b)
+      if (aBool === false || bBool === false) return false
+      if (aBool === undefined || bBool === undefined) return UNDEF_RESULT
+      return true
+    }
+  },
+
+  or: {
+    isOperator: true,
+    numOfRequiredArguments: 2,
+    evaluateOperator: (a: any, b: any) => {
+      const aBool = toBoolean(a)
+      const bBool = toBoolean(b)
+      if (aBool === true || bBool === true) return true
+      if (aBool === undefined || bBool === undefined) return UNDEF_RESULT
+      return false
+    }
+  },
+
+  not: {
+    isOperator: true,
+    numOfRequiredArguments: 1,
+    evaluateOperator: (a: any) => {
+      const aBool = toBoolean(a)
+      return aBool === undefined ? UNDEF_RESULT : !aBool
     }
   }
 }

@@ -12,7 +12,7 @@ export const UNDEF_RESULT = ""
 // and which relational operators return when an operand is empty. Filter arguments use `passesFilter()`.
 export const isValueCountable = (value: any) => isValueNonEmpty(value) && value !== false && !Number.isNaN(value)
 
-// Converts a formula value to a boolean for `boolean()`, `if()`, and filter formulas.
+// Converts a formula value to a boolean for `boolean()`, `if()`, the logical operators, and filter formulas.
 // Empty values return undefined so each caller decides how to treat them.
 // Deliberate differences from V2, whose `boolean()` and `if()` disagree with each other:
 // - "true"/"false" match in any case (V2's `if()` matched only lowercase and uppercase)

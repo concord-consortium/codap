@@ -68,6 +68,18 @@ describe("boolean values a plugin sends", () => {
     expect(await request("get", `${dc}.collection[Cases].caseFormulaSearch[" "]`)).toEqual([])
   })
 
+  it("treat true and false values as booleans in caseFormulaSearch's logical operators", async () => {
+    const search = async (formula: string) =>
+      names(await request("get", `${dc}.collection[Cases].caseFormulaSearch[${formula}]`))
+    // an empty value is neither true nor false, so it doesn't match either way
+    expect(await search("not(flag)")).toEqual(["b", "f", "g", "i"])
+    expect(await search("!flag")).toEqual(["b", "f", "g", "i"])
+    expect(await search("flag and true")).toEqual(["a", "d", "e", "h"])
+    expect(await search(`name="a" or flag`)).toEqual(["a", "d", "e", "h"])
+    // an empty value doesn't matter when the other operand decides the result
+    expect(await search(`name="c" or flag`)).toEqual(["a", "c", "d", "e", "h"])
+  })
+
   it("decide a selection expression the same way", async () => {
     await request("update", `${dc}.selectionList`, { expression: "flag" })
     const selected = await request("get", `${dc}.selectionList`)

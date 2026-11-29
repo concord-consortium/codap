@@ -146,7 +146,9 @@ const customizations: Record<string, CustomizationFn> = {
       "&": " and ",
       "AND": "and",
       "|": " or ",
-      "OR": "or"
+      "OR": "or",
+      // the grammar only matches ! as a prefix operator, so != is unaffected
+      "!": " not "
     }
     const replacement = replaceMap[nodeText]
     return replacement ? { from: cursor.from, to: cursor.to, replacement } : undefined
