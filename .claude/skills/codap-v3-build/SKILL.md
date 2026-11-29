@@ -503,9 +503,7 @@ branch must be created before any commits (translations, version files, etc.).
 
    **2d. Verify and commit pulled translations:**
 
-   Return to the repository root before running git commands:
    ```bash
-   cd /path/to/codap   # repository root
    git status -- src/utilities/translation/lang/
    ```
    Report results to the user. Every language normally gains the new English keys from 2b
@@ -750,14 +748,14 @@ and announce.
 
 > **One-time step: the first production release built from the root layout.** Until production runs
 > a build made after `v3/` moved to the repo root, two things remain from the old layout. Once this
-> release is live in production (step 5 or later), do both, then delete this note:
+> release is live in production (step 4 or later), do both, then delete this note:
 > - Clear the Rollbar project's **Project Root** setting (it is `v3/`), then check that a
 >   production error's stack frame links to the right file on GitHub. Also update the Rollbar
 >   comment in `webpack.config.js`, which describes the setting.
-> - Open a PR that deletes `v3/LICENSE` and the `':!v3/LICENSE'` exception in the "Check that no
->   files came back under v3/" step of `.github/workflows/v3.yml`, and the `v3/LICENSE` paragraph
->   in `CLAUDE.md`. The About dialog in builds before the move links to `main/v3/LICENSE`; later
->   builds link to their own `LICENSE.txt`.
+> - Open a PR that deletes `v3/LICENSE` and, in the "Check that no files came back under v3/" step
+>   of `.github/workflows/v3.yml`, the `':!v3/LICENSE'` exception and the comment about it. Also
+>   remove the `v3/LICENSE` paragraph in `CLAUDE.md`. The About dialog in builds before the move
+>   links to `main/v3/LICENSE`; later builds link to their own `LICENSE.txt`.
 
 ### Steps
 
@@ -1039,7 +1037,6 @@ Follow the same working directory rules as Phase 3.
 
 6. **Commit version file changes:**
    ```bash
-   cd /path/to/codap
    git add package.json package-lock.json versions.md CHANGELOG.md
    git commit -m "Release {new-version}"
    ```
@@ -1058,7 +1055,6 @@ Follow the same process as Phase 4:
 
 3. **Commit, push, and create PR:**
    ```bash
-   cd /path/to/codap
    git add CHANGELOG.md
    git commit --amend --no-edit
    git push -u origin {respin-branch}

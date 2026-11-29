@@ -1,7 +1,7 @@
 CODAP supports saving and loading from Google Drive via the CFM.
 
 ## Local Testing
-You can test the google drive integration locally by adding adding a `.env` file to the `v3` folder.
+You can test the google drive integration locally by adding a `.env` file at the repo root.
 With the following content:
 ```
 GOOGLE_DRIVE_APP_ID=[AppId]

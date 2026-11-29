@@ -290,7 +290,6 @@ A test harness is available at `/embedded-mode-harness.html` in development buil
 
 1. Start the development server:
    ```bash
-   cd v3
    npm start
    ```
 

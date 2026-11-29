@@ -32,12 +32,14 @@
       "/cypress/",
       "<rootDir>/devops/",
       "<rootDir>/.worktrees/",
-      "<rootDir>/.claude/"
+      "<rootDir>/.claude/",
+      "<rootDir>/dist/"
     ],
     "modulePathIgnorePatterns": [
       "<rootDir>/devops/",
       "<rootDir>/.worktrees/",
-      "<rootDir>/.claude/"
+      "<rootDir>/.claude/",
+      "<rootDir>/dist/"
     ],
     "coveragePathIgnorePatterns": [
       "/node_modules/",
@@ -82,8 +84,6 @@
     "plugin-api:tester:check": "node scripts/plugin-api/generate-tester-templates.mjs --check --out ../codap-data-interactives/DataInteractiveAPITester/resources/reference-templates.json",
     "lint:build": "eslint --cache --cache-strategy content --cache-location \".cache/eslint/build\" -c \"eslint.build.config.mjs\" \"./src/**/*.{js,jsx,mjs,ts,tsx}\" \"./cypress/**/*.{js,jsx,mjs,ts,tsx}\"",
     "lint:fix": "eslint --cache --fix \"./src/**/*.{js,jsx,ts,tsx}\" \"./cypress/**/*.{js,jsx,ts,tsx}\"",
-    "lint:style": "eslint -c \".eslintrc.style.cjs\" \"./src/**/*.{js,jsx,ts,tsx}\" \"./cypress/**/*.{js,jsx,ts,tsx}\"",
-    "lint:style:fix": "eslint -c \".eslintrc.style.cjs\" \"./src/**/*.{js,jsx,ts,tsx}\" \"./cypress/**/*.{js,jsx,ts,tsx}\"",
     "postinstall": "patch-package",
     "serve:top-test": "npx http-server top-test",
     "strings:pull:usage": "echo Usage: `npm run strings:pull -- -a <poeditor_api_key>`",

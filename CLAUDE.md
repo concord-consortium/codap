@@ -14,9 +14,20 @@ When performing an action that includes a message visible to others — git comm
 
 The `main` branch holds CODAP v3 (React/TypeScript/MobX-State-Tree) at the repository root. All npm, Jest, lint and git commands run from the root.
 
-The legacy CODAP v2 (SproutCore) code lives on the `master` branch, which is where v2 development and deployment happen. It is no longer on `main`.
+The legacy CODAP v2 (SproutCore) code lives on the `master` branch, which is where v2 development and deployment happen.
 
-Until production runs a build from the root layout, `v3/LICENSE` remains on `main` as a copy of `LICENSE`, because the About dialog in the current production build links to it. CI fails if any other file appears under `v3/`, which can happen when merging a branch that predates the move. To merge such a branch, merge `main` up to the commit before the move first, then merge the move commit by itself.
+Until production runs a build from the root layout, `v3/LICENSE` remains on `main` as a copy of `LICENSE`, because the About dialog in the current production build links to it. CI fails if any other file appears under `v3/`.
+
+### Merging a branch that predates the move
+
+Don't redo the move on the branch. Instead, on the branch:
+
+1. Merge the commit titled "remove the v2 app from main".
+2. Merge the next commit, titled "move v3/ to the repo root", by itself.
+3. Run `git ls-files v3 ':!v3/LICENSE'`. Git doesn't report files the branch added in folders that didn't exist before the move, so it leaves them under `v3/`. `git mv` each listed path to the same path without the `v3/` prefix.
+4. Merge `main` as usual.
+
+Find the two commits with `git log --format='%h %s' origin/main | grep -E 'remove the v2 app from main|move v3/ to the repo root'`.
 
 ## Development Workflow
 

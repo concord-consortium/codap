@@ -48,7 +48,7 @@ fills them in.
 
 ## Steps
 
-1. **Run the generator** (requires v3 deps installed so `typescript` resolves; run
+1. **Run the generator** (requires the dependencies installed so `typescript` resolves; run
    `npm install` at the repo root first if needed):
 
    ```bash

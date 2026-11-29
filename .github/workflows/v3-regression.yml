@@ -4,8 +4,7 @@ name: CI v3 Regression
 on:
   push:
     paths:
-      # Every path except those that aren't part of the app (the folder list matches what lived
-      # outside v3/ before the app moved to the repo root). Later patterns override earlier ones.
+      # Every path except the ones that aren't part of the app. Later patterns override earlier ones.
       - '**'
       - '!.claude/**'
       - '!.github/**'

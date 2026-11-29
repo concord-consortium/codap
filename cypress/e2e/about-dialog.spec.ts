@@ -25,6 +25,18 @@ context("About CODAP dialog", () => {
     cfm.getHelpMenuButton().should("have.focus")
   })
 
+  it("links the MIT License to the license file the build emits", () => {
+    cfm.getHelpMenuButton().click()
+    cfm.getHelpMenu().contains(".menuItem", "About CODAP").click()
+
+    cy.get("[data-testid=about-dialog-license-mit]").invoke("attr", "href").then(href => {
+      cy.request(href as string).then(response => {
+        expect(response.status).to.eq(200)
+        expect(response.body).to.contain("MIT License")
+      })
+    })
+  })
+
   it("lists the bundled open-source libraries and filters them", () => {
     cfm.getHelpMenuButton().click()
     cfm.getHelpMenu().contains(".menuItem", "About CODAP").click()

@@ -1,8 +1,7 @@
 name: Graph Pixi Tests
 
-# Manual runs only. The push trigger's 'cypress/e2e/pixi-interaction/**' path never matched while the
-# app lived in v3/, so this workflow was dormant; it stays that way until we decide whether it's still
-# needed (the regression suite already runs these specs).
+# Manual runs only, until we decide whether this workflow is still needed: the regression suite
+# already runs these specs.
 on:
   workflow_dispatch:
 

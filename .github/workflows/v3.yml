@@ -3,8 +3,7 @@ name: Continuous Integration (CODAP v3)
 on:
   push:
     paths:
-      # Every path except those that aren't part of the app (the folder list matches what lived
-      # outside v3/ before the app moved to the repo root). Later patterns override earlier ones.
+      # Every path except the ones that aren't part of the app. Later patterns override earlier ones.
       - '**'
       - '!.claude/**'
       - '!.github/**'
@@ -12,7 +11,6 @@ on:
       - '!specs/**'
       - '!CLAUDE.md'
       - '.github/workflows/v3.yml'
-      - '.github/workflows/graph-pixi-tests.yml'
 
 jobs:
   lint:
@@ -20,14 +18,13 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      # A branch that predates the move of v3/ to the repo root can bring v3/ files back when it is
-      # merged, with no conflict reported. v3/LICENSE is the exception: the About dialog in the
-      # 3.2.0 production build links to it. Remove the exception when v3/LICENSE is deleted.
+      # Merging a branch that predates the move of v3/ to the repo root can bring files back under v3/.
+      # v3/LICENSE is the exception; remove it from this check when the file is deleted (see CLAUDE.md).
       - name: Check that no files came back under v3/
         run: |
           stray=$(git ls-files v3 ':!v3/LICENSE')
           if [ -n "$stray" ]; then
-            echo "::error::Files came back under v3/. Merge main into a branch that predates the move in two steps: up to the commit before the move, then the move commit by itself."
+            echo "::error::Files came back under v3/. See \"Merging a branch that predates the move\" in CLAUDE.md."
             echo "$stray"
             exit 1
           fi
@@ -43,7 +40,7 @@ jobs:
         uses: actions/cache/restore@v4
         with:
           path: .cache/eslint/
-          key: eslint-${{ hashFiles('package-lock.json', 'eslint.config.mjs', 'eslint.build.config.mjs') }}
+          key: eslint-${{ hashFiles('package-lock.json', 'eslint.config.mjs', 'eslint.build.config.mjs', 'eslint-rules/**') }}
       - name: Lint
         run: npm run lint:build
       - name: Save ESLint Cache
