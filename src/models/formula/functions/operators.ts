@@ -266,6 +266,17 @@ export const operators = {
     }
   },
 
+  xor: {
+    isOperator: true,
+    numOfRequiredArguments: 2,
+    evaluateOperator: (a: any, b: any) => {
+      const aBool = toBoolean(a)
+      const bBool = toBoolean(b)
+      if (aBool === undefined || bBool === undefined) return UNDEF_RESULT
+      return aBool !== bBool
+    }
+  },
+
   not: {
     isOperator: true,
     numOfRequiredArguments: 1,

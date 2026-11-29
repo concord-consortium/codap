@@ -562,6 +562,24 @@ describe("xor operator", () => {
     expect(math.evaluate("false xor true")).toBe(true)
     expect(math.evaluate("false xor false")).toBe(false)
   })
+  it("treats the text true and false as booleans", () => {
+    expect(math.evaluate("x xor true", { x: "false" })).toBe(true)
+    expect(math.evaluate("x xor true", { x: "TRUE" })).toBe(false)
+  })
+  it("converts other values as boolean() does", () => {
+    expect(math.evaluate("'abc' xor false")).toBe(true)
+    expect(math.evaluate("'0' xor true")).toBe(true)
+    expect(math.evaluate("0 xor false")).toBe(false)
+  })
+  it("returns empty for an empty operand, since the result always depends on both", () => {
+    expect(math.evaluate("'' xor true")).toBe("")
+    expect(math.evaluate("false xor ''")).toBe("")
+    expect(math.evaluate("x xor true", { x: undefined })).toBe("")
+  })
+  it("works as typed, in any case", () => {
+    expect(evaluateDisplay("x XOR y", { x: "true", y: false })).toBe(true)
+    expect(evaluateDisplay("NOT x", { x: "false" })).toBe(true)
+  })
 })
 
 describe("math constants", () => {

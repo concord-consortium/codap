@@ -147,6 +147,8 @@ const customizations: Record<string, CustomizationFn> = {
       "AND": "and",
       "|": " or ",
       "OR": "or",
+      "XOR": "xor",
+      "NOT": "not",
       // the grammar only matches ! as a prefix operator, so != is unaffected
       "!": " not "
     }

@@ -499,6 +499,23 @@ describe("Lezer formula parser works as expected", () => {
     expect(hasParseError(cursor)).toBe(true)
   })
 
+  it("handles the xor and keyword not operators", () => {
+    const parse = (formula: string) => parser.parse(formula).toString()
+    expect(parse("a xor b")).toBe("SingleExpression(BinaryExpression(VariableName,LogicOp,VariableName))")
+    expect(parse("a XOR b")).toBe("SingleExpression(BinaryExpression(VariableName,LogicOp,VariableName))")
+    expect(parse("not x")).toBe("SingleExpression(UnaryExpression(LogicOp,VariableName))")
+    expect(parse("NOT x")).toBe("SingleExpression(UnaryExpression(LogicOp,VariableName))")
+    expect(parse("a and not b"))
+      .toBe("SingleExpression(BinaryExpression(VariableName,LogicOp,UnaryExpression(LogicOp,VariableName)))")
+    // as in mathjs, xor binds more tightly than or and less tightly than and
+    expect(parse("a or b xor c and d")).toBe("SingleExpression(BinaryExpression(VariableName,LogicOp," +
+      "BinaryExpression(VariableName,LogicOp,BinaryExpression(VariableName,LogicOp,VariableName))))")
+    // identifiers that begin with or contain operator words are still identifiers
+    expect(parse("xorder + notes")).toBe("SingleExpression(BinaryExpression(VariableName,ArithOp,VariableName))")
+    expect(parse("nothing")).toBe("SingleExpression(VariableName)")
+    expect(parse("mean(notes)")).toBe("SingleExpression(CallExpression(FunctionName,ArgList(\"(\",VariableName,\")\")))")
+  })
+
   it("handles equality comparison operators", () => {
     // supports CODAP = operator
     let formula = "1 = 2"

@@ -135,6 +135,14 @@ describe("customizeDisplayFormula", () => {
     expect(customizeDisplayFormula("a | b")).toEqual("a  or  b")
     expect(customizeDisplayFormula("a|b")).toEqual("a or b")
   })
+  it("replaces ! with not", () => {
+    expect(customizeDisplayFormula("!a")).toEqual(" not a")
+    expect(customizeDisplayFormula("a != b")).toEqual("a != b")
+  })
+  it("lowercases the XOR and NOT operators", () => {
+    expect(customizeDisplayFormula("a XOR b")).toEqual("a xor b")
+    expect(customizeDisplayFormula("NOT a")).toEqual("not a")
+  })
   it("replaces comments with spaces", () => {
     expect(customizeDisplayFormula("a + /* comment */ b")).toEqual("a +   b")
     expect(customizeDisplayFormula("a + b // comment")).toEqual("a + b  ")

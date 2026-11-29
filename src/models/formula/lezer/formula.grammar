@@ -13,6 +13,7 @@
   rel @left,
   equal @left,
   and @left,
+  xor @left,
   or @left,
   ternary @right
 }
@@ -39,7 +40,7 @@ expressionNoComma {
 ParenthesizedExpression { "(" expression ")" }
 
 UnaryExpression {
-  !prefix (LogicOp<"!"> | plusMin)
+  !prefix (LogicOp<"!"> | notKeyword | plusMin)
   expressionNoComma
 }
 
@@ -53,6 +54,7 @@ BinaryExpression {
   expressionNoComma !equal CompareOp<"=" | "==" | "!=" | "≠"> expressionNoComma |
   // use single-char (bitwise in JS) and full-word logical operators
   expressionNoComma !and LogicOp<"&" | "and" | "AND"> expressionNoComma |
+  expressionNoComma !xor LogicOp<"xor" | "XOR"> expressionNoComma |
   expressionNoComma !or LogicOp<"|" | "or" | "OR"> expressionNoComma
 }
 
@@ -81,6 +83,9 @@ commaSep<content> {
 // Contextual keyword in property context
 
 boolean { @specialize[@name=BooleanLiteral]<identifier, "true" | "false"> }
+
+// `not` begins an expression, where an identifier could also appear, so it's specialized from identifier
+notKeyword { @specialize[@name=LogicOp]<identifier, "not" | "NOT"> }
 
 FunctionName { identifier }
 
