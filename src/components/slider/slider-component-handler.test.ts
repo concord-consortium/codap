@@ -10,6 +10,7 @@ import { Logger } from "../../lib/logger"
 import { testGetComponent } from "../../data-interactive/handlers/component-handler-test-utils"
 import { applySnapshot, getSnapshot } from "mobx-state-tree"
 import { kSliderTileType } from "./slider-defs"
+import { GlobalValueManager } from "../../models/global/global-value-manager"
 
 // The logger has to be initialized with a document before a new document
 // can be created.
@@ -395,6 +396,33 @@ describe("Slider ComponentHandler", () => {
       expect(broadcastSpy).not.toHaveBeenCalled()
     }
     broadcastSpy.mockRestore()
+  })
+
+  test("update global rounds to the multipleOf of the slider showing it, as in v2", () => {
+    const globalValueName = createGlobalValue("roundedGlobal", 1)
+    const otherName = createGlobalValue("unroundedGlobal", 1)
+    const result = handler.create!({}, {
+      type: "slider", globalValueName, multipleOf: 0.5, lowerBound: 0, upperBound: 10
+    })
+    expect(result.success).toBe(true)
+    const globalManager = documentContent.getFirstSharedModelByType(GlobalValueManager)!
+    const global = globalManager.getValueByName(globalValueName)!
+    const other = globalManager.getValueByName(otherName)!
+
+    expect(diGlobalHandler.update!({ global }, { value: 1.3 }).success).toBe(true)
+    expect(global.value).toBe(1.5)
+    // rounded but not kept within the axis, as in v2
+    expect(diGlobalHandler.update!({ global }, { value: 99.8 }).success).toBe(true)
+    expect(global.value).toBe(100)
+    // a value that rounds to the current one leaves what can be redone
+    const changeSpy = jest.spyOn(appState.document, "applyModelChange")
+    expect(diGlobalHandler.update!({ global }, { value: 100.1 }).success).toBe(true)
+    expect(global.value).toBe(100)
+    expect(changeSpy).toHaveBeenCalledWith(expect.any(Function), expect.objectContaining({ keepRedo: true }))
+    changeSpy.mockRestore()
+    // a global no slider shows is stored as sent
+    expect(diGlobalHandler.update!({ global: other }, { value: 1.3 }).success).toBe(true)
+    expect(other.value).toBe(1.3)
   })
 
   test("update slider with a global value", () => {

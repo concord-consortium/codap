@@ -314,6 +314,14 @@ export const SliderModel = TileContentModel
       // a multiple of zero (e.g. from a V2 document) is no restriction, so it steps by the fallback
       return self.value + sign * (increment || fallbackIncrement)
     },
+    // as in v2 (slider_model.js:133-144), a value set from outside the slider rounds to its "multiple of" but
+    // isn't kept within the axis. A negative multipleOf rounds as if it were positive, and a value whose rounding
+    // overflows is kept as given.
+    roundToIncrement(value: number) {
+      const increment = Math.abs(self.increment ?? 0)
+      const rounded = increment ? Math.round(value / increment) * increment : value
+      return Number.isFinite(rounded) ? rounded : value
+    },
     // bounded by the value domain, so a range slider's playback wraps or stops when its high end reaches the axis
     validateValue(value: number, belowMin: FixValueFn, aboveMax: FixValueFn) {
       const [min, max] = self.valueDomain
