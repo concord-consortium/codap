@@ -95,7 +95,9 @@ declare global {
 
 // Fail a test that writes to console.warn or console.error, so new warnings can't pile up unnoticed. A test that
 // expects a warning or error spies on the method (e.g. with jestSpyConsole), which keeps it from reaching here.
-// A message logged after its test ends (e.g. by a timer or promise it left running) fails the next test to end.
+// A message logged after its test's check (e.g. by a timer or promise it left running, or by a test file's
+// top-level afterEach, which runs after this one) fails the next test to end, or the suite if no test is left. A
+// test file's top-level afterAll runs after the final check, so the guard can't report what it logs.
 const unexpectedConsoleMessages: string[] = []
 const kGuardedConsoleMethods = ["warn", "error"] as const
 kGuardedConsoleMethods.forEach(method => {
@@ -105,10 +107,12 @@ kGuardedConsoleMethods.forEach(method => {
     original(...args)
   }
 })
-afterEach(() => {
+function checkConsoleMessages() {
   if (unexpectedConsoleMessages.length) {
     const messages = unexpectedConsoleMessages.splice(0)
     const summary = messages.map(msg => `  ${msg.split("\n")[0]}`).join("\n")
     throw new Error(`Unexpected console output (spy on the console method if it's expected):\n${summary}`)
   }
-})
+}
+afterEach(checkConsoleMessages)
+afterAll(checkConsoleMessages)
