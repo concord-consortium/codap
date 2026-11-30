@@ -160,11 +160,10 @@ document.
 
 ### Call sites
 
-The hot spot controls don't have the map tile today. `MapLayersPalette` has it and passes it down as a `tile`
-prop, the way it does to `MapBaseLayerControl`:
-
-- `MapLayersPalette` → `MapHotSpotControl` (show/hide, opacity, color ramp, custom colors)
-- `MapHotSpotControl` → `MapHotSpotResolutionSlider` and `MapHotSpotBinningSlider`
+`MapHotSpotControl`, `MapHotSpotResolutionSlider`, and `MapHotSpotBinningSlider` each get the map tile from the
+`useTileModelContext` hook. The inspector is rendered inside its tile's context, and the palette's other
+controls (`DisplayItemFormatControl`, the legend color controls, the point size slider) get the tile the same
+way. No props change.
 
 Each `applyModelChange` call gains a `notify`. `from` is read from the model before the call, since `notify`
 runs after the change is made.
@@ -176,7 +175,8 @@ runs after the change is made.
 - **`map-notifications.test.ts`:** for each function, the operation name and values, including the layer's
   dataset and collection values; that those are `undefined` when there is no layer or dataset; and `undefined` for a non-map tile
   and for a missing tile, as the existing tests do.
-- **Control tests** (`map-hot-spot-control.test.tsx`, the two slider test files): each committed change sends
+- **Control tests** (`map-hot-spot-control.test.tsx`, the two slider test files), rendered inside a tile
+  context: each committed change sends
   the expected notification, and the no-change cases (slider released where it started, same color picked)
   send none.
 

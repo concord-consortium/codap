@@ -5,8 +5,8 @@
 **Goal:** Send a plugin notification for every user action on a map's hot spot layer.
 
 **Architecture:** Six new functions in `map-notifications.ts` build the notifications. Each hot spot control
-already commits its change with `applyModelChange`; each of those calls gains a `notify` option. The map tile
-is passed down to the controls as a prop. Design: [hot-spot-notifications-design.md](hot-spot-notifications-design.md).
+already commits its change with `applyModelChange`; each of those calls gains a `notify` option. The controls
+get the map tile from the `useTileModelContext` hook. Design: [hot-spot-notifications-design.md](hot-spot-notifications-design.md).
 
 **Tech Stack:** TypeScript, React, MobX-State-Tree, Jest with React Testing Library, the `plugin-api` doc
 scripts.
@@ -28,7 +28,7 @@ scripts.
 
 A notification is only sent when the model's history service has a `notify` function. The control tests
 create their own history service, so they give it a Jest mock and read what it was called with. This pattern
-is used in Tasks 3 to 6 (it was checked against the current code):
+is used in Tasks 2 to 5 (it was checked against the current code):
 
 ```ts
 // A tile that the notification functions accept as a map
@@ -43,6 +43,22 @@ function createNotifyingPointLayer() {
   const sentValues = () => notify.mock.calls.map(([message]) => message.values)
   return { pointLayer, notify, sentValues }
 }
+```
+
+The controls get the tile from `useTileModelContext`, as the inspector's other controls do, so the tests
+render them inside a tile context:
+
+```tsx
+// Renders as the inspector does, inside its tile's context
+const renderInTile = (ui: ReactElement) =>
+  render(<TileModelContext.Provider value={tile}>{ui}</TileModelContext.Provider>)
+```
+
+with these imports:
+
+```ts
+import { ReactElement } from "react"
+import { TileModelContext } from "../../../../../hooks/use-tile-model-context"
 ```
 
 A layer made this way has no dataset, so `dataContext`, `dataContextId`, `collection`, and `collectionId` are
@@ -262,7 +278,7 @@ export function changeHotSpotColorBinningNotification(
 }
 ```
 
-Do not fold the repeated values into a shared helper or a spread. The doc extractor (Task 7) names only the
+Do not fold the repeated values into a shared helper or a spread. The doc extractor (Task 6) names only the
 keys it can see in the object literal passed to `updateTileNotification`. For the same reason the show/hide
 operation is a ternary of two string literals, not a template string.
 
@@ -293,84 +309,7 @@ git commit -m "CODAP-1650: add hot spot notification functions"
 
 ---
 
-### Task 2: Pass the map tile to the hot spot controls
-
-The controls need the tile to build a notification. This task only threads the prop; nothing uses it yet, so
-there is no new test.
-
-**Files:**
-- Modify: `src/components/map/components/inspector-panel/map-layers-palette.tsx:103`
-- Modify: `src/components/map/components/inspector-panel/hot-spot/map-hot-spot-control.tsx`
-- Modify: `src/components/map/components/inspector-panel/hot-spot/map-hot-spot-resolution-slider.tsx`
-- Modify: `src/components/map/components/inspector-panel/hot-spot/map-hot-spot-binning-slider.tsx`
-
-**Step 1: Add the prop to the two sliders**
-
-In both `map-hot-spot-resolution-slider.tsx` and `map-hot-spot-binning-slider.tsx`, add the import
-
-```ts
-import { ITileModel } from "../../../../../models/tiles/tile-model"
-```
-
-change the props to
-
-```ts
-interface IProps {
-  mapPointLayerModel: IMapPointLayerModel
-  tile?: ITileModel
-}
-```
-
-and destructure `tile` in the component's parameters: `{ mapPointLayerModel, tile }: IProps`.
-
-**Step 2: Add the prop to `MapHotSpotControl` and pass it on**
-
-In `map-hot-spot-control.tsx`, add the same import, then:
-
-```ts
-interface IProps {
-  mapPointLayerModel?: IMapPointLayerModel
-  tile?: ITileModel
-}
-
-export const MapHotSpotControl = observer(function MapHotSpotControl({ mapPointLayerModel, tile }: IProps) {
-```
-
-and in the JSX:
-
-```tsx
-<MapHotSpotResolutionSlider mapPointLayerModel={mapPointLayerModel} tile={tile}/>
-...
-<MapHotSpotBinningSlider mapPointLayerModel={mapPointLayerModel} tile={tile}/>
-```
-
-**Step 3: Pass the tile from the palette**
-
-In `map-layers-palette.tsx`, which already has `tile` in its props:
-
-```tsx
-<MapHotSpotControl mapPointLayerModel={mapPointLayerModel} tile={tile}/>
-```
-
-**Step 4: Verify**
-
-Run: `npm run build:tsc`
-Expected: no errors. If lint reports `tile` as unused in a slider, that is resolved by Tasks 3 and 4; do
-Tasks 2 to 4 before linting.
-
-Run: `npm test -- map-hot-spot`
-Expected: PASS (existing tests, unchanged).
-
-**Step 5: Commit**
-
-```bash
-git add src/components/map/components/inspector-panel
-git commit -m "CODAP-1650: pass the map tile to the hot spot controls"
-```
-
----
-
-### Task 3: Resolution slider notification
+### Task 2: Resolution slider notification
 
 **Files:**
 - Modify: `src/components/map/components/inspector-panel/hot-spot/map-hot-spot-resolution-slider.tsx`
@@ -378,7 +317,7 @@ git commit -m "CODAP-1650: pass the map tile to the hot spot controls"
 
 **Step 1: Write the failing tests**
 
-Add the `tile` constant and `createNotifyingPointLayer` from
+Add the `tile` constant, `createNotifyingPointLayer`, and `renderInTile` (with its imports) from
 [How the control tests see notifications](#how-the-control-tests-see-notifications) below the file's existing
 `createPointLayer`. Then add inside `describe("MapHotSpotResolutionSlider", ...)`:
 
@@ -389,7 +328,7 @@ Add the `tile` constant and `createNotifyingPointLayer` from
     const { hotSpotModel } = pointLayer
     hotSpotModel.setIsVisible(true)
     const from = hotSpotModel.effectiveBandwidth
-    render(<MapHotSpotResolutionSlider mapPointLayerModel={pointLayer} tile={tile}/>)
+    renderInTile(<MapHotSpotResolutionSlider mapPointLayerModel={pointLayer}/>)
 
     const slider = screen.getByRole("slider")
     act(() => slider.focus())
@@ -410,7 +349,7 @@ Add the `tile` constant and `createNotifyingPointLayer` from
     const bandwidth = 10000 * kResolutionRangeFactor
     hotSpotModel.setBandwidth(bandwidth)
     hotSpotModel.setDynamicBandwidth(bandwidth)
-    render(<MapHotSpotResolutionSlider mapPointLayerModel={pointLayer} tile={tile}/>)
+    renderInTile(<MapHotSpotResolutionSlider mapPointLayerModel={pointLayer}/>)
 
     const slider = screen.getByRole("slider")
     act(() => slider.focus())
@@ -428,10 +367,17 @@ against a regression.
 
 **Step 3: Write the implementation**
 
-In `map-hot-spot-resolution-slider.tsx`, import the function:
+In `map-hot-spot-resolution-slider.tsx`, add two imports:
 
 ```ts
+import { useTileModelContext } from "../../../../../hooks/use-tile-model-context"
 import { changeHotSpotResolutionNotification } from "../../../map-notifications"
+```
+
+get the tile at the top of the component, after `const { hotSpotModel } = mapPointLayerModel`:
+
+```ts
+  const { tile } = useTileModelContext()
 ```
 
 and change `commitBandwidth` so it captures `from` before the change (the `notify` function runs after it):
@@ -473,7 +419,7 @@ git commit -m "CODAP-1650: notify when the hot spot resolution changes"
 
 ---
 
-### Task 4: Color binning slider notification
+### Task 3: Color binning slider notification
 
 **Files:**
 - Modify: `src/components/map/components/inspector-panel/hot-spot/map-hot-spot-binning-slider.tsx`
@@ -481,7 +427,8 @@ git commit -m "CODAP-1650: notify when the hot spot resolution changes"
 
 **Step 1: Write the failing tests**
 
-Add the `tile` constant and `createNotifyingPointLayer` below the file's existing `createPointLayer`. Then add
+Add the `tile` constant, `createNotifyingPointLayer`, and `renderInTile` (with its imports) below the file's
+existing `createPointLayer`. Then add
 inside `describe("MapHotSpotBinningSlider", ...)`:
 
 ```tsx
@@ -489,7 +436,7 @@ inside `describe("MapHotSpotBinningSlider", ...)`:
     const user = userEvent.setup()
     const { pointLayer, sentValues } = createNotifyingPointLayer()
     pointLayer.hotSpotModel.setIsVisible(true)
-    render(<MapHotSpotBinningSlider mapPointLayerModel={pointLayer} tile={tile}/>)
+    renderInTile(<MapHotSpotBinningSlider mapPointLayerModel={pointLayer}/>)
 
     const slider = screen.getByRole("slider")
     act(() => slider.focus())
@@ -506,7 +453,7 @@ inside `describe("MapHotSpotBinningSlider", ...)`:
     const { pointLayer, sentValues } = createNotifyingPointLayer()
     pointLayer.hotSpotModel.setIsVisible(true)
     pointLayer.hotSpotModel.setColorBins(15)
-    render(<MapHotSpotBinningSlider mapPointLayerModel={pointLayer} tile={tile}/>)
+    renderInTile(<MapHotSpotBinningSlider mapPointLayerModel={pointLayer}/>)
 
     const slider = screen.getByRole("slider")
     act(() => slider.focus())
@@ -523,7 +470,7 @@ inside `describe("MapHotSpotBinningSlider", ...)`:
     // 2 is the slider's minimum, so pressing Home doesn't move it
     hotSpotModel.setColorBins(2)
     hotSpotModel.setDynamicColorBins(2)
-    render(<MapHotSpotBinningSlider mapPointLayerModel={pointLayer} tile={tile}/>)
+    renderInTile(<MapHotSpotBinningSlider mapPointLayerModel={pointLayer}/>)
 
     const slider = screen.getByRole("slider")
     act(() => slider.focus())
@@ -540,10 +487,17 @@ Expected: the first two new tests FAIL because nothing was sent. The third passe
 
 **Step 3: Write the implementation**
 
-In `map-hot-spot-binning-slider.tsx`, import the function:
+In `map-hot-spot-binning-slider.tsx`, add two imports:
 
 ```ts
+import { useTileModelContext } from "../../../../../hooks/use-tile-model-context"
 import { changeHotSpotColorBinningNotification } from "../../../map-notifications"
+```
+
+get the tile at the top of the component, after `const { hotSpotModel } = mapPointLayerModel`:
+
+```ts
+  const { tile } = useTileModelContext()
 ```
 
 and change `commitColorBins`:
@@ -586,7 +540,7 @@ git commit -m "CODAP-1650: notify when the hot spot color binning changes"
 
 ---
 
-### Task 5: Show/hide, opacity, and color ramp notifications
+### Task 4: Show/hide, opacity, and color ramp notifications
 
 **Files:**
 - Modify: `src/components/map/components/inspector-panel/hot-spot/map-hot-spot-control.tsx`
@@ -594,7 +548,8 @@ git commit -m "CODAP-1650: notify when the hot spot color binning changes"
 
 **Step 1: Write the failing tests**
 
-Add the `tile` constant and `createNotifyingPointLayer` above `describe("MapHotSpotControl", ...)`. Add inside
+Add the `tile` constant, `createNotifyingPointLayer`, and `renderInTile` (with its imports) above
+`describe("MapHotSpotControl", ...)`. Add inside
 the `describe`, at the end. The `afterEach` already there resets the feature flag.
 
 ```tsx
@@ -603,7 +558,7 @@ the `describe`, at the end. The `afterEach` already there resets the feature fla
     featureFlagManager.setServerConfig({ mapHotSpot: "on" })
     const result = createNotifyingPointLayer()
     result.pointLayer.hotSpotModel.setIsVisible(true)
-    render(<MapHotSpotControl mapPointLayerModel={result.pointLayer} tile={tile}/>)
+    renderInTile(<MapHotSpotControl mapPointLayerModel={result.pointLayer}/>)
     return result
   }
 
@@ -658,7 +613,7 @@ the `describe`, at the end. The `afterEach` already there resets the feature fla
       [expect.objectContaining({ operation: "change hot spot color ramp", from: "heat", to: "viridis" })])
   })
 
-  it("sends nothing when it has no tile", async () => {
+  it("sends nothing outside a tile", async () => {
     const user = userEvent.setup()
     featureFlagManager.setServerConfig({ mapHotSpot: "on" })
     const { pointLayer, notify } = createNotifyingPointLayer()
@@ -681,12 +636,22 @@ notify" / "sends nothing" tests pass already.
 
 **Step 3: Write the implementation**
 
-In `map-hot-spot-control.tsx`, import the functions:
+In `map-hot-spot-control.tsx`, add the imports:
 
 ```ts
+import { useTileModelContext } from "../../../../../hooks/use-tile-model-context"
 import {
   changeHotSpotColorRampNotification, changeHotSpotOpacityNotification, showHideHotSpotNotification
 } from "../../../map-notifications"
+```
+
+Get the tile as the first line of the component. A hook can't follow an early return, so it goes above the
+existing check:
+
+```ts
+export const MapHotSpotControl = observer(function MapHotSpotControl({ mapPointLayerModel }: IProps) {
+  const { tile } = useTileModelContext()
+  if (!mapPointLayerModel || !isFeatureEnabled("mapHotSpot")) return null
 ```
 
 Add a `notify` to three handlers, capturing `from` before the change:
@@ -755,7 +720,7 @@ git commit -m "CODAP-1650: notify when the hot spot is shown, hidden, or restyle
 
 ---
 
-### Task 6: Custom color notification
+### Task 5: Custom color notification
 
 The real color picker is awkward to drive in a test, and `map-hot-spot-control.test.tsx` relies on the real
 `ColorSetting`. A Jest module mock applies to a whole file, so these tests go in a new file that replaces
@@ -773,6 +738,7 @@ Create `map-hot-spot-custom-color.test.tsx`:
 import { act, render, screen } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { ISerializedActionCall, onAction } from "mobx-state-tree"
+import { TileModelContext } from "../../../../../hooks/use-tile-model-context"
 import { featureFlagManager } from "../../../../../models/feature-flags/feature-flag-manager"
 import { AppHistoryService } from "../../../../../models/history/app-history-service"
 import { MapPointLayerModel } from "../../../models/map-point-layer-model"
@@ -804,7 +770,11 @@ function mountCustomRamp() {
   const { hotSpotModel } = pointLayer
   hotSpotModel.setIsVisible(true)
   hotSpotModel.setColorRamp("custom")
-  render(<MapHotSpotControl mapPointLayerModel={pointLayer} tile={tile}/>)
+  render(
+    <TileModelContext.Provider value={tile}>
+      <MapHotSpotControl mapPointLayerModel={pointLayer}/>
+    </TileModelContext.Provider>
+  )
   const sentValues = () => notify.mock.calls.map(([message]) => message.values)
   return { hotSpotModel, notify, sentValues }
 }
@@ -901,7 +871,7 @@ git commit -m "CODAP-1650: notify when a hot spot custom color changes"
 
 ---
 
-### Task 7: Plugin API documentation
+### Task 6: Plugin API documentation
 
 CI fails a PR whose notification tables don't match the code, so this is required. Read
 `doc/plugin-api/conventions.md`, the bullet "The notification tables are the one exception", first. The
@@ -973,7 +943,7 @@ git commit -m "CODAP-1650: document the hot spot notifications"
 
 ---
 
-### Task 8: Final verification
+### Task 7: Final verification
 
 Use @superpowers:verification-before-completion: run each command and read its output before saying the work
 is done.
