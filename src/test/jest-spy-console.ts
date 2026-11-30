@@ -58,16 +58,17 @@ export const jestSpyConsole = async (method: ConsoleMethod, fn: JestSpyConsoleFn
     }
   })
 
-  // call the client's code
-  await Promise.resolve(fn(consoleMethodSpy))
+  // call the client's code, restoring the console method even if it throws (unless client indicates they will)
+  try {
+    await Promise.resolve(fn(consoleMethodSpy))
+  } finally {
+    if (!options?.noRestore) consoleMethodSpy.mockRestore()
+  }
 
   // return the spy instance if client doesn't want us to restore it for them
   if (options?.noRestore) {
     return consoleMethodSpy
   }
-
-  // restore the original console method (unless client indicates they will)
-  consoleMethodSpy.mockRestore()
 
   // cast so typescript doesn't complain about legitimate usage
   // using the mock after restore will still generate an error at runtime
