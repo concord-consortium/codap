@@ -3,8 +3,14 @@ name: CI v3 Regression
 
 on:
   push:
-    paths:      # only run this workflow if it contains v3 files
-      - 'v3/**' # https://docs.github.com/en/actions/using-workflows/triggering-a-workflow#example-including-paths
+    paths:
+      # Every path except the ones that aren't part of the app. Later patterns override earlier ones.
+      - '**'
+      - '!.claude/**'
+      - '!.github/**'
+      - '!devops/**'
+      - '!specs/**'
+      - '!CLAUDE.md'
       - '.github/workflows/v3-regression.yml'
       - '.github/workflows/v3.yml'
       - '.github/workflows/run-regression-label.yml'
@@ -74,11 +80,10 @@ jobs:
         # by the cypress job in `v3.yml`
         uses: actions/cache/restore@v4
         with:
-          path: v3/.cache/webpack/
-          key: webpack-dev-build-${{ hashFiles('v3/webpack.config.js') }}
+          path: .cache/webpack/
+          key: webpack-dev-build-${{ hashFiles('webpack.config.js') }}
       - uses: cypress-io/github-action@v7
         with:
-          working-directory: v3
           start: npm start
           wait-on: 'http://localhost:8080'
           # add timeout of 5 minutes to start

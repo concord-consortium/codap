@@ -1,12 +1,12 @@
 ---
 name: plugin-api-docs
-description: Use when regenerating, checking, or auditing the CODAP v3 Plugin API reference in v3/doc/plugin-api/ — the per-resource pages, the quick-reference tables, the JSON inventory, the request schema, or the plugin API Tester's request templates (reference-templates.json in codap-data-interactives). Also use to check whether the Data Interactive code and its documentation have drifted, and before a v3 release.
+description: Use when regenerating, checking, or auditing the CODAP v3 Plugin API reference in doc/plugin-api/ — the per-resource pages, the quick-reference tables, the JSON inventory, the request schema, or the plugin API Tester's request templates (reference-templates.json in codap-data-interactives). Also use to check whether the Data Interactive code and its documentation have drifted, and before a v3 release.
 ---
 
 # Plugin API reference tooling
 
-Keeps `v3/doc/plugin-api/` honest about `v3/src/data-interactive/`, and the plugin API Tester's
-templates in step with the docs. Four scripts under `v3/scripts/plugin-api/` (extract, generate,
+Keeps `doc/plugin-api/` honest about `src/data-interactive/`, and the plugin API Tester's
+templates in step with the docs. Four scripts under `scripts/plugin-api/` (extract, generate,
 lint, and the tester templates), each runnable on its own; npm scripts wrap them.
 
 This solves the same problem as `generate-log-events-csv` does for log events, and is built the
@@ -33,7 +33,7 @@ script and the lint.
 The generator consults `markers.mjs` *before* rewriting a page and skips any page whose markers
 it cannot prove safe; that file explains what a rewrite would otherwise destroy.
 
-Run them from `v3/`.
+Run them from the repo root.
 
 ## When to use which
 
@@ -96,7 +96,7 @@ A marker declares a block machine-owned even before the tool can fill it. Conten
 inside one is provisional: it stands until the generator learns that block, then is replaced —
 reported as CHANGED, and as a `--check` failure, not silently. Never hand-edit a block the generator already writes — run
 `npm run plugin-api:generate` and read the "Hand-maintained (left alone)" list to see which is
-which. See `v3/doc/plugin-api/conventions.md` for the full rules.
+which. See `doc/plugin-api/conventions.md` for the full rules.
 
 ## The undocumented baseline
 

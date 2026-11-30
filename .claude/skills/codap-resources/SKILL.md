@@ -44,7 +44,7 @@ than in the app so that it can be changed without a release.
 
 | File | Loaded by |
 |---|---|
-| `v3-announcement-banner.json` | CODAP V3, via its own `AnnouncementBanner` component (`v3/src/components/announcement-banner/`) |
+| `v3-announcement-banner.json` | CODAP V3, via its own `AnnouncementBanner` component (`src/components/announcement-banner/`) |
 | `announcing-v3-banner.json` | CODAP V2, via the CFM banner mechanism |
 
 Other files in the folder are backups or parked content. `s3://codap-resources/notifications/README.md`
@@ -140,7 +140,7 @@ After updating cached assets (plugins, documents, boundaries), invalidate the Cl
 
 > ⚠️ **Production V3 does NOT load assets from `codap-resources.concord.org`.** It loads them
 > from a **relative** `/codap-resources/...` path (see `kCodapResourcesUrl` in
-> `v3/src/constants.ts`, which resolves to `"/codap-resources"` when not in local dev). That
+> `src/constants.ts`, which resolves to `"/codap-resources"` when not in local dev). That
 > path is served by the **app** distributions — `E7WVRGISCR2VR` (codap3) and `E26XOJN7T3CJO`
 > (codap / codap2to3) — each with its own edge cache. **Invalidating only `E1RS9TZVZBEEEC`
 > leaves production users on stale files.** Anything production V3 loads (plugins,
@@ -315,7 +315,7 @@ The V2 build still ships some plugin folders that are no longer used. **Skip the
 
 | Folder | Why it's dead | Use instead |
 |--------|---------------|-------------|
-| `NOAA-weather/` | Renamed; V2's plugin map points to `noaa-codap-plugin/`. V3 has an explicit URL rewriter at `v3/src/components/web-view/web-view-utils.ts:28` that translates `/plugins/NOAA-weather/...` → `/plugins/noaa-codap-plugin/...` so old saved documents still load. | `noaa-codap-plugin/` |
+| `NOAA-weather/` | Renamed; V2's plugin map points to `noaa-codap-plugin/`. V3 has an explicit URL rewriter at `src/components/web-view/web-view-utils.ts:28` that translates `/plugins/NOAA-weather/...` → `/plugins/noaa-codap-plugin/...` so old saved documents still load. | `noaa-codap-plugin/` |
 
 When using `aws s3 sync ... s3://codap-resources/plugins/`, pass `--exclude "NOAA-weather/*"` (repeat `--exclude` for any others added in future).
 

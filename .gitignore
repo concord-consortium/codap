@@ -1,29 +1,31 @@
-**/build/**
-**/tmp/**
-.DS_Store
-nbproject
-.idea
-*.iml
-.deployDevCodaprc
+coverage
+coverage-cypress
 dist
-.pt
-.ruby-gemset
-.ruby-version
-# Packages
-node_modules/
+node_modules
+npm-error.log
+.DS_Store
+.env*
+.nyc_output
+.yalc
+yalc.lock
+.cache
+.eslintcache
+
+# Cypress artifacts
 cypress/screenshots
 cypress/videos
 cypress/downloads
 cypress/snapshots/*/__diff_output__/**
-v3/cypress/screenshots
+
+# Editors
+.idea
+*.iml
+
+# Local scratch
+tmp/
 
 # Claude Code
 .claude/*
 !.claude/skills/
 .worktrees/
 .playwright-mcp/
-
-# Local dev
-.yalc/
-yalc.lock
-frameworks/
