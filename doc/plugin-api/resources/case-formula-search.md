@@ -55,8 +55,11 @@ Because it is an ordinary formula:
   `>` and `>=` work as usual.
 - **Attribute names with spaces or other special characters go in backquotes**:
   `` `Common name`="Red fox" ``.
-- **Conditions combine** with `and` and `or`, and every function in CODAP's formula editor is
-  available, including aggregates such as `max`, `mean` and `count`.
+- **Conditions combine** with `and` and `or` and are negated with `not` or `!`. These read
+  each value as described above, so `not(Endangered)` matches the cases whose `Endangered` is
+  `false`.
+  Every function in CODAP's formula editor is available, including aggregates such as `max`,
+  `mean` and `count`.
 - **Attributes of parent collections can be used.** A search in a child collection can test a
   value of the case's parent: searching the Mammals collection for `Diet="meat"` works when
   `Diet` is in a parent collection.
@@ -176,11 +179,11 @@ skips the text `false` typed into a table, imported from a file, or left by an u
 and text that converts to `0`, as described under [Search formulas](#search-formulas). v2 used
 JavaScript truthiness, so any non-empty text matched there. This is a deliberate difference.
 
-**`not()`, `and` and `or` fail on a `true`/`false` attribute.** `not(Endangered)`, `Endangered and
-Diet="meat"` and `Diet="meat" or Endangered` reply with `success: false` and an error saying
-that `"true"` (or `"false"`) cannot be converted to a number. In v2, `and` and `or` worked on a
-boolean attribute. This is a known bug. Until it is fixed, compare explicitly: `Endangered=true`
-and `Endangered=false` work in both.
+**An empty value is neither true nor false.** `not(Endangered)` and `!Endangered` skip the cases
+with no `Endangered` value, as `Endangered` does. `and` and `or` give an empty result when an
+empty value could change it, so `Endangered and Diet="meat"` skips a meat eater with no
+`Endangered` value, but `Diet="meat" or Endangered` matches it. v2's `!` matched cases with no
+value. This is a deliberate difference.
 
 ## Notifications
 

@@ -38,10 +38,10 @@ const Container = types.model("Container", {
   formula: Formula
 })
 
-const getManagerWithFakeAdapter = () => {
+const getManagerWithFakeAdapter = (display = formulaDisplay) => {
   const formulaManager = new FormulaManager()
   const dataSet = createDataSet({ name: "Cases", attributes: [{ name: "foo" }] })
-  const formula = Formula.create({ display: formulaDisplay })
+  const formula = Formula.create({ display })
   Container.create({
     dataSet: castToSnapshot(dataSet),
     formula
@@ -186,6 +186,16 @@ describe("FormulaManager", () => {
         dataSet.setAttributeName(attr!.id, "bar")
         expect(formula.display).toEqual("1 + 2 + bar")
         expect(formula.canonical).toEqual(`1 + 2 + ${localAttrIdToCanonical(attr?.id || "")}`)
+      })
+
+      it("updates only the renamed names and keeps the rest of the formula as typed", () => {
+        const display = "2foo + (foo mod 3) < Infinity ? not foo : concat(foo, 'f\\noo')"
+        const { formula, dataSet } = getManagerWithFakeAdapter(display)
+        const attr = dataSet.attrFromName("foo")
+        const canonicalBefore = formula.canonical
+        dataSet.setAttributeName(attr!.id, "bar")
+        expect(formula.display).toEqual("2bar + (bar mod 3) < Infinity ? not bar : concat(bar, 'f\\noo')")
+        expect(formula.canonical).toEqual(canonicalBefore)
       })
     })
 

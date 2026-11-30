@@ -72,6 +72,22 @@ describe("AttributeFormulaAdapter", () => {
       ])
     })
 
+    it("should treat \"true\" and \"false\" string values as booleans in logical operators", () => {
+      const expectResults = (filterFormula: string, expected: boolean[]) => {
+        const { adapter, context, extraMetadata } = getTestEnv(filterFormula)
+        const results = adapter.computeFormula(context, extraMetadata, "ALL_CASES")
+        expect(results?.map(({ result }) => result)).toEqual(expected)
+      }
+      expectResults("!bar", [false, true, true])
+      expectResults("not(bar)", [false, true, true])
+      expectResults("bar and foo < 3", [true, false, false])
+      expectResults("bar or foo = 2", [true, true, false])
+      expectResults("bar xor foo = 2", [true, true, false])
+      // an empty result doesn't pass the filter
+      expectResults("bar or ''", [true, false, false])
+      expectResults("!bar and ''", [false, false, false])
+    })
+
     it("should ignore cases that are set aside by the user", () => {
       const { adapter, context, extraMetadata } = getTestEnv("foo < 2")
       const dataSet = context.dataSet
