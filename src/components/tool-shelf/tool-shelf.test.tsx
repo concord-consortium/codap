@@ -106,6 +106,8 @@ describe("Tool shelf", () => {
       await settled()
       const [tile] = document.content!.getTilesOfType(kTextTileType)
       expect(tile).toBeDefined()
+      // read now: undo removes the tile, after which its properties can't be read
+      const tileId = toV2Id(tile.id)
       const broadcastSpy = jest.spyOn(document.content!, "broadcastMessage")
       const notices = () => broadcastSpy.mock.calls.map(([msg]) => msg)
         .filter(msg => msg.resource === "component" || msg.resource === "document")
@@ -113,11 +115,11 @@ describe("Tool shelf", () => {
 
       await user.click(screen.getByTestId("tool-shelf-button-undo"))
       await settled()
-      expect(notices()).toEqual([["document", "undo", undefined], ["component", "delete", toV2Id(tile.id)]])
+      expect(notices()).toEqual([["document", "undo", undefined], ["component", "delete", tileId]])
       broadcastSpy.mockClear()
       await user.click(screen.getByTestId("tool-shelf-button-redo"))
       await settled()
-      expect(notices()).toEqual([["document", "redo", undefined], ["component", "create", toV2Id(tile.id)]])
+      expect(notices()).toEqual([["document", "redo", undefined], ["component", "create", tileId]])
     } finally {
       document.treeMonitor?.disableMonitoring()
     }

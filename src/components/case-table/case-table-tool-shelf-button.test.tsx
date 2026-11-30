@@ -81,15 +81,17 @@ describe("openTableOrCardForDatasetWithNotifications", () => {
       const sharedDataSet = addDataset("fish1713")
       const tile = openTableOrCardForDatasetWithNotifications(sharedDataSet)!
       await settled()
+      // read now: undo removes the tile, after which its properties can't be read
+      const tileId = toV2Id(tile.id)
 
       broadcastSpy = jest.spyOn(content, "broadcastMessage")
       document.undoLastAction()
       await settled()
-      expect(componentNotices()).toEqual([["delete", toV2Id(tile.id), "table"]])
+      expect(componentNotices()).toEqual([["delete", tileId, "table"]])
       broadcastSpy.mockClear()
       document.redoLastAction()
       await settled()
-      expect(componentNotices()).toEqual([["create", toV2Id(tile.id), "table"]])
+      expect(componentNotices()).toEqual([["create", tileId, "table"]])
     })
 
     it("sends `delete` on undo and `create` on redo when it shows a closed table again", async () => {

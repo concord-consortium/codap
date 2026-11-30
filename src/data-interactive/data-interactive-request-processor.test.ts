@@ -11,6 +11,7 @@ import { getSharedModelManager } from "../models/tiles/tile-environment"
 import { uiState } from "../models/ui-state"
 import { setupTestDataset } from "../test/dataset-test-utils"
 import { toV2Id, toV3ItemId } from "../utilities/codap-utils"
+import { jestSpyConsole } from "../test/jest-spy-console"
 import { editingBlockedPluginId } from "../utilities/plugin-utils"
 import { registerDIHandler } from "./data-interactive-handler"
 import * as itemHandler from "./handlers/item-handler"
@@ -441,7 +442,11 @@ describe("setupRequestQueueProcessor", () => {
     const get = { action: "get", resource: `dataContext[${datasetName}]` }
     queue.push({ request: null as any, callback: r => responses.push(r) })
     queue.push({ request: [null, { action: "get" }, get] as any, callback: r => responses.push(r) })
-    await jest.runAllTimersAsync()
+    await jestSpyConsole("warn", async spy => {
+      await jest.runAllTimersAsync()
+      // the action with no resource throws while it is processed
+      expect(spy).toHaveBeenCalledWith("exception processing request", expect.any(TypeError))
+    })
     expect(responses).toEqual([
       { success: false, values: { error: expect.any(String) } },
       [
@@ -517,11 +522,15 @@ describe("processRequest", () => {
     registerDIHandler("arrayThrower", { get: () => { throw new Error("handler boom") } })
     registerDIHandler("arrayCounter", { get: () => ({ success: true, values: { count: ++count } }) as DISuccessResult })
     let count = 0
-    const result = await processRequest([
-      { action: "get", resource: "arrayCounter" },
-      { action: "get", resource: "arrayThrower" },
-      { action: "get", resource: "arrayCounter" }
-    ])
+    let result: DIRequestResponse | undefined
+    await jestSpyConsole("warn", async spy => {
+      result = await processRequest([
+        { action: "get", resource: "arrayCounter" },
+        { action: "get", resource: "arrayThrower" },
+        { action: "get", resource: "arrayCounter" }
+      ])
+      expect(spy).toHaveBeenCalledTimes(1)
+    })
     expect(result).toEqual([
       { success: true, values: { count: 1 } },
       { success: false, values: { error: "An error occurred while processing the request." } },

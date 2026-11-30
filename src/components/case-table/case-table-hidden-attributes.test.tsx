@@ -59,9 +59,13 @@ describe("Case Table with all attributes hidden in a collection", () => {
     const data = DataSet.create({ name: "data", collections: collectionNames.map(name => ({ name })) })
     const attrIds = data.collections.map((collection, i) =>
       data.addAttribute({ name: `attr${i}` }, { collection: collection.id }).id)
-    data.addCases(toCanonical(data, [
+    const cases = [
       { attr0: "a", attr1: "x", attr2: 1 }, { attr0: "a", attr1: "y", attr2: 2 }, { attr0: "b", attr1: "x", attr2: 3 }
-    ]))
+    ]
+    // only the values for the attributes this data set has
+    const attrNames = collectionNames.map((_, i) => `attr${i}`)
+    data.addCases(toCanonical(data, cases.map(aCase =>
+      Object.fromEntries(Object.entries(aCase).filter(([name]) => attrNames.includes(name))))))
     data.validateCases()
     const { sharedMetadata } = broker.addDataSet(data)
     return { data, attrIds, sharedMetadata }

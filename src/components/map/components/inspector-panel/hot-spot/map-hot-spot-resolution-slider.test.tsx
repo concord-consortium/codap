@@ -1,7 +1,8 @@
 import { act, render, screen } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
-import { ISerializedActionCall, onAction } from "mobx-state-tree"
+import { ISerializedActionCall } from "mobx-state-tree"
 import { AppHistoryService } from "../../../../../models/history/app-history-service"
+import { onAnyAction } from "../../../../../utilities/mst-utils"
 import { MapPointLayerModel } from "../../../models/map-point-layer-model"
 import { kResolutionRangeFactor } from "../../../utilities/hot-spot-utils"
 import { formatBandwidth, MapHotSpotResolutionSlider } from "./map-hot-spot-resolution-slider"
@@ -67,7 +68,7 @@ describe("MapHotSpotResolutionSlider", () => {
     render(<MapHotSpotResolutionSlider mapPointLayerModel={pointLayer}/>)
 
     const actions: ISerializedActionCall[] = []
-    const disposer = onAction(hotSpotModel, action => actions.push(action))
+    const disposer = onAnyAction(hotSpotModel, action => actions.push(action))
     const slider = screen.getByRole("slider")
     act(() => slider.focus())
     await user.keyboard("{Home}")
@@ -103,7 +104,7 @@ describe("MapHotSpotResolutionSlider", () => {
     render(<MapHotSpotResolutionSlider mapPointLayerModel={pointLayer}/>)
 
     const actions: ISerializedActionCall[] = []
-    const disposer = onAction(hotSpotModel, action => actions.push(action))
+    const disposer = onAnyAction(hotSpotModel, action => actions.push(action))
     const slider = screen.getByRole("slider")
     act(() => slider.focus())
     act(() => slider.blur())
