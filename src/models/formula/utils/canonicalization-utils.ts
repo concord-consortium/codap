@@ -272,7 +272,10 @@ const kTokenRegex = new RegExp([
   /\/\/[^\n]*/.source,                      // line comment
   /"(?:[^"\\]|\\[\s\S])*"?/.source,         // double-quoted string, to the end of the formula if unterminated
   /'(?:[^'\\]|\\[\s\S])*'?/.source,         // single-quoted string, to the end of the formula if unterminated
-  /(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?/.source, // number
+  // hexadecimal, binary or octal number, with an optional fraction and word size, as in 0x1.8 or 0xFFi8.
+  // mathjs reads an uppercase prefix, as in 0B101, as 0 times a name.
+  /0(?:x[\da-fA-F]+(?:\.[\da-fA-F]*)?|b[01]+(?:\.[01]*)?|o[0-7]+(?:\.[0-7]*)?)(?:i\d+)?/.source,
+  /(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?/.source, // decimal number
   /[\p{L}_$][\p{L}\p{N}_$]*/u.source        // identifier
 ].join("|"), "gu")
 

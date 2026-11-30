@@ -351,6 +351,27 @@ describe("canonicalToDisplay", () => {
       expect(rename("a! + x")).toEqual("Apple! + Xray")
       expect(rename("x[1] + a")).toEqual("Xray[1] + Apple")
     })
+    it("leaves hexadecimal, binary and octal numbers alone", () => {
+      const renameNonDecimal = renameWith(
+        {
+          localNames: {
+            xff: "__CANONICAL_NAME__LOCAL_ATTR_XFF", b101: "__CANONICAL_NAME__LOCAL_ATTR_B101",
+            o17: "__CANONICAL_NAME__LOCAL_ATTR_O17", i8: "__CANONICAL_NAME__LOCAL_ATTR_I8"
+          },
+          dataSet: {}
+        },
+        {
+          localNames: {
+            Hex: "__CANONICAL_NAME__LOCAL_ATTR_XFF", Bin: "__CANONICAL_NAME__LOCAL_ATTR_B101",
+            Oct: "__CANONICAL_NAME__LOCAL_ATTR_O17", Size: "__CANONICAL_NAME__LOCAL_ATTR_I8"
+          },
+          dataSet: {}
+        })
+      expect(renameNonDecimal("0xff + xff")).toEqual("0xff + Hex")
+      expect(renameNonDecimal("0b101 + b101 + 0o17 + o17")).toEqual("0b101 + Bin + 0o17 + Oct")
+      // with a fraction and a word size
+      expect(renameNonDecimal("0x1.8 + 0xFFi8 + i8")).toEqual("0x1.8 + 0xFFi8 + Size")
+    })
     it("leaves constants alone", () => {
       expect(rename("x < Infinity")).toEqual("Xray < Infinity")
       expect(rename("x + NaN + 2a")).toEqual("Xray + NaN + 2Apple")
