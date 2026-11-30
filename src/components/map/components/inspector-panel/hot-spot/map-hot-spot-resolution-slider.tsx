@@ -1,9 +1,11 @@
 import { observer } from "mobx-react-lite"
 import { Label, Slider, SliderTrack } from "react-aria-components"
+import { useTileModelContext } from "../../../../../hooks/use-tile-model-context"
 import { logStringifiedObjectMessage } from "../../../../../lib/log-message"
 import { ValueTextSliderThumb } from "../../../../common/value-text-slider-thumb"
 import { gLocale } from "../../../../../utilities/translation/locale"
 import { t } from "../../../../../utilities/translation/translate"
+import { changeHotSpotResolutionNotification } from "../../../map-notifications"
 import { IMapPointLayerModel } from "../../../models/map-point-layer-model"
 import { bandwidthToResolution, resolutionLimit, resolutionToBandwidth } from "../../../utilities/hot-spot-utils"
 
@@ -27,6 +29,7 @@ export const MapHotSpotResolutionSlider = observer(function MapHotSpotResolution
   { mapPointLayerModel }: IProps
 ) {
   const { hotSpotModel } = mapPointLayerModel
+  const { tile } = useTileModelContext()
 
   const { defaultBandwidth, displayBandwidth } = hotSpotModel
   const resolution = bandwidthToResolution(displayBandwidth, defaultBandwidth)
@@ -36,7 +39,8 @@ export const MapHotSpotResolutionSlider = observer(function MapHotSpotResolution
   const bandwidthText = formatBandwidth(displayBandwidth)
 
   const commitBandwidth = (bandwidth: number) => {
-    if (bandwidth === hotSpotModel.effectiveBandwidth) {
+    const from = hotSpotModel.effectiveBandwidth
+    if (bandwidth === from) {
       // Nothing to commit, so just end the in-progress change.
       hotSpotModel.setDynamicBandwidth(undefined)
       return
@@ -45,6 +49,7 @@ export const MapHotSpotResolutionSlider = observer(function MapHotSpotResolution
     hotSpotModel.applyModelChange(() => {
       hotSpotModel.setBandwidth(bandwidth)
     }, {
+      notify: () => changeHotSpotResolutionNotification(tile, mapPointLayerModel, from, bandwidth),
       undoStringKey: "V3.Undo.map.changeHotSpotResolution",
       redoStringKey: "V3.Redo.map.changeHotSpotResolution",
       log: logStringifiedObjectMessage("mapAction: %@", {
