@@ -15,6 +15,10 @@ import { ConsoleMethod, IJestSpyConsoleOptions, jestSpyConsole, JestSpyConsoleFn
 
 // mock DOM APIs not supported by JSDOM
 Element.prototype.scrollIntoView = jest.fn()
+// jsdom's Range has no layout methods. CodeMirror measures text with them in an animation frame, so a test whose
+// editor is still alive when a frame runs would otherwise throw, failing whichever test is running at the time.
+Range.prototype.getClientRects = () => [] as unknown as DOMRectList
+Range.prototype.getBoundingClientRect = () => document.createElement("div").getBoundingClientRect()
 
 // jsdom does not provide window.matchMedia; coachmarks' reduced-motion hook depends on it
 Object.defineProperty(window, "matchMedia", {
