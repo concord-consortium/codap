@@ -8,7 +8,7 @@ status marker; see the legend under "Status" for what each means.
 This was triggered by PR #2566 (CODAP-1306), which fixed one such drift: V3 was emitting a `notify`/`edit text`/`{}` envelope where V2 emits `commitEdit`/`{title,text}`. The audit looks for siblings.
 
 **V2 source:** `master` branch, primarily `apps/dg/`.
-**V3 source:** `main` branch, `v3/src/`.
+**V3 source:** `main` branch, `src/`.
 
 ---
 
@@ -107,8 +107,8 @@ V3-internal collisions that have no story and are independent of V2.
 
 ### 1.2 V3 emission paths
 
-- **Logs** flow through `Logger.log(message, args, category)` (`v3/src/lib/logger.ts:102`). The bridge `tileEnv.log` (`v3/src/models/document/create-document-model.ts:54-56`) is the only consumer of `applyModelChange`'s `log:` option (resolved in `v3/src/models/history/app-history-service.ts:21-38`). Helpers in `v3/src/lib/log-message.ts` substitute `%@` slots positionally; the **fully-substituted** message is what plugins see in `event` (and what `log-monitor-manager.ts` forwards as `formatStr`).
-- **Notifications** flow through `DocumentContent.broadcastMessage` (`v3/src/models/document/document-content.ts:122`) → per-tile `content.broadcastMessage` (only `WebViewModel` actually forwards to a plugin: `v3/src/components/web-view/web-view-model.ts:139`). The `notify:` option of `applyModelChange` resolves to one or more `INotification` objects and calls `env.notify` per result. Helpers in `v3/src/data-interactive/notification-utils.ts`, `v3/src/models/tiles/tile-notifications.ts`, `v3/src/models/data/data-set-notifications.ts`.
+- **Logs** flow through `Logger.log(message, args, category)` (`src/lib/logger.ts:102`). The bridge `tileEnv.log` (`src/models/document/create-document-model.ts:54-56`) is the only consumer of `applyModelChange`'s `log:` option (resolved in `src/models/history/app-history-service.ts:21-38`). Helpers in `src/lib/log-message.ts` substitute `%@` slots positionally; the **fully-substituted** message is what plugins see in `event` (and what `log-monitor-manager.ts` forwards as `formatStr`).
+- **Notifications** flow through `DocumentContent.broadcastMessage` (`src/models/document/document-content.ts:122`) → per-tile `content.broadcastMessage` (only `WebViewModel` actually forwards to a plugin: `src/components/web-view/web-view-model.ts:139`). The `notify:` option of `applyModelChange` resolves to one or more `INotification` objects and calls `env.notify` per result. Helpers in `src/data-interactive/notification-utils.ts`, `src/models/tiles/tile-notifications.ts`, `src/models/data/data-set-notifications.ts`.
 - ~150 `log:` properties + 4 direct `Logger.log` calls; 79 `notify:` properties + several direct `broadcastMessage` callers.
 
 ### 1.3 What "compatible" means here
@@ -124,7 +124,7 @@ V3-internal collisions that have no story and are independent of V2.
 - Some V2 events come from runtime variables (e.g. `'toggle '+iCapability`); we list the patterns and known concrete values in the catalog sections.
 - The V3 audit excludes test files (`*.test.ts`/`.test.tsx`).
 - The 2026-09-23/24 re-verification (CODAP-1545) located each §3 operation string as a live
-  notification emission in `v3/src`, and reconciled §4 against the generated log-events
+  notification emission in `src`, and reconciled §4 against the generated log-events
   dictionary (`.claude/skills/generate-log-events-csv/`) rather than by hand. Its **first pass
   re-derived only the V3 side**, which carried forward several wrong V2 claims from 2026-05-08;
   those were caught in review and the V2 side has since been re-derived for every finding whose
@@ -178,7 +178,7 @@ executeNotification: {
 }
 ```
 
-**V3 as of 2026-05-08** — `v3/src/models/tiles/tile-notifications.ts:6-16`:
+**V3 as of 2026-05-08** — `src/models/tiles/tile-notifications.ts:6-16`:
 
 ```ts
 // resource: `component[${toV2Id(tile.id)}]`           ✓ matches V2
@@ -187,7 +187,7 @@ executeNotification: {
 
 V2 plugins reading `message.type` saw `undefined`.
 
-**V3 as of 2026-09-23** — `v3/src/models/tiles/tile-notifications.ts:40-49`:
+**V3 as of 2026-09-23** — `src/models/tiles/tile-notifications.ts:40-49`:
 
 ```ts
 values.operation = operation
@@ -234,7 +234,7 @@ These were V2 notifications with no V3 equivalent. CODAP-1310 added four of them
 to card` / `toggle card to table`); the three backfill follow-ups filed from it — CODAP-1351
 (graph), CODAP-1352 (map) and CODAP-1353 (case table / calculator / slider / case card) — covered
 the rest. Verified 2026-09-23 by locating each operation string as a live `updateTileNotification`
-emission in `v3/src`.
+emission in `src`.
 
 **[RESOLVED] — V3 now emits these**
 
@@ -261,7 +261,7 @@ emission in `v3/src`.
   :94`; `src/data-interactive/handlers/undo-change-notice-handler.ts:30`). Plugins listening for
   `resource:'document'`, `operation:'undo'`/`'redo'` receive nothing. **Covered by CODAP-1354.**
 - **Item-level `dataContextChangeNotice` operations** — none of these strings appears in
-  `v3/src` (verified 2026-09-23); V3 collapses the item-level variants into the `*Cases`
+  `src` (verified 2026-09-23); V3 collapses the item-level variants into the `*Cases`
   operations. V3 does cover the common ops (`createCases`, `updateCases`, `deleteCases`,
   `selectCases`, `moveCases`, `dependentCases`, the `*Collection` and `*Attributes` families,
   `updateDataContext`). **Covered by CODAP-1356 — but that story's scope needs narrowing first.**
@@ -303,8 +303,8 @@ emission in `v3/src`.
 | Operation | Issue | Status | V3 location |
 |---|---|---|---|
 | `attributeChange` / `legendAttributeChange` | V3 picks between the two operations differently from V2, and reports different `axisOrientation` values for the top and right axes | **[OPEN] — CODAP-1546.** Larger than the 2026-05-08 finding, whose premise was also wrong: see the table below. | `graph.tsx:271`; `graph-notification-utils.ts:9-17` |
-| dataContextChangeNotice `createCases` payload | V2 `result` has `caseIDs`, `itemIDs`, `caseID`, `itemID` per case-handler. V3 has all four. | **[VERIFIED OK]** | `v3/src/models/data/data-set-notifications.ts:93` |
-| dataContextChangeNotice `selectCases` `result.cases` | V2 supplies full case objects with `parent`, `context`, `collection.parent`, `values`. Verify V3's case-object shape includes them. | **[VERIFIED OK]** — `convertCaseToV2FullCase` builds `context`, `parent`, `collection` (with `collection.parent`) and `values`. V3 additionally omits `cases` when empty (V2 expects `undefined`, not `[]`) and adds `removedCases` on extend. | `v3/src/data-interactive/data-interactive-type-utils.ts:41-69`, via `data-set-notifications.ts:158-198` |
+| dataContextChangeNotice `createCases` payload | V2 `result` has `caseIDs`, `itemIDs`, `caseID`, `itemID` per case-handler. V3 has all four. | **[VERIFIED OK]** | `src/models/data/data-set-notifications.ts:93` |
+| dataContextChangeNotice `selectCases` `result.cases` | V2 supplies full case objects with `parent`, `context`, `collection.parent`, `values`. Verify V3's case-object shape includes them. | **[VERIFIED OK]** — `convertCaseToV2FullCase` builds `context`, `parent`, `collection` (with `collection.parent`) and `values`. V3 additionally omits `cases` when empty (V2 expects `undefined`, not `[]`) and adds `removedCases` on extend. | `src/data-interactive/data-interactive-type-utils.ts:41-69`, via `data-set-notifications.ts:158-198` |
 
 #### `attributeChange` / `legendAttributeChange` — the finding in full
 
@@ -381,14 +381,14 @@ This is the canonical list; §5 refers here rather than repeating it.
 ## 4. Log Findings
 
 **Verification method and its limits (2026-09-24):** `.claude/skills/generate-log-events-csv/`
-holds a deterministic AST extractor over `v3/src`. Its output was used to spot-check **23 V3
+holds a deterministic AST extractor over `src`. Its output was used to spot-check **23 V3
 tokens from §4.2** and the rows corrected in §4.3/§4.4 — it was **not** diffed row-by-row across
 all of §4.1-§4.3, so most of this chapter has not been re-verified. CODAP-1355 covers the §4.2
 renames and has not started, so those rows were expected to stand as written, and they do. Rows
 without a status marker are as recorded on 2026-05-08, `file:line` citations included.
 
 **Dictionary drift noted:** the committed `codap-v3-log-events.csv` is itself behind the code —
-143 events in `v3/src` vs 135 in the CSV, 8 NEW and 0 REMOVED (the new ones come from the
+143 events in `src` vs 135 in the CSV, 8 NEW and 0 REMOVED (the new ones come from the
 residual-plot and legend/point-shape work). Regenerating it is the `generate-log-events-csv`
 skill's own job, not this story's, but it should be done: the 8 new rows need Descriptions
 authored.
@@ -399,10 +399,10 @@ These match well enough that V2 plugins matching `formatStr` on the leading word
 
 | V2 / V3 event | V2 site → V3 site |
 |---|---|
-| `Calculator value cleared` | `calculator.js:92` → `v3/src/components/calculator/calculator.tsx:49` |
+| `Calculator value cleared` | `calculator.js:92` → `src/components/calculator/calculator.tsx:49` |
 | `Calculation done: %@ = %@` | `calculator.js:155` → `calculator.tsx:108` |
-| `Rescale axes from data` | `numeric_plot_model_mixin.js:135` → `v3/src/components/graph/components/graph-inspector.tsx:74` |
-| `Show all cases` | `data_layer_model.js:688` (graph) + `map_model.js:597` (map) → `v3/src/components/graph/.../hide-show-menu-list.tsx:75` + `v3/src/components/map/.../hide-show-menu-list.tsx:74` |
+| `Rescale axes from data` | `numeric_plot_model_mixin.js:135` → `src/components/graph/components/graph-inspector.tsx:74` |
+| `Show all cases` | `data_layer_model.js:688` (graph) + `map_model.js:597` (map) → `src/components/graph/.../hide-show-menu-list.tsx:75` + `src/components/map/.../hide-show-menu-list.tsx:74` |
 | `Display only selected cases` | `data_layer_model.js:713` → `…/hide-show-menu-list.tsx:64` (graph) |
 | `Hide %@ selected cases` | `data_layer_model.js:618` + `map_model.js:533` → `hide-show-menu-list.tsx:36` (graph) + `:52` (map) |
 | `Hide %@ unselected cases` (graph) | `data_layer_model.js:663` → `hide-show-menu-list.tsx:58` (graph) — **[RESOLVED]** CODAP-1310 `f2a9bf67b` added the count **to match V2**. *There is no evaluation-order bug:* V2's `execute()` overwrites `this.log` with `"Hide %@ unselected cases".fmt(tUnselected.length)` (`data_layer_model.js:663`), and `UndoHistory.execute` runs the command (`undo_history.js:73`) before `_logAction` reads `command.log` (`:113`). The static `log: "Hide unselected cases"` is only a placeholder. V2 and V3 both emit the with-count form, and graph matches map. This is the canonical entry for this finding. |
@@ -667,18 +667,18 @@ updateDataContext, updateDocumentBegun, updateDocumentEnded
 
 For notifications:
 - **V2:** `git grep -nE "operation:\s*['\"]<op>['\"]" master -- apps/dg`
-- **V3:** `grep -rEn "operation:\s*['\"]<op>['\"]|['\"]<op>['\"]\s*[,)]" v3/src --include="*.ts" --include="*.tsx"`
+- **V3:** `grep -rEn "operation:\s*['\"]<op>['\"]|['\"]<op>['\"]\s*[,)]" src --include="*.ts" --include="*.tsx"`
 
 For logs:
 - **V2:** `git grep -n "<format-string>" master -- apps/dg`
-- **V3:** `grep -rn "<format-string>" v3/src --include="*.ts" --include="*.tsx"`
+- **V3:** `grep -rn "<format-string>" src --include="*.ts" --include="*.tsx"`
 
-(The repo's `git grep` glob `apps/dg/**/*.js` misbehaves; use plain `apps/dg` paths. Likewise `v3/src/**/*.ts` misbehaves; use `grep -rE`.)
+(The repo's `git grep` glob `apps/dg/**/*.js` misbehaves; use plain `apps/dg` paths. Likewise `src/**/*.ts` misbehaves; use `grep -rE`.)
 
 ### 6.4 Reference example
 
 PR #2566 (CODAP-1306), merged:
 - V2 site: `apps/dg/components/text/text_controller.js:199` — `commitEditing()` emits `{operation:'commitEdit', type, id, title, text:JSON.stringify(theText||"")}`.
-- V3 fix: `v3/src/components/text/text-notifications.ts:5-11` — `commitEditNotification` emits `updateTileNotification("commitEdit", { title: tile.title, text: JSON.stringify(textModel.value) }, tile)`. V3 emits this **in addition to** `edit text` (`text-notifications.ts:13-16`, fired on every content-changing edit at `text-tile.tsx:135`; the `commitEdit` notify is at `:158`), not instead of it.
+- V3 fix: `src/components/text/text-notifications.ts:5-11` — `commitEditNotification` emits `updateTileNotification("commitEdit", { title: tile.title, text: JSON.stringify(textModel.value) }, tile)`. V3 emits this **in addition to** `edit text` (`text-notifications.ts:13-16`, fired on every content-changing edit at `text-tile.tsx:135`; the `commitEdit` notify is at `:158`), not instead of it.
 
 The same reasoning applies to every entry in §3.2 / §3.3 / §4.2.
