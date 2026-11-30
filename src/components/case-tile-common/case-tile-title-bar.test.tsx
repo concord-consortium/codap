@@ -1,5 +1,5 @@
 import { DndContext } from "@dnd-kit/core"
-import { render, screen } from "@testing-library/react"
+import { act, render, screen } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { when } from "mobx"
 import { getSnapshot } from "mobx-state-tree"
@@ -66,19 +66,22 @@ describe("CaseTileTitleBar", () => {
     const tile = createOrShowTableOrCardForDataset(sharedDataSet, kCaseTableTileType)!
     renderTitleBar(content, tile)
     document.treeMonitor!.enableMonitoring()
-    const settled = () => when(() => (document.treeManagerAPI as TreeManagerType).activeHistoryEntries.length === 0)
+    // inside act: undo and redo finish asynchronously, and the title bar re-renders when they do
+    const settled = () => act(async () => {
+      await when(() => (document.treeManagerAPI as TreeManagerType).activeHistoryEntries.length === 0)
+    })
 
     await user.click(closeButton())
     await settled()
     const broadcastSpy = jest.spyOn(content, "broadcastMessage")
-    document.undoLastAction()
+    act(() => document.undoLastAction())
     await settled()
     expect(content.isTileHidden(tile.id)).toBe(false)
     expect(componentNotices(broadcastSpy)).toEqual([expect.objectContaining({
       operation: "create", type: "DG.TableView", id: toV2Id(tile.id), title: "Undo Close"
     })])
     broadcastSpy.mockClear()
-    document.redoLastAction()
+    act(() => document.redoLastAction())
     await settled()
     expect(componentNotices(broadcastSpy)).toEqual([expect.objectContaining({
       operation: "delete", type: "DG.TableView", id: toV2Id(tile.id), title: "Undo Close"

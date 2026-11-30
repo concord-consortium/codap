@@ -1256,7 +1256,9 @@ describe("SliderComponent: resuming a selection slider", () => {
       renderSlider(tile)
       await userEvent.click(screen.getByTestId("slider-play-pause"))
       expect(slider.ownsSelection).toBe(true)
-      const other = addDataSetCopy(content, setupTestDataset().dataset)
+      // in act: the attribute menu lists the new dataset's attributes
+      let other!: IDataSet
+      act(() => { other = addDataSetCopy(content, setupTestDataset().dataset) })
       act(() => { configureSliderFromAttribute(tile, other, other.attrFromName("a4")!.id) })
       expect(slider.ownsSelection).toBe(true)
       expect(other.selection.size).toBeGreaterThan(0)
