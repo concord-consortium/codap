@@ -70,16 +70,16 @@ export const CategoricalLegend =
     }, [layerIndex, setDesiredExtent])
 
     const handleLegendKeyClick = useCallback((event: IModifierKeys, d: Key) => {
-      const caseIds = dataConfiguration?.getCasesForLegendValue(d.category)
-      if (!caseIds) return
+      if (!dataConfiguration) return
+      // The plotted cases, the same set behind the key's selected styling. Cases the graph doesn't
+      // show (filtered out, or missing an axis value) are neither selected nor deselected, so a
+      // modifier click can't change a selection the user can't see from this graph.
+      const caseIds = dataConfiguration.caseIdsForCategory(d.category)
       if (hasSelectionModifier(event)) {
-        // Reuses the predicate behind the key's selected styling, so the direction matches what the
-        // key shows. getCasesForLegendValue returns parent cases when the legend attribute lives in
-        // a parent collection; selectCases expands those to their child items in both directions.
-        const isSelected = dataConfiguration?.allCasesForCategoryAreSelected(d.category)
-        selectCases(caseIds, dataConfiguration?.dataset, !isSelected)
+        const isSelected = dataConfiguration.allCasesForCategoryAreSelected(d.category)
+        selectCases(caseIds, dataConfiguration.dataset, !isSelected)
       } else {
-        setSelectedCases(caseIds, dataConfiguration?.dataset)
+        setSelectedCases(caseIds, dataConfiguration.dataset)
       }
     }, [dataConfiguration])
 

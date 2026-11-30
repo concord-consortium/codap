@@ -439,6 +439,13 @@ describe("DataConfigurationModel", () => {
       expect(config.caseIdsForCategory("nonexistent")).toEqual([])
     })
 
+    it("caseIdsForCategory leaves out cases the graph doesn't plot", () => {
+      // the legend's click handler selects exactly these cases, so an unplotted case must not be among them
+      const { config, d1, d2 } = setupLegend()
+      tree.data.addCases(toCanonical(tree.data, [{ __id__: "d5", n: "a" }]))  // no x value
+      expect([...config.caseIdsForCategory("a")].sort()).toEqual([d1, d2].sort())
+    })
+
     it("caseIdsForCategory is stable across selection changes but updates when cases change", () => {
       const { config, d1, d2 } = setupLegend()
       expect([...config.caseIdsForCategory("a")].sort()).toEqual([d1, d2].sort())

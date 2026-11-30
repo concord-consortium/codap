@@ -651,6 +651,46 @@ context("Test selecting and unselecting categories in legend", () => {
     glh.verifyCategoricalLegendKeyNotSelected(arrayOfValues[7].values[0])
     glh.verifyCategoricalLegendKeySelected(arrayOfValues[7].values[1])
   })
+
+  it("will leave cases the graph doesn't plot alone when a category is toggled", () => {
+    // Chimpanzee is a land mammal with no Speed, so it isn't plotted against Speed
+    cy.dragAttributeToTarget("table", arrayOfAttributes[6], "bottom") // Speed => x-axis
+    glh.dragAttributeToPlot(arrayOfAttributes[7]) // Habitat => plot area
+    tte.getCell(2, 7).should("contain", "Chimpanzee").click()
+    tte.verifyRowSelected(7)
+    glh.modifierClickCategoryForCategoricalLegend(arrayOfValues[7].values[1], cmdModifier)
+    glh.verifyCategoricalLegendKeySelected(arrayOfValues[7].values[1]) // "land"
+    glh.modifierClickCategoryForCategoricalLegend(arrayOfValues[7].values[1], cmdModifier)
+    glh.verifyCategoricalLegendKeyNotSelected(arrayOfValues[7].values[1])
+    tte.verifyRowSelected(7)
+  })
+
+  const plotHeightAgainstDiet = () => {
+    cy.dragAttributeToTarget("table", arrayOfAttributes[8], "bottom") // Diet => x-axis
+    glh.dragAttributeToPlot(arrayOfAttributes[3]) // Height => plot area
+  }
+
+  it("will add and remove a numeric legend bin with a shift click", () => {
+    plotHeightAgainstDiet()
+    glh.selectNumericLegendCategory(0)
+    glh.modifierClickNumericLegendCategory(1, "shiftKey")
+    glh.verifyLegendQuintileSelected(0)
+    glh.verifyLegendQuintileSelected(1)
+    glh.modifierClickNumericLegendCategory(1, "shiftKey")
+    glh.verifyLegendQuintileSelected(0)
+    glh.verifyLegendQuintileNotSelected(1)
+  })
+
+  it("will add and remove a numeric legend bin with the platform command key", () => {
+    plotHeightAgainstDiet()
+    glh.selectNumericLegendCategory(0)
+    glh.modifierClickNumericLegendCategory(1, cmdModifier)
+    glh.verifyLegendQuintileSelected(0)
+    glh.verifyLegendQuintileSelected(1)
+    glh.modifierClickNumericLegendCategory(1, cmdModifier)
+    glh.verifyLegendQuintileSelected(0)
+    glh.verifyLegendQuintileNotSelected(1)
+  })
 })
 context("Test changing legend colors", () => {
   describe("Test changing legend colors for categorical legend", () => {

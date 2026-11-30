@@ -7,7 +7,6 @@ import {
 import {AttributeType, attributeTypes} from "../../../models/data/attribute-types"
 import {DataSet, IDataSet} from "../../../models/data/data-set"
 import {isAddCasesAction, isCaseValueChangeAction} from "../../../models/data/data-set-actions"
-import {ICase} from "../../../models/data/data-set-types"
 import {idOfChildmostCollectionForAttributes} from "../../../models/data/data-set-utils"
 import {FilteredCases, IFilteredChangedCases} from "../../../models/data/filtered-cases"
 import {Formula, IFormula} from "../../../models/formula/formula"
@@ -917,26 +916,6 @@ export const DataConfigurationModel = types
           : []
       },
 
-      getCasesForLegendValue(aValue: string) {
-        const dataset = self.dataset,
-          legendID = self.attributeID('legend'),
-          collectionGroup = dataset?.getCollectionForAttribute(legendID || '')
-        let caseIDs: string[] = []
-        if (collectionGroup) {
-          const parentCases = dataset?.getCasesForCollection(collectionGroup.id)
-          parentCases?.forEach((aCase: ICase) => {
-            if (dataset?.getStrValue(aCase.__id__, legendID || '') === aValue) {
-              caseIDs?.push(aCase.__id__)
-            }
-          })
-        } else {
-          caseIDs = legendID ? self.getCaseDataArray(0).filter((aCaseData: CaseData) => {
-              return dataset?.getStrValue(aCaseData.caseID, legendID) === aValue
-            }).map((aCaseData: CaseData) => aCaseData.caseID)
-            : []
-        }
-        return caseIDs
-      },
       allCasesForCategoryAreSelected: cachedFnWithArgsFactory({
         key: (cat: string) => cat,
         calculate: (cat: string) => {

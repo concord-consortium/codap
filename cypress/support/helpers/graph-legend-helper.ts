@@ -90,8 +90,14 @@ export const GraphLegendHelper = {
   selectNumericLegendCategory(index: number) {
     gle.getNumericLegendCategories().eq(index).click()
   },
+  modifierClickNumericLegendCategory(index: number, modifier: "shiftKey" | "metaKey" | "ctrlKey") {
+    gle.getNumericLegendCategories().eq(index).click({ [modifier]: true })
+  },
   verifyLegendQuintileSelected(index: number) {
     gle.getNumericLegendCategories().eq(index).should("have.class", "legend-rect-selected")
+  },
+  verifyLegendQuintileNotSelected(index: number) {
+    gle.getNumericLegendCategories().eq(index).should("not.have.class", "legend-rect-selected")
   },
   dragAttributeToPlot(name: string) {
     cy.dragAttributeToTarget("table", name, "graph-plot")
