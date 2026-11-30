@@ -128,7 +128,11 @@ the id check, the config and logo addresses and the config check all live in
 `partner-environment.ts`, which is meant to be shared with the partner config
 authoring page and the mock partner LMS page. Those are to be separate webpack
 entries, so the module imports nothing beyond `partner-setting-values.ts`,
-`partner-settings-manifest.ts` and the registry.
+`partner-settings-manifest.ts` and the registry. Don't swap in another host rule
+already in the repo: `rollbar-settings.js` treats `codap3.concord.org` like
+`codap.concord.org` and gives `/version/<tag>/` no environment, and
+`isProductionLogHost` in `logger.ts` reads only the first path segment, so it
+takes `/app/branch/<name>/` for production.
 
 A config is `{ "version": 1, "settings": { ... } }`. It is accepted only when its
 `version` is in `kPartnerConfigVersions` (`partner-settings-manifest.ts`) and
@@ -138,12 +142,38 @@ CODAP waits for it behind the splash screen for at most 5 seconds
 cloud-file-manager fixes its providers and labels when it starts. A missing,
 broken, wrong-version or late config applies nothing, and CODAP opens as it does
 for everyone else. With `hideSplashScreen` or `componentMode` the wait shows a
-blank page. The request uses `cache: "no-cache"`, so a saved change to a config
-shows on the next load.
+blank page. Any status other than success counts as
+missing: a missing production config returns 403 (that location can't be listed
+publicly) and a missing staging one 404. Nothing retries a failed or late load,
+and a config isn't cached for offline use.
+
+The request uses `cache: "no-cache"`, so a saved change to a config shows on the
+next load. Configs are saved with `Cache-Control: no-cache` as well, so no cache
+on the way holds an old copy either.
 
 The applied config's id is `partnerSettings.configId`, set by `applyConfig`. It
 goes into every log message as the top-level `partnerConfigId` field, which the
 log ingester stores under `extras`.
+
+Partner configs are an accepted risk: anyone with a login on a Concord portal can
+publish a config in that portal's environment and share a link that shows their
+own logo, name, terms link and documents. The validation above stops script
+injection, not spoofed branding; checking a config's owner would need a
+token-service change.
+
+### Checking with a test config
+
+Two hand-made configs sit in the staging location. `QrXXPTPCttyaWzII6app` sets
+all ten settings. `iKPvX8SvXTlMFsdSBrWn` is a copy whose text values all start
+with `<img src=x onerror=alert(1)>`, for checking that CODAP drops markup and
+nothing runs; only its terms link and four hide settings apply. Re-uploading
+either needs write access to the staging bucket, and each `config.json` must keep
+`Cache-Control: no-cache`.
+
+Log messages are sent only from `*.concord.org` hosts, so check `partnerConfigId`
+in outgoing log requests on a branch build, not on localhost (where the `logger`
+debug flag prints each message to the console instead). Branch builds send to the
+production log server, because of the `isProductionLogHost` rule above.
 
 ### The settings manifest
 
