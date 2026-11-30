@@ -1,11 +1,16 @@
 import { clsx } from "clsx"
 import { observer } from "mobx-react-lite"
 import { Label, Slider, SliderThumb, SliderTrack } from "react-aria-components"
+import { useTileModelContext } from "../../../../../hooks/use-tile-model-context"
 import { logStringifiedObjectMessage } from "../../../../../lib/log-message"
 import { isFeatureEnabled } from "../../../../../models/feature-flags/feature-flag-manager"
 import { t } from "../../../../../utilities/translation/translate"
 import { ColorSetting } from "../../../../common/color-setting"
 import { PaletteCheckbox } from "../../../../palette-checkbox"
+import {
+  changeHotSpotColorRampNotification, changeHotSpotCustomColorNotification, changeHotSpotOpacityNotification,
+  showHideHotSpotNotification
+} from "../../../map-notifications"
 import { IMapPointLayerModel } from "../../../models/map-point-layer-model"
 import { HotSpotColorRamp } from "../../../utilities/hot-spot-color-ramps"
 import { MapHotSpotBinningSlider } from "./map-hot-spot-binning-slider"
@@ -20,6 +25,7 @@ interface IProps {
 }
 
 export const MapHotSpotControl = observer(function MapHotSpotControl({ mapPointLayerModel }: IProps) {
+  const { tile } = useTileModelContext()
   if (!mapPointLayerModel || !isFeatureEnabled("mapHotSpot")) return null
 
   const { hotSpotModel } = mapPointLayerModel
@@ -33,6 +39,7 @@ export const MapHotSpotControl = observer(function MapHotSpotControl({ mapPointL
     hotSpotModel.applyModelChange(() => {
       hotSpotModel.setIsVisible(checked)
     }, {
+      notify: () => showHideHotSpotNotification(tile, mapPointLayerModel, op),
       undoStringKey: `V3.Undo.map.${op}HotSpot`,
       redoStringKey: `V3.Redo.map.${op}HotSpot`,
       log: logStringifiedObjectMessage("mapAction: %@", { mapAction: `${op}HotSpot`, dataset: datasetName })
@@ -40,7 +47,8 @@ export const MapHotSpotControl = observer(function MapHotSpotControl({ mapPointL
   }
 
   const commitOpacity = (opacity: number) => {
-    if (opacity === hotSpotModel.opacity) {
+    const from = hotSpotModel.opacity
+    if (opacity === from) {
       // Nothing to commit, so just end the in-progress change.
       hotSpotModel.setDynamicOpacity(undefined)
       return
@@ -49,6 +57,7 @@ export const MapHotSpotControl = observer(function MapHotSpotControl({ mapPointL
     hotSpotModel.applyModelChange(() => {
       hotSpotModel.setOpacity(opacity)
     }, {
+      notify: () => changeHotSpotOpacityNotification(tile, mapPointLayerModel, from, opacity),
       undoStringKey: "V3.Undo.map.changeHotSpotOpacity",
       redoStringKey: "V3.Redo.map.changeHotSpotOpacity",
       log: logStringifiedObjectMessage("mapAction: %@",
@@ -57,9 +66,11 @@ export const MapHotSpotControl = observer(function MapHotSpotControl({ mapPointL
   }
 
   const handleColorRampChange = (newColorRamp: HotSpotColorRamp) => {
+    const from = hotSpotModel.colorRamp
     hotSpotModel.applyModelChange(() => {
       hotSpotModel.setColorRamp(newColorRamp)
     }, {
+      notify: () => changeHotSpotColorRampNotification(tile, mapPointLayerModel, from, newColorRamp),
       undoStringKey: "V3.Undo.map.changeHotSpotColorRamp",
       redoStringKey: "V3.Redo.map.changeHotSpotColorRamp",
       log: logStringifiedObjectMessage("mapAction: %@",
@@ -68,6 +79,9 @@ export const MapHotSpotControl = observer(function MapHotSpotControl({ mapPointL
   }
 
   const handleCustomColorChange = (end: "Low" | "High", color: string) => {
+    const from = end === "Low" ? hotSpotModel.lowColor : hotSpotModel.highColor
+    if (color === from) return
+
     hotSpotModel.applyModelChange(() => {
       if (end === "Low") {
         hotSpotModel.setLowColor(color)
@@ -75,10 +89,14 @@ export const MapHotSpotControl = observer(function MapHotSpotControl({ mapPointL
         hotSpotModel.setHighColor(color)
       }
     }, {
+      notify: () => changeHotSpotCustomColorNotification(
+        tile, mapPointLayerModel, end === "Low" ? "low" : "high", from, color
+      ),
       undoStringKey: `V3.Undo.map.changeHotSpot${end}Color`,
       redoStringKey: `V3.Redo.map.changeHotSpot${end}Color`,
-      log: logStringifiedObjectMessage("mapAction: %@",
-        { mapAction: `changeHotSpot${end}Color`, color, dataset: datasetName })
+      log: logStringifiedObjectMessage("mapAction: %@", {
+        mapAction: `changeHotSpot${end}Color`, color, dataset: datasetName
+      })
     })
   }
 
