@@ -637,9 +637,10 @@ export const DataConfigurationModel = types
       calculate: (cat: string) => {
         const dataset = self.dataset
         const legendID = self.attributeID('legend')
-        return (legendID && self.getCaseDataArray(0).filter((aCaseData: CaseData) =>
-          dataset?.getStrValue(aCaseData.caseID, legendID) === cat
-        ).map((aCaseData: CaseData) => aCaseData.caseID)) || []
+        // visibleCaseIds covers every plot, so a case drawn only on a later y attribute still counts
+        return legendID
+          ? Array.from(self.visibleCaseIds).filter(caseID => dataset?.getStrValue(caseID, legendID) === cat)
+          : []
       },
       name: "caseIdsForCategory"
     }),
@@ -929,11 +930,12 @@ export const DataConfigurationModel = types
         const dataset = self.dataset
         const legendID = self.attributeID('legend')
         const typeIsNumeric = self.attributeType('legend') === 'numeric'
+        // visibleCaseIds covers every plot, so a case drawn only on a later y attribute still counts
         return legendID
-          ? self.getCaseDataArray(0).filter((aCaseData: CaseData) => {
-            const value = dataDisplayGetNumericValue(dataset, aCaseData.caseID, legendID, typeIsNumeric)
+          ? Array.from(self.visibleCaseIds).filter(caseID => {
+            const value = dataDisplayGetNumericValue(dataset, caseID, legendID, typeIsNumeric)
             return value != null && value >= min && (inclusiveMax ? value <= max : value < max)
-          }).map((aCaseData: CaseData) => aCaseData.caseID)
+          })
           : []
 
       }
