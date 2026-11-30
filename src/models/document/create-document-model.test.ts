@@ -88,21 +88,15 @@ describe("createDocumentModel formula manager dataset sync (CODAP-1348)", () => 
 
     document.treeMonitor?.enableMonitoring()
 
-    // Delete the dataset. Removing a shared model emits one expected warning -- the
-    // shared-model change handler runs for the entry that was just removed and can't
-    // resolve it. Capture and assert it so the passing test stays silent while any other
-    // (unexpected) warning would still surface.
+    // Delete the dataset. The shared-model change handler still runs for the entry that was just
+    // removed; it has nothing to update, so it doesn't warn.
     const warnSpy = jest.spyOn(console, "warn").mockImplementation(() => undefined)
     document.applyModelChange(
       () => sharedModelManager.removeSharedModel(dataSetId),
       { undoStringKey: "Undo delete dataset", redoStringKey: "Redo delete dataset" }
     )
     await whenTreeManagerIsReady(treeManager)
-    expect(warnSpy).toHaveBeenCalledTimes(1)
-    expect(warnSpy).toHaveBeenCalledWith(
-      "Tree.handleSharedModelChanges failed to find model at:",
-      expect.stringContaining("/content/sharedModelMap/")
-    )
+    expect(warnSpy).not.toHaveBeenCalled()
     warnSpy.mockRestore()
     expect(sharedModelManager.getSharedModelsByType(kSharedDataSetType).length).toBe(0)
 
