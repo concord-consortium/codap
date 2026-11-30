@@ -70,6 +70,8 @@ export function useDataInteractiveController(iframeRef: React.RefObject<HTMLIFra
     debugLog(DEBUG_PLUGINS, `Establishing connection to ${iframeRef.current}`)
     if (iframeRef.current) {
       const requestQueue = new RequestQueue()
+      // read now: by the time the cleanup runs, the tile may already be removed from the document
+      const tileId = tile?.id
       const originUrl = extractOrigin(url) ?? ""
       const phone = new iframePhone.ParentEndpoint(iframeRef.current, originUrl,
         () => {
@@ -108,8 +110,8 @@ export function useDataInteractiveController(iframeRef: React.RefObject<HTMLIFra
       return () => {
         if (tile) {
           tourManager.cleanupForTile(tile)
-          uiNotificationMonitorManager.unregisterOwner(tile.id)
         }
+        if (tileId) uiNotificationMonitorManager.unregisterOwner(tileId)
         disposer()
         rpcEndpoint.disconnect()
         phone.disconnect()
