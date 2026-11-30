@@ -45,10 +45,11 @@ describe("AnnouncementBanner", () => {
   })
 
   describe("rendering / fetch", () => {
-    it("renders nothing before fetch resolves", () => {
+    it("renders nothing before fetch resolves", async () => {
       mockFetchResolve(validConfig)
       render(<AnnouncementBanner />)
       expect(screen.queryByTestId("announcement-banner")).not.toBeInTheDocument()
+      expect(await screen.findByTestId("announcement-banner")).toBeInTheDocument()
     })
 
     it("renders nothing when fetch returns a non-ok response", async () => {

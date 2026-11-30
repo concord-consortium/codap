@@ -20,11 +20,17 @@ Until production runs a build from the root layout, `v3/LICENSE` remains on `mai
 
 ### Merging a branch that predates the move
 
-Don't redo the move on the branch. Instead, on the branch:
+Don't redo the move on the branch.
+
+Merge with `git -c merge.directoryRenames=true merge ...` wherever a merge brings in the move, so Git moves files the branch added under `v3/` to their new paths. Without the flag, Git stops with `CONFLICT (file location)` for each such file. The file is already at its new path but unmerged, so `git add` each one and commit to finish the merge.
+
+**Shortcut:** if the branch adds no new folders under `v3/` and doesn't change any of `package.json`, `package-lock.json`, `README.md`, `webpack.config.js`, `.gitignore`, `.vscode/settings.json` or `cypress/fixtures/3TableGroups.codap` (the paths that existed both at the old root and under `v3/`), merge `main` directly, with the flag. Check that `git ls-files v3 ':!v3/LICENSE'` prints nothing afterwards.
+
+Otherwise, on the branch:
 
 1. Merge the commit titled "remove the v2 app from main".
-2. Merge the next commit, titled "move v3/ to the repo root", by itself.
-3. Run `git ls-files v3 ':!v3/LICENSE'`. Git doesn't report files the branch added in folders that didn't exist before the move, so it leaves them under `v3/`. `git mv` each listed path to the same path without the `v3/` prefix.
+2. Merge the next commit, titled "move v3/ to the repo root", by itself, with the flag.
+3. Check that `git ls-files v3 ':!v3/LICENSE'` prints nothing. If it lists a path, `git mv` it to the same path without the `v3/` prefix.
 4. Merge `main` as usual.
 
 Find the two commits with `git log --format='%h %s' origin/main | grep -E 'remove the v2 app from main|move v3/ to the repo root'`.

@@ -240,12 +240,13 @@ describe("plugin API requests that change the document", () => {
       .find(tile => isWebViewModel(tile.content) && tile.content.isImporter)
     expect(importer).toBeDefined()
     expect(undoManager().undoLevels).toBe(before)
+    const importerId = importer!.id
 
-    const result = await processAction({ action: "delete", resource: `component[${importer!.id}]` },
+    const result = await processAction({ action: "delete", resource: `component[${importerId}]` },
       { tile: importer })
     expect(result.success).toBe(true)
     await historySettled()
-    expect(document.content!.getTile(importer!.id)).toBeUndefined()
+    expect(document.content!.getTile(importerId)).toBeUndefined()
     expect(undoManager().undoLevels).toBe(before)
   })
 

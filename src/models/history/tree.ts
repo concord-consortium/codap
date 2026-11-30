@@ -1,5 +1,5 @@
 import {
-  applyPatch, flow, getSnapshot, IJsonPatch, isAlive, onPatch, resolvePath, resolveIdentifier, types
+  applyPatch, flow, getSnapshot, IJsonPatch, isAlive, onPatch, resolvePath, resolveIdentifier, tryResolve, types
 } from "mobx-state-tree"
 import { DEBUG_HISTORY } from "../../lib/debug"
 import { IDocumentContentModel } from "../document/document-content"
@@ -217,6 +217,9 @@ export const Tree = types.model("Tree", {
       call: any, sharedModelPath: string, initialSharedModelMap: SharedModelMapSnapshotOutType) {
 
       let model: ISharedModel | undefined
+
+      // the shared model was removed (e.g. its data set was deleted), so there's nothing to update
+      if (!tryResolve(self, sharedModelPath)) return
 
       try {
         // The sharedModelPath is to the sharedModel entry we have to tack on /sharedModel to

@@ -8,13 +8,16 @@ global.ResizeObserver = ResizeObserverPolyfill
 // polyfill `TextEncoder` since it's not provided by JSDOM
 // https://github.com/jsdom/jsdom/issues/2524
 // https://github.com/inrupt/solid-client-authn-js/issues/1676#issuecomment-917016646
-import { TextEncoder } from "util"
+import { format, TextEncoder } from "util"
 global.TextEncoder = TextEncoder
 import { assertIsDefined } from "./assert-is-defined"
 import { ConsoleMethod, IJestSpyConsoleOptions, jestSpyConsole, JestSpyConsoleFn } from "./jest-spy-console"
 
 // mock DOM APIs not supported by JSDOM
 Element.prototype.scrollIntoView = jest.fn()
+// jsdom's Range has no layout methods, which CodeMirror calls when it measures text in an animation frame
+Range.prototype.getClientRects = () => [] as unknown as DOMRectList
+Range.prototype.getBoundingClientRect = () => document.createElement("div").getBoundingClientRect()
 
 // jsdom does not provide window.matchMedia; coachmarks' reduced-motion hook depends on it
 Object.defineProperty(window, "matchMedia", {
@@ -88,3 +91,23 @@ declare global {
     }
   }
 }
+
+// Fail a test that writes to console.warn or console.error; a test that expects one spies on the method (e.g. with
+// jestSpyConsole). A late message fails the next test, or the file after its last test. Output from a test file's
+// own top-level afterAll comes after the final check and isn't reported.
+const unexpectedConsoleMessages: string[] = []
+const recordUnexpected = (method: string, original: (...args: any[]) => void) => (...args: any[]) => {
+  unexpectedConsoleMessages.push(`console.${method}: ${format(...args)}`)
+  original(...args)
+}
+console.warn = recordUnexpected("warn", console.warn)
+console.error = recordUnexpected("error", console.error)
+function checkConsoleMessages() {
+  if (unexpectedConsoleMessages.length) {
+    const messages = unexpectedConsoleMessages.splice(0)
+    const summary = messages.map(msg => `  ${msg.split("\n")[0]}`).join("\n")
+    throw new Error(`Unexpected console output (spy on the console method if it's expected):\n${summary}`)
+  }
+}
+afterEach(checkConsoleMessages)
+afterAll(checkConsoleMessages)
