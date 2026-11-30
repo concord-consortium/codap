@@ -76,17 +76,20 @@ const logo = getPartnerSetting("partnerLogo")
 `getPartnerSetting` returns the value typed for the setting, or `undefined` when
 the partner config doesn't set it. Reads are observable.
 
-Partner settings are fixed when CODAP starts: CODAP must apply the partner config
-once, with `partnerSettings.setSettings`, before it renders. So a setting can be
+Partner settings are fixed when CODAP starts: CODAP applies the partner config
+once, with `partnerSettings.applyConfig`, before it renders. So a setting can be
 read once at setup, such as when the cloud-file-manager is initialized. Never
 read one at module scope: modules load before the config is applied, so a
-module-scope read always finds the setting unset. `setSettings` replaces every
-value on each call; tests use it to set and clear them.
+module-scope read always finds the setting unset. `applyConfig` calls
+`setSettings` and then records the config id; `setSettings` alone replaces every
+value on each call and leaves no config id, and tests use it to set and clear
+them.
 
 ## Adding a setting
 
 Add its registry entry with a `type`, and add it to the expected list in
-`partner-settings-registry.test.ts`. That test exists because a partner config
+`partner-settings-registry.test.ts` and to the expected manifest in
+`partner-settings-manifest.test.ts`. The registry test exists because a partner config
 naming a setting this build doesn't know is dropped silently, so renaming or
 retyping a setting has to be deliberate. A new `type` also needs a value type
 and a validator in `partner-setting-values.ts`; the validator map is typed so
@@ -94,9 +97,76 @@ that a type without one doesn't compile. The type names (`boolean`, `string`,
 `url`, `image`, `documents`) are part of what partner config authors see, so
 treat them like setting names.
 
+## Partner configs
+
+A link with `?partner=<config id>` loads that partner's config before CODAP
+renders. The id is exactly 20 ASCII letters and digits (a token-service resource
+id). Any other value, an empty one or a repeated parameter is ignored and no
+request is made. Links without `?partner=` load nothing and wait for nothing.
+
+CODAP reads `config.json` from `<location><id>/`, where the location is chosen by
+the address CODAP runs at:
+
+| Host | Path | Environment |
+| --- | --- | --- |
+| `codap.concord.org` | `/app/`, `/app/version/<tag>/` (CODAP, latest and pinned) | production |
+| `codap.concord.org` | `/app/partner-config/`, `/app/partner-lms-demo/` (the authoring and mock pages) | production |
+| `codap.concord.org` | everything else, including `/app/staging`, `/app/index-staging.html`, beta and `/app/branch/<name>/` | staging |
+| any other host, including `codap3.concord.org` and `localhost` | every path | staging |
+
+Each production row matches only that folder and its `index.html`; any other
+file, even inside a production folder, is staging. There is no URL override, so
+production CODAP never loads a staging config and a staging build can't be tried
+against a real partner's config. The locations are:
+
+- production: `https://cc-project-resources.s3.amazonaws.com/codap-partner-config/`
+- staging: `https://token-service-files.s3.amazonaws.com/codap-partner-config/`
+
+A partner's logo address (`partnerLogoUrl`) is in the same folder as its config,
+built from the logo's validated file name. The environment rule, the locations,
+the id check, the config and logo addresses and the config check all live in
+`partner-environment.ts`, which is meant to be shared with the partner config
+authoring page and the mock partner LMS page. Those are to be separate webpack
+entries, so the module imports nothing beyond `partner-setting-values.ts`,
+`partner-settings-manifest.ts` and the registry.
+
+A config is `{ "version": 1, "settings": { ... } }`. It is accepted only when its
+`version` is in `kPartnerConfigVersions` (`partner-settings-manifest.ts`) and
+`settings` is an object; its settings then go through the validation above.
+CODAP waits for it behind the splash screen for at most 5 seconds
+(`kPartnerConfigTimeout`), counted from the start of the request, because the
+cloud-file-manager fixes its providers and labels when it starts. A missing,
+broken, wrong-version or late config applies nothing, and CODAP opens as it does
+for everyone else. With `hideSplashScreen` or `componentMode` the wait shows a
+blank page. The request uses `cache: "no-cache"`, so a saved change to a config
+shows on the next load.
+
+The applied config's id is `partnerSettings.configId`, set by `applyConfig`. It
+goes into every log message as the top-level `partnerConfigId` field, which the
+log ingester stores under `extras`.
+
+### The settings manifest
+
+Every build writes `partner-settings.json` next to `index.html`, built from the
+registry by `buildPartnerSettingsManifest()` (`partner-settings-manifest.ts`), so
+the partner config authoring page can check a config against a specific CODAP
+version at `/app/version/<tag>/partner-settings.json`. Its format, which that
+page is to check exactly:
+
+```json
+{
+  "manifestVersion": 1,
+  "configVersions": [1],
+  "settings": { "hideGoogleDrive": "boolean", "partnerName": "string", ... }
+}
+```
+
+`settings` maps every partner setting to its type, and `configVersions` lists the
+config versions this build accepts. `webpack.config.js` evaluates the manifest
+module through `scripts/partner-settings-manifest.js`, so that module may import
+only the registry.
+
 ## Not built yet
 
-- Loading a partner config. Until it is, nothing calls `setSettings` outside
-  tests.
 - Limits on the length of partner text values or the size of a partner documents
   list.
