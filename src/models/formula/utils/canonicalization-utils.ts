@@ -277,8 +277,8 @@ const kTokenRegex = new RegExp([
 ].join("|"), "gu")
 
 // Finds the identifiers and string literals in a formula, which are the only text a rename replaces. Text inside
-// comments and numbers is skipped. This doesn't use the formula grammar, which doesn't accept everything mathjs does,
-// such as implicit multiplication, so it finds the same tokens mathjs does in any formula mathjs can parse.
+// comments and numbers is skipped. This doesn't use the formula grammar, which rejects some syntax mathjs accepts,
+// such as implicit multiplication.
 const tokenizeFormula = (formula: string) => {
   const tokens: IFormulaToken[] = []
   for (const match of formula.matchAll(kTokenRegex)) {
