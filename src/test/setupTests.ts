@@ -8,7 +8,7 @@ global.ResizeObserver = ResizeObserverPolyfill
 // polyfill `TextEncoder` since it's not provided by JSDOM
 // https://github.com/jsdom/jsdom/issues/2524
 // https://github.com/inrupt/solid-client-authn-js/issues/1676#issuecomment-917016646
-import { TextEncoder } from "util"
+import { format, TextEncoder } from "util"
 global.TextEncoder = TextEncoder
 import { assertIsDefined } from "./assert-is-defined"
 import { ConsoleMethod, IJestSpyConsoleOptions, jestSpyConsole, JestSpyConsoleFn } from "./jest-spy-console"
@@ -92,3 +92,23 @@ declare global {
     }
   }
 }
+
+// Fail a test that writes to console.warn or console.error, so new warnings can't pile up unnoticed. A test that
+// expects a warning or error spies on the method (e.g. with jestSpyConsole), which keeps it from reaching here.
+// A message logged after its test ends (e.g. by a timer or promise it left running) fails the next test to end.
+const unexpectedConsoleMessages: string[] = []
+const kGuardedConsoleMethods = ["warn", "error"] as const
+kGuardedConsoleMethods.forEach(method => {
+  const original = console[method]
+  console[method] = (...args: any[]) => {
+    unexpectedConsoleMessages.push(`console.${method}: ${format(...args)}`)
+    original(...args)
+  }
+})
+afterEach(() => {
+  if (unexpectedConsoleMessages.length) {
+    const messages = unexpectedConsoleMessages.splice(0)
+    const summary = messages.map(msg => `  ${msg.split("\n")[0]}`).join("\n")
+    throw new Error(`Unexpected console output (spy on the console method if it's expected):\n${summary}`)
+  }
+})
