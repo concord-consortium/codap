@@ -327,7 +327,7 @@ export const partnerConfigLoad = startPartnerConfigLoad()
 
 ```tsx
 import "./models/feature-flags/start-feature-flag-load"
-// starts the `?partner=` config fetch at module load; rendering waits for it below
+
 import { partnerConfigLoad } from "./models/partner-settings/start-partner-config-load"
 ...
 const root = createRoot(container!)

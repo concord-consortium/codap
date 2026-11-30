@@ -1,4 +1,5 @@
 import { action, makeObservable, observable } from "mobx"
+import { PartnerConfigId } from "./partner-environment"
 import { PartnerSettingValue, PartnerSettingValues, validatePartnerSettings } from "./partner-setting-values"
 import { PartnerSettingName } from "./partner-settings-registry"
 
@@ -10,10 +11,26 @@ export class PartnerSettings {
     makeObservable(this)
   }
 
-  // Replaces every setting with the valid values in `settings`; see docs/partner-settings.md for when to call it.
+  // the id of the partner config applied at startup, if any
+  @observable.ref
+  private _configId: PartnerConfigId | undefined = undefined
+
+  get configId() {
+    return this._configId
+  }
+
+  // Replaces every setting with the valid values in `settings`, with no config id; tests use it to set and clear.
   @action
   setSettings(settings: unknown) {
     this.values = validatePartnerSettings(settings)
+    this._configId = undefined
+  }
+
+  // Applies an accepted partner config: its settings, validated, and its id, for logging and asset urls.
+  @action
+  applyConfig(id: PartnerConfigId, settings: unknown) {
+    this.setSettings(settings)
+    this._configId = id
   }
 
   get<N extends PartnerSettingName>(name: N): PartnerSettingValue<N> | undefined {

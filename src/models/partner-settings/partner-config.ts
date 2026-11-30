@@ -1,0 +1,43 @@
+import { urlParams } from "../../utilities/url-params"
+import {
+  getPartnerEnvironment, isValidPartnerConfigId, PartnerConfigId, partnerConfigUrl, parsePartnerConfig
+} from "./partner-environment"
+import { partnerSettings } from "./partner-settings"
+
+// how long CODAP waits for a partner config before starting without it
+export const kPartnerConfigTimeout = 5000
+
+/*
+ * Fetches the config and applies it, all or nothing. Never rejects, and settles at most `timeout` ms
+ * after it is called: the abort ends the request and the reading of its body, so a config that would
+ * arrive later is never applied. `no-cache` makes the browser revalidate, so a saved change shows on
+ * the next load.
+ */
+export async function loadPartnerConfig(id: PartnerConfigId, url: string, timeout = kPartnerConfigTimeout) {
+  const controller = new AbortController()
+  const timer = setTimeout(() => controller.abort(), timeout)
+  try {
+    const response = await fetch(url, { cache: "no-cache", signal: controller.signal })
+    if (!response.ok) return
+    const config = parsePartnerConfig(await response.json())
+    if (config) partnerSettings.applyConfig(id, config.settings)
+  }
+  catch {
+    // missing, unreachable, malformed or late: CODAP starts without a partner config
+  }
+  finally {
+    clearTimeout(timer)
+  }
+}
+
+/*
+ * Starts loading the config named by `?partner=`, reading from this page's own environment's location.
+ * Returns undefined, with no request made, unless `partner` is a single well-formed id.
+ */
+export function startPartnerConfigLoad(
+  partner = urlParams.partner, location: Pick<Location, "hostname" | "pathname"> = window.location
+): Promise<void> | undefined {
+  if (!isValidPartnerConfigId(partner)) return undefined
+  const environment = getPartnerEnvironment(location.hostname, location.pathname)
+  return loadPartnerConfig(partner, partnerConfigUrl(environment, partner))
+}
