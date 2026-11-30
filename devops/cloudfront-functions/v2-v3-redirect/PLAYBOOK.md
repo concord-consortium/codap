@@ -22,7 +22,7 @@ build-name shape, a third-party deep link).
    yields a `{lang}`, add an R17a query / hash test case.
 4. **`test-events/`** -- add a `r28-*.json` fixture so `test-function.sh` (R30a)
    measures the new path's `ComputeUtilization`.
-5. **`../../../v3/cypress/e2e/v2-v3-redirect.spec.ts`** -- add row(s) to
+5. **`../../../cypress/e2e/v2-v3-redirect.spec.ts`** -- add row(s) to
    `positiveMatrix`.
 6. **`modify-clone.sh`** -- only if the new pattern doesn't match an existing cache
    behavior (most don't need this; `/app/*`, `/releases/*`, `/v3/*` cover most).
@@ -66,7 +66,7 @@ asset shape that happens to match the regex, or a V2-origin-served path under
 2. **`v2-v3-redirect.js`** -- tighten the regex OR add the higher-priority branch.
 3. **`v2-v3-redirect.test.js`** -- add row(s) to the R29 `test.each` table.
 4. **`test-events/`** -- add a `r29-*.json` fixture.
-5. **`../../../v3/cypress/e2e/v2-v3-redirect.spec.ts`** -- add row(s) to
+5. **`../../../cypress/e2e/v2-v3-redirect.spec.ts`** -- add row(s) to
    `negativeMatrix` and pick the right `ExpectedOrigin`. If it's a brand-new origin
    signature (not `marketing` / `v2` / `v3-s3` / `tp-sampler`), add an entry to the
    `ORIGIN_SIGNALS` map -- QA-I1 requires a positive origin-identifying assertion.

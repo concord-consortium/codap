@@ -3,7 +3,7 @@
 # generate-log-events-csv.sh [--check]
 #
 # Regenerate the CODAP v3 log-events dictionary CSV (codap-v3-log-events.csv, next to
-# this script). It runs the deterministic AST extractor over v3/src, then merges the
+# this script). It runs the deterministic AST extractor over src, then merges the
 # results into the CSV, preserving human-curated Placeholders / Parameters / Descriptions
 # and reporting any NEW or REMOVED events.
 #
@@ -12,8 +12,8 @@
 #             write the CSV. Useful for CI to detect that the code and the dictionary have
 #             diverged.
 #
-# Requirements: Node.js and the v3 dependencies installed (the extractor resolves the
-# repo's own `typescript` from v3/node_modules). Run `npm install` in v3 first if needed.
+# Requirements: Node.js and the dependencies installed (the extractor resolves the
+# repo's own `typescript` from node_modules). Run `npm install` at the repo root first if needed.
 #
 set -euo pipefail
 

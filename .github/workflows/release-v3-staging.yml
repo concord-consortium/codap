@@ -10,7 +10,6 @@ env:
   BUCKET: models-resources
   PREFIX: codap3
   SRC_FILE: index-top.html
-  workingDirectory: v3
 jobs:
   release:
     runs-on: ubuntu-latest

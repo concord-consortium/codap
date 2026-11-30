@@ -4,7 +4,7 @@ on:
     branches:
       - main
     paths-ignore:
-      - 'v3/build_number.json'
+      - 'build_number.json'
       
 jobs:
   test:
@@ -16,7 +16,6 @@ jobs:
       - name: Check out source code
         uses: actions/checkout@v4
       - name: Increment value
-        working-directory: v3
         run: ./increment_build_num.sh
       - name: Commit and push
         # Use the official github-actions[bot] account (ID 41898282) for automated commits.

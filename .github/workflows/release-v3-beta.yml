@@ -12,7 +12,6 @@ env:
   PREFIX: codap3
   SRC_FILE: index-top.html
   DEST_FILE: beta
-  workingDirectory: v3
 jobs:
   release:
     runs-on: ubuntu-latest
