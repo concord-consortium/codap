@@ -73,7 +73,14 @@ interface IReplacement {
   replacement: string
 }
 
-type CustomizationFn = (formula: string, cursor: TreeCursor) => Maybe<IReplacement>
+interface ICustomizeOptions {
+  // the customizations to apply; all of them by default
+  customizationTypes?: string[]
+  // the function a ternary becomes
+  ternaryFunctionName?: string
+}
+
+type CustomizationFn = (formula: string, cursor: TreeCursor, options: ICustomizeOptions) => Maybe<IReplacement>
 
 const customizations: Record<string, CustomizationFn> = {
   ArithOp: (formula, cursor) => {
@@ -102,7 +109,7 @@ const customizations: Record<string, CustomizationFn> = {
     return replacement ? { from: cursor.from, to: cursor.to, replacement } : undefined
   },
   // replace ternary operator with if() function
-  ConditionalExpression: (formula, cursor) => {
+  ConditionalExpression: (formula, cursor, { ternaryFunctionName = "if" }) => {
     // Move to the first child: condition
     if (!cursor.firstChild()) return undefined
     const conditionFrom = cursor.from
@@ -133,7 +140,7 @@ const customizations: Record<string, CustomizationFn> = {
       level: "expression",
       from: cursor.from,
       to: cursor.to,
-      replacement: `if(${conditionText}, ${trueText}, ${falseText})`
+      replacement: `${ternaryFunctionName}(${conditionText}, ${trueText}, ${falseText})`
     }
   },
   LineComment: (formula, cursor) => {
@@ -148,8 +155,7 @@ const customizations: Record<string, CustomizationFn> = {
       "|": " or ",
       "OR": "or",
       "XOR": "xor",
-      "NOT": "not",
-      // the grammar only matches ! as a prefix operator, so != is unaffected
+      // != is a CompareOp token of its own, so it's unaffected
       "!": " not "
     }
     const replacement = replaceMap[nodeText]
@@ -166,7 +172,8 @@ const customizations: Record<string, CustomizationFn> = {
   }
 }
 
-const parseFormulaForReplacements = (formula: string) => {
+const parseFormulaForReplacements = (formula: string, options: ICustomizeOptions) => {
+  const { customizationTypes } = options
   const expressionReplacements: IReplacement[] = []
   const symbolReplacements: IReplacement[] = []
   // use lezer parser to parse the formula for canonicalization
@@ -174,15 +181,17 @@ const parseFormulaForReplacements = (formula: string) => {
   let hasNext = tree != null
   // identify required string replacements
   for (let cursor = tree.cursor(); hasNext; hasNext = cursor.next()) {
-    const replacement = customizations[cursor.type.name]?.(formula, cursor)
+    const typeName = cursor.type.name
+    if (customizationTypes && !customizationTypes.includes(typeName)) continue
+    const replacement = customizations[typeName]?.(formula, cursor, options)
     if (replacement?.level === "expression") expressionReplacements.push(replacement)
     else if (replacement) symbolReplacements.push(replacement)
   }
   return [expressionReplacements, symbolReplacements]
 }
 
-export const customizeDisplayFormula = (formula: string) => {
-  let [expressionReplacements, symbolReplacements] = parseFormulaForReplacements(formula)
+export const customizeDisplayFormula = (formula: string, options: ICustomizeOptions = {}) => {
+  let [expressionReplacements, symbolReplacements] = parseFormulaForReplacements(formula, options)
   // Expression-level replacements, e.g., ternary operators, are applied iteratively until no more replacements
   // remain. We have to re-parse the formula after each replacement because the indices will change.
   while (expressionReplacements.length > 0) {
@@ -194,7 +203,7 @@ export const customizeDisplayFormula = (formula: string) => {
     const { from, to, replacement } = maxReplacement
     formula = formula.substring(0, from) + replacement + formula.substring(to)
     // re-parse after replacing the expression
-    ;[expressionReplacements, symbolReplacements] = parseFormulaForReplacements(formula)
+    ;[expressionReplacements, symbolReplacements] = parseFormulaForReplacements(formula, options)
   }
 
   // sort symbol replacements so they are applied back-to-front (they should not overlap)
@@ -206,6 +215,16 @@ export const customizeDisplayFormula = (formula: string) => {
   // replace EOL chars with spaces
   return formula.replace(/[\n\r]+/g, " ")
 }
+
+// Stands in for the if() call a ternary becomes, so it can't be confused with an if() the user typed
+const kTernaryFunctionName = "__ternary__"
+
+// Customizes a display formula so mathjs can parse it without changing its names: operators and comments are
+// customized and ternaries become kTernaryFunctionName calls, but π doesn't become pi.
+const customizeDisplayFormulaForNames = (formula: string) => customizeDisplayFormula(formula, {
+  customizationTypes: ["ArithOp", "BlockComment", "CompareOp", "ConditionalExpression", "LineComment", "LogicOp"],
+  ternaryFunctionName: kTernaryFunctionName
+})
 
 export const preprocessDisplayFormula = (formula: string) => customizeDisplayFormula(makeDisplayNamesSafe(formula))
 
@@ -242,90 +261,118 @@ export const displayToCanonical = (displayExpression: string, displayNameMap: Di
   return formulaTree.toString()
 }
 
-interface IDisplayName {
+interface IFormulaToken {
   from: number
   to: number
-  kind: "symbol" | "string" | "ternary"
+  kind: "identifier" | "string"
 }
 
-// Finds the names in a display formula, with their positions, in the order mathjs traverses the canonical formula:
-// each node before its children, left to right. Names are symbols, function names and string constants. A ternary
-// becomes an if() call in the canonical formula, so it's listed too, to pair with that function name.
-const getDisplayNames = (formula: string) => {
-  const names: IDisplayName[] = []
-  const tree = parser.parse(formula)
-  let hasNext = tree != null
-  for (const cursor = tree.cursor(); hasNext; hasNext = cursor.next()) {
-    const { from, to } = cursor
-    switch (cursor.type.name) {
-      case "VariableName":
-      case "FunctionName":
-        names.push({ from, to, kind: "symbol" })
-        break
-      case "String":
-        names.push({ from, to, kind: "string" })
-        break
-      case "ConditionalExpression":
-        names.push({ from, to: from, kind: "ternary" })
-        break
-    }
+const kTokenRegex = new RegExp([
+  /\/\*[\s\S]*?(?:\*\/|$)/.source,          // block comment, to the end of the formula if unterminated
+  /\/\/[^\n]*/.source,                      // line comment
+  /"(?:[^"\\]|\\[\s\S])*"?/.source,         // double-quoted string, to the end of the formula if unterminated
+  /'(?:[^'\\]|\\[\s\S])*'?/.source,         // single-quoted string, to the end of the formula if unterminated
+  /(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?/.source, // number
+  /[\p{L}_$][\p{L}\p{N}_$]*/u.source        // identifier
+].join("|"), "gu")
+
+// Finds the identifiers and string literals in a formula, which are the only text a rename replaces. Text inside
+// comments and numbers is skipped. This doesn't use the formula grammar, which doesn't accept everything mathjs does,
+// such as implicit multiplication, so it finds the same tokens mathjs does in any formula mathjs can parse.
+const tokenizeFormula = (formula: string) => {
+  const tokens: IFormulaToken[] = []
+  for (const match of formula.matchAll(kTokenRegex)) {
+    const text = match[0]
+    const from = match.index ?? 0
+    const to = from + text.length
+    if (text[0] === '"' || text[0] === "'") tokens.push({ from, to, kind: "string" })
+    else if (/^[\p{L}_$]/u.test(text)) tokens.push({ from, to, kind: "identifier" })
   }
+  return tokens
+}
+
+interface IFormulaName {
+  kind: "symbol" | "function" | "string" | "ternary"
+  name: string
+}
+
+// Lists the names in a formula in mathjs traversal order: symbols, function names and string constants
+const getFormulaNames = (formula: string) => {
+  const names: IFormulaName[] = []
+  parse(formula).traverse((node: MathNode, path: string, parent: MathNode) => {
+    if (isNonFunctionSymbolNode(node, parent)) names.push({ kind: "symbol", name: node.name })
+    if (isConstantStringNode(node)) names.push({ kind: "string", name: node.value })
+    if (isFunctionNode(node)) {
+      names.push({ kind: node.fn.name === kTernaryFunctionName ? "ternary" : "function", name: node.fn.name })
+    }
+  })
   return names
 }
 
 export const canonicalToDisplay = (canonical: string, originalDisplay: string, canonicalNameMap: CanonicalNameMap) => {
   // Algorithm is as follows:
-  // 1. Parse original display formula and get the position of each name that needs to be replaced.
-  // 2. Parse canonical formula and get all the names that will replace the original names, in the same order.
-  // 3. Replace each name in the original formula at its position.
-  // This will guarantee that we maintain white spaces and other formatting in the original formula, and that only
-  // names are replaced, not matching text in operators, literals or comments.
-  // Note that by names we mean symbols, constants and function names. Function names and constants are necessary, as
-  // function names and constants might be identical to the symbol name. E.g. 'mean(mean) + "mean"' is a valid formula
-  // if there's attribute called "mean". If we process function names and constants, it'll be handled correctly.
+  // 1. List the names in the original display formula and in the canonical formula. Both lists come from mathjs,
+  //    so they pair up one to one, in order.
+  // 2. Find each display name in the original text: it's the next identifier or string literal token that matches.
+  //    Operator words, constants, comments and numbers are never names, so they're skipped.
+  // 3. Replace each name that refers to an attribute, data set or global value with its current display name.
+  // This keeps the rest of the formula, including white space, operators and string escapes, as the user typed it.
   originalDisplay = makeDisplayNamesSafe(originalDisplay) // so names in backticks become plain symbols
   const getDisplayNameFromSymbol = (name: string) => {
-    if (isCanonicalName(name)) {
-      if (!canonicalNameMap[name]) {
-        // It'll happen when attribute has been deleted and it's no longer available.
-        throw new Error("canonicalToDisplay: canonical name not found in canonicalNameMap")
-      }
-      return canonicalNameMap[name]
+    if (!canonicalNameMap[name]) {
+      // It'll happen when attribute has been deleted and it's no longer available.
+      throw new Error("canonicalToDisplay: canonical name not found in canonicalNameMap")
     }
-    // Not a canonical symbol (e.g. regular string or math symbol like Pi).
-    return name
+    return canonicalNameMap[name]
   }
   // Wrap in backticks if it's not a (MathJS) safe symbol name.
   const wrapInBackticksIfNecessary = (name: string) => name !== safeSymbolName(name) ? `\`${name}\`` : name
 
-  const displayNames = getDisplayNames(originalDisplay)
-  const newNames: string[] = []
-  parse(canonical).traverse((node: MathNode, path: string, parent: MathNode) => {
-    // Symbol with nonstandard characters need to be wrapped in backticks, while constants don't (as they're already
-    // wrapped in string quotes).
-    isNonFunctionSymbolNode(node, parent) && newNames.push(
-      wrapInBackticksIfNecessary(escapeBacktickString(getDisplayNameFromSymbol(node.name)))
-    )
-    isConstantStringNode(node) && newNames.push(getDisplayNameFromSymbol(node.value))
-    isFunctionNode(node) && newNames.push(fnCanonicalToDisplay[node.fn.name] ?? node.fn.name)
-  })
-  if (displayNames.length !== newNames.length) {
-    throw new Error("canonicalToDisplay: display and canonical formulas have different names")
+  // mathjs can't parse CODAP's operator spellings or nested ternaries, so the names are listed from a customized copy
+  const displayNames = getFormulaNames(customizeDisplayFormulaForNames(originalDisplay))
+  const canonicalNames = getFormulaNames(canonical)
+  if (displayNames.length !== canonicalNames.length) {
+    throw new Error("canonicalToDisplay: display and canonical formulas have different numbers of names")
   }
 
-  // replace back-to-front, so the positions of the names not yet replaced don't change
-  let result = originalDisplay
-  for (let i = displayNames.length - 1; i >= 0; --i) {
-    const { from, to, kind } = displayNames[i]
-    // the if() function name a ternary became has no counterpart in the display formula
-    if (kind === "ternary") continue
-    let newName = newNames[i]
-    if (kind === "string") {
-      newName = originalDisplay[from] === "'"
-                  ? `'${escapeSingleQuoteString(newName)}'`
-                  : `"${escapeDoubleQuoteString(newName)}"`
+  const tokens = tokenizeFormula(originalDisplay)
+  let tokenIndex = 0
+  const findNextToken = (kind: IFormulaToken["kind"], text?: string) => {
+    while (tokenIndex < tokens.length) {
+      const token = tokens[tokenIndex++]
+      if (token.kind === kind && (text == null || originalDisplay.substring(token.from, token.to) === text)) {
+        return token
+      }
     }
-    result = result.substring(0, from) + newName + result.substring(to)
+    throw new Error(`canonicalToDisplay: ${text ?? "string"} not found in formula`)
   }
-  return result
+
+  const replacements: Array<{ from: number, to: number, text: string }> = []
+  displayNames.forEach((displayName, i) => {
+    const { kind, name } = canonicalNames[i]
+    const isRenamed = kind !== "function" && isCanonicalName(name)
+    // A ternary pairs with the if() call it became, which has no counterpart in the display text. Function names
+    // and strings that don't refer to attributes or data sets must be the same in both formulas. Other symbols
+    // can differ, e.g. π becomes pi.
+    const isSame = displayName.kind === "ternary"
+                    ? kind === "function" && name === "if"
+                    : displayName.kind === kind && (kind === "symbol" || isRenamed ||
+                      displayName.name === (kind === "function" ? fnCanonicalToDisplay[name] ?? name : name))
+    if (!isSame) {
+      throw new Error("canonicalToDisplay: display and canonical formulas have different names")
+    }
+    if (displayName.kind === "ternary") return
+    const token = kind === "string" ? findNextToken("string") : findNextToken("identifier", displayName.name)
+    if (!isRenamed) return
+    const newName = getDisplayNameFromSymbol(name)
+    const isSingleQuoted = originalDisplay[token.from] === "'"
+    const text = kind === "symbol"
+                  ? wrapInBackticksIfNecessary(escapeBacktickString(newName))
+                  : isSingleQuoted ? `'${escapeSingleQuoteString(newName)}'` : `"${escapeDoubleQuoteString(newName)}"`
+    replacements.push({ from: token.from, to: token.to, text })
+  })
+
+  // replace back-to-front, so the positions of the names not yet replaced don't change
+  return replacements.reduceRight((result, { from, to, text }) =>
+    result.substring(0, from) + text + result.substring(to), originalDisplay)
 }

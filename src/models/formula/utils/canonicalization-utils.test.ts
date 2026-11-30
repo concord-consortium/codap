@@ -139,9 +139,12 @@ describe("customizeDisplayFormula", () => {
     expect(customizeDisplayFormula("!a")).toEqual(" not a")
     expect(customizeDisplayFormula("a != b")).toEqual("a != b")
   })
-  it("lowercases the XOR and NOT operators", () => {
+  it("lowercases the XOR operator", () => {
     expect(customizeDisplayFormula("a XOR b")).toEqual("a xor b")
-    expect(customizeDisplayFormula("NOT a")).toEqual("not a")
+  })
+  it("leaves NOT alone, so it can be the name of an attribute", () => {
+    expect(customizeDisplayFormula("NOT + 1")).toEqual("NOT + 1")
+    expect(customizeDisplayFormula("x and NOT")).toEqual("x and NOT")
   })
   it("replaces comments with spaces", () => {
     expect(customizeDisplayFormula("a + /* comment */ b")).toEqual("a +   b")
@@ -162,6 +165,11 @@ describe("displayToCanonical", () => {
     expect(displayToCanonical(
       "mean(LifeSpan) * v1", displayNameMapExample
     )).toEqual("mean(__CANONICAL_NAME__LOCAL_ATTR_ATTR_LIFE_SPAN) * __CANONICAL_NAME__GLOBAL_VALUE_GLOB_V1")
+  })
+  it("treats NOT as the name of an attribute, with or without backticks", () => {
+    const displayMap: DisplayNameMap = { localNames: { NOT: "__CANONICAL_NAME__LOCAL_ATTR_NOT" }, dataSet: {} }
+    expect(displayToCanonical("NOT + 1", displayMap)).toEqual("__CANONICAL_NAME__LOCAL_ATTR_NOT + 1")
+    expect(displayToCanonical("`NOT` + 1", displayMap)).toEqual("__CANONICAL_NAME__LOCAL_ATTR_NOT + 1")
   })
   describe("when function name or constant is equal to attribute name", () => {
     const displayMap: DisplayNameMap = {
@@ -253,6 +261,10 @@ describe("reverseDisplayNameMap", () => {
 })
 
 describe("canonicalToDisplay", () => {
+  // canonicalizes a display formula with the old names, then converts it back with the new ones, as a rename does
+  const renameWith = (oldMap: DisplayNameMap, newMap: DisplayNameMap) => (display: string) =>
+    canonicalToDisplay(displayToCanonical(display, oldMap), display, reverseDisplayNameMap(newMap))
+
   it("converts canonical formula to display formula maintaining whitespace characters", () => {
     expect(canonicalToDisplay(
       "mean(__CANONICAL_NAME__LOCAL_ATTR_ATTR_LIFE_SPAN) +__CANONICAL_NAME__GLOBAL_VALUE_GLOB_V1",
@@ -293,10 +305,8 @@ describe("canonicalToDisplay", () => {
       },
       dataSet: {}
     }
-    // renames OldLifeSpan to LifeSpan and OldOrder to Order, as the formula manager does after a rename
-    const rename = (display: string) => canonicalToDisplay(
-      displayToCanonical(display, oldDisplayMap), display, reverseDisplayNameMap(displayNameMapExample)
-    )
+    // renames OldLifeSpan to LifeSpan and OldOrder to Order
+    const rename = renameWith(oldDisplayMap, displayNameMapExample)
     it("renames attributes and keeps the operators as typed", () => {
       expect(rename("!OldLifeSpan")).toEqual("!LifeSpan")
       expect(rename("OldLifeSpan & !OldOrder")).toEqual("LifeSpan & !Order")
@@ -310,19 +320,20 @@ describe("canonicalToDisplay", () => {
     const oldMap: DisplayNameMap = {
       localNames: {
         N: "__CANONICAL_NAME__LOCAL_ATTR_N", a: "__CANONICAL_NAME__LOCAL_ATTR_A",
-        e: "__CANONICAL_NAME__LOCAL_ATTR_E", x: "__CANONICAL_NAME__LOCAL_ATTR_X"
+        e: "__CANONICAL_NAME__LOCAL_ATTR_E", x: "__CANONICAL_NAME__LOCAL_ATTR_X",
+        orbit: "__CANONICAL_NAME__LOCAL_ATTR_ORBIT"
       },
       dataSet: {}
     }
     const newMap: DisplayNameMap = {
       localNames: {
         Count: "__CANONICAL_NAME__LOCAL_ATTR_N", Apple: "__CANONICAL_NAME__LOCAL_ATTR_A",
-        Egg: "__CANONICAL_NAME__LOCAL_ATTR_E", Xray: "__CANONICAL_NAME__LOCAL_ATTR_X"
+        Egg: "__CANONICAL_NAME__LOCAL_ATTR_E", Xray: "__CANONICAL_NAME__LOCAL_ATTR_X",
+        NewOrbit: "__CANONICAL_NAME__LOCAL_ATTR_ORBIT"
       },
       dataSet: {}
     }
-    const rename = (display: string) =>
-      canonicalToDisplay(displayToCanonical(display, oldMap), display, reverseDisplayNameMap(newMap))
+    const rename = renameWith(oldMap, newMap)
     it("renames only the names, not matching text in operators, literals or comments", () => {
       expect(rename("NOT N")).toEqual("NOT Count")
       expect(rename("x AND N")).toEqual("Xray AND Count")
@@ -332,6 +343,29 @@ describe("canonicalToDisplay", () => {
       expect(rename("x /* a */ + a")).toEqual("Xray /* a */ + Apple")
       expect(rename("x // a\n+ a")).toEqual("Xray // a\n+ Apple")
       expect(rename("concat('a', a, \"e\")")).toEqual("concat('a', Apple, \"e\")")
+    })
+    it("renames names in syntax the formula editor's grammar doesn't parse", () => {
+      expect(rename("2x + a")).toEqual("2Xray + Apple")
+      expect(rename("2 orbit")).toEqual("2 NewOrbit")
+      expect(rename("a mod 2")).toEqual("Apple mod 2")
+      expect(rename("a! + x")).toEqual("Apple! + Xray")
+      expect(rename("x[1] + a")).toEqual("Xray[1] + Apple")
+    })
+    it("leaves constants alone", () => {
+      expect(rename("x < Infinity")).toEqual("Xray < Infinity")
+      expect(rename("x + NaN + 2a")).toEqual("Xray + NaN + 2Apple")
+      expect(rename("if(x = null, undefined, a)")).toEqual("if(Xray = null, undefined, Apple)")
+      expect(rename("x + pi + π")).toEqual("Xray + pi + π")
+    })
+    it("keeps string constants as typed", () => {
+      expect(rename('concat(a, "\\n", x)')).toEqual('concat(Apple, "\\n", Xray)')
+      expect(rename("a + 'x\\ty' + \"\\\"a\\\"\"")).toEqual("Apple + 'x\\ty' + \"\\\"a\\\"\"")
+    })
+    it("throws rather than guess when the display formula doesn't match the canonical formula", () => {
+      expect(() => canonicalToDisplay("mean(__CANONICAL_NAME__LOCAL_ATTR_A)", "sum(a)", reverseDisplayNameMap(newMap)))
+        .toThrow()
+      expect(() => canonicalToDisplay("__CANONICAL_NAME__LOCAL_ATTR_A + 1", "a + b + 1", reverseDisplayNameMap(newMap)))
+        .toThrow()
     })
     it("renames names in ternary expressions", () => {
       expect(rename("x ? a : 1")).toEqual("Xray ? Apple : 1")

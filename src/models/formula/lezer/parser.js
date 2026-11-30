@@ -2,7 +2,7 @@
 import {LRParser, LocalTokenGroup} from "@lezer/lr"
 import {trackNewline} from "./tokens.js"
 import {jsHighlight} from "./highlight"
-const spec_identifier = {__proto__:null,true:20, false:20, not:26, NOT:26}
+const spec_identifier = {__proto__:null,true:20, false:20, not:26}
 export const parser = LRParser.deserialize({
   version: 14,
   states: ")fO`QPOOP!QOPOOO!VOQO'#CaO!eOSO'#CaO!sO`O'#CdO#OQWO'#CcOOQO'#Cc'#CcO`QPO'#CgQ$SQWOOO$wQPO'#C{OOQO'#D]'#D]O`QPO'#CmP$|OpO'#C^POOO)C>z)C>zOOOO'#DP'#DPO%XOQO,58{OOQO,58{,58{OOOO'#DQ'#DQO%gOSO,58{OOOO'#DR'#DRO%uO`O,59OOOQO,59O,59OOOQO,59R,59RO`QPO,59YO`QPO,59YO`QPO,59YO`QPO,59YO`QPO,59YO`QPO,59YO`QPO,59YOOQO'#Cy'#CyO`QPO,59dO`QPO,59YO&QQPO'#C}OOQO,59g,59gO&XQWO,59XPOOO'#DO'#DOP&`OpO,58xPOOO,58x,58xOOOO-E6}-E6}OOQO1G.g1G.gOOOO-E7O-E7OOOOO-E7P-E7POOQO1G.j1G.jOOQO1G.t1G.tO'fQWO1G.tO(nQWO1G.tO)sQWO1G.tO)zQWO1G.tO+PQWO1G.tO+WQWO1G.tO+_QWO1G/OO+fQWO1G.tO+mQWO'#DhO+wQPO,59iOOQO1G.s1G.sPOOO-E6|-E6|POOO1G.d1G.dO`QPO7+$jO+|QPO'#DSO,WQPO,5:SOOQO1G/T1G/TO,`QWO<<HUO,pQWO,59nOOQO-E7Q-E7Q",

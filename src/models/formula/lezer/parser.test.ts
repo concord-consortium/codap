@@ -504,7 +504,8 @@ describe("Lezer formula parser works as expected", () => {
     expect(parse("a xor b")).toBe("SingleExpression(BinaryExpression(VariableName,LogicOp,VariableName))")
     expect(parse("a XOR b")).toBe("SingleExpression(BinaryExpression(VariableName,LogicOp,VariableName))")
     expect(parse("not x")).toBe("SingleExpression(UnaryExpression(LogicOp,VariableName))")
-    expect(parse("NOT x")).toBe("SingleExpression(UnaryExpression(LogicOp,VariableName))")
+    // unlike AND, OR and XOR, the uppercase NOT isn't an operator, so an attribute can be named NOT
+    expect(parse("NOT + 1")).toBe("SingleExpression(BinaryExpression(VariableName,ArithOp,Number))")
     expect(parse("a and not b"))
       .toBe("SingleExpression(BinaryExpression(VariableName,LogicOp,UnaryExpression(LogicOp,VariableName)))")
     // as in mathjs, xor binds more tightly than or and less tightly than and
@@ -513,7 +514,8 @@ describe("Lezer formula parser works as expected", () => {
     // identifiers that begin with or contain operator words are still identifiers
     expect(parse("xorder + notes")).toBe("SingleExpression(BinaryExpression(VariableName,ArithOp,VariableName))")
     expect(parse("nothing")).toBe("SingleExpression(VariableName)")
-    expect(parse("mean(notes)")).toBe("SingleExpression(CallExpression(FunctionName,ArgList(\"(\",VariableName,\")\")))")
+    expect(parse("mean(notes)"))
+      .toBe("SingleExpression(CallExpression(FunctionName,ArgList(\"(\",VariableName,\")\")))")
   })
 
   it("handles equality comparison operators", () => {

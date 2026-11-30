@@ -85,7 +85,7 @@ commaSep<content> {
 boolean { @specialize[@name=BooleanLiteral]<identifier, "true" | "false"> }
 
 // `not` begins an expression, where an identifier could also appear, so it's specialized from identifier
-notKeyword { @specialize[@name=LogicOp]<identifier, "not" | "NOT"> }
+notKeyword { @specialize[@name=LogicOp]<identifier, "not"> }
 
 FunctionName { identifier }
 

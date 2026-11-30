@@ -55,8 +55,9 @@ Because it is an ordinary formula:
   `>` and `>=` work as usual.
 - **Attribute names with spaces or other special characters go in backquotes**:
   `` `Common name`="Red fox" ``.
-- **Conditions combine** with `and` and `or` and are negated with `not()` or `!`. These read each
-  value as described above, so `not(Endangered)` matches the cases whose `Endangered` is `false`.
+- **Conditions combine** with `and`, `or` and `xor` and are negated with `not` or `!`. These read
+  each value as described above, so `not(Endangered)` matches the cases whose `Endangered` is
+  `false`.
   Every function in CODAP's formula editor is available, including aggregates such as `max`,
   `mean` and `count`.
 - **Attributes of parent collections can be used.** A search in a child collection can test a

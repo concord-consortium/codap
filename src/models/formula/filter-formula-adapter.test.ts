@@ -82,6 +82,10 @@ describe("AttributeFormulaAdapter", () => {
       expectResults("not(bar)", [false, true, true])
       expectResults("bar and foo < 3", [true, false, false])
       expectResults("bar or foo = 2", [true, true, false])
+      expectResults("bar xor foo = 2", [true, true, false])
+      // an empty result doesn't pass the filter
+      expectResults("bar or ''", [true, false, false])
+      expectResults("!bar and ''", [false, false, false])
     })
 
     it("should ignore cases that are set aside by the user", () => {

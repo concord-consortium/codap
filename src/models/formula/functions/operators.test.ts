@@ -474,6 +474,8 @@ describe("and operator", () => {
     expect(math.evaluate("1 and true")).toBe(true)
     expect(math.evaluate("0 and true")).toBe(false)
     expect(math.evaluate("'0' and true")).toBe(false)
+    expect(math.evaluate("true and 'false'")).toBe(false)
+    expect(math.evaluate("true and '0.0'")).toBe(false)
   })
   it("returns empty for an empty operand unless the other operand is false", () => {
     expect(math.evaluate("'' and true")).toBe("")
@@ -570,15 +572,16 @@ describe("xor operator", () => {
     expect(math.evaluate("'abc' xor false")).toBe(true)
     expect(math.evaluate("'0' xor true")).toBe(true)
     expect(math.evaluate("0 xor false")).toBe(false)
+    expect(math.evaluate("true xor 'FALSE'")).toBe(true)
+    expect(math.evaluate("true xor '0.0'")).toBe(true)
   })
   it("returns empty for an empty operand, since the result always depends on both", () => {
     expect(math.evaluate("'' xor true")).toBe("")
     expect(math.evaluate("false xor ''")).toBe("")
     expect(math.evaluate("x xor true", { x: undefined })).toBe("")
   })
-  it("works as typed, in any case", () => {
+  it("works as typed, in uppercase", () => {
     expect(evaluateDisplay("x XOR y", { x: "true", y: false })).toBe(true)
-    expect(evaluateDisplay("NOT x", { x: "false" })).toBe(true)
   })
 })
 

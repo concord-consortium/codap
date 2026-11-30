@@ -436,8 +436,8 @@ export class FormulaManager implements IFormulaManager {
       formula.setDisplayExpression(canonicalToDisplay(formula.canonical, formula.display, canonicalNameMap))
     } catch {
       // If the canonical formula can't be converted to display formula, it usually means there are some unresolved
-      // canonical names. It usually happens when an attribute is removed. Nothing to do here, just keep the original
-      // display form.
+      // canonical names, which happens when an attribute is removed. It also happens when a name can't be matched
+      // between the display and canonical formulas. Nothing to do here, just keep the original display form.
     }
   }
 
