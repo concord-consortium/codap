@@ -1,8 +1,6 @@
-import { CloudFileManager, CloudFileManagerClientEvent } from "@concord-consortium/cloud-file-manager"
+import { CloudFileManager } from "@concord-consortium/cloud-file-manager"
 import { act, render, screen, waitFor } from "@testing-library/react"
 import { when } from "mobx"
-import { ReactNode } from "react"
-import { Root } from "react-dom/client"
 import * as gaStatus from "../lib/ga-status"
 import { Logger } from "../lib/logger"
 import { appState } from "../models/app-state"
@@ -20,12 +18,12 @@ let spySetMenuBarInfo: jest.SpyInstance | undefined
 
 jest.mock("../lib/cfm/cfm-utils", () => {
   const cfmUtils = jest.requireActual("../lib/cfm/cfm-utils")
-  // React 18's act() ends the act scope on exit even when nested, so updates later in an enclosing act (e.g.
-  // render's) would warn. Only start an act scope when there isn't one already.
-  const internals = jest.requireActual("react").__SECRET_INTERNALS_DO_NOT_USE_OR_YOU_WILL_BE_FIRED
-  const actIfNeeded = (fn: () => void) => internals.ReactCurrentActQueue.current ? fn() : act(fn)
 
   return {
+    // The CFM's other entry points (renderRoot, clientConnect, wrapCfmCallback) are left as they are: the App
+    // calls them while rendering, which is already inside act. Wrapping them in act here would end that act
+    // scope early (React 18 ends the scope when a nested act exits), so the rest of the render would warn.
+    ...cfmUtils,
     createCloudFileManager() {
       // suppress warning about not being instantiated in an iframe
       jestSpyConsole("warn", () => {
@@ -35,21 +33,6 @@ jest.mock("../lib/cfm/cfm-utils", () => {
       spySetMenuBarInfo = jest.spyOn(cfm!.client._ui, "setMenuBarInfo")
       spySetMenuBarInfo.mockImplementation(() => null)
       return cfm!
-    },
-    renderRoot(root: Root | undefined, content: ReactNode) {
-      actIfNeeded(() => {
-        cfmUtils.renderRoot(root, content)
-      })
-    },
-    clientConnect(_cfm: CloudFileManager, handler: (event: CloudFileManagerClientEvent) => void) {
-      actIfNeeded(() => {
-        cfmUtils.clientConnect(_cfm, handler)
-      })
-    },
-    wrapCfmCallback(callbackFn: () => void) {
-      actIfNeeded(() => {
-        cfmUtils.wrapCfmCallback(callbackFn)
-      })
     }
   }
 })
