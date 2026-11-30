@@ -61,7 +61,7 @@ function isNonBlankPartnerText(value: unknown): value is string {
   return isPartnerText(value) && value.trim() !== ""
 }
 
-function isObject(value: unknown): value is Record<string, unknown> {
+export function isObject(value: unknown): value is Record<string, unknown> {
   return !!value && typeof value === "object" && !Array.isArray(value)
 }
 

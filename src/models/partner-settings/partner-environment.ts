@@ -1,11 +1,11 @@
-import { isValidPartnerImageFile } from "./partner-setting-values"
+import { isObject, isValidPartnerImageFile } from "./partner-setting-values"
 import { kPartnerConfigVersions } from "./partner-settings-manifest"
 
 /*
  * Where partner configs live, which environment an address belongs to, and whether a config is one
- * this build accepts. Shared by CODAP, the partner config authoring page and the mock partner LMS
- * page, which are separate webpack entries, so this module must import nothing beyond
- * partner-setting-values.ts, partner-settings-manifest.ts and the registry they import.
+ * this build accepts. Kept free of app imports (only partner-setting-values.ts,
+ * partner-settings-manifest.ts and the registry) so the partner config authoring and mock LMS pages
+ * can import it from their own webpack entries.
  */
 
 export type PartnerEnvironment = "production" | "staging"
@@ -57,10 +57,6 @@ export function partnerLogoUrl(environment: PartnerEnvironment, id: PartnerConfi
 
 export interface IPartnerConfig {
   settings: Record<string, unknown>
-}
-
-function isObject(value: unknown): value is Record<string, unknown> {
-  return value != null && typeof value === "object" && !Array.isArray(value)
 }
 
 /*

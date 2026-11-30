@@ -148,8 +148,9 @@ publicly) and a missing staging one 404. Nothing retries a failed or late load,
 and a config isn't cached for offline use.
 
 The request uses `cache: "no-cache"`, so a saved change to a config shows on the
-next load. Configs are saved with `Cache-Control: no-cache` as well, so no cache
-on the way holds an old copy either.
+next load. Whatever saves a config (the authoring page, or a hand upload) must
+give `config.json` `Cache-Control: no-cache`, so no cache on the way holds an old
+copy either.
 
 The applied config's id is `partnerSettings.configId`, set by `applyConfig`. It
 goes into every log message as the top-level `partnerConfigId` field, which the
