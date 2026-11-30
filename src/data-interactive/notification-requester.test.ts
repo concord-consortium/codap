@@ -7,7 +7,7 @@ import { ITileModel } from "../models/tiles/tile-model"
 import { setupTestDataset } from "../test/dataset-test-utils"
 import { processAction, setupRequestQueueProcessor } from "./data-interactive-request-processor"
 import { getNotificationRequesterTileId, withNotificationRequester } from "./notification-requester"
-import { notification } from "./notification-utils"
+import { isDependentCasesNotice, notification } from "./notification-utils"
 
 describe("data context change notices and the requesting plugin", () => {
   const { content } = appState.document
@@ -94,6 +94,40 @@ describe("data context change notices and the requesting plugin", () => {
     })
     const excludeTileIds = broadcastSpy.mock.calls.map(([, , , excludeTileId]) => excludeTileId)
     expect(excludeTileIds).toEqual(["OTHER_TILE", "OTHER_TILE", undefined])
+  })
+
+  // Testimate rerandomizes, then waits for this notice to learn the new values (CODAP-1779)
+  it("sends a plugin the dependentCases notice caused by its own rerandomize request", async () => {
+    const result = await processAction(
+      { action: "update", resource: `dataContext[${datasetName}]`, values: { rerandomize: true } },
+      { tile: pluginTile })
+    expect(result.success).toBe(true)
+    const calls = dataContextNoticeCalls()
+    expect(calls.length).toBe(1)
+    const [[message, , , excludeTileId]] = calls
+    expect(message.values).toEqual([expect.objectContaining({ operation: "dependentCases" })])
+    expect(excludeTileId).toBeUndefined()
+  })
+
+  it("still excludes the requester from the other notices of a request that also rerandomizes", async () => {
+    const result = await processAction(
+      { action: "update", resource: `dataContext[${datasetName}]`,
+        values: { sort: { attr: "a3" }, rerandomize: true } },
+      { tile: pluginTile })
+    expect(result.success).toBe(true)
+    const excludeTileIds = dataContextNoticeCalls().map(([message, , , excludeTileId]) =>
+      [message.values.map(({ operation }: any) => operation).join(), excludeTileId])
+    expect(excludeTileIds).toContainEqual(["dependentCases", undefined])
+    const others = excludeTileIds.filter(([operations]) => operations !== "dependentCases")
+    expect(others.length).toBeGreaterThan(0)
+    others.forEach(([, excludeTileId]) => expect(excludeTileId).toBe(pluginTile.id))
+  })
+
+  it("recognizes a dependentCases notice only when that is all it reports", () => {
+    expect(isDependentCasesNotice([{ operation: "dependentCases" }])).toBe(true)
+    expect(isDependentCasesNotice({ operation: "dependentCases" })).toBe(true)
+    expect(isDependentCasesNotice([{ operation: "dependentCases" }, { operation: "updateCases" }])).toBe(false)
+    expect(isDependentCasesNotice([{ operation: "updateCases" }])).toBe(false)
   })
 
   // each creates cases in new groups (a1), so every collection gets a createCases

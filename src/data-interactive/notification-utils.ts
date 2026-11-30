@@ -18,3 +18,7 @@ export const dataContextChangeNoticeResource = (dataContextName: string) =>
   `${kDataContextChangeNotice}[${dataContextName}]`
 
 export const isDataContextChangeNotice = (resource: string) => resource.startsWith(`${kDataContextChangeNotice}[`)
+
+// whether a data context change notice's values (an array of { operation, result }) report only dependentCases
+export const isDependentCasesNotice = (values: any) =>
+  (Array.isArray(values) ? values : [values]).every(value => value?.operation === "dependentCases")
