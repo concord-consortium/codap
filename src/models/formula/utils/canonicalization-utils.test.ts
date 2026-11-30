@@ -318,6 +318,27 @@ describe("canonicalToDisplay", () => {
       )).toEqual("mean ( NewMeanAttr ) + 'mean'")
     })
   })
+  describe("when the formula uses operators that mathjs spells differently", () => {
+    const oldDisplayMap: DisplayNameMap = {
+      localNames: {
+        OldLifeSpan: "__CANONICAL_NAME__LOCAL_ATTR_ATTR_LIFE_SPAN",
+        OldOrder: "__CANONICAL_NAME__LOCAL_ATTR_ATTR_ORDER"
+      },
+      dataSet: {}
+    }
+    // renames OldLifeSpan to LifeSpan and OldOrder to Order, as the formula manager does after a rename
+    const rename = (display: string) => canonicalToDisplay(
+      displayToCanonical(display, oldDisplayMap), display, reverseDisplayNameMap(displayNameMapExample)
+    )
+    it("renames attributes and keeps the operators as typed", () => {
+      expect(rename("!OldLifeSpan")).toEqual("!LifeSpan")
+      expect(rename("OldLifeSpan & !OldOrder")).toEqual("LifeSpan & !Order")
+      expect(rename("OldLifeSpan XOR OldOrder")).toEqual("LifeSpan XOR Order")
+      expect(rename("NOT OldLifeSpan")).toEqual("NOT LifeSpan")
+      expect(rename("OldLifeSpan AND OldOrder OR OldLifeSpan")).toEqual("LifeSpan AND Order OR LifeSpan")
+      expect(rename("OldLifeSpan ÷ OldOrder ≤ 2 // comment")).toEqual("LifeSpan ÷ Order ≤ 2 // comment")
+    })
+  })
   describe("when attribute name includes special characters", () => {
     const testDisplayMap: DisplayNameMap = {
       localNames: {

@@ -166,7 +166,11 @@ const customizations: Record<string, CustomizationFn> = {
   }
 }
 
-const parseFormulaForReplacements = (formula: string) => {
+// Customizations that change only operators and comments, so a formula has the same names, in the same order,
+// before and after them. The ternary operator becomes an if() call and π becomes pi, which add or change names.
+const kOperatorCustomizations = ["ArithOp", "BlockComment", "CompareOp", "LineComment", "LogicOp"]
+
+const parseFormulaForReplacements = (formula: string, customizationTypes?: string[]) => {
   const expressionReplacements: IReplacement[] = []
   const symbolReplacements: IReplacement[] = []
   // use lezer parser to parse the formula for canonicalization
@@ -174,7 +178,9 @@ const parseFormulaForReplacements = (formula: string) => {
   let hasNext = tree != null
   // identify required string replacements
   for (let cursor = tree.cursor(); hasNext; hasNext = cursor.next()) {
-    const replacement = customizations[cursor.type.name]?.(formula, cursor)
+    const typeName = cursor.type.name
+    if (customizationTypes && !customizationTypes.includes(typeName)) continue
+    const replacement = customizations[typeName]?.(formula, cursor)
     if (replacement?.level === "expression") expressionReplacements.push(replacement)
     else if (replacement) symbolReplacements.push(replacement)
   }
@@ -197,6 +203,10 @@ export const customizeDisplayFormula = (formula: string) => {
     ;[expressionReplacements, symbolReplacements] = parseFormulaForReplacements(formula)
   }
 
+  return applySymbolReplacements(formula, symbolReplacements)
+}
+
+const applySymbolReplacements = (formula: string, symbolReplacements: IReplacement[]) => {
   // sort symbol replacements so they are applied back-to-front (they should not overlap)
   symbolReplacements.sort((a, b) => b.to - a.to)
   // apply replacements
@@ -205,6 +215,13 @@ export const customizeDisplayFormula = (formula: string) => {
   })
   // replace EOL chars with spaces
   return formula.replace(/[\n\r]+/g, " ")
+}
+
+// Converts CODAP's operator spellings, such as `!`, `AND` and `÷`, to mathjs's, so mathjs can parse the formula
+// without changing its names.
+const customizeDisplayOperators = (formula: string) => {
+  const [, symbolReplacements] = parseFormulaForReplacements(formula, kOperatorCustomizations)
+  return applySymbolReplacements(formula, symbolReplacements)
 }
 
 export const preprocessDisplayFormula = (formula: string) => customizeDisplayFormula(makeDisplayNamesSafe(formula))
@@ -295,7 +312,9 @@ export const canonicalToDisplay = (canonical: string, originalDisplay: string, c
   const newNames: string[] = []
   const isStringConstantNode: boolean[] = []
 
-  parse(originalDisplay).traverse((node: MathNode, path: string, parent: MathNode) => {
+  // mathjs can't parse CODAP's operator spellings, so the names are found in a copy that uses mathjs's.
+  // The replacements are made in the original, which keeps the operators as the user typed them.
+  parse(customizeDisplayOperators(originalDisplay)).traverse((node: MathNode, path: string, parent: MathNode) => {
     if (isNonFunctionSymbolNode(node, parent)) {
       namesToReplace.push(node.name)
       isStringConstantNode.push(false)
