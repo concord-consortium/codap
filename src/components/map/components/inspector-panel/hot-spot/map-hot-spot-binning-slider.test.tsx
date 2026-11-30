@@ -1,9 +1,12 @@
 import { act, render, screen } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { ISerializedActionCall } from "mobx-state-tree"
+import { ReactElement } from "react"
+import { TileModelContext } from "../../../../../hooks/use-tile-model-context"
 import { AppHistoryService } from "../../../../../models/history/app-history-service"
 import { onAnyAction } from "../../../../../utilities/mst-utils"
 import { MapPointLayerModel } from "../../../models/map-point-layer-model"
+import { kMinColorBins } from "../../../utilities/hot-spot-utils"
 import { formatColorBins, MapHotSpotBinningSlider } from "./map-hot-spot-binning-slider"
 
 // Includes any variables after the key, so tests can see the count in "n classes"
@@ -19,6 +22,23 @@ const classes = (count: number) => `V3.Inspector.map.hotSpotColorBinning.classes
 
 // applyModelChange requires a history service in the MST environment
 const createPointLayer = () => MapPointLayerModel.create(undefined, { historyService: new AppHistoryService() })
+
+// A tile that the notification functions accept as a map
+const tile = { id: "MAP1", content: { type: "Map" } } as any
+
+function createNotifyingPointLayer() {
+  const notify = jest.fn()
+  const historyService = new AppHistoryService()
+  historyService.setDependencies({ notify })
+  const pointLayer = MapPointLayerModel.create(undefined, { historyService })
+  // the `values` of each notification sent, in order
+  const sentValues = () => notify.mock.calls.map(([message]) => message.values)
+  return { pointLayer, notify, sentValues }
+}
+
+// Renders as the inspector does, inside its tile's context
+const renderInTile = (ui: ReactElement) =>
+  render(<TileModelContext.Provider value={tile}>{ui}</TileModelContext.Provider>)
 
 function mountShownSlider() {
   const pointLayer = createPointLayer()
@@ -194,5 +214,52 @@ describe("MapHotSpotBinningSlider", () => {
     act(() => slider.focus())
     await user.keyboard("{ArrowLeft}")
     expect(hotSpotModel.colorBins).toBe(9)
+  })
+
+  it("notifies with the color bins before and after when a change is committed", async () => {
+    const user = userEvent.setup()
+    const { pointLayer, sentValues } = createNotifyingPointLayer()
+    pointLayer.hotSpotModel.setIsVisible(true)
+    renderInTile(<MapHotSpotBinningSlider mapPointLayerModel={pointLayer}/>)
+
+    const slider = screen.getByRole("slider")
+    act(() => slider.focus())
+    await user.keyboard("{ArrowLeft}")
+    await user.keyboard("{ArrowLeft}")
+
+    expect(sentValues()).toHaveLength(2)
+    expect(sentValues()[0]).toMatchObject({ operation: "change hot spot color binning", from: "continuous", to: 10 })
+    expect(sentValues()[1]).toMatchObject({ operation: "change hot spot color binning", from: 10, to: 9 })
+  })
+
+  it("reports an out-of-range count as the limit it is treated as", async () => {
+    const user = userEvent.setup()
+    const { pointLayer, sentValues } = createNotifyingPointLayer()
+    pointLayer.hotSpotModel.setIsVisible(true)
+    pointLayer.hotSpotModel.setColorBins(15)
+    renderInTile(<MapHotSpotBinningSlider mapPointLayerModel={pointLayer}/>)
+
+    const slider = screen.getByRole("slider")
+    act(() => slider.focus())
+    await user.keyboard("{ArrowLeft}")
+
+    expect(sentValues()).toEqual([expect.objectContaining({ from: 10, to: 9 })])
+  })
+
+  it("doesn't notify when released at the committed value", async () => {
+    const user = userEvent.setup()
+    const { pointLayer, notify } = createNotifyingPointLayer()
+    const { hotSpotModel } = pointLayer
+    hotSpotModel.setIsVisible(true)
+    // the slider's minimum, so pressing Home doesn't move it
+    hotSpotModel.setColorBins(kMinColorBins)
+    hotSpotModel.setDynamicColorBins(kMinColorBins)
+    renderInTile(<MapHotSpotBinningSlider mapPointLayerModel={pointLayer}/>)
+
+    const slider = screen.getByRole("slider")
+    act(() => slider.focus())
+    await user.keyboard("{Home}")
+
+    expect(notify).not.toHaveBeenCalled()
   })
 })
