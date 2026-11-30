@@ -107,6 +107,25 @@ describe("loadPartnerConfig", () => {
     expect(getPartnerSetting("hidePlugins")).toBeUndefined()
     expect(partnerSettings.configId).toBeUndefined()
   })
+
+  it("ignores a config whose body finishes reading after the deadline but before the abort runs", async () => {
+    const start = performance.now()
+    const now = jest.spyOn(performance, "now").mockReturnValue(start)
+    fetchMock = jest.fn(() => Promise.resolve({
+      ok: true,
+      json: () => {
+        now.mockReturnValue(start + kPartnerConfigTimeout)
+        return Promise.resolve({ version: 1, settings: { hidePlugins: true } })
+      }
+    }))
+    global.fetch = fetchMock
+
+    await loadPartnerConfig(kId, kUrl)
+    now.mockRestore()
+
+    expect(getPartnerSetting("hidePlugins")).toBeUndefined()
+    expect(partnerSettings.configId).toBeUndefined()
+  })
 })
 
 describe("startPartnerConfigLoad", () => {
