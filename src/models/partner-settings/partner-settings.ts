@@ -19,7 +19,7 @@ export class PartnerSettings {
     return this._configId
   }
 
-  // Replaces every setting with the valid values in `settings`, with no config id; tests use it to set and clear.
+  // Replaces every setting with the valid values in `settings` and clears the config id.
   @action
   setSettings(settings: unknown) {
     this.values = validatePartnerSettings(settings)
