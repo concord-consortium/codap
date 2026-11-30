@@ -20,7 +20,11 @@ Until production runs a build from the root layout, `v3/LICENSE` remains on `mai
 
 ### Merging a branch that predates the move
 
-Don't redo the move on the branch. Instead, on the branch:
+Don't redo the move on the branch.
+
+**Shortcut:** if the branch adds no new folders under `v3/` and doesn't change any of `package.json`, `package-lock.json`, `README.md`, `webpack.config.js`, `.gitignore`, `.vscode/settings.json` or `cypress/fixtures/3TableGroups.codap` (the paths that existed both at the old root and under `v3/`), a plain merge of `main` works. Check that `git ls-files v3 ':!v3/LICENSE'` prints nothing afterwards.
+
+Otherwise, on the branch:
 
 1. Merge the commit titled "remove the v2 app from main".
 2. Merge the next commit, titled "move v3/ to the repo root", by itself.
