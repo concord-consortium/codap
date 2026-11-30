@@ -13,6 +13,7 @@ const ForkTsCheckerWebpackPlugin = require('fork-ts-checker-webpack-plugin')
 const LicensePlugin = require('webpack-license-plugin')
 // keep these file names in sync with src/components/about-dialog/about-dialog-constants.ts
 const { ossLibrariesJson, thirdPartyNoticesMarkdown } = require('./scripts/oss-licenses')
+const { partnerSettingsManifestJson } = require('./scripts/partner-settings-manifest')
 const ts = require('typescript')
 const webpack = require('webpack')
 
@@ -136,6 +137,19 @@ module.exports = (env, argv) => {
       // replenishDefaultLicenseTexts is off so builds don't use the network; packages that don't ship a
       // license file get a generic license text from scripts/oss-licenses.js instead
     }),
+    // partner-settings.json lists the partner settings and config versions this build understands, for
+    // the partner config authoring page; see docs/partner-settings.md
+    {
+      apply(compiler) {
+        compiler.hooks.thisCompilation.tap('PartnerSettingsManifest', compilation => {
+          compilation.hooks.processAssets.tap(
+            { name: 'PartnerSettingsManifest', stage: webpack.Compilation.PROCESS_ASSETS_STAGE_ADDITIONAL },
+            () => compilation.emitAsset('partner-settings.json',
+              new webpack.sources.RawSource(partnerSettingsManifestJson()))
+          )
+        })
+      }
+    },
     // webpack-license-plugin always writes oss-licenses.json, but nothing uses it, so don't deploy it.
     // The plugin writes its files at the ANALYSE stage, so this removes it just after.
     {
