@@ -106,7 +106,6 @@ describe("Tool shelf", () => {
       await settled()
       const [tile] = document.content!.getTilesOfType(kTextTileType)
       expect(tile).toBeDefined()
-      // read now: undo removes the tile, after which its properties can't be read
       const tileId = toV2Id(tile.id)
       const broadcastSpy = jest.spyOn(document.content!, "broadcastMessage")
       const notices = () => broadcastSpy.mock.calls.map(([msg]) => msg)

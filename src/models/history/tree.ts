@@ -218,8 +218,7 @@ export const Tree = types.model("Tree", {
 
       let model: ISharedModel | undefined
 
-      // the shared model was removed (e.g. its data set was deleted) before this change reached this tree,
-      // so there is nothing left to update
+      // the shared model was removed (e.g. its data set was deleted), so there's nothing to update
       if (!tryResolve(self, sharedModelPath)) return
 
       try {

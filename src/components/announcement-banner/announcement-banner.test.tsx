@@ -49,7 +49,6 @@ describe("AnnouncementBanner", () => {
       mockFetchResolve(validConfig)
       render(<AnnouncementBanner />)
       expect(screen.queryByTestId("announcement-banner")).not.toBeInTheDocument()
-      // and then renders the banner once it does
       expect(await screen.findByTestId("announcement-banner")).toBeInTheDocument()
     })
 

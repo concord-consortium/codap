@@ -15,8 +15,7 @@ import { ConsoleMethod, IJestSpyConsoleOptions, jestSpyConsole, JestSpyConsoleFn
 
 // mock DOM APIs not supported by JSDOM
 Element.prototype.scrollIntoView = jest.fn()
-// jsdom's Range has no layout methods. CodeMirror measures text with them in an animation frame, so a test whose
-// editor is still alive when a frame runs would otherwise throw, failing whichever test is running at the time.
+// jsdom's Range has no layout methods, which CodeMirror calls when it measures text in an animation frame
 Range.prototype.getClientRects = () => [] as unknown as DOMRectList
 Range.prototype.getBoundingClientRect = () => document.createElement("div").getBoundingClientRect()
 
@@ -93,20 +92,16 @@ declare global {
   }
 }
 
-// Fail a test that writes to console.warn or console.error, so new warnings can't pile up unnoticed. A test that
-// expects a warning or error spies on the method (e.g. with jestSpyConsole), which keeps it from reaching here.
-// A message logged after its test's check (e.g. by a timer or promise it left running, or by a test file's
-// top-level afterEach, which runs after this one) fails the next test to end, or the suite if no test is left. A
-// test file's top-level afterAll runs after the final check, so the guard can't report what it logs.
+// Fail a test that writes to console.warn or console.error; a test that expects one spies on the method (e.g. with
+// jestSpyConsole). A late message fails the next test, or the file after its last test. Output from a test file's
+// own top-level afterAll comes after the final check and isn't reported.
 const unexpectedConsoleMessages: string[] = []
-const kGuardedConsoleMethods = ["warn", "error"] as const
-kGuardedConsoleMethods.forEach(method => {
-  const original = console[method]
-  console[method] = (...args: any[]) => {
-    unexpectedConsoleMessages.push(`console.${method}: ${format(...args)}`)
-    original(...args)
-  }
-})
+const recordUnexpected = (method: string, original: (...args: any[]) => void) => (...args: any[]) => {
+  unexpectedConsoleMessages.push(`console.${method}: ${format(...args)}`)
+  original(...args)
+}
+console.warn = recordUnexpected("warn", console.warn)
+console.error = recordUnexpected("error", console.error)
 function checkConsoleMessages() {
   if (unexpectedConsoleMessages.length) {
     const messages = unexpectedConsoleMessages.splice(0)

@@ -66,7 +66,6 @@ describe("CaseTileTitleBar", () => {
     const tile = createOrShowTableOrCardForDataset(sharedDataSet, kCaseTableTileType)!
     renderTitleBar(content, tile)
     document.treeMonitor!.enableMonitoring()
-    // inside act: undo and redo finish asynchronously, and the title bar re-renders when they do
     const settled = () => act(async () => {
       await when(() => (document.treeManagerAPI as TreeManagerType).activeHistoryEntries.length === 0)
     })

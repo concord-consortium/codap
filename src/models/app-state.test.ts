@@ -9,7 +9,6 @@ import { DocumentModel } from "./document/document"
 import { serializeDocument } from "./document/serialize-document"
 import { featureFlagManager } from "./feature-flags/feature-flag-manager"
 
-// the app initializes the Logger before it sets a document, which updates the Logger's document
 Logger.initializeLogger(appState.document)
 
 describe("AppState", () => {

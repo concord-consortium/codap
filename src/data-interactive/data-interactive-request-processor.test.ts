@@ -444,7 +444,6 @@ describe("setupRequestQueueProcessor", () => {
     queue.push({ request: [null, { action: "get" }, get] as any, callback: r => responses.push(r) })
     await jestSpyConsole("warn", async spy => {
       await jest.runAllTimersAsync()
-      // the action with no resource throws while it is processed
       expect(spy).toHaveBeenCalledWith("exception processing request", expect.any(TypeError))
     })
     expect(responses).toEqual([

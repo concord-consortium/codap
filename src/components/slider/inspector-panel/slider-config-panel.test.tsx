@@ -38,7 +38,6 @@ const kDateStart = new Date(2001, 0, 1).getTime()
 // runs the test body with undo history recorded, passing a function that waits for pending entries to complete
 async function withHistory(body: (settle: () => Promise<void>) => Promise<void>) {
   const manager = appState.document.treeManagerAPI as Instance<typeof TreeManager>
-  // inside act: an undo finishes asynchronously, and the palette re-renders when it does
   const settle = () => act(async () => {
     await when(() => manager.activeHistoryEntries.length === 0, { timeout: 500 })
   })

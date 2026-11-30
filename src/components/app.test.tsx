@@ -20,9 +20,8 @@ jest.mock("../lib/cfm/cfm-utils", () => {
   const cfmUtils = jest.requireActual("../lib/cfm/cfm-utils")
 
   return {
-    // The CFM's other entry points (renderRoot, clientConnect, wrapCfmCallback) are left as they are: the App
-    // calls them while rendering, which is already inside act. Wrapping them in act here would end that act
-    // scope early (React 18 ends the scope when a nested act exits), so the rest of the render would warn.
+    // the App calls the CFM's other functions while rendering, already inside act; wrapping them in a nested act
+    // would end that scope early (React 18), so the rest of the render would warn
     ...cfmUtils,
     createCloudFileManager() {
       // suppress warning about not being instantiated in an iframe
@@ -112,8 +111,7 @@ describe.skip("App component", () => {
 describe("App user entry modal visibility", () => {
   afterEach(() => {
     setUrlParams("")
-    // Reset the flag flipped below so it doesn't leak into other tests in this file. In act: the App is still
-    // rendered, and re-renders.
+    // Reset the flag flipped below so it doesn't leak into other tests in this file.
     act(() => {
       uiState.setHideUserEntryModal(false)
       uiState.closeAboutDialog()
@@ -156,7 +154,7 @@ describe("App initialization with a `di` URL", () => {
   let pluginTileId: Maybe<string>
 
   afterEach(async () => {
-    // deleting the tile dirties the document once its history entry is recorded, which updates the CFM's UI
+    // deleting the tile dirties the document, which updates the CFM's UI
     await act(async () => {
       if (pluginTileId) appState.document.content?.deleteTile(pluginTileId)
       const treeManager = appState.document.treeManagerAPI as TreeManagerType

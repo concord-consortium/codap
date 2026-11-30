@@ -88,8 +88,6 @@ describe("createDocumentModel formula manager dataset sync (CODAP-1348)", () => 
 
     document.treeMonitor?.enableMonitoring()
 
-    // Delete the dataset. The shared-model change handler still runs for the entry that was just
-    // removed; it has nothing to update, so it doesn't warn.
     const warnSpy = jest.spyOn(console, "warn").mockImplementation(() => undefined)
     document.applyModelChange(
       () => sharedModelManager.removeSharedModel(dataSetId),

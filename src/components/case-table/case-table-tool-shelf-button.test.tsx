@@ -81,7 +81,6 @@ describe("openTableOrCardForDatasetWithNotifications", () => {
       const sharedDataSet = addDataset("fish1713")
       const tile = openTableOrCardForDatasetWithNotifications(sharedDataSet)!
       await settled()
-      // read now: undo removes the tile, after which its properties can't be read
       const tileId = toV2Id(tile.id)
 
       broadcastSpy = jest.spyOn(content, "broadcastMessage")

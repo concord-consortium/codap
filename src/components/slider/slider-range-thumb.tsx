@@ -130,8 +130,7 @@ export const SliderRangeThumb = observer(function SliderRangeThumb({
       if (!keyBurstRef.current) return
       keyBurstRef.current = null
       if (isAliveSafe(_sliderModel)) {
-        // the reaction can run inside the action that changed the range, making this a child action; it changes
-        // only volatile state, so there is nothing for undo to record either way
+        // can run as a child of the action that changed the range; it changes only volatile state, so undo is moot
         _sliderModel.applyModelChange(() => _sliderModel.cancelDynamicRange(), { noDirty: true, suppressWarning: true })
       }
     }
