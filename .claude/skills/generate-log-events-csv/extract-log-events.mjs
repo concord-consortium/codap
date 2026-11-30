@@ -3,7 +3,7 @@
 // extract-log-events.mjs
 //
 // Deterministic extractor for CODAP v3 log events. Parses every non-test
-// source file under v3/src with the TypeScript compiler API and emits one
+// source file under src with the TypeScript compiler API and emits one
 // record per distinct log Event that the code can emit.
 //
 // It captures every log-emitting form used in the codebase:
@@ -33,11 +33,10 @@ import { createRequire } from "node:module"
 const here = dirname(fileURLToPath(import.meta.url))
 // This script lives at <repo>/.claude/skills/generate-log-events-csv/
 const repoRoot = join(here, "..", "..", "..")
-const v3Dir = join(repoRoot, "v3")
-const srcDir = join(v3Dir, "src")
+const srcDir = join(repoRoot, "src")
 
-// Resolve the repo's own TypeScript (anchored at v3/package.json) regardless of cwd.
-const require = createRequire(join(v3Dir, "package.json"))
+// Resolve the repo's own TypeScript (anchored at the root package.json) regardless of cwd.
+const require = createRequire(join(repoRoot, "package.json"))
 const ts = require("typescript")
 
 const REPLACEMENT_HELPER = "logMessageWithReplacement"
@@ -183,7 +182,7 @@ for (const file of walk(srcDir)) {
   const content = readFileSync(file, "utf8")
   const scriptKind = file.endsWith(".tsx") ? ts.ScriptKind.TSX : ts.ScriptKind.TS
   const sf = ts.createSourceFile(file, content, ts.ScriptTarget.Latest, true, scriptKind)
-  const rel = relative(v3Dir, file)
+  const rel = relative(repoRoot, file)
   const isPluginHandler = file.endsWith(PLUGIN_HANDLER_SUFFIX)
   CONST_MAP = collectConsts(sf)
 

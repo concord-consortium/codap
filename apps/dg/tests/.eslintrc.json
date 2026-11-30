@@ -1,5 +1,0 @@
-{
-  // additional unit testing global variables
-  "globals": { "equals": false, "module": false, "ok": false, "same": false,
-              "should_throw": false, "start": false, "stop": false, "test": false }
-}
