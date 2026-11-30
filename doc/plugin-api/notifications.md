@@ -287,12 +287,23 @@ numeric axis, whose menu had none in v2.
 | `change grid size` | the user releases the grid-size slider. It does not fire during the drag | `from`, `to` |
 | `change map coordinates` | the map settles after the user pans or zooms it, rescales it from the inspector, or a plugin sends `autoScale` | `center`, `zoom` |
 | `hide selected cases`, `hide unselected cases`, `show all cases` | case visibility changes on a map | `hide selected cases`: `numberHidden`; `hide unselected cases`: `numberHidden`; `show all cases`: — |
+| `change hot spot color binning` | the user finishes changing how many color classes a hot spot is drawn in. `from` and `to` are each a class count or `"continuous"` | `collection`, `collectionId`, `dataContext`, `dataContextId`, `from`, `to` |
+| `change hot spot color ramp` | the user picks a different color ramp for a hot spot. `from` and `to` are `heat`, `viridis`, `cividis`, `monochrome` or `custom` | `collection`, `collectionId`, `dataContext`, `dataContextId`, `from`, `to` |
+| `change hot spot custom color` | the user picks the low or high color of a hot spot's custom ramp. `end` is `"low"` or `"high"`. Each pick sends one, and cancelling the picker sends one more restoring the original color | `collection`, `collectionId`, `dataContext`, `dataContextId`, `end`, `from`, `to` |
+| `change hot spot opacity` | the user finishes changing a hot spot's opacity. It does not fire during the drag. `from` and `to` are whole percentages | `collection`, `collectionId`, `dataContext`, `dataContextId`, `from`, `to` |
+| `change hot spot resolution` | the user finishes changing a hot spot's resolution. It does not fire during the drag. `from` and `to` are the kernel bandwidth in meters, so a larger number is a lower resolution | `collection`, `collectionId`, `dataContext`, `dataContextId`, `from`, `to` |
+| `show hot spot`, `hide hot spot` | a layer's hot spot is turned on or off. Hot spot notifications are new in v3 | `collection`, `collectionId`, `dataContext`, `dataContextId` |
 <!-- END GENERATED: notifications-component-map -->
 
 Dropping an attribute on a map or its legend sends `legendAttributeChange`, as on a graph (see
 [Graph](#graph)), with `type` `DG.MapModel`, as in v2. Changing or removing the legend attribute,
 or choosing a **Treat as** item, from the legend's menu sends `attributeChange` with
 `axisOrientation` `none`, as on a graph. Its `type` is `DG.GraphView`, as v2 sent it for maps too.
+
+A map can have several point layers, each with its own hot spot, so the hot spot notifications say
+which layer changed: `dataContext` and `dataContextId` are the name and id of the layer's data
+context, and `collection` and `collectionId` are the name and id of the collection that holds its
+latitude and longitude attributes. Together they identify one layer.
 
 ### Case table and case card
 
