@@ -166,11 +166,7 @@ const customizations: Record<string, CustomizationFn> = {
   }
 }
 
-// Customizations that change only operators and comments, so a formula has the same names, in the same order,
-// before and after them. The ternary operator becomes an if() call and π becomes pi, which add or change names.
-const kOperatorCustomizations = ["ArithOp", "BlockComment", "CompareOp", "LineComment", "LogicOp"]
-
-const parseFormulaForReplacements = (formula: string, customizationTypes?: string[]) => {
+const parseFormulaForReplacements = (formula: string) => {
   const expressionReplacements: IReplacement[] = []
   const symbolReplacements: IReplacement[] = []
   // use lezer parser to parse the formula for canonicalization
@@ -178,9 +174,7 @@ const parseFormulaForReplacements = (formula: string, customizationTypes?: strin
   let hasNext = tree != null
   // identify required string replacements
   for (let cursor = tree.cursor(); hasNext; hasNext = cursor.next()) {
-    const typeName = cursor.type.name
-    if (customizationTypes && !customizationTypes.includes(typeName)) continue
-    const replacement = customizations[typeName]?.(formula, cursor)
+    const replacement = customizations[cursor.type.name]?.(formula, cursor)
     if (replacement?.level === "expression") expressionReplacements.push(replacement)
     else if (replacement) symbolReplacements.push(replacement)
   }
@@ -203,10 +197,6 @@ export const customizeDisplayFormula = (formula: string) => {
     ;[expressionReplacements, symbolReplacements] = parseFormulaForReplacements(formula)
   }
 
-  return applySymbolReplacements(formula, symbolReplacements)
-}
-
-const applySymbolReplacements = (formula: string, symbolReplacements: IReplacement[]) => {
   // sort symbol replacements so they are applied back-to-front (they should not overlap)
   symbolReplacements.sort((a, b) => b.to - a.to)
   // apply replacements
@@ -217,39 +207,7 @@ const applySymbolReplacements = (formula: string, symbolReplacements: IReplaceme
   return formula.replace(/[\n\r]+/g, " ")
 }
 
-// Converts CODAP's operator spellings, such as `!`, `AND` and `÷`, to mathjs's, so mathjs can parse the formula
-// without changing its names.
-const customizeDisplayOperators = (formula: string) => {
-  const [, symbolReplacements] = parseFormulaForReplacements(formula, kOperatorCustomizations)
-  return applySymbolReplacements(formula, symbolReplacements)
-}
-
 export const preprocessDisplayFormula = (formula: string) => customizeDisplayFormula(makeDisplayNamesSafe(formula))
-
-// "Names" in formula can refer to symbols, constants or function names. Symbols and function names are easy, nothing
-// special to do there. String constants become tricky, as MathJS parser stores only string constant, but it doesn't
-// store the string delimiter. So we need to determine the original string delimiter, as it affects necessary escaping.
-// It'd be easier if MathJS stored the string delimiter / kind of string constant, but currently it doesn't
-// See: https://github.com/josdejong/mathjs/issues/3073#issuecomment-1758267336
-export const formulaIndexOf = (formula: string, name: string, isStringConstant: boolean) => {
-  if (!isStringConstant) {
-    return { stringDelimiter: null, nameIndex: formula.indexOf(name), finalName: name }
-  }
-  const doubleQuoteString = `"${escapeDoubleQuoteString(name)}"`
-  const singleQuoteString = `'${escapeSingleQuoteString(name)}'`
-  const dQuoteIndex = formula.indexOf(doubleQuoteString)
-  const sQuoteIndex = formula.indexOf(singleQuoteString)
-
-  // We need to check both indices, as formula can contain both "foobar" and 'foobar'. In such case, we need to
-  // pick the first one.
-  if (dQuoteIndex >= 0 && (sQuoteIndex < 0 || dQuoteIndex < sQuoteIndex)) {
-    return { stringDelimiter: '"', nameIndex: dQuoteIndex, finalName: doubleQuoteString }
-  }
-  if (sQuoteIndex >= 0 && (dQuoteIndex < 0 || sQuoteIndex < dQuoteIndex)) {
-    return { stringDelimiter: "'", nameIndex: sQuoteIndex, finalName: singleQuoteString }
-  }
-  return { stringDelimiter: null, nameIndex: -1, finalName: name }
-}
 
 // Maps user-facing function names to internal canonical names that avoid collisions with mathjs internals.
 // For example, "number" collides with mathjs's internal number() used by the parser for numeric conversion.
@@ -284,16 +242,48 @@ export const displayToCanonical = (displayExpression: string, displayNameMap: Di
   return formulaTree.toString()
 }
 
+interface IDisplayName {
+  from: number
+  to: number
+  kind: "symbol" | "string" | "ternary"
+}
+
+// Finds the names in a display formula, with their positions, in the order mathjs traverses the canonical formula:
+// each node before its children, left to right. Names are symbols, function names and string constants. A ternary
+// becomes an if() call in the canonical formula, so it's listed too, to pair with that function name.
+const getDisplayNames = (formula: string) => {
+  const names: IDisplayName[] = []
+  const tree = parser.parse(formula)
+  let hasNext = tree != null
+  for (const cursor = tree.cursor(); hasNext; hasNext = cursor.next()) {
+    const { from, to } = cursor
+    switch (cursor.type.name) {
+      case "VariableName":
+      case "FunctionName":
+        names.push({ from, to, kind: "symbol" })
+        break
+      case "String":
+        names.push({ from, to, kind: "string" })
+        break
+      case "ConditionalExpression":
+        names.push({ from, to: from, kind: "ternary" })
+        break
+    }
+  }
+  return names
+}
+
 export const canonicalToDisplay = (canonical: string, originalDisplay: string, canonicalNameMap: CanonicalNameMap) => {
   // Algorithm is as follows:
-  // 1. Parse original display formula and get all the names that need to be replaced.
-  // 2. Parse canonical formula and get all the names that will replace the original names.
-  // 3. Replace the names in the original formula with the new names, one by one in order.
-  // This will guarantee that we maintain white spaces and other formatting in the original formula.
+  // 1. Parse original display formula and get the position of each name that needs to be replaced.
+  // 2. Parse canonical formula and get all the names that will replace the original names, in the same order.
+  // 3. Replace each name in the original formula at its position.
+  // This will guarantee that we maintain white spaces and other formatting in the original formula, and that only
+  // names are replaced, not matching text in operators, literals or comments.
   // Note that by names we mean symbols, constants and function names. Function names and constants are necessary, as
   // function names and constants might be identical to the symbol name. E.g. 'mean(mean) + "mean"' is a valid formula
   // if there's attribute called "mean". If we process function names and constants, it'll be handled correctly.
-  originalDisplay = makeDisplayNamesSafe(originalDisplay) // so it can be parsed by MathJS
+  originalDisplay = makeDisplayNamesSafe(originalDisplay) // so names in backticks become plain symbols
   const getDisplayNameFromSymbol = (name: string) => {
     if (isCanonicalName(name)) {
       if (!canonicalNameMap[name]) {
@@ -308,26 +298,8 @@ export const canonicalToDisplay = (canonical: string, originalDisplay: string, c
   // Wrap in backticks if it's not a (MathJS) safe symbol name.
   const wrapInBackticksIfNecessary = (name: string) => name !== safeSymbolName(name) ? `\`${name}\`` : name
 
-  const namesToReplace: string[] = []
+  const displayNames = getDisplayNames(originalDisplay)
   const newNames: string[] = []
-  const isStringConstantNode: boolean[] = []
-
-  // mathjs can't parse CODAP's operator spellings, so the names are found in a copy that uses mathjs's.
-  // The replacements are made in the original, which keeps the operators as the user typed them.
-  parse(customizeDisplayOperators(originalDisplay)).traverse((node: MathNode, path: string, parent: MathNode) => {
-    if (isNonFunctionSymbolNode(node, parent)) {
-      namesToReplace.push(node.name)
-      isStringConstantNode.push(false)
-    }
-    if (isConstantStringNode(node)) {
-      namesToReplace.push(node.value)
-      isStringConstantNode.push(true)
-    }
-    if (isFunctionNode(node)) {
-      namesToReplace.push(node.fn.name)
-      isStringConstantNode.push(false)
-    }
-  })
   parse(canonical).traverse((node: MathNode, path: string, parent: MathNode) => {
     // Symbol with nonstandard characters need to be wrapped in backticks, while constants don't (as they're already
     // wrapped in string quotes).
@@ -337,25 +309,23 @@ export const canonicalToDisplay = (canonical: string, originalDisplay: string, c
     isConstantStringNode(node) && newNames.push(getDisplayNameFromSymbol(node.value))
     isFunctionNode(node) && newNames.push(fnCanonicalToDisplay[node.fn.name] ?? node.fn.name)
   })
-
-  let result = ""
-  let formulaToProcess = originalDisplay
-  while (newNames.length > 0) {
-    const name = namesToReplace.shift()!
-    const isStringConstant = isStringConstantNode.shift()!
-    const { nameIndex, stringDelimiter, finalName } = formulaIndexOf(formulaToProcess, name, isStringConstant)
-    if (nameIndex < 0) {
-      throw new Error(`canonicalToDisplay: name ${name} not found in formula`)
-    }
-    let newName = newNames.shift()!
-    if (stringDelimiter === "'") {
-      newName = `'${escapeSingleQuoteString(newName)}'`
-    }
-    if (stringDelimiter === '"') {
-      newName = `"${escapeDoubleQuoteString(newName)}"`
-    }
-    result += formulaToProcess.substring(0, nameIndex) + newName
-    formulaToProcess = formulaToProcess.substring(nameIndex + finalName.length)
+  if (displayNames.length !== newNames.length) {
+    throw new Error("canonicalToDisplay: display and canonical formulas have different names")
   }
-  return result + formulaToProcess
+
+  // replace back-to-front, so the positions of the names not yet replaced don't change
+  let result = originalDisplay
+  for (let i = displayNames.length - 1; i >= 0; --i) {
+    const { from, to, kind } = displayNames[i]
+    // the if() function name a ternary became has no counterpart in the display formula
+    if (kind === "ternary") continue
+    let newName = newNames[i]
+    if (kind === "string") {
+      newName = originalDisplay[from] === "'"
+                  ? `'${escapeSingleQuoteString(newName)}'`
+                  : `"${escapeDoubleQuoteString(newName)}"`
+    }
+    result = result.substring(0, from) + newName + result.substring(to)
+  }
+  return result
 }

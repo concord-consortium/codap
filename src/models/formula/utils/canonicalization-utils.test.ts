@@ -1,6 +1,6 @@
 import { DisplayNameMap } from "../formula-types"
 import {
-  formulaIndexOf, displayToCanonical, safeSymbolNameFromDisplayFormula,
+  displayToCanonical, safeSymbolNameFromDisplayFormula,
   makeDisplayNamesSafe, customizeDisplayFormula, canonicalToDisplay
 } from "./canonicalization-utils"
 import { reverseDisplayNameMap, safeSymbolName } from "./name-mapping-utils"
@@ -157,39 +157,6 @@ describe("customizeDisplayFormula", () => {
   })
 })
 
-describe("formulaIndexOf", () => {
-  const formula = "foo.bar + 'baz' + \"qux\" + 'qux' + \"baz\""
-
-  describe("when name is a symbol, not a string constant", () => {
-    const isStringConstant = false
-    it("returns the index of the name in the formula", () => {
-      const result = formulaIndexOf(formula, "bar", isStringConstant)
-      expect(result).toEqual({ stringDelimiter: null, nameIndex: 4, finalName: "bar" })
-    })
-  })
-
-  describe("when name is a string constant", () => {
-    const isStringConstant = true
-    it("returns the index of the first found name in the formula if it is a double-quoted string constant", () => {
-      const name = "qux"
-      const result = formulaIndexOf(formula, name, isStringConstant)
-      expect(result).toEqual({ stringDelimiter: "\"", nameIndex: 18, finalName: "\"qux\"" })
-    })
-
-    it("returns the index of the name in the formula if it is a single-quoted string constant", () => {
-      const name = "baz"
-      const result = formulaIndexOf(formula, name, isStringConstant)
-      expect(result).toEqual({ stringDelimiter: "'", nameIndex: 10, finalName: "'baz'" })
-    })
-
-    it("returns -1 if the name is not found in the formula", () => {
-      const name = "quux"
-      const result = formulaIndexOf(formula, name, isStringConstant)
-      expect(result).toEqual({ stringDelimiter: null, nameIndex: -1, finalName: "quux" })
-    })
-  })
-})
-
 describe("displayToCanonical", () => {
   it("converts display formula to canonical formula", () => {
     expect(displayToCanonical(
@@ -337,6 +304,41 @@ describe("canonicalToDisplay", () => {
       expect(rename("NOT OldLifeSpan")).toEqual("NOT LifeSpan")
       expect(rename("OldLifeSpan AND OldOrder OR OldLifeSpan")).toEqual("LifeSpan AND Order OR LifeSpan")
       expect(rename("OldLifeSpan ÷ OldOrder ≤ 2 // comment")).toEqual("LifeSpan ÷ Order ≤ 2 // comment")
+    })
+  })
+  describe("when a short name also appears inside other text", () => {
+    const oldMap: DisplayNameMap = {
+      localNames: {
+        N: "__CANONICAL_NAME__LOCAL_ATTR_N", a: "__CANONICAL_NAME__LOCAL_ATTR_A",
+        e: "__CANONICAL_NAME__LOCAL_ATTR_E", x: "__CANONICAL_NAME__LOCAL_ATTR_X"
+      },
+      dataSet: {}
+    }
+    const newMap: DisplayNameMap = {
+      localNames: {
+        Count: "__CANONICAL_NAME__LOCAL_ATTR_N", Apple: "__CANONICAL_NAME__LOCAL_ATTR_A",
+        Egg: "__CANONICAL_NAME__LOCAL_ATTR_E", Xray: "__CANONICAL_NAME__LOCAL_ATTR_X"
+      },
+      dataSet: {}
+    }
+    const rename = (display: string) =>
+      canonicalToDisplay(displayToCanonical(display, oldMap), display, reverseDisplayNameMap(newMap))
+    it("renames only the names, not matching text in operators, literals or comments", () => {
+      expect(rename("NOT N")).toEqual("NOT Count")
+      expect(rename("x AND N")).toEqual("Xray AND Count")
+      expect(rename("x and a")).toEqual("Xray and Apple")
+      expect(rename("true + e")).toEqual("true + Egg")
+      expect(rename("1e3 + e")).toEqual("1e3 + Egg")
+      expect(rename("x /* a */ + a")).toEqual("Xray /* a */ + Apple")
+      expect(rename("x // a\n+ a")).toEqual("Xray // a\n+ Apple")
+      expect(rename("concat('a', a, \"e\")")).toEqual("concat('a', Apple, \"e\")")
+    })
+    it("renames names in ternary expressions", () => {
+      expect(rename("x ? a : 1")).toEqual("Xray ? Apple : 1")
+      expect(rename("x ? a ? e : N : 2")).toEqual("Xray ? Apple ? Egg : Count : 2")
+      expect(rename("x ? a : e ? N : 2")).toEqual("Xray ? Apple : Egg ? Count : 2")
+      expect(rename("mean(x > 1 ? a : e)")).toEqual("mean(Xray > 1 ? Apple : Egg)")
+      expect(rename("if(x, a, e) + (N ? 1 : 2)")).toEqual("if(Xray, Apple, Egg) + (Count ? 1 : 2)")
     })
   })
   describe("when attribute name includes special characters", () => {
