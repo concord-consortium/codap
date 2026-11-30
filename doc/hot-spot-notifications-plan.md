@@ -16,7 +16,7 @@ scripts.
 ## Before you start
 
 - Story CODAP-1650, branch `codap-1650-hot-spot-notifications`. Never commit to `main`.
-- Run `npm` commands from `v3`. Run `git` commands from the repository root (`v3`'s parent).
+- Run all `npm` and `git` commands from the repository root.
 - **Commits:** each task ends with a commit. The message given is a proposal: show it to the user and get
   their approval of the text before committing (see the repository's `CLAUDE.md`).
 - Code style: no semicolons, 120-character lines, at most a one-line comment on each new notification
@@ -53,8 +53,8 @@ A layer made this way has no dataset, so `dataContext`, `dataContextId`, `collec
 ### Task 1: Notification functions
 
 **Files:**
-- Modify: `v3/src/components/map/map-notifications.ts`
-- Test: `v3/src/components/map/map-notifications.test.ts`
+- Modify: `src/components/map/map-notifications.ts`
+- Test: `src/components/map/map-notifications.test.ts`
 
 **Step 1: Write the failing tests**
 
@@ -282,12 +282,12 @@ Then run: `npm run plugin-api:extract | grep -B2 -A6 'unresolvedNotifications' |
 Expected: no output.
 
 If a key is missing or an entry is unresolved, change the function so the extractor can read it (see
-`v3/scripts/plugin-api/extract-plugin-api.mjs`, "pass 7") before going on. Do not regenerate the docs yet.
+`scripts/plugin-api/extract-plugin-api.mjs`, "pass 7") before going on. Do not regenerate the docs yet.
 
 **Step 6: Commit**
 
 ```bash
-git add v3/src/components/map/map-notifications.ts v3/src/components/map/map-notifications.test.ts
+git add src/components/map/map-notifications.ts src/components/map/map-notifications.test.ts
 git commit -m "CODAP-1650: add hot spot notification functions"
 ```
 
@@ -299,10 +299,10 @@ The controls need the tile to build a notification. This task only threads the p
 there is no new test.
 
 **Files:**
-- Modify: `v3/src/components/map/components/inspector-panel/map-layers-palette.tsx:103`
-- Modify: `v3/src/components/map/components/inspector-panel/hot-spot/map-hot-spot-control.tsx`
-- Modify: `v3/src/components/map/components/inspector-panel/hot-spot/map-hot-spot-resolution-slider.tsx`
-- Modify: `v3/src/components/map/components/inspector-panel/hot-spot/map-hot-spot-binning-slider.tsx`
+- Modify: `src/components/map/components/inspector-panel/map-layers-palette.tsx:103`
+- Modify: `src/components/map/components/inspector-panel/hot-spot/map-hot-spot-control.tsx`
+- Modify: `src/components/map/components/inspector-panel/hot-spot/map-hot-spot-resolution-slider.tsx`
+- Modify: `src/components/map/components/inspector-panel/hot-spot/map-hot-spot-binning-slider.tsx`
 
 **Step 1: Add the prop to the two sliders**
 
@@ -364,7 +364,7 @@ Expected: PASS (existing tests, unchanged).
 **Step 5: Commit**
 
 ```bash
-git add v3/src/components/map/components/inspector-panel
+git add src/components/map/components/inspector-panel
 git commit -m "CODAP-1650: pass the map tile to the hot spot controls"
 ```
 
@@ -373,8 +373,8 @@ git commit -m "CODAP-1650: pass the map tile to the hot spot controls"
 ### Task 3: Resolution slider notification
 
 **Files:**
-- Modify: `v3/src/components/map/components/inspector-panel/hot-spot/map-hot-spot-resolution-slider.tsx`
-- Test: `v3/src/components/map/components/inspector-panel/hot-spot/map-hot-spot-resolution-slider.test.tsx`
+- Modify: `src/components/map/components/inspector-panel/hot-spot/map-hot-spot-resolution-slider.tsx`
+- Test: `src/components/map/components/inspector-panel/hot-spot/map-hot-spot-resolution-slider.test.tsx`
 
 **Step 1: Write the failing tests**
 
@@ -466,8 +466,8 @@ Expected: PASS.
 **Step 5: Commit**
 
 ```bash
-git add v3/src/components/map/components/inspector-panel/hot-spot/map-hot-spot-resolution-slider.tsx \
-  v3/src/components/map/components/inspector-panel/hot-spot/map-hot-spot-resolution-slider.test.tsx
+git add src/components/map/components/inspector-panel/hot-spot/map-hot-spot-resolution-slider.tsx \
+  src/components/map/components/inspector-panel/hot-spot/map-hot-spot-resolution-slider.test.tsx
 git commit -m "CODAP-1650: notify when the hot spot resolution changes"
 ```
 
@@ -476,8 +476,8 @@ git commit -m "CODAP-1650: notify when the hot spot resolution changes"
 ### Task 4: Color binning slider notification
 
 **Files:**
-- Modify: `v3/src/components/map/components/inspector-panel/hot-spot/map-hot-spot-binning-slider.tsx`
-- Test: `v3/src/components/map/components/inspector-panel/hot-spot/map-hot-spot-binning-slider.test.tsx`
+- Modify: `src/components/map/components/inspector-panel/hot-spot/map-hot-spot-binning-slider.tsx`
+- Test: `src/components/map/components/inspector-panel/hot-spot/map-hot-spot-binning-slider.test.tsx`
 
 **Step 1: Write the failing tests**
 
@@ -579,8 +579,8 @@ Expected: PASS.
 **Step 5: Commit**
 
 ```bash
-git add v3/src/components/map/components/inspector-panel/hot-spot/map-hot-spot-binning-slider.tsx \
-  v3/src/components/map/components/inspector-panel/hot-spot/map-hot-spot-binning-slider.test.tsx
+git add src/components/map/components/inspector-panel/hot-spot/map-hot-spot-binning-slider.tsx \
+  src/components/map/components/inspector-panel/hot-spot/map-hot-spot-binning-slider.test.tsx
 git commit -m "CODAP-1650: notify when the hot spot color binning changes"
 ```
 
@@ -589,8 +589,8 @@ git commit -m "CODAP-1650: notify when the hot spot color binning changes"
 ### Task 5: Show/hide, opacity, and color ramp notifications
 
 **Files:**
-- Modify: `v3/src/components/map/components/inspector-panel/hot-spot/map-hot-spot-control.tsx`
-- Test: `v3/src/components/map/components/inspector-panel/hot-spot/map-hot-spot-control.test.tsx`
+- Modify: `src/components/map/components/inspector-panel/hot-spot/map-hot-spot-control.tsx`
+- Test: `src/components/map/components/inspector-panel/hot-spot/map-hot-spot-control.test.tsx`
 
 **Step 1: Write the failing tests**
 
@@ -748,8 +748,8 @@ Expected: PASS.
 **Step 5: Commit**
 
 ```bash
-git add v3/src/components/map/components/inspector-panel/hot-spot/map-hot-spot-control.tsx \
-  v3/src/components/map/components/inspector-panel/hot-spot/map-hot-spot-control.test.tsx
+git add src/components/map/components/inspector-panel/hot-spot/map-hot-spot-control.tsx \
+  src/components/map/components/inspector-panel/hot-spot/map-hot-spot-control.test.tsx
 git commit -m "CODAP-1650: notify when the hot spot is shown, hidden, or restyled"
 ```
 
@@ -762,8 +762,8 @@ The real color picker is awkward to drive in a test, and `map-hot-spot-control.t
 `ColorSetting` with a button, the way `legend-color-controls.test.tsx` does.
 
 **Files:**
-- Modify: `v3/src/components/map/components/inspector-panel/hot-spot/map-hot-spot-control.tsx`
-- Create: `v3/src/components/map/components/inspector-panel/hot-spot/map-hot-spot-custom-color.test.tsx`
+- Modify: `src/components/map/components/inspector-panel/hot-spot/map-hot-spot-control.tsx`
+- Create: `src/components/map/components/inspector-panel/hot-spot/map-hot-spot-custom-color.test.tsx`
 
 **Step 1: Write the failing tests**
 
@@ -894,8 +894,8 @@ Expected: PASS for every hot spot test file, including the existing ones.
 **Step 5: Commit**
 
 ```bash
-git add v3/src/components/map/components/inspector-panel/hot-spot/map-hot-spot-control.tsx \
-  v3/src/components/map/components/inspector-panel/hot-spot/map-hot-spot-custom-color.test.tsx
+git add src/components/map/components/inspector-panel/hot-spot/map-hot-spot-control.tsx \
+  src/components/map/components/inspector-panel/hot-spot/map-hot-spot-custom-color.test.tsx
 git commit -m "CODAP-1650: notify when a hot spot custom color changes"
 ```
 
@@ -904,12 +904,12 @@ git commit -m "CODAP-1650: notify when a hot spot custom color changes"
 ### Task 7: Plugin API documentation
 
 CI fails a PR whose notification tables don't match the code, so this is required. Read
-`v3/doc/plugin-api/conventions.md`, the bullet "The notification tables are the one exception", first. The
+`doc/plugin-api/conventions.md`, the bullet "The notification tables are the one exception", first. The
 `plugin-api-docs` skill lists the commands.
 
 **Files:**
-- Modify (generated): `v3/doc/plugin-api/plugin-api-inventory.json`
-- Modify: `v3/doc/plugin-api/notifications.md`
+- Modify (generated): `doc/plugin-api/plugin-api-inventory.json`
+- Modify: `doc/plugin-api/notifications.md`
 
 **Step 1: Regenerate**
 
@@ -918,7 +918,7 @@ Expected: it reports `notifications.md` and the inventory as changed. In `notifi
 (between `<!-- BEGIN GENERATED: notifications-component-map -->` and its `END` marker) has new rows for the
 seven operations, each with `_not yet described_` under "Fires when" and its keys in the last column.
 
-Check `git diff v3/doc/plugin-api` and confirm nothing else on the page changed. If other blocks changed,
+Check `git diff doc/plugin-api` and confirm nothing else on the page changed. If other blocks changed,
 `main` has drifted; stop and ask.
 
 **Step 2: Write the "Fires when" cells**
@@ -967,7 +967,7 @@ Expected: exit code 0, with no drift and no `_not yet described_` rows reported.
 **Step 5: Commit**
 
 ```bash
-git add v3/doc/plugin-api
+git add doc/plugin-api
 git commit -m "CODAP-1650: document the hot spot notifications"
 ```
 
@@ -1003,7 +1003,7 @@ Expected: exit code 0.
 **Step 4: Try it in the app**
 
 Start the app with `npm start` and turn the feature on (the `mapHotSpot` feature flag; see
-`v3/src/models/feature-flags/`). Open a document with a map and a plugin that logs notifications, or set
+`src/models/feature-flags/`). Open a document with a map and a plugin that logs notifications, or set
 `localStorage.debug = "plugins"` and watch the console. For each control in the hot spot section of the
 map's layers palette, confirm one notification with the expected operation and values:
 
@@ -1021,7 +1021,7 @@ The design and plan are working documents and were removed before merging for th
 Confirm with the user, then:
 
 ```bash
-git rm v3/doc/hot-spot-notifications-design.md v3/doc/hot-spot-notifications-plan.md
+git rm doc/hot-spot-notifications-design.md doc/hot-spot-notifications-plan.md
 git commit -m "Remove planning docs."
 ```
 

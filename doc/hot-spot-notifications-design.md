@@ -188,7 +188,7 @@ code (`npm run plugin-api:check`, the `plugin-api-docs` job in `.github/workflow
 documentation is part of this work, not a follow-up. `doc/plugin-api/conventions.md` has the rules, and the
 `plugin-api-docs` skill has the commands.
 
-What has to happen, in order, from `v3`:
+What has to happen, in order, from the repository root:
 
 1. **Check what the extractor reads.** `npm run plugin-api:extract` prints the inventory. Confirm it lists
    all seven operations (`show hot spot` and `hide hot spot` separately) on the `component` resource, each
