@@ -1,10 +1,10 @@
-import { CloudFileManager, CloudFileManagerClientEvent } from "@concord-consortium/cloud-file-manager"
+import { CloudFileManager } from "@concord-consortium/cloud-file-manager"
 import { act, render, screen, waitFor } from "@testing-library/react"
-import { ReactNode } from "react"
-import { Root } from "react-dom/client"
+import { when } from "mobx"
 import * as gaStatus from "../lib/ga-status"
 import { Logger } from "../lib/logger"
 import { appState } from "../models/app-state"
+import { TreeManagerType } from "../models/history/tree-manager"
 import { persistentState } from "../models/persistent-state"
 import { uiState } from "../models/ui-state"
 import { prf } from "../utilities/profiler"
@@ -20,6 +20,9 @@ jest.mock("../lib/cfm/cfm-utils", () => {
   const cfmUtils = jest.requireActual("../lib/cfm/cfm-utils")
 
   return {
+    // the App calls the CFM's other functions while rendering, already inside act; wrapping them in a nested act
+    // would end that scope early (React 18), so the rest of the render would warn
+    ...cfmUtils,
     createCloudFileManager() {
       // suppress warning about not being instantiated in an iframe
       jestSpyConsole("warn", () => {
@@ -29,22 +32,6 @@ jest.mock("../lib/cfm/cfm-utils", () => {
       spySetMenuBarInfo = jest.spyOn(cfm!.client._ui, "setMenuBarInfo")
       spySetMenuBarInfo.mockImplementation(() => null)
       return cfm!
-    },
-    renderRoot(root: Root | undefined, content: ReactNode) {
-      // eslint-disable-next-line testing-library/no-unnecessary-act
-      act(() => {
-        cfmUtils.renderRoot(root, content)
-      })
-    },
-    clientConnect(_cfm: CloudFileManager, handler: (event: CloudFileManagerClientEvent) => void) {
-      act(() => {
-        cfmUtils.clientConnect(_cfm, handler)
-      })
-    },
-    wrapCfmCallback(callbackFn: () => void) {
-      act(() => {
-        cfmUtils.wrapCfmCallback(callbackFn)
-      })
     }
   }
 })
@@ -125,9 +112,11 @@ describe("App user entry modal visibility", () => {
   afterEach(() => {
     setUrlParams("")
     // Reset the flag flipped below so it doesn't leak into other tests in this file.
-    uiState.setHideUserEntryModal(false)
-    uiState.closeAboutDialog()
-    persistentState.setHideWelcome(false)
+    act(() => {
+      uiState.setHideUserEntryModal(false)
+      uiState.closeAboutDialog()
+      persistentState.setHideWelcome(false)
+    })
     spySetMenuBarInfo?.mockRestore()
     spySetMenuBarInfo = undefined
     cfm = undefined
@@ -164,10 +153,12 @@ describe("App initialization with a `di` URL", () => {
   const kPluginUrl = "https://example.com/plugin.html"
   let pluginTileId: Maybe<string>
 
-  afterEach(() => {
+  afterEach(async () => {
     // deleting the tile dirties the document, which updates the CFM's UI
-    act(() => {
+    await act(async () => {
       if (pluginTileId) appState.document.content?.deleteTile(pluginTileId)
+      const treeManager = appState.document.treeManagerAPI as TreeManagerType
+      await when(() => treeManager.activeHistoryEntries.length === 0, { timeout: 1000 })
     })
     pluginTileId = undefined
     setUrlParams("")

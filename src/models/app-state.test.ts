@@ -1,12 +1,15 @@
 import { CloudFileManager } from "@concord-consortium/cloud-file-manager"
 import { reaction } from "mobx"
 import { getSnapshot } from "mobx-state-tree"
+import { Logger } from "../lib/logger"
 import { TreeManagerType } from "./history/tree-manager"
 import { appState } from "./app-state"
 import { isCodapDocument } from "./codap/create-codap-document"
 import { DocumentModel } from "./document/document"
 import { serializeDocument } from "./document/serialize-document"
 import { featureFlagManager } from "./feature-flags/feature-flag-manager"
+
+Logger.initializeLogger(appState.document)
 
 describe("AppState", () => {
   it("works when performance mode enabled", () => {

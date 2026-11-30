@@ -1,8 +1,9 @@
 import { act, render, screen } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
-import { ISerializedActionCall, onAction } from "mobx-state-tree"
+import { ISerializedActionCall } from "mobx-state-tree"
 import { featureFlagManager } from "../../../../../models/feature-flags/feature-flag-manager"
 import { AppHistoryService } from "../../../../../models/history/app-history-service"
+import { onAnyAction } from "../../../../../utilities/mst-utils"
 import { MapPointLayerModel } from "../../../models/map-point-layer-model"
 import { MapHotSpotControl } from "./map-hot-spot-control"
 
@@ -83,7 +84,7 @@ describe("MapHotSpotControl", () => {
     render(<MapHotSpotControl mapPointLayerModel={pointLayer}/>)
 
     const actions: ISerializedActionCall[] = []
-    const disposer = onAction(hotSpotModel, action => actions.push(action))
+    const disposer = onAnyAction(hotSpotModel, action => actions.push(action))
     const slider = screen.getByRole("slider", { name: "V3.Inspector.map.hotSpotOpacity" })
     act(() => slider.focus())
     await user.keyboard("{End}")
@@ -119,7 +120,7 @@ describe("MapHotSpotControl", () => {
     render(<MapHotSpotControl mapPointLayerModel={pointLayer}/>)
 
     const actions: ISerializedActionCall[] = []
-    const disposer = onAction(hotSpotModel, action => actions.push(action))
+    const disposer = onAnyAction(hotSpotModel, action => actions.push(action))
     const slider = screen.getByRole("slider", { name: "V3.Inspector.map.hotSpotOpacity" })
     act(() => slider.focus())
     act(() => slider.blur())
