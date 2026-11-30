@@ -467,9 +467,9 @@ inside `describe("MapHotSpotBinningSlider", ...)`:
     const { pointLayer, notify } = createNotifyingPointLayer()
     const { hotSpotModel } = pointLayer
     hotSpotModel.setIsVisible(true)
-    // 2 is the slider's minimum, so pressing Home doesn't move it
-    hotSpotModel.setColorBins(2)
-    hotSpotModel.setDynamicColorBins(2)
+    // the slider's minimum, so pressing Home doesn't move it
+    hotSpotModel.setColorBins(kMinColorBins)
+    hotSpotModel.setDynamicColorBins(kMinColorBins)
     renderInTile(<MapHotSpotBinningSlider mapPointLayerModel={pointLayer}/>)
 
     const slider = screen.getByRole("slider")
@@ -478,6 +478,12 @@ inside `describe("MapHotSpotBinningSlider", ...)`:
 
     expect(notify).not.toHaveBeenCalled()
   })
+```
+
+This test uses `kMinColorBins`, so add the import:
+
+```ts
+import { kMinColorBins } from "../../../utilities/hot-spot-utils"
 ```
 
 **Step 2: Run the tests to verify the first two fail**
