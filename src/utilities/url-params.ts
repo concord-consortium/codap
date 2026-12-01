@@ -95,6 +95,11 @@ export interface UrlParams {
    */
   features?: string | (string | null)[] | null
   /*
+   * Loads a partner config before CODAP starts; see docs/partner-settings.md.
+   * value: partner config id
+   */
+  partner?: string | (string | null)[] | null
+  /*
    * [V2] When present enables the gaussian fit feature of the normal curve adornment.
    * value: ignored
    */

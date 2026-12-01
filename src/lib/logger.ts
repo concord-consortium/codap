@@ -1,6 +1,7 @@
 import { nanoid } from "nanoid"
 import { debugLog, DEBUG_LOGGER } from "./debug"
 import { IDocumentModel } from "../models/document/document"
+import { partnerSettings } from "../models/partner-settings/partner-settings"
 import { urlParams } from "../utilities/url-params"
 import { AnalyticsCategory, mockGA } from "./analytics"
 
@@ -38,9 +39,13 @@ export interface LogMessage {
   run_remote_endpoint?: string
   session: string
   time: number
-
-  // the rest of the properties are packaged into `extras` by the log-ingester
+  // the event's own arguments, which the log ingester keeps in a column of their own
   parameters?: Record<string, unknown>
+
+  // the log ingester packages the remaining properties into `extras`
+
+  // the id of the partner config applied at startup; absent when none was
+  partnerConfigId?: string
 }
 
 export interface ILogOptions {
@@ -238,6 +243,11 @@ export class Logger {
 
     if (this.runRemoteEndpoint) {
       logMessage.run_remote_endpoint = this.runRemoteEndpoint
+    }
+
+    const partnerConfigId = partnerSettings.configId
+    if (partnerConfigId) {
+      logMessage.partnerConfigId = partnerConfigId
     }
 
     return logMessage

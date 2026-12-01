@@ -1,6 +1,8 @@
 import mockXhr from "xhr-mock"
 import { isProductionLogHost, Logger, LogMessage } from "./logger"
 import { IDocumentModel } from "../models/document/document"
+import { PartnerConfigId } from "../models/partner-settings/partner-environment"
+import { partnerSettings } from "../models/partner-settings/partner-settings"
 
 describe("isProductionLogHost", () => {
   it("routes the production hosts at the root path to production", () => {
@@ -194,6 +196,38 @@ describe("Logger", () => {
 
       const logMessage: LogMessage = listener.mock.calls[0][0]
       expect(logMessage.run_remote_endpoint).toBeUndefined()
+    })
+  })
+
+  describe("partnerConfigId", () => {
+    afterEach(() => {
+      partnerSettings.setSettings({})
+    })
+
+    it("records the applied partner config's id beside the event's own arguments", () => {
+      const id = "QrXXPTPCttyaWzII6app" as PartnerConfigId
+      partnerSettings.applyConfig(id, { partnerName: "Example" })
+      Logger.initializeLogger(mockDocument)
+      const listener = jest.fn()
+      Logger.registerLogListener(listener)
+
+      Logger.log("testEvent", { a: 1 })
+
+      const logMessage: LogMessage = listener.mock.calls[0][0]
+      expect(logMessage.partnerConfigId).toBe(id)
+      expect(logMessage.parameters).toEqual({ a: 1 })
+      expect(logMessage.event_value).toBe(JSON.stringify({ a: 1 }))
+    })
+
+    it("omits partnerConfigId when no partner config was applied", () => {
+      Logger.initializeLogger(mockDocument)
+      const listener = jest.fn()
+      Logger.registerLogListener(listener)
+
+      Logger.log("testEvent")
+
+      const logMessage: LogMessage = listener.mock.calls[0][0]
+      expect("partnerConfigId" in logMessage).toBe(false)
     })
   })
 
