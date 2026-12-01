@@ -81,7 +81,8 @@ the others are still created. If every case object is skipped, the request fails
 only while the collection had no cases, and otherwise failed the request.
 
 `create` replies with the ids of the new cases in this collection, as an array of objects. Each
-carries `id`, the new case's id, and `itemID`, the id of the item behind it. The reply does not
+carries `id`, the new case's id, and `itemID`, the id of the item behind it. An item's id is a
+number unless a plugin gave the item a text id; see [`item`](item.md). The reply does not
 necessarily list the cases in the order you sent them.
 
 ### What `update` accepts

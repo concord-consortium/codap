@@ -3,8 +3,8 @@ import { createCasesNotification, createItemsNotification } from "../../models/d
 import { toV2Id, toV2ItemIdValue, toV3ItemId } from "../../utilities/codap-utils"
 import { registerDIHandler } from "../data-interactive-handler"
 import { DIHandler, DIHandlerFnResult, DIResources, DIValues } from "../data-interactive-types"
-import { DIItem, DIItemValues, DINewCase } from "../data-interactive-data-set-types"
-import { withAttrNamesTrimmed } from "../data-interactive-utils"
+import { DIItem, DIItemValues } from "../data-interactive-data-set-types"
+import { findV3ItemId, withAttrNamesTrimmed } from "../data-interactive-utils"
 import { deleteItem, getItem, updateCaseBy, updateCasesBy } from "./handler-functions"
 import { dataContextNotFoundResult, valuesRequiredResult } from "./di-results"
 
@@ -33,8 +33,9 @@ export function createItemsInSegments(dataContext: IDataSet, segments: DIItemVal
 
       // As in v2 (data_set.js:170-186), only the wrapped form gives the item its id; in a plain item, `id` is
       // the value of an attribute. The Collaborative plugin gives its items their ids.
+      // As in v2, an empty id or 0 counts as none (data_set.js:175).
       const id = isWrapped ? item.id : undefined
-      if (!newItem.__id__ && (typeof id === "string" || typeof id === "number")) {
+      if (!newItem.__id__ && id && (typeof id === "string" || typeof id === "number")) {
         newItem.__id__ = toV3ItemId(id)
       }
       items.push(newItem)
@@ -148,11 +149,13 @@ export const diItemHandler: DIHandler = {
   },
 
   delete(resources: DIResources, values?: DIValues) {
-    const { item } = resources
+    const { dataContext, item } = resources
 
     let itemIds: string[] | undefined
     if (!item && values && Array.isArray(values)) {
-      itemIds = (values as DINewCase[]).map(aCase => aCase.id != null && toV3ItemId(aCase.id))
+      // an item id, as a whole number or the text a plugin gave it
+      itemIds = (values as Array<{ id?: number | string }>)
+        .map(anItem => anItem.id != null && findV3ItemId(dataContext, anItem.id))
         .filter(id => !!id) as string[]
     }
 

@@ -63,7 +63,8 @@ export interface DICase {
   collectionID?: number
   collectionName?: string
   caseID?: number
-  itemID?: number
+  // a whole number, or the text id a plugin gave the item
+  itemID?: number | string
 }
 export type DICollection = Partial<ICodapV2Collection>
 export type DIDataContext = Partial<ICodapV2DataContext>
@@ -86,7 +87,8 @@ export interface DICreateCollection {
 }
 export interface DINewCase {
   id?: number
-  itemID?: number
+  // a whole number, or the text id a plugin gave the item
+  itemID?: number | string
 }
 export interface DIUpdateCase {
   values: DIRequestCaseValues

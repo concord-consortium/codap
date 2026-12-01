@@ -2,10 +2,13 @@ import { isAddCasesAction } from "../../models/data/data-set-actions"
 import { IAddCasesOptions } from "../../models/data/data-set-types"
 import { IDataSet } from "../../models/data/data-set"
 import { setupTestDataset } from "../../test/dataset-test-utils"
-import { toV2Id, toV3CaseId } from "../../utilities/codap-utils"
+import { toV2Id } from "../../utilities/codap-utils"
+import { convertDataSetToV2 } from "../data-interactive-type-utils"
+import { findV3ItemId } from "../data-interactive-utils"
 import { onAnyAction } from "../../utilities/mst-utils"
 import { DISuccessResult } from "../data-interactive-types"
 import { DIFullCase, DIItem, DIItemValues, DIUpdateItemResult } from "../data-interactive-data-set-types"
+import { diDataContextHandler } from "./data-context-handler"
 import { diItemByIDHandler } from "./item-by-id-handler"
 import { createItemsInSegments, diItemHandler } from "./item-handler"
 
@@ -148,8 +151,8 @@ describe("DataInteractive ItemHandler", () => {
     // item 0, (a, x), moves to a new parent "c" with a new (c, x) child; "a" and (a, x) keep their other items
     const item0 = dataContext.getItemAtIndex(0)!
     const single = handler.update!({ dataContext, item: item0 }, { a1: "c" }).values as DIUpdateItemResult
-    expect(single.createdCases).toEqual(expect.arrayContaining(
-      [caseWith(c1.id, "a1", "c")!, caseWith(c2.id, "a2", "x")!].map(id => toV2Id(id))))
+    expect([...single.createdCases!].sort()).toEqual(
+      [caseWith(c1.id, "a1", "c")!, caseWith(c2.id, "a2", "x")!].map(id => toV2Id(id)).sort())
     expect(single.deletedCases).toEqual([])
 
     // items 1 and 5, the only items in (b, y), join (b, z), so (b, y) is removed and nothing is created
@@ -173,13 +176,62 @@ describe("DataInteractive ItemHandler", () => {
   })
 
   it("update through itemByID reports the cases it creates", () => {
-    const { dataset: dataContext } = setupTestDataset()
+    const { dataset: dataContext, c1, c2 } = setupTestDataset()
     const item = dataContext.getItemAtIndex(0)!
     const result = diItemByIDHandler.update!({ dataContext, itemByID: item }, { a1: "c" })
     const { createdCases } = result.values as DIUpdateItemResult
-    expect(createdCases?.length).toBeGreaterThan(0)
-    dataContext.validateCases()
-    createdCases?.forEach(caseId => expect(dataContext.caseInfoMap.has(toV3CaseId(caseId))).toBe(true))
+    const caseWith = (collectionId: string, attr: string, value: string) =>
+      dataContext.getCasesForCollection(collectionId)
+        .find(aCase => dataContext.getStrValue(aCase.__id__, dataContext.attrIDFromName(attr)!) === value)?.__id__
+    // the new parent "c" and its new (c, x) child
+    expect([...createdCases!].sort()).toEqual(
+      [caseWith(c1.id, "a1", "c")!, caseWith(c2.id, "a2", "x")!].map(id => toV2Id(id)).sort())
+  })
+
+  it("finds an item stored as a v2 document or an earlier version of v3 stored it", () => {
+    const { dataset: dataContext, a1 } = setupTestDataset()
+    dataContext.addCases([{ __id__: "ITEM007", [a1.id]: "g" }, { __id__: "12", [a1.id]: "h" }])
+    expect(findV3ItemId(dataContext, "007")).toBe("ITEM007")
+    expect(findV3ItemId(dataContext, 12)).toBe("12")
+    expect(findV3ItemId(dataContext, "s9")).toBe("s9")
+
+    const item = dataContext.getItem("ITEM007")!
+    expect((handler.get!({ dataContext, item }).values as DIFullCase).id).toBe("007")
+    expect((handler.update!({ dataContext }, [{ id: "007", values: { a3: 5 } }]).values as DIUpdateItemResult)
+      .changedCases).toEqual(["007"])
+    expect(handler.delete!({ dataContext }, [{ id: "007" }, { id: 12 }]))
+      .toEqual({ success: true, values: ["007", 12] })
+
+    // an item with the id as given now is found first
+    dataContext.addCases([{ __id__: "ITEM8", [a1.id]: "i" }, { __id__: "8", [a1.id]: "j" }])
+    expect(findV3ItemId(dataContext, 8)).toBe("ITEM8")
+  })
+
+  it("update item reports each changed item by its id, whatever form the request gave it in", () => {
+    const { dataset: dataContext } = setupTestDataset()
+    const itemId = dataContext.itemIds[0]
+    const v2Id = toV2Id(itemId)
+    const result = handler.update!({ dataContext }, [{ id: String(v2Id), values: { a3: 5 } }])
+    expect((result.values as DIUpdateItemResult).changedCases).toEqual([v2Id])
+  })
+
+  it("an empty id counts as none, as in v2", () => {
+    const { dataset: dataContext } = setupTestDataset()
+    const created = handler.create!({ dataContext }, [{ id: "", values: { a1: "g" } }]) as DISuccessResult
+    expect(typeof created.itemIDs?.[0]).toBe("number")
+    expect(dataContext.getItem("")).toBeUndefined()
+  })
+
+  it("reports set-aside items by their ids, as given", () => {
+    const { dataset: dataContext } = setupTestDataset()
+    handler.create!({ dataContext }, [{ id: "s9", values: { a1: "g" } }])
+    const codapItemId = dataContext.itemIds[0]
+    dataContext.hideCasesOrItems(["s9", codapItemId])
+    const { setAsideItems } = diDataContextHandler.get!({ dataContext }).values as any
+    expect(setAsideItems.map((item: any) => item.id).sort()).toEqual([toV2Id(codapItemId), "s9"].sort())
+    // a v2 document stores them as text
+    const exported = convertDataSetToV2(dataContext, { exportCases: true }).setAsideItems
+    expect(exported?.map(item => item.id).sort()).toEqual([String(toV2Id(codapItemId)), "s9"].sort())
   })
 
   it("reports a text item id as given, as in v2", () => {

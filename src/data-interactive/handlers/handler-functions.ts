@@ -5,13 +5,13 @@ import {
 import { IDataSet } from "../../models/data/data-set"
 import { getGroupedCases, getVanishingCases } from "../../models/data/data-set-utils"
 import { ICase } from "../../models/data/data-set-types"
-import { toV2Id, toV2ItemIdValue, toV3CaseId, toV3ItemId } from "../../utilities/codap-utils"
+import { toV2Id, toV2ItemIdValue, toV3CaseId } from "../../utilities/codap-utils"
 import { DICaseOrderNotify, DIResources, DISuccessResult, DIValues } from "../data-interactive-types"
 import {
   DIRequestCase, DIRequestCaseValues, DIUpdateCase, DIUpdateItemResult
 } from "../data-interactive-data-set-types"
 import { getV2ItemResult, getCaseRequestResultValues } from "../data-interactive-type-utils"
-import { resolveAttrNames } from "../data-interactive-utils"
+import { findV3ItemId, resolveAttrNames } from "../data-interactive-utils"
 import { t } from "../../utilities/translation/translate"
 import { planCaseMove } from "./case-move-utils"
 import {
@@ -230,6 +230,8 @@ export function updateCasesBy(resources: DIResources, values?: DIValues, itemRet
 
   const cases = (Array.isArray(values) ? values : [values]) as DIRequestCase[]
   const caseIDs: number[] = []
+  // the changed items' ids, as CODAP reports an item's id everywhere else
+  const changedItemIdValues: Array<number | string> = []
   const updatedCases: ICase[] = []
   let unknownAttributeName = false
   // the cases and items whose values change, for the notifications
@@ -241,13 +243,14 @@ export function updateCasesBy(resources: DIResources, values?: DIValues, itemRet
     const { id } = aCase
     // as in V2, update case looks up only cases and update item only items (data_set.js:217-222)
     const v3CaseId = id && !itemReturnStyle ? toV3CaseId(id) : undefined
-    const v3ItemId = id && itemReturnStyle ? toV3ItemId(id) : undefined
+    const v3ItemId = id && itemReturnStyle ? findV3ItemId(dataContext, id) : undefined
     const dcCase = v3CaseId ? dataContext.caseInfoMap.get(v3CaseId) : undefined
     const dcItem = v3ItemId ? dataContext.getItem(v3ItemId) : undefined
     const v3Id = dcCase ? v3CaseId : v3ItemId
     // as in V2, update case lists every case it finds, even one sent with no values
     if (id && v3Id && (dcItem || dcCase) && (aCase.values || !itemReturnStyle)) {
       caseIDs.push(id)
+      if (itemReturnStyle) changedItemIdValues.push(toV2ItemIdValue(v3Id))
       if (aCase.values) {
         const { caseValues: updatedAttributes, unknownNames } =
           resolveAttrNames(aCase.values, dataContext, itemReturnStyle ? undefined : collection)
@@ -283,7 +286,9 @@ export function updateCasesBy(resources: DIResources, values?: DIValues, itemRet
   })
 
   if (caseIDs.length > 0) {
-    if (itemReturnStyle) return itemResult({ changedCases: caseIDs, ...regroupedCases(dataContext, priorCaseIds) })
+    if (itemReturnStyle) {
+      return itemResult({ changedCases: changedItemIdValues, ...regroupedCases(dataContext, priorCaseIds) })
+    }
 
     return { success: !unknownAttributeName, caseIDs }
   }

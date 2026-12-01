@@ -2,7 +2,7 @@ import { types } from "mobx-state-tree"
 import {
   kAttrIdPrefix, kCaseIdPrefix, kCollectionIdPrefix, kDataSetIdPrefix, kGlobalIdPrefix,
   kItemIdPrefix, toV2Id, toV2ItemIdValue, toV3AttrId, toV3CaseId, toV3CollectionId, toV3DataSetId, toV3GlobalId,
-  toV3Id, toV3ItemId, typeV3Id, v3Id
+  toV3Id, toV3ItemId, typeV3Id, v3Id, v3ItemIdCandidates
 } from "./codap-utils"
 
 const kPrefix = "PFIX"
@@ -33,6 +33,16 @@ describe("codap-utils", () => {
     expect(toV2ItemIdValue(`${kItemIdPrefix}12`)).toBe(12)
     // a v2 document's ids are kept as they are
     expect(toV2ItemIdValue("id:MI6q06WKpTt1bAMq")).toBe("id:MI6q06WKpTt1bAMq")
+    // a whole number too large to be exact stays text
+    expect(toV2ItemIdValue("99999999999999999999")).toBe("99999999999999999999")
+    expect(toV2ItemIdValue(toV3ItemId("99999999999999999999"))).toBe("99999999999999999999")
+    // an id earlier versions of v3 stored with the prefix is reported without it
+    expect(toV2ItemIdValue(`${kItemIdPrefix}007`)).toBe("007")
+    expect(toV2ItemIdValue(`${kItemIdPrefix}-5`)).toBe("-5")
+    expect(toV2ItemIdValue(kItemIdPrefix)).toBe(kItemIdPrefix)
+    expect(v3ItemIdCandidates("007")).toEqual(["007", `${kItemIdPrefix}007`])
+    expect(v3ItemIdCandidates(12)).toEqual([`${kItemIdPrefix}12`, "12"])
+    expect(v3ItemIdCandidates("s9")).toEqual(["s9"])
     for (const id of ["s9", "007", "7.5", "-3", "1e3", "ITEMfoo", "id:MI6q06WKpTt1bAMq"]) {
       expect(toV3ItemId(id)).toBe(id)
       expect(toV2ItemIdValue(toV3ItemId(id))).toBe(id)

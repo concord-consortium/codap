@@ -82,7 +82,12 @@ the plugin choose the item's id:
 | `id` | number or string | Optional. The id to give the new item. Without it, CODAP assigns one |
 
 In an unwrapped item, `id` is an ordinary attribute name like any other, as in v2. The `id` of a
-wrapped item is reported as given, so a text id such as `"s9"` comes back as `"s9"`.
+wrapped item is reported as given, so a text id such as `"s9"` comes back as `"s9"`, and so does
+one with leading zeros, such as `"007"`. An empty `id`, or `0`, counts as none, as in v2.
+
+A whole-number id is the exception: `5` and `"5"` name the same item, which is reported as the
+number `5`. A number that is not a whole number, such as `1.5`, is reported as text, `"1.5"`, and so
+is a whole number too long for JavaScript to hold exactly. v2 reported every id as it was sent.
 
 `create` replies with two arrays:
 
@@ -130,9 +135,11 @@ updating the items before it.) The id of a case is not an item id, so it is skip
 
 Changing a value in a parent collection can move an item to a different parent case, creating or
 removing cases. When every item of a parent case takes the same new value, and no other case has
-that value, the case keeps its id and is in neither list; v2 removed it and created a new one. v2 replied to an `update` without an index in a different shape, with
-`changedCases` outside `values` and holding case ids; a plugin that must also run there should
-rely only on `success` for that form.
+that value, the case keeps its id and is in neither list; v2 removed it and created a new one.
+
+v2 replied to an `update` without an index in a different shape, with `changedCases` outside
+`values` and holding case ids; a plugin that must also run there should rely only on `success`
+for that form.
 
 ### What `delete` accepts
 

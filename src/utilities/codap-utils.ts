@@ -47,17 +47,31 @@ export function toV2Id(_v3Id: string) {
   return +(result?.[1] ?? NaN)
 }
 
-export function toV2ItemId(_v3Id: string) {
-  // if it's a prefixed number, return the number; otherwise return the original id
-  const result = /[A-Za-z]{4}(\d+)/.exec(_v3Id)
-  return result?.[1] ? result?.[1] : _v3Id
-}
-
 // An item's id as a plugin sees it: a whole number for an id CODAP assigned, and any other id, such as a plugin's
 // "s9" or a v2 document's "id:MI6q06WKpTt1bAMq", as it is, as in v2 (data_set.js:173-176)
+// A whole number too large to be exact as a number is reported as text. An id that earlier versions of v3 stored
+// with the prefix, such as ITEM007 for a plugin's "007" or ITEM-5 for -5, is reported without it.
 export function toV2ItemIdValue(itemId: string): number | string {
-  const match = /^(?:ITEM)?(0|[1-9]\d*)$/.exec(itemId)
-  return match ? Number(match[1]) : itemId
+  const digits = /^(?:ITEM)?(0|[1-9]\d*)$/.exec(itemId)?.[1]
+  if (digits != null) return Number.isSafeInteger(Number(digits)) ? Number(digits) : digits
+  const legacyId = toLegacyV2ItemId(itemId)
+  return legacyId ?? itemId
+}
+
+// the id an earlier version of v3 stored with the prefix, which it gave any finite id
+function toLegacyV2ItemId(itemId: string) {
+  const id = itemId.startsWith(kItemIdPrefix) ? itemId.slice(kItemIdPrefix.length) : undefined
+  return id?.trim() && isFinite(Number(id)) ? id : undefined
+}
+
+// The ids an item a plugin names by `v2Id` can be stored under, the usual one first: the id toV3ItemId forms; the
+// id as given, such as a whole number from a v2 document; and, for a finite id, the form earlier versions of v3
+// stored, such as ITEM007 for "007".
+export function v3ItemIdCandidates(v2Id: number | string) {
+  const id = String(v2Id)
+  const candidates = [toV3ItemId(id), id]
+  if (id.trim() && isFinite(+id)) candidates.push(`${kItemIdPrefix}${id}`)
+  return Array.from(new Set(candidates))
 }
 
 export function maybeToV2Id(_v3Id?: string) {
