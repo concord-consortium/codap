@@ -1,7 +1,8 @@
 import { observer } from "mobx-react-lite"
 import { useCallback, useEffect, useState } from "react"
-import { setOrExtendSelection } from "../../../../models/data/data-set-utils"
+import { selectCases, setSelectedCases } from "../../../../models/data/data-set-utils"
 import { mstAutorun } from "../../../../utilities/mst-autorun"
+import { hasSelectionModifier, IModifierKeys } from "../../../../utilities/platform-utils"
 import { axisGap, labelPaddingY } from "../../../axis/axis-types"
 import { getStringBounds } from "../../../axis/axis-utils"
 import { kChoroplethHeight } from "../../data-display-types"
@@ -69,11 +70,14 @@ export const NumericLegend =
           width: tileWidth, legendMin, legendMax,
           binDataExtents: dataConfiguration.legendBinDataExtents,
           marginLeft: 6, marginTop: labelHeight + 2 * labelPaddingY, marginRight: 6, ticks: 5,
-          clickHandler: (bin: number, extend: boolean) => {
+          clickHandler: (bin: number, event: IModifierKeys) => {
             const dataset = dataConfiguration.dataset
             const binCases = dataConfiguration.getCasesForLegendBin(bin)
-            if (binCases) {
-              setOrExtendSelection(binCases, dataset, extend)
+            if (hasSelectionModifier(event)) {
+              // Toggles the bin, in the direction its selected styling shows.
+              selectCases(binCases, dataset, !dataConfiguration.casesInBinAreSelected(bin))
+            } else {
+              setSelectedCases(binCases, dataset)
             }
           },
           casesInBinSelectedHandler: (bin: number) => {

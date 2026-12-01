@@ -439,6 +439,35 @@ describe("DataConfigurationModel", () => {
       expect(config.caseIdsForCategory("nonexistent")).toEqual([])
     })
 
+    it("caseIdsForCategory leaves out cases the graph doesn't plot", () => {
+      // the legend's click handler selects exactly these cases, so an unplotted case must not be among them
+      const { config, d1, d2 } = setupLegend()
+      tree.data.addCases(toCanonical(tree.data, [{ __id__: "d5", n: "a" }]))  // no x value
+      expect([...config.caseIdsForCategory("a")].sort()).toEqual([d1, d2].sort())
+    })
+
+    it("legend cases include those plotted only on a later y attribute", () => {
+      const config = tree.config
+      config.setDataset(tree.data, tree.metadata)
+      tree.data.addAttribute({ id: "y2Id", name: "y2" })
+      tree.data.addAttribute({ id: "mId", name: "m" })
+      tree.data.addCases(toCanonical(tree.data, [
+        { __id__: "e1", n: "a", m: 10, x: 1, y: 1, y2: 1 },
+        { __id__: "e2", n: "a", m: 20, x: 2, y2: 2 }  // no y, so plotted only against y2
+      ]))
+      config.setAttribute("x", { attributeID: "xId" })
+      config.setAttribute("y", { attributeID: "yId" })
+      config.addYAttribute({ attributeID: "y2Id" })
+      config.setAttribute("legend", { attributeID: "nId" })
+      const [e1, e2] = caseIdsFromItemIds(["e1", "e2"])
+      // the premise: the first plot alone leaves e2 out
+      expect(config.getCaseDataArray(0).map(aCaseData => aCaseData.caseID)).not.toContain(e2)
+      expect([...config.caseIdsForCategory("a")].sort()).toEqual([e1, e2].sort())
+
+      config.setAttribute("legend", { attributeID: "mId", type: "numeric" })
+      expect([...config.getCasesInLegendRange(0, 100)].sort()).toEqual([e1, e2].sort())
+    })
+
     it("caseIdsForCategory is stable across selection changes but updates when cases change", () => {
       const { config, d1, d2 } = setupLegend()
       expect([...config.caseIdsForCategory("a")].sort()).toEqual([d1, d2].sort())

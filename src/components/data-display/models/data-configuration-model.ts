@@ -7,7 +7,6 @@ import {
 import {AttributeType, attributeTypes} from "../../../models/data/attribute-types"
 import {DataSet, IDataSet} from "../../../models/data/data-set"
 import {isAddCasesAction, isCaseValueChangeAction} from "../../../models/data/data-set-actions"
-import {ICase} from "../../../models/data/data-set-types"
 import {idOfChildmostCollectionForAttributes} from "../../../models/data/data-set-utils"
 import {FilteredCases, IFilteredChangedCases} from "../../../models/data/filtered-cases"
 import {Formula, IFormula} from "../../../models/formula/formula"
@@ -638,9 +637,10 @@ export const DataConfigurationModel = types
       calculate: (cat: string) => {
         const dataset = self.dataset
         const legendID = self.attributeID('legend')
-        return (legendID && self.getCaseDataArray(0).filter((aCaseData: CaseData) =>
-          dataset?.getStrValue(aCaseData.caseID, legendID) === cat
-        ).map((aCaseData: CaseData) => aCaseData.caseID)) || []
+        // visibleCaseIds covers every plot, so a case drawn only on a later y attribute still counts
+        return legendID
+          ? Array.from(self.visibleCaseIds).filter(caseID => dataset?.getStrValue(caseID, legendID) === cat)
+          : []
       },
       name: "caseIdsForCategory"
     }),
@@ -917,26 +917,6 @@ export const DataConfigurationModel = types
           : []
       },
 
-      getCasesForLegendValue(aValue: string) {
-        const dataset = self.dataset,
-          legendID = self.attributeID('legend'),
-          collectionGroup = dataset?.getCollectionForAttribute(legendID || '')
-        let caseIDs: string[] = []
-        if (collectionGroup) {
-          const parentCases = dataset?.getCasesForCollection(collectionGroup.id)
-          parentCases?.forEach((aCase: ICase) => {
-            if (dataset?.getStrValue(aCase.__id__, legendID || '') === aValue) {
-              caseIDs?.push(aCase.__id__)
-            }
-          })
-        } else {
-          caseIDs = legendID ? self.getCaseDataArray(0).filter((aCaseData: CaseData) => {
-              return dataset?.getStrValue(aCaseData.caseID, legendID) === aValue
-            }).map((aCaseData: CaseData) => aCaseData.caseID)
-            : []
-        }
-        return caseIDs
-      },
       allCasesForCategoryAreSelected: cachedFnWithArgsFactory({
         key: (cat: string) => cat,
         calculate: (cat: string) => {
@@ -950,11 +930,12 @@ export const DataConfigurationModel = types
         const dataset = self.dataset
         const legendID = self.attributeID('legend')
         const typeIsNumeric = self.attributeType('legend') === 'numeric'
+        // visibleCaseIds covers every plot, so a case drawn only on a later y attribute still counts
         return legendID
-          ? self.getCaseDataArray(0).filter((aCaseData: CaseData) => {
-            const value = dataDisplayGetNumericValue(dataset, aCaseData.caseID, legendID, typeIsNumeric)
+          ? Array.from(self.visibleCaseIds).filter(caseID => {
+            const value = dataDisplayGetNumericValue(dataset, caseID, legendID, typeIsNumeric)
             return value != null && value >= min && (inclusiveMax ? value <= max : value < max)
-          }).map((aCaseData: CaseData) => aCaseData.caseID)
+          })
           : []
 
       }

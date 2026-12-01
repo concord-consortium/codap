@@ -5,6 +5,7 @@ import {
   determineLevels, formatDate, kDatePrecisionNone, mapLevelToPrecision
 } from "../../../../../utilities/date-utils"
 import { binBoundaryDecimalPlaces, binBoundarySignificantFigures } from "../../../../../utilities/math-utils"
+import { IModifierKeys } from "../../../../../utilities/platform-utils"
 import { kChoroplethHeight, kDataDisplayFont } from "../../../data-display-types"
 
 // Gap (px) below the color bar before the label text. Used both as the axis tickPadding for the
@@ -43,7 +44,7 @@ export type ChoroplethLegendProps = {
   // quantile case, where bins are labeled from the data: a single value when min === max (e.g.
   // "1"), else a range ("2 - 3"). When absent, bin tooltips use the threshold-derived boundaries.
   binDataExtents?: Array<{ min: number, max: number }>,
-  clickHandler: (bin: number, extend: boolean) => void,
+  clickHandler: (bin: number, event: IModifierKeys) => void,
   casesInBinSelectedHandler: (bin: number) => boolean
 }
 
@@ -166,7 +167,7 @@ export function choroplethLegend(scale: ChoroplethScale, choroplethElt: SVGGElem
     .attr("height", kChoroplethHeight /*height - marginTop - marginBottom*/)
     .attr("fill", bin => colors[bin])
     .on('click', (event, bin) => {
-      clickHandler(bin, event.shiftKey)
+      clickHandler(bin, event)
     })
     .append('title')
     .text(bin => {

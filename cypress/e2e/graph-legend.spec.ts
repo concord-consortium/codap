@@ -528,7 +528,7 @@ context("Test drawing legend on existing legend", () => {
 
   })
 })
-context("Test selecting and selecting categories in legend", () => {
+context("Test selecting and unselecting categories in legend", () => {
   beforeEach(function () {
     const queryParams = "?sample=mammals&dashboard&mouseSensor&suppressUnsavedWarning"
     const url = `${Cypress.config("index")}${queryParams}`
@@ -551,10 +551,8 @@ context("Test selecting and selecting categories in legend", () => {
     glh.selectCategoryColorForCategoricalLegend(arrayOfValues[7].values[2])
     glh.verifyCategoricalLegendKeySelected(arrayOfValues[7].values[2])
 
-    // For some reason clicking on the background to unselect the legend
-    // is not working
-    // glh.unselectLegendCategory()
-    // glh.verifyNoLegendCategorySelectedForCategoricalLegend()
+    glh.unselectLegendCategory()
+    glh.verifyNoLegendCategorySelectedForCategoricalLegend()
     // glh.openLegendMenu()
     // glh.removeAttributeFromLegend(arrayOfAttributes[7])
     // ah.openAxisAttributeMenu("bottom")
@@ -568,10 +566,8 @@ context("Test selecting and selecting categories in legend", () => {
     glh.selectNumericLegendCategory(1)
     glh.verifyNumericLegendKeySelected()
 
-    // For some reason clicking on the background to unselect the legend
-    // is not working
-    // glh.unselectLegendCategory()
-    // glh.verifyNoLegendCategorySelectedForNumericLegend()
+    glh.unselectLegendCategory()
+    glh.verifyNoLegendCategorySelectedForNumericLegend()
 
     // glh.openLegendMenu()
     // glh.removeAttributeFromLegend(arrayOfAttributes[3])
@@ -600,6 +596,100 @@ context("Test selecting and selecting categories in legend", () => {
     glh.dragAttributeToPlot(arrayOfAttributes[7]) // Habitat => plot area
     glh.selectCategoryKeyCornerForCategoricalLegend(arrayOfValues[7].values[0])
     glh.verifyCategoricalLegendKeySelected(arrayOfValues[7].values[0])
+  })
+
+  /*
+   * A legend key selects cases elsewhere rather than being selected itself, so a plain click
+   * replaces the selection and a modifier click toggles one category in or out. The command key is
+   * platform-exclusive -- cmd on a Mac, ctrl everywhere else -- so the two are tested apart: the
+   * platform's own key toggles, and the other platform's key replaces the selection like a plain
+   * click.
+   */
+  const cmdModifier = Cypress.platform === "darwin" ? "metaKey" : "ctrlKey"
+  const foreignModifier = Cypress.platform === "darwin" ? "ctrlKey" : "metaKey"
+
+  const plotHabitatAgainstDiet = () => {
+    cy.dragAttributeToTarget("table", arrayOfAttributes[8], "bottom") // Diet => x-axis
+    glh.dragAttributeToPlot(arrayOfAttributes[7]) // Habitat => plot area
+  }
+
+  it("will keep a category selected when its key is clicked a second time", () => {
+    plotHabitatAgainstDiet()
+    glh.selectCategoryNameForCategoricalLegend(arrayOfValues[7].values[0])
+    glh.verifyCategoricalLegendKeySelected(arrayOfValues[7].values[0])
+    glh.selectCategoryNameForCategoricalLegend(arrayOfValues[7].values[0])
+    glh.verifyCategoricalLegendKeySelected(arrayOfValues[7].values[0])
+  })
+
+  it("will add and remove a category with a shift click", () => {
+    plotHabitatAgainstDiet()
+    glh.selectCategoryNameForCategoricalLegend(arrayOfValues[7].values[0])
+    glh.modifierClickCategoryForCategoricalLegend(arrayOfValues[7].values[1], "shiftKey")
+    glh.verifyCategoricalLegendKeySelected(arrayOfValues[7].values[0])
+    glh.verifyCategoricalLegendKeySelected(arrayOfValues[7].values[1])
+    glh.modifierClickCategoryForCategoricalLegend(arrayOfValues[7].values[1], "shiftKey")
+    glh.verifyCategoricalLegendKeySelected(arrayOfValues[7].values[0])
+    glh.verifyCategoricalLegendKeyNotSelected(arrayOfValues[7].values[1])
+  })
+
+  it("will add and remove a category with the platform command key", () => {
+    plotHabitatAgainstDiet()
+    glh.selectCategoryNameForCategoricalLegend(arrayOfValues[7].values[0])
+    glh.modifierClickCategoryForCategoricalLegend(arrayOfValues[7].values[1], cmdModifier)
+    glh.verifyCategoricalLegendKeySelected(arrayOfValues[7].values[0])
+    glh.verifyCategoricalLegendKeySelected(arrayOfValues[7].values[1])
+    glh.modifierClickCategoryForCategoricalLegend(arrayOfValues[7].values[1], cmdModifier)
+    glh.verifyCategoricalLegendKeySelected(arrayOfValues[7].values[0])
+    glh.verifyCategoricalLegendKeyNotSelected(arrayOfValues[7].values[1])
+  })
+
+  it("will replace the selection when the other platform's command key is held", () => {
+    plotHabitatAgainstDiet()
+    glh.selectCategoryNameForCategoricalLegend(arrayOfValues[7].values[0])
+    glh.verifyCategoricalLegendKeySelected(arrayOfValues[7].values[0])
+    glh.modifierClickCategoryForCategoricalLegend(arrayOfValues[7].values[1], foreignModifier)
+    glh.verifyCategoricalLegendKeyNotSelected(arrayOfValues[7].values[0])
+    glh.verifyCategoricalLegendKeySelected(arrayOfValues[7].values[1])
+  })
+
+  it("will leave cases the graph doesn't plot alone when a category is toggled", () => {
+    // Chimpanzee is a land mammal with no Speed, so it isn't plotted against Speed
+    cy.dragAttributeToTarget("table", arrayOfAttributes[6], "bottom") // Speed => x-axis
+    glh.dragAttributeToPlot(arrayOfAttributes[7]) // Habitat => plot area
+    tte.getCell(2, 7).should("contain", "Chimpanzee").click()
+    tte.verifyRowSelected(7)
+    glh.modifierClickCategoryForCategoricalLegend(arrayOfValues[7].values[1], cmdModifier)
+    glh.verifyCategoricalLegendKeySelected(arrayOfValues[7].values[1]) // "land"
+    glh.modifierClickCategoryForCategoricalLegend(arrayOfValues[7].values[1], cmdModifier)
+    glh.verifyCategoricalLegendKeyNotSelected(arrayOfValues[7].values[1])
+    tte.verifyRowSelected(7)
+  })
+
+  const plotHeightAgainstDiet = () => {
+    cy.dragAttributeToTarget("table", arrayOfAttributes[8], "bottom") // Diet => x-axis
+    glh.dragAttributeToPlot(arrayOfAttributes[3]) // Height => plot area
+  }
+
+  it("will add and remove a numeric legend bin with a shift click", () => {
+    plotHeightAgainstDiet()
+    glh.selectNumericLegendCategory(0)
+    glh.modifierClickNumericLegendCategory(1, "shiftKey")
+    glh.verifyLegendQuintileSelected(0)
+    glh.verifyLegendQuintileSelected(1)
+    glh.modifierClickNumericLegendCategory(1, "shiftKey")
+    glh.verifyLegendQuintileSelected(0)
+    glh.verifyLegendQuintileNotSelected(1)
+  })
+
+  it("will add and remove a numeric legend bin with the platform command key", () => {
+    plotHeightAgainstDiet()
+    glh.selectNumericLegendCategory(0)
+    glh.modifierClickNumericLegendCategory(1, cmdModifier)
+    glh.verifyLegendQuintileSelected(0)
+    glh.verifyLegendQuintileSelected(1)
+    glh.modifierClickNumericLegendCategory(1, cmdModifier)
+    glh.verifyLegendQuintileSelected(0)
+    glh.verifyLegendQuintileNotSelected(1)
   })
 })
 context("Test changing legend colors", () => {
