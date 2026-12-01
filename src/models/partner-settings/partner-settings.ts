@@ -26,7 +26,7 @@ export class PartnerSettings {
     this._configId = undefined
   }
 
-  // Applies an accepted partner config: its settings, validated, and its id, for logging and asset urls.
+  // Applies an accepted partner config: its settings, validated, and its id, for logging.
   @action
   applyConfig(id: PartnerConfigId, settings: unknown) {
     this.setSettings(settings)

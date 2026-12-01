@@ -11,7 +11,7 @@ export const kPartnerConfigTimeout = 5000
  * Fetches the config and applies it, all or nothing. Never rejects, and settles at most `timeout` ms
  * after it is called: the abort ends the request and the reading of its body. The deadline is checked
  * again before applying, because a body can finish reading after the deadline but before the timer's
- * callback runs. `no-cache` makes the browser revalidate, so a saved change shows on the next load.
+ * callback runs. For `no-cache`, see docs/partner-settings.md.
  */
 export async function loadPartnerConfig(id: PartnerConfigId, url: string, timeout = kPartnerConfigTimeout) {
   const controller = new AbortController()

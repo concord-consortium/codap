@@ -80,10 +80,7 @@ Partner settings are fixed when CODAP starts: CODAP applies the partner config
 once, with `partnerSettings.applyConfig`, before it renders. So a setting can be
 read once at setup, such as when the cloud-file-manager is initialized. Never
 read one at module scope: modules load before the config is applied, so a
-module-scope read always finds the setting unset. `applyConfig` calls
-`setSettings` and then records the config id; `setSettings` alone replaces every
-value on each call and leaves no config id, and tests use it to set and clear
-them.
+module-scope read always finds the setting unset.
 
 ## Adding a setting
 
@@ -126,9 +123,8 @@ A partner's logo address (`partnerLogoUrl`) is in the same folder as its config,
 built from the logo's validated file name. The environment rule, the locations,
 the id check, the config and logo addresses and the config check all live in
 `partner-environment.ts`, which is meant to be shared with the partner config
-authoring page and the mock partner LMS page. Those are to be separate webpack
-entries, so the module imports nothing beyond `partner-setting-values.ts`,
-`partner-settings-manifest.ts` and the registry. Don't swap in another host rule
+authoring page and the mock partner LMS page; its header says what it may
+import. Don't swap in another host rule
 already in the repo: `rollbar-settings.js` treats `codap3.concord.org` like
 `codap.concord.org` and gives `/version/<tag>/` no environment, and
 `isProductionLogHost` in `logger.ts` reads only the first path segment, so it
@@ -153,8 +149,8 @@ give `config.json` `Cache-Control: no-cache`, so no cache on the way holds an ol
 copy either.
 
 The applied config's id is `partnerSettings.configId`, set by `applyConfig`. It
-goes into every log message as the top-level `partnerConfigId` field, which the
-log ingester stores under `extras`.
+goes into every log message as the top-level `partnerConfigId` field; see
+[logging-architecture.md](logging-architecture.md).
 
 Partner configs are an accepted risk: anyone with a login on a Concord portal can
 publish a config in that portal's environment and share a link that shows their
@@ -168,8 +164,8 @@ Two hand-made configs sit in the staging location. `QrXXPTPCttyaWzII6app` sets
 all ten settings. `iKPvX8SvXTlMFsdSBrWn` is a copy whose text values all start
 with `<img src=x onerror=alert(1)>`, for checking that CODAP drops markup and
 nothing runs; only its terms link and four hide settings apply. Re-uploading
-either needs write access to the staging bucket, and each `config.json` must keep
-`Cache-Control: no-cache`.
+either needs write access to the staging location, and keeps the cache rule
+above.
 
 Log messages are sent only from `*.concord.org` hosts, so check `partnerConfigId`
 in outgoing log requests on a branch build, not on localhost (where the `logger`
@@ -194,8 +190,8 @@ page is to check exactly:
 
 `settings` maps every partner setting to its type, and `configVersions` lists the
 config versions this build accepts. `webpack.config.js` evaluates the manifest
-module through `scripts/partner-settings-manifest.js`, so that module may import
-only the registry.
+module through `scripts/partner-settings-manifest.js`, whose header says what the
+module may import.
 
 ## Not built yet
 

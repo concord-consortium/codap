@@ -95,9 +95,7 @@ export interface UrlParams {
    */
   features?: string | (string | null)[] | null
   /*
-   * Loads a partner config before CODAP starts and applies its partner settings; see docs/partner-settings.md.
-   * Ignored unless it is a single config id of exactly 20 ASCII letters and digits; query-string parses
-   * a repeated parameter as an array, which is ignored.
+   * Loads a partner config before CODAP starts; see docs/partner-settings.md.
    * value: partner config id
    */
   partner?: string | (string | null)[] | null

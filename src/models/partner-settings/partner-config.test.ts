@@ -80,7 +80,7 @@ describe("loadPartnerConfig", () => {
     ["a 403 with a valid config", { version: 1, settings: { hidePlugins: true } }, { ok: false }],
     ["malformed JSON", new SyntaxError("Unexpected token"), {}],
     ["version 2", { version: 2, settings: { hidePlugins: true } }, {}],
-    ["the old flags key", { version: 1, flags: { hidePlugins: true } }, {}]
+    ["a flags key in place of settings", { version: 1, flags: { hidePlugins: true } }, {}]
   ])("applies nothing for %s", async (_label, body, options) => {
     respondWith(body, options)
     await load()

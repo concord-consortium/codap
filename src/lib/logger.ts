@@ -39,10 +39,10 @@ export interface LogMessage {
   run_remote_endpoint?: string
   session: string
   time: number
-  // the event's own arguments, which the log-ingester keeps in a column of their own
+  // the event's own arguments, which the log ingester keeps in a column of their own
   parameters?: Record<string, unknown>
 
-  // the log-ingester packages the remaining properties into `extras`
+  // the log ingester packages the remaining properties into `extras`
 
   // the id of the partner config applied at startup; absent when none was
   partnerConfigId?: string

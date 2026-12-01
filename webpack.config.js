@@ -137,7 +137,7 @@ module.exports = (env, argv) => {
       // replenishDefaultLicenseTexts is off so builds don't use the network; packages that don't ship a
       // license file get a generic license text from scripts/oss-licenses.js instead
     }),
-    // partner-settings.json lists the partner settings and config versions this build understands, for
+    // partner-settings.json lists the partner settings and config versions this build accepts, for
     // the partner config authoring page; see docs/partner-settings.md
     {
       apply(compiler) {

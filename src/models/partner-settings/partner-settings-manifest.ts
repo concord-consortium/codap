@@ -7,7 +7,7 @@ import {
  * it, and the manifest publishes it, so the authoring page can warn about a pinned CODAP version
  * that can't read a config.
  *
- * webpack.config.js evaluates this file at build time, so it may import only the registry.
+ * webpack.config.js evaluates this file at build time; see scripts/partner-settings-manifest.js for what it may import.
  */
 export const kPartnerConfigVersions: readonly number[] = [1]
 

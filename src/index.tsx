@@ -27,7 +27,7 @@ const renderApp = () => root.render(
     <App />
   </ChakraProvider>
 )
-// a partner config must be applied before the app renders; the splash screen shows meanwhile
+// a partner config must be applied before the first render, which waits up to 5 seconds for it
 if (partnerConfigLoad) {
   partnerConfigLoad.then(renderApp)
 } else {
