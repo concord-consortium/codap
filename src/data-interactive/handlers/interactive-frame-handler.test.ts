@@ -1,3 +1,4 @@
+import { CloudFileManager } from "@concord-consortium/cloud-file-manager"
 import { kDefaultWebViewHeight, kDefaultWebViewWidth } from "../../components/web-view/web-view-registration"
 import { kWebViewTileType } from "../../components/web-view/web-view-defs"
 import {
@@ -227,6 +228,54 @@ describe("DataInteractive InteractiveFrameHandler", () => {
       const result = handler.notify?.({ interactiveFrame: tile }, { request: "indicateIdle" })
       expect(result?.success).toBe(true)
       expect(uiState.isBusy).toBe(false)
+    })
+
+    describe("dirty", () => {
+      const dirty = jest.fn()
+
+      beforeEach(() => {
+        dirty.mockClear()
+        appState.setCFM({ client: { dirty } } as unknown as CloudFileManager)
+      })
+
+      afterEach(() => {
+        appState.setCFM(undefined as unknown as CloudFileManager)
+      })
+
+      it("dirty: true marks the document dirty", () => {
+        const tile = appState.document.content!.createOrShowTile(kWebViewTileType)!
+        const result = handler.notify?.({ interactiveFrame: tile }, { dirty: true })
+        expect(result?.success).toBe(true)
+        expect(dirty).toHaveBeenCalledTimes(1)
+        expect(dirty).toHaveBeenCalledWith(true)
+      })
+
+      it("dirty: false or a missing dirty doesn't change the dirty state", () => {
+        const tile = appState.document.content!.createOrShowTile(kWebViewTileType)!
+        expect(handler.notify?.({ interactiveFrame: tile }, { dirty: false }).success).toBe(true)
+        expect(handler.notify?.({ interactiveFrame: tile }, { request: "unknownRequest" }).success).toBe(true)
+        expect(dirty).not.toHaveBeenCalled()
+      })
+
+      it("dirty is handled along with a request", () => {
+        const tile = appState.document.content!.createOrShowTile(kWebViewTileType)!
+        const result = handler.notify?.({ interactiveFrame: tile }, { dirty: true, request: "indicateBusy" })
+        expect(result?.success).toBe(true)
+        expect(dirty).toHaveBeenCalledWith(true)
+        expect(uiState.isBusy).toBe(true)
+      })
+
+      it("dirty doesn't mark the document dirty without an interactiveFrame", () => {
+        expect(handler.notify?.({}, { dirty: true }).success).toBe(false)
+        expect(dirty).not.toHaveBeenCalled()
+      })
+
+      it("dirty succeeds when there is no CFM", () => {
+        appState.setCFM(undefined as unknown as CloudFileManager)
+        const tile = appState.document.content!.createOrShowTile(kWebViewTileType)!
+        expect(handler.notify?.({ interactiveFrame: tile }, { dirty: true }).success).toBe(true)
+        expect(dirty).not.toHaveBeenCalled()
+      })
     })
 
     // Unrecognized requests return success to avoid breaking plugins.

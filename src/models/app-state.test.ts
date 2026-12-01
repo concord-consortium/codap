@@ -45,6 +45,13 @@ describe("AppState", () => {
     expect(docSnap).toEqual(snap)
   })
 
+  it("markDocumentDirty tells the CFM the document is dirty", () => {
+    const dirty = jest.fn()
+    appState.setCFM({ client: { dirty } } as unknown as CloudFileManager)
+    appState.markDocumentDirty()
+    expect(dirty).toHaveBeenCalledWith(true)
+  })
+
   describe("setDocument dirty-state cleanup", () => {
     afterEach(() => {
       jest.useRealTimers()

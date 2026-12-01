@@ -48,14 +48,17 @@ export const diInteractiveFrameHandler: DIHandler = {
     }
     return { success: true, values }
   },
-  // TODO: also handle dirty, image, openGuideConfiguration
+  // TODO: also handle image, openGuideConfiguration
   notify(resources: DIResources, values?: DIValues) {
     const { interactiveFrame } = resources
     if (!interactiveFrame) return noInteractiveFrameResult
 
     if (!values) return valuesRequiredResult
 
-    const { request, cursorMode } = values as DINotification
+    const { cursorMode, dirty, request } = values as DINotification
+
+    if (dirty) appState.markDocumentDirty()
+
     switch (request) {
       case "indicateBusy": {
         // cursorMode may arrive as a boolean or string from the plugin API

@@ -254,6 +254,10 @@ class AppState {
     return this.version
   }
 
+  markDocumentDirty() {
+    this.cfm?.client.dirty(true)
+  }
+
   @computed
   get appMode(): AppMode {
     return this.isPerformanceEnabled && (this.appModeCount > 0) ? "performance" : "normal"
