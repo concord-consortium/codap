@@ -33,7 +33,12 @@ export const toV3CaseId = (v2Id: number | string) => toV3Id(kCaseIdPrefix, v2Id)
 export const toV3CollectionId = (v2Id: number | string) => toV3Id(kCollectionIdPrefix, v2Id)
 export const toV3DataSetId = (v2Id: number | string) => toV3Id(kDataSetIdPrefix, v2Id)
 export const toV3GlobalId = (v2Id: number | string) => toV3Id(kGlobalIdPrefix, v2Id)
-export const toV3ItemId = (v2Id: number | string) => toV3Id(kItemIdPrefix, v2Id)
+// A plugin's whole-number item id gets the prefix CODAP's own item ids have; any other id, such as "s9" or "007",
+// is kept as given, as in v2 (data_set.js:173-176)
+export function toV3ItemId(v2Id: number | string) {
+  const id = String(v2Id)
+  return /^(0|[1-9]\d*)$/.test(id) ? `${kItemIdPrefix}${id}` : id
+}
 export const toV3TileId = (v2Id: number | string) => toV3Id(kTileIdPrefix, v2Id)
 
 export function toV2Id(_v3Id: string) {
@@ -46,6 +51,13 @@ export function toV2ItemId(_v3Id: string) {
   // if it's a prefixed number, return the number; otherwise return the original id
   const result = /[A-Za-z]{4}(\d+)/.exec(_v3Id)
   return result?.[1] ? result?.[1] : _v3Id
+}
+
+// An item's id as a plugin sees it: a whole number for an id CODAP assigned, and any other id, such as a plugin's
+// "s9" or a v2 document's "id:MI6q06WKpTt1bAMq", as it is, as in v2 (data_set.js:173-176)
+export function toV2ItemIdValue(itemId: string): number | string {
+  const match = /^(?:ITEM)?(0|[1-9]\d*)$/.exec(itemId)
+  return match ? Number(match[1]) : itemId
 }
 
 export function maybeToV2Id(_v3Id?: string) {

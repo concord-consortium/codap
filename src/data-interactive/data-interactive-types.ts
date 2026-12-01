@@ -168,11 +168,14 @@ export type DISingleValues = DIAttribute | DINotifyAttribute | DIAttributeLocati
 export type DIValues = DISingleValues | DISingleValues[] | number | string[]
 
 // types returned as outputs by the API
+
+// item ids: a text id a plugin gave an item is reported as given
+export type DIItemIds = Array<number | string>
 export type DIResultSingleValues = DICase | DIComponentInfo |  DIDataDisplay | DIDocument | DIFunctionCategories |
   DIGetCaseResult | DIGetConfigurationValue | DIGlobal | DIInteractiveApi | DIInteractiveFrame
 
 export type DIResultValues = DIResultSingleValues | DIResultSingleValues[] |
-  DIAllCases | DIDeleteCollectionResult | DIUpdateItemResult | DIResultAttributes | number | number[] |
+  DIAllCases | DIDeleteCollectionResult | DIUpdateItemResult | DIResultAttributes | number | DIItemIds |
   DICreateAdornment | DIDeleteAdornment | DIUpdateAdornment | DILogMonitorResult
 
 export interface DIMetadata {
@@ -183,7 +186,7 @@ export interface DISuccessResult {
   success: true
   values?: DIResultValues
   caseIDs?: number[]
-  itemIDs?: number[]
+  itemIDs?: DIItemIds
 }
 
 export interface DIErrorResult {

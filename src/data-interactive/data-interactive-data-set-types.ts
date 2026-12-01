@@ -122,7 +122,7 @@ export interface DIGetCaseResult {
   caseIndex?: number
 }
 export interface DIUpdateItemResult {
-  changedCases?: number[]
+  changedCases?: Array<number | string>
   createdCases?: number[]
   deletedCases?: number[]
 }

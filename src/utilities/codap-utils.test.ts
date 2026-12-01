@@ -1,7 +1,8 @@
 import { types } from "mobx-state-tree"
 import {
   kAttrIdPrefix, kCaseIdPrefix, kCollectionIdPrefix, kDataSetIdPrefix, kGlobalIdPrefix,
-  toV2Id, toV3AttrId, toV3CaseId, toV3CollectionId, toV3DataSetId, toV3GlobalId, toV3Id, typeV3Id, v3Id
+  kItemIdPrefix, toV2Id, toV2ItemIdValue, toV3AttrId, toV3CaseId, toV3CollectionId, toV3DataSetId, toV3GlobalId,
+  toV3Id, toV3ItemId, typeV3Id, v3Id
 } from "./codap-utils"
 
 const kPrefix = "PFIX"
@@ -24,6 +25,18 @@ describe("codap-utils", () => {
     expect(toV3CollectionId(1234)).toBe(`${kCollectionIdPrefix}1234`)
     expect(toV3DataSetId(1234)).toBe(`${kDataSetIdPrefix}1234`)
     expect(toV3GlobalId(1234)).toBe(`${kGlobalIdPrefix}1234`)
+  })
+
+  it("converts item ids so that a plugin's own ids round-trip as given", () => {
+    expect(toV3ItemId(12)).toBe(`${kItemIdPrefix}12`)
+    expect(toV3ItemId("12")).toBe(`${kItemIdPrefix}12`)
+    expect(toV2ItemIdValue(`${kItemIdPrefix}12`)).toBe(12)
+    // a v2 document's ids are kept as they are
+    expect(toV2ItemIdValue("id:MI6q06WKpTt1bAMq")).toBe("id:MI6q06WKpTt1bAMq")
+    for (const id of ["s9", "007", "7.5", "-3", "1e3", "ITEMfoo", "id:MI6q06WKpTt1bAMq"]) {
+      expect(toV3ItemId(id)).toBe(id)
+      expect(toV2ItemIdValue(toV3ItemId(id))).toBe(id)
+    }
   })
 
   it("toV3Id converts v2 ids to v3 ids appropriately", () => {

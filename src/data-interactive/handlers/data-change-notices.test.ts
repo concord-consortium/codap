@@ -79,16 +79,16 @@ describe("API data changes send dataContextChangeNotice", () => {
     const parentCase = (collectionIndex: number, index: number) =>
       dataset.getCasesForCollection(dataset.collections[collectionIndex].id)[index].__id__
     // collection1's "a" case takes the value of the existing "b" case
-    await request("update", "item", [{ id: toV2Id(parentCase(0, 0)), values: { a1: "b" } }])
+    await request("update", "collection[collection1].case", [{ id: toV2Id(parentCase(0, 0)), values: { a1: "b" } }])
     expect(changes()[0]).toEqual(empty)
-    expect(operations()).toEqual(["updateCases", "updateItems"])
+    expect(operations()).toEqual(["updateCases"])
 
     // collection2's (b, z) case takes the value of the existing (b, y) case
     broadcastSpy.mockClear()
     const bzCase = dataset.getCasesForCollection(dataset.collections[1].id)
       .find(aCase => dataset.getStrValue(aCase.__id__, dataset.attrIDFromName("a2")!) === "z")!.__id__
-    await request("update", "item", [{ id: toV2Id(bzCase), values: { a2: "y" } }])
-    expect(operations()).toEqual(["updateCases", "updateItems"])
+    await request("update", "collection[collection2].case", [{ id: toV2Id(bzCase), values: { a2: "y" } }])
+    expect(operations()).toEqual(["updateCases"])
     expect(changes()[0]).toEqual(empty)
 
     // the same kind of change through collection[...].case: collection1's only case "b" takes a new value...
@@ -110,13 +110,16 @@ describe("API data changes send dataContextChangeNotice", () => {
       expect(operations()).toEqual(["updateCases", "updateItems"])
     })
 
-  it("a list update item given a case id names the items it changed, not those set aside", async () => {
-    // collection1's "a" case holds items 0, 2 and 4; item 4 is set aside
-    dataset.hideCasesOrItems([dataset.itemIds[4]])
-    dataset.validateCases()
+  it("a list update item skips a case id, as in v2, and sends nothing", async () => {
     const aCase = dataset.getCasesForCollection(dataset.collections[0].id)[0].__id__
-    await request("update", "item", [{ id: toV2Id(aCase), values: { a3: 99 } }])
-    expect(changes()[1].result.itemIDs).toEqual([dataset.itemIds[0], dataset.itemIds[2]].map(id => toV2Id(id)))
+    const before = dataset.itemIds.map(itemId => dataset.getNumeric(itemId, dataset.attrIDFromName("a3")!))
+    const result = await processAction({
+      action: "update", resource: `dataContext[${dataset.name}].item`,
+      values: [{ id: toV2Id(aCase), values: { a3: 99 } }]
+    })
+    expect(result).toEqual({ success: false })
+    expect(dataset.itemIds.map(itemId => dataset.getNumeric(itemId, dataset.attrIDFromName("a3")!))).toEqual(before)
+    expect(operations()).toEqual([])
   })
 
   it("update compares against up-to-date grouping, so existing cases aren't reported as created", async () => {

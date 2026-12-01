@@ -1,6 +1,6 @@
 import { IDataSet } from "../../models/data/data-set"
 import { createCasesNotification, createItemsNotification } from "../../models/data/data-set-notifications"
-import { toV2Id, toV3ItemId } from "../../utilities/codap-utils"
+import { toV2Id, toV2ItemIdValue, toV3ItemId } from "../../utilities/codap-utils"
 import { registerDIHandler } from "../data-interactive-handler"
 import { DIHandler, DIHandlerFnResult, DIResources, DIValues } from "../data-interactive-types"
 import { DIItem, DIItemValues, DINewCase } from "../data-interactive-data-set-types"
@@ -28,15 +28,12 @@ export function createItemsInSegments(dataContext: IDataSet, segments: DIItemVal
     // against an array so a malformed request can't crash on the __id__ access below.
     segment.forEach(item => {
       const wrapped = item.values
-      const newItem: DIItem = withAttrNamesTrimmed(
-        wrapped != null && typeof wrapped === "object" && !Array.isArray(wrapped)
-          ? wrapped as DIItem
-          : item,
-        dataContext)
+      const isWrapped = wrapped != null && typeof wrapped === "object" && !Array.isArray(wrapped)
+      const newItem: DIItem = withAttrNamesTrimmed(isWrapped ? wrapped as DIItem : item, dataContext)
 
-      // If an id is specified, we need to put it in the right format
-      // The Collaborative plugin makes use of this feature
-      const { id } = item
+      // As in v2 (data_set.js:170-186), only the wrapped form gives the item its id; in a plain item, `id` is
+      // the value of an attribute. The Collaborative plugin gives its items their ids.
+      const id = isWrapped ? item.id : undefined
       if (!newItem.__id__ && (typeof id === "string" || typeof id === "number")) {
         newItem.__id__ = toV3ItemId(id)
       }
@@ -128,7 +125,7 @@ export function createItemsInSegments(dataContext: IDataSet, segments: DIItemVal
       }
       const caseItemIds = caseIds.map(caseId => dataContext.caseInfoMap.get(caseId)?.childItemIds[0] ?? "")
       notifications.push(createItemsNotification(dataContext,
-        caseIds.map(caseId => toV2Id(caseId)), caseItemIds.map(itemId => toV2Id(itemId))))
+        caseIds.map(caseId => toV2Id(caseId)), caseItemIds.map(itemId => toV2ItemIdValue(itemId))))
       return notifications
     }
   })
@@ -136,7 +133,7 @@ export function createItemsInSegments(dataContext: IDataSet, segments: DIItemVal
   return segmentRanges.map(({ start, count }, index) => ({
     success: true as const,
     caseIDs: Object.values(segmentCases[index]).flat().map(caseId => toV2Id(caseId)),
-    itemIDs: itemIDs.slice(start, start + count).map(itemID => toV2Id(itemID))
+    itemIDs: itemIDs.slice(start, start + count).map(itemID => toV2ItemIdValue(itemID))
   }))
 }
 

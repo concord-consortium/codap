@@ -41,8 +41,7 @@ A plugin that must also run on v2 should delete items with `itemByID` or `itemSe
 <!-- END GENERATED: selectors -->
 
 Without an index, `update` and `delete` act on the items whose ids you list in `values`. With an
-index, they act on that one item. (v3 currently also accepts case ids in `update`; see
-[Known limitations](#known-limitations).)
+index, they act on that one item.
 
 `<index>` is the item's zero-based position in the data set, in the order the items were added
 or last sorted. It counts only the items currently in the data set: set-aside items and items
@@ -82,8 +81,8 @@ the plugin choose the item's id:
 | `values` | Object | The item object |
 | `id` | number or string | Optional. The id to give the new item. Without it, CODAP assigns one |
 
-In an unwrapped item, `id` is an ordinary attribute name like any other. v3 currently takes it
-as the item's id instead; see [Known limitations](#known-limitations).
+In an unwrapped item, `id` is an ordinary attribute name like any other, as in v2. The `id` of a
+wrapped item is reported as given, so a text id such as `"s9"` comes back as `"s9"`.
 
 `create` replies with two arrays:
 
@@ -114,24 +113,24 @@ Without an index, `values` is an array, one object per item:
 
 | Property | Type | Notes |
 |---|---|---|
-| `id` | number | The id of the item to change |
+| `id` | number or string | The id of the item to change |
 | `values` | Object | The values to change, as an item object |
 
 An object whose `id` matches no item is skipped, and the rest are still updated. If none matches,
 the reply is `{ "success": false }`. (v2 failed the whole request at the first unknown id, after
-updating the items before it.) v3 currently tries each `id` as a case id first, so an id that
-matches a case is not skipped; see [Known limitations](#known-limitations).
+updating the items before it.) The id of a case is not an item id, so it is skipped too.
 
 `update` replies with three arrays in `values`:
 
 | Property | Notes |
 |---|---|
 | `changedCases` | The ids of the items changed. New in v3 |
-| `createdCases` | The cases the change created. Currently always empty; see [Known limitations](#known-limitations) |
-| `deletedCases` | The cases the change removed. Currently always empty; see [Known limitations](#known-limitations) |
+| `createdCases` | The cases the change created. New in v3: v2 never filled it |
+| `deletedCases` | The cases the change removed |
 
 Changing a value in a parent collection can move an item to a different parent case, creating or
-removing cases. v2 replied to an `update` without an index in a different shape, with
+removing cases. When every item of a parent case takes the same new value, and no other case has
+that value, the case keeps its id and is in neither list; v2 removed it and created a new one. v2 replied to an `update` without an index in a different shape, with
 `changedCases` outside `values` and holding case ids; a plugin that must also run there should
 rely only on `success` for that form.
 
@@ -142,7 +141,7 @@ with the `id` of an item to delete:
 
 | Property | Type | Notes |
 |---|---|---|
-| `id` | number | The id of the item to delete |
+| `id` | number or string | The id of the item to delete |
 
 Deleting items removes them from the data set, and with them any case left with no items. Unlike
 setting cases aside, it cannot be undone by showing set-aside cases. `delete` replies with the
@@ -267,36 +266,11 @@ function sendSamples(samples) {
 
 ## Known limitations
 
-**`update` does not report the cases it created or removed.** `createdCases` and `deletedCases`
-are always empty, even when a changed value moves an item to a different parent case. v2 listed
-the cases the change removed in `deletedCases`. (Its `createdCases` was always empty too.) This is
-a known bug. Until it is fixed, a plugin that needs to know the resulting cases should read them
-again, for example with `caseSearch` or `allCases`.
-
 **The text `true` and `false` reads back as a boolean.** An item created with `"Endangered": true`
 returns `true` from `get`, as in v2. CODAP keeps every value as text, so it cannot
 tell that boolean from the text `true` typed into a table, imported from a file, or set by a
 checkbox: `get` returns those as booleans too, where v2 returned the text. Only the lowercase words
 are converted; `TRUE` stays text. This is a deliberate difference.
-
-**An `id` that is not a number is reported wrongly.** `create` stores an item under a text `id`
-such as `"s9"` as given, but `itemIDs` reports it as the digits it contains, `9`, or as `NaN`
-when it has none, so the reply does not find the item. v2 reported the id as given. This is a
-known bug. Until it is fixed, give items numeric ids or let CODAP assign them.
-
-**An `id` in an unwrapped item becomes the item's id.** `create` takes an `id` key in a plain item
-object, such as `{ "id": 7, "Mammal": "Lion" }`, as the id of the new item rather than as a value
-of an attribute named `id`. v2 used `id` as the item's id only in the wrapped `{ id, values }`
-form; in a plain item object it was an ordinary attribute value, and v2 assigned the item a fresh
-id. So a data set with an attribute named `id`, especially one with repeated values, gets items
-that share ids, which later requests cannot tell apart. This is a known bug. Until it is fixed,
-wrap each item as `{ "values": { … } }`, or do not name an attribute `id`.
-
-**`update` without an index also accepts case ids.** v3 tries each `id` first as the id of a case.
-If it matches one, `update` changes that case, and for a parent case every item under it, and
-lists the id in `changedCases`. v2 accepted only item ids, and failed the request at an id that
-was not one. This is a known bug. Use the ids of items, from `itemSearch` or `itemByCaseID`, and
-use `caseByID` to change a case.
 
 ## Notifications
 

@@ -7,7 +7,7 @@ import { v2ModelSnapshotFromV2ModelStorage } from "../models/data/v2-model"
 import { IGlobalValue } from "../models/global/global-value"
 import { IV2CollectionDefaults } from "../models/shared/data-set-metadata"
 import { getMetadataFromDataSet } from "../models/shared/shared-data-utils"
-import { kAttrIdPrefix, maybeToV2Id, toV2Id, toV2ItemId, toV3AttrId } from "../utilities/codap-utils"
+import { kAttrIdPrefix, maybeToV2Id, toV2Id, toV2ItemId, toV2ItemIdValue, toV3AttrId } from "../utilities/codap-utils"
 import { isFiniteNumber } from "../utilities/math-utils"
 import {
   ICodapV2Attribute, ICodapV2Case, ICodapV2CategoryMap, ICodapV2CollectionV3,
@@ -298,7 +298,7 @@ export function convertDataSetToV2(dataSet: IDataSet, options?: IConvertDataSetT
 
 export function getV2ItemResult(dataContext: IDataSet, itemId: string) {
   return {
-    id: toV2Id(itemId),
+    id: toV2ItemIdValue(itemId),
     values: getCaseValues(itemId, dataContext)
   }
 }
