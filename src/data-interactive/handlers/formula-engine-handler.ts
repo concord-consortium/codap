@@ -68,8 +68,7 @@ export const diFormulaEngineHandler: DIHandler = {
         return errorResult(t("V3.DI.Error.invalidEvaluationRecord"))
       }
       // own properties only; a key Object.prototype has, such as __proto__ or constructor, would change the
-      // scope's prototype or break mathjs's lookup of every name. (A formula can't name those keys anyway:
-      // canonicalization-utils.ts finds the inherited method when it looks the name up.)
+      // scope's prototype or break mathjs's lookup of every name
       const entries = Object.entries(record).filter(([key]) => !(key in Object.prototype))
       const scope: Record<string, unknown> = Object.fromEntries(entries)
       // a key is a name as written, so it's also given the symbol a backtick-quoted name becomes in the formula,

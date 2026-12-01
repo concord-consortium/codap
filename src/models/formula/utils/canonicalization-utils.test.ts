@@ -74,6 +74,12 @@ describe("makeDisplayNamesSafe", () => {
 })
 
 describe("customizeDisplayFormula", () => {
+  it("leaves names that Object.prototype has alone", () => {
+    for (const name of ["toString", "valueOf", "constructor", "hasOwnProperty", "__proto__"]) {
+      expect(customizeDisplayFormula(`${name} + 1`)).toEqual(`${name} + 1`)
+    }
+  })
+
   it("replaces all the assignment operators with equality operators", () => {
     expect(customizeDisplayFormula("a = 1")).toEqual("a == 1")
     expect(customizeDisplayFormula("a = b")).toEqual("a == b")
