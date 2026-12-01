@@ -11,7 +11,7 @@
   column-gap: 24px;
   display: grid;
   font: 400 14px Roboto, sans-serif;
-  grid-template-columns: auto auto auto;
+  grid-template-columns: auto auto;
   letter-spacing: vars.$letter-spacing;
   padding: 10px 14px 8px;
   position: fixed;
@@ -30,6 +30,13 @@
       margin-bottom: 4px;
       padding: 0;
     }
+  }
+
+  // a group stacked under another in the same column, set off like the opacity slider: a medium-gray rule
+  .prototype-options-divided {
+    border-top: 1px solid #999;
+    margin-top: 8px;
+    padding-top: 8px;
   }
 
   // the decoration opacity slider under the Split Thumb Decoration radios: a plain track (no fill, Mike), the

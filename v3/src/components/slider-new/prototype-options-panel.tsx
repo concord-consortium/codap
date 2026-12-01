@@ -46,14 +46,20 @@ function RadioGroup<T extends string>({ legend, name, choices, value, labels, on
 export const PrototypeOptionsPanel = observer(function PrototypeOptionsPanel() {
   return (
     <section className="prototype-options" aria-label="Prototype options" data-testid="prototype-options">
-      <RadioGroup legend="Thumb Decoration Style" name="prototype-thumb-decoration" choices={kThumbDecorations}
-                  value={prototypeOptions.thumbDecoration} labels={kThumbLabels}
-                  onChange={v => prototypeOptions.setThumbDecoration(v)} />
-      <RadioGroup legend="Split Thumb Range Band" name="prototype-band-height" choices={kBandHeights}
-                  value={prototypeOptions.bandHeight} labels={kBandLabels}
-                  onChange={v => prototypeOptions.setBandHeight(v)} />
+      {/* column 1: the thumb, then the band under it (Mike) */}
       <div className="prototype-options-column">
-        <RadioGroup legend="Split Thumb Decoration" name="prototype-split-decoration" choices={kSplitDecorations}
+        <RadioGroup legend="Thumb Decoration Style" name="prototype-thumb-decoration" choices={kThumbDecorations}
+                    value={prototypeOptions.thumbDecoration} labels={kThumbLabels}
+                    onChange={v => prototypeOptions.setThumbDecoration(v)} />
+        <div className="prototype-options-divided">
+          <RadioGroup legend="Split Thumb Range Band" name="prototype-band-height" choices={kBandHeights}
+                      value={prototypeOptions.bandHeight} labels={kBandLabels}
+                      onChange={v => prototypeOptions.setBandHeight(v)} />
+        </div>
+      </div>
+      <div className="prototype-options-column">
+        <RadioGroup legend="Split Thumb Range Band Decoration" name="prototype-split-decoration"
+                    choices={kSplitDecorations}
                     value={prototypeOptions.splitDecoration} labels={kSplitLabels}
                     onChange={v => prototypeOptions.setSplitDecoration(v)} />
         {/* the decoration's opacity: four stops, 100% at the left (prototype-options.ts); the slider moves by

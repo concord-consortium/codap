@@ -7,7 +7,8 @@
 // +2 because the numbers moved down 2px to clear the 24px range thumb
 // +5 for more room between the play/pause button and the thumb (was a 5px visible gap, now 10px)
 // +6 because the thumb grew 6px taller (24px square body + 6px pointer), keeping that 10px gap
-$slider-component-height: 144px;
+// +3 so the Play button's pill sits 10px below the title bar, not 7px (Mike); everything below moves down with it
+$slider-component-height: 147px;
 // a date scale's second row of labels is 18px; the tile grows by all 18 (it was 12), so the thumb keeps the same
 // 10px below the Play button as with numbers (Mike)
 $date-slider-component-height: $slider-component-height + 18px;
@@ -327,6 +328,10 @@ $attribute-row-height: $attribute-button-offset + $attribute-button-height + $at
     // PROTOTYPE: see kAxisMargin in slider-component.tsx (was 15px)
     margin: 0 20px;
     bottom: $slider-track-bottom;
+    // v1.3 tile, Visibility/Selection: see kEndZonesAxisMargin (a zone's full target clears the tile's resize border)
+    &.end-zones {
+      margin: 0 37px;
+    }
 
     // Variable mode: the 24x30 pointer thumb with its tip on the axis line. The element keeps the
     // original's 12px of flow above the line; the shape (30px tall) hangs from 18px higher.
@@ -580,6 +585,69 @@ $attribute-row-height: $attribute-button-offset + $attribute-button-height + $at
 
       }
 
+      // PROTOTYPE (v1.3 tile, end zones at every width; see slider-range-thumbs.tsx): an end's
+      // element is only its zone's target --
+      // the zone plus 13px further out, 24px wide, 44px tall like the others -- and the half is drawn from it,
+      // offset. The drawing takes no presses, so the half's inner part falls through to the band's target, which
+      // moves the range. The zone itself is the .shape (so it takes the thumb states above); the half under it is
+      // .zone-body, filled and outlined like a thumb.
+      .range-thumb.zones {
+        width: 24px;
+        &.lower::after, &.upper::after {
+          left: 0;
+          right: auto;
+          width: 24px;
+        }
+        .zone-shape {
+          pointer-events: none;
+          position: absolute;
+          top: 0;
+        }
+        .zone-body {
+          fill: vars.$icon-fill-light;
+          stroke: vars.$accent;
+          stroke-linejoin: round;
+          stroke-width: 2px;
+        }
+        // (Tried and dropped: a dashed line between joined halves, 2px then 1px wide, 3px dashes / 2px gaps.)
+        // (Tried and dropped: dimming a zone's chevron at its end of the scale -- the zone still moves the other way,
+        // so it shouldn't look disabled (Mike).)
+        // the outward chevron: the outline's teal, 1.5px like the grip lines
+        .zone-chevron {
+          fill: none;
+          stroke: vars.$accent;
+          stroke-linecap: round;
+          stroke-linejoin: round;
+          stroke-width: 1.5px;
+        }
+      }
+      // the halves' inner parts belong to the range, so they take its states, on the thumbs' ladder
+      &:has(.range-band-hit.zones:hover) .range-thumb .zone-body,
+      &:has(.range-band-hit.zones.focus-visible) .range-thumb .zone-body {
+        fill: vars.$accent-light-3;
+      }
+      &:has(.range-band-hit.zones.dragging) .range-thumb .zone-body {
+        fill: vars.$accent-light-2;
+      }
+      // the range's target spans the whole body between the zones; it overlaps no end's target, so it sits above
+      // the thumbs. Its focus ring isn't the bar's outline: it follows the whole thumb's outline (the
+      // .range-focus-ring svg, slider-range-thumbs.tsx), drawn above everything from the thumbs' top.
+      &:has(.range-band-hit.zones.focus-visible) .range-band {
+        outline: none;
+      }
+      .range-band-hit.zones {
+        z-index: 6;
+      }
+      .range-focus-ring {
+        left: 0;
+        overflow: visible;
+        pointer-events: none;
+        position: absolute;
+        top: 12px - 30px;
+        z-index: 7;
+        .shape-focus-ring { fill: vars.$focus-outline-color; }
+      }
+
       // when the two ends are joined (Mike's design): an overlay on each half. The left one moves the whole
       // thumb (grab / grabbing); the right one splits it, the drag direction picking the end (ew-resize, like the
       // ends). The hover fill on just that half shows which one you're about to grab.
@@ -746,6 +814,9 @@ $attribute-row-height: $attribute-button-offset + $attribute-button-height + $at
     line-height: 1;
     display: flex;
     flex-wrap: nowrap;
+    // the Play button's 30px pill sits 7px inside its 44px target, so 3px more puts the pill 10px below the
+    // title bar (Mike)
+    padding-top: 3px;
 
     // PROTOTYPE: a range slider's readout flows like text, so in a narrow tile it wraps (the label's words, and
     // each field whole) rather than squeezing its fields; it wraps 10px before the tile's edge. Its lines are 24px

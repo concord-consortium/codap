@@ -6,14 +6,22 @@
 //   - the band is its own focusable slider: drag it, or use the arrow keys, to move the whole range
 //   - when the ends meet (Mike's design): the LEFT half moves the joined thumb as a whole; the RIGHT half
 //     splits it, the first drag direction deciding which end comes out (left = lower)
+//   - PROTOTYPE (v1.3 tile, sliderModel.endZones): when the ends meet, END ZONES instead of the joined mode. Each
+//     half gains a 12px zone (with an outward chevron) on its outer side; a zone changes that end, and the whole
+//     thumb between the zones moves the range. So a collapsed thumb widens by dragging a zone outward, and keeps
+//     three Tab stops (lower end, range, upper end). The zones are shown ALL the time, at any width (Mike), so the
+//     ends are always the zones and everything between them always moves the range -- one layout, never narrower
+//     than a whole thumb to grab. (Tried and dropped: zones only while collapsed, zones only below 46px apart, and
+//     a grip tab above the band.)
 import { clsx } from "clsx"
 import { observer } from "mobx-react-lite"
 import { KeyboardEvent, PointerEvent, RefObject, useRef, useState } from "react"
 import { mergeProps, useFocusRing, useSliderThumb } from "react-aria"
 import type { SliderState } from "@react-stately/slider"
 import { useAxisLayoutContext } from "../axis/models/axis-layout-context"
+import { t } from "../../utilities/translation/translate"
 import { ISliderModel } from "./slider-model"
-import { kThumbHalfOverlap, kThumbWidth, ThumbShape } from "./thumb-shape"
+import { kEndZoneWidth, kThumbHalfOverlap, kThumbHeight, kThumbWidth, ShapeFocusRing, ThumbShape } from "./thumb-shape"
 import { formatRangeEnd } from "./range-format"
 import { prototypeOptions } from "./prototype-options"
 import { useRangeAnimation } from "./use-range-animation"
@@ -44,10 +52,14 @@ interface IEndProps {
   valueText: string
   // keys on a joined thumb are handled here instead of by React Aria; returns true if it handled the key
   onJoinedKey: (index: 0 | 1, key: string) => boolean
+  // PROTOTYPE (v1.3): this end is an end zone (see the top of the file)
+  zones: boolean
+  // and the ends are together (then there's no line between the halves)
+  collapsed: boolean
 }
 
 const RangeEndThumb = function RangeEndThumb({
-  index, x, state, trackRef, isJoined, attrName, valueText, onJoinedKey
+  index, x, state, trackRef, isJoined, attrName, valueText, onJoinedKey, zones, collapsed
 }: IEndProps) {
   const inputRef = useRef<HTMLInputElement | null>(null)
   const { thumbProps, inputProps, isDragging } = useSliderThumb(
@@ -56,17 +68,38 @@ const RangeEndThumb = function RangeEndThumb({
   )
   const { isFocusVisible, focusProps } = useFocusRing()
   const which = index === 0 ? "lower" : "upper"
+  // PROTOTYPE tooltips (native, as on the slider's thumb), by what a drag here does: a collapsed thumb's end zone
+  // widens the range one way; a joined v1.2 thumb's halves are covered by the move/split overlays (titled below)
+  const toolTip = zones && collapsed
+    ? t(index === 0 ? "V3.SliderView.rangeZoneLower.toolTip" : "V3.SliderView.rangeZoneUpper.toolTip")
+    : t(index === 0 ? "V3.SliderView.rangeLower.toolTip" : "V3.SliderView.rangeUpper.toolTip")
+  // End zones: this element is only the zone's target, 24px wide -- the zone plus 13px further out -- so presses
+  // on the rest of the half fall through to the band's target, which moves the range. The two targets meet at the
+  // divider's outer edge (12px from the value), not its centre (11px), so the range's target is 24px wide even
+  // when collapsed (WCAG 2.5.8) and the zone's stays 24 (Mike). The half is drawn from here anyway, offset so its
+  // value lands on x: its box starts 24px left of the value (lower) or 1px left (upper).
+  const zoneOuter = kThumbHalfWidth - kHalfOverlap + kEndZoneWidth        // 23: the zone's outer edge
+  const left = zones
+    ? (index === 0 ? x - zoneOuter - kEndZoneWidth - 1 : x + kThumbHalfWidth)
+    : (index === 0 ? x - kThumbHalfWidth : x - kHalfOverlap)
+  const shapeOffset = zones
+    ? (index === 0 ? (x - kThumbHalfWidth - kEndZoneWidth) - left : (x - kHalfOverlap) - left)
+    : 0
 
   return (
     <div
-      className={clsx("range-thumb", which, { dragging: isDragging, "focus-visible": isFocusVisible })}
+      className={clsx("range-thumb", which, { zones, dragging: isDragging, "focus-visible": isFocusVisible })}
       data-testid={`slider-range-thumb-${which}`}
       {...thumbProps}
       // lower: curves out to the left of the value; upper: to the right
-      style={{ ...thumbProps.style, position: "absolute", transform: "none",
-               left: index === 0 ? x - kThumbHalfWidth : x - kHalfOverlap }}
+      style={{ ...thumbProps.style, position: "absolute", transform: "none", left }}
+      title={toolTip}
     >
-      <ThumbShape part={which} />
+      {zones
+        ? <div className="zone-shape" style={{ left: shapeOffset }}>
+            <ThumbShape part={index === 0 ? "lower-zone" : "upper-zone"} joined={collapsed} />
+          </div>
+        : <ThumbShape part={which} />}
       <input {...mergeProps(inputProps, focusProps)} ref={inputRef} className="codap-visually-hidden"
         data-testid={`slider-range-input-${which}`}
         // its own name only (ship-check #8): React Aria also labels each thumb with the whole slider's label,
@@ -122,6 +155,15 @@ export const SliderRangeThumbs = observer(function SliderRangeThumbs({
   const upperX = toScreen(upper)
   // by screen distance, since the two ends can differ by a rounding hair
   const isCollapsed = upperX - lowerX < 1
+  // PROTOTYPE (v1.3): end zones, always; the band's target then spans the whole thumb between the zones (see the
+  // top of the file)
+  const zones = sliderModel.endZones
+  const isJoined = isCollapsed && !sliderModel.endZones
+  // with end zones, out to the dividers' outer edges, 12px from each value (see RangeEndThumb)
+  const bandHitLeft = zones ? lowerX - kThumbHalfWidth : lowerX + kHalfOverlap
+  const bandHitWidth = zones
+    ? upperX - lowerX + 2 * kThumbHalfWidth
+    : Math.max(0, upperX - lowerX - 2 * kHalfOverlap)
   const width = upper - lower
 
   // at the attribute's own precision, if it has one (CODAP-1566)
@@ -278,6 +320,31 @@ export const SliderRangeThumbs = observer(function SliderRangeThumbs({
 
   const rangeText = `${spoken(lower)} to ${spoken(upper)}`
 
+  // PROTOTYPE (v1.3): the range's keyboard focus ring is shape-following, like a single thumb's (2px, 2px out).
+  // Collapsed, it follows the whole thumb -- zones and pointer included -- so it matches a single thumb. Split, it
+  // goes round only what the range is (Mike): from divider to divider, leaving out the zones, and following the
+  // middle's own outline -- the body, each half-pointer down to the line, and the band's bottom between them (the
+  // line, or the body's bottom for the two bands that stop there). Its sides fall inside the zones.
+  // In this box's coordinates, y from the thumbs' top (the outline's top at y 1, the body's bottom at y 23, the
+  // line at 29); the zones' outer edges are 23px out from each value, the dividers 11px (thumb-shape.tsx).
+  const rangeRing = () => {
+    if (isCollapsed) {
+      const z1 = lowerX - 23, z2 = upperX + 23
+      return {
+        d: `M${z1 + 3} 1H${z2 - 3}A3 3 0 0 1 ${z2} 4V20A3 3 0 0 1 ${z2 - 3} 23H${upperX + 5}L${upperX} 29` +
+           `L${lowerX - 5} 23H${z1 + 3}A3 3 0 0 1 ${z1} 20V4A3 3 0 0 1 ${z1 + 3} 1Z`,
+        bounds: { x: z1 - 1, y: 0, width: z2 - z1 + 2, height: kThumbHeight }
+      }
+    }
+    const d1 = lowerX - 11, d2 = upperX + 11
+    const bandToBody = prototypeOptions.bandHeight === "body" || prototypeOptions.bandHeight === "top-bottom-inset"
+    const between = bandToBody ? `V23H${lowerX}V29` : `H${lowerX}`
+    return {
+      d: `M${d1} 1H${d2}V23H${upperX + 5}L${upperX} 29${between}L${lowerX - 5} 23H${d1}Z`,
+      bounds: { x: d1 - 1, y: 0, width: d2 - d1 + 2, height: kThumbHeight }
+    }
+  }
+
   return (
     <div className="slider-range" data-testid="slider-range" ref={boxRef}>
       {/* the light-blue band is drawn under the axis line; its hit area sits above everything */}
@@ -288,19 +355,27 @@ export const SliderRangeThumbs = observer(function SliderRangeThumbs({
           <div className={`range-band-decoration ${prototypeOptions.splitDecoration}`}
                style={{ opacity: prototypeOptions.decorationOpacity / 100 }} />}
       </div>
+      {/* page order = Tab order = left to right: lower end, range, upper end (a11y audit 2026-12-01, WCAG 2.4.3);
+          which part is on top is set by z-index in slider.scss, not by this order */}
+      <RangeEndThumb index={0} x={lowerX} state={state} trackRef={trackRef} attrName={attrName}
+                     valueText={spoken(lower)} isJoined={isJoined} onJoinedKey={handleJoinedKey} zones={zones}
+                     collapsed={isCollapsed} />
       <div
         aria-label={`${sliderModel.sliderType === "visibility" ? "Visible" : "Selected"} range of ${attrName}`}
         aria-valuemax={max}
         aria-valuemin={min}
         aria-valuenow={lower}
         aria-valuetext={rangeText}
-        className={clsx("range-band-hit", { dragging: isPanning, "focus-visible": isBandFocusVisible })}
+        className={clsx("range-band-hit", { zones, dragging: isPanning, "focus-visible": isBandFocusVisible })}
         data-testid="slider-range-band"
+        // collapsed, it's one thumb, so it says what a whole thumb's does (Mike)
+        title={t(isCollapsed ? "V3.SliderView.thumbView.toolTip" : "V3.SliderView.rangeBand.toolTip")}
         role="slider"
         // the whole stretch between the ends (the halves extend outward); the ends' targets sit above it
-        style={{ left: lowerX + kHalfOverlap, width: Math.max(0, upperX - lowerX - 2 * kHalfOverlap) }}
+        // with end zones, between the dividers' outer edges (24px wide when collapsed)
+        style={{ left: bandHitLeft, width: bandHitWidth }}
         // not a Tab stop while the ends are joined (it has no width then); the left half moves it instead
-        tabIndex={isCollapsed ? -1 : 0}
+        tabIndex={isJoined ? -1 : 0}
         {...bandFocusProps}
         onKeyDown={handleBandKeyDown}
         onPointerDown={handleBandPointerDown}
@@ -309,15 +384,21 @@ export const SliderRangeThumbs = observer(function SliderRangeThumbs({
         onPointerCancel={handleBandPointerUp}
         {...stopTrackHandlers}
       />
-      <RangeEndThumb index={0} x={lowerX} state={state} trackRef={trackRef} attrName={attrName}
-                     valueText={spoken(lower)} isJoined={isCollapsed} onJoinedKey={handleJoinedKey} />
       <RangeEndThumb index={1} x={upperX} state={state} trackRef={trackRef} attrName={attrName}
-                     valueText={spoken(upper)} isJoined={isCollapsed} onJoinedKey={handleJoinedKey} />
+                     valueText={spoken(upper)} isJoined={isJoined} onJoinedKey={handleJoinedKey} zones={zones}
+                     collapsed={isCollapsed} />
+      {zones && isBandFocusVisible &&
+        <svg className="range-focus-ring" aria-hidden="true" width={1} height={1}>
+          <ShapeFocusRing {...rangeRing()} />
+        </svg>
+      }
       {/* joined: the left half moves the whole thumb (the band's pan, with a zero-width range) */}
-      {isCollapsed && !isSplitting &&
+      {isJoined && !isSplitting &&
         <div
           className={clsx("range-move", { dragging: isPanning })}
           data-testid="slider-range-move"
+          // one thumb now, so a whole thumb's tooltip (Mike)
+          title={t("V3.SliderView.thumbView.toolTip")}
           style={{ left: lowerX - kThumbHalfWidth }}
           onPointerDown={handleBandPointerDown}
           onPointerMove={handleBandPointerMove}
@@ -327,10 +408,11 @@ export const SliderRangeThumbs = observer(function SliderRangeThumbs({
         />
       }
       {/* joined: the right half splits it */}
-      {((isCollapsed && !isPanning) || isSplitting) &&
+      {((isJoined && !isPanning) || isSplitting) &&
         <div
           className={clsx("range-split", { dragging: isSplitting })}
           data-testid="slider-range-split"
+          title={t("V3.SliderView.rangeJoinedSplit.toolTip")}
           // stays where the press started, so the capture isn't disturbed while the ends move apart
           style={{ left: (isSplitting && splitLeft.current != null ? splitLeft.current : lowerX - kHalfOverlap) }}
           onPointerDown={handleSplitPointerDown}

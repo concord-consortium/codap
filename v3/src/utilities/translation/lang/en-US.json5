@@ -1573,6 +1573,15 @@
     "V3.Inspector.sliderConfig.toolTip": "Set the slider type and range width",
     "V3.Inspector.sliderPlayback.toolTip": "Set playback direction, speed, …",
     "V3.SliderView.thumbView.toolTip": "Drag to change the slider’s value",
+    // PROTOTYPE: tooltips for the Play/Pause button and each part of the range thumb, by state (Mike)
+    "V3.SliderView.playButton.toolTip": "Start playback",
+    "V3.SliderView.pauseButton.toolTip": "Pause playback",
+    "V3.SliderView.rangeLower.toolTip": "Drag to change the lower end of the range",
+    "V3.SliderView.rangeUpper.toolTip": "Drag to change the upper end of the range",
+    "V3.SliderView.rangeBand.toolTip": "Drag to move the range",
+    "V3.SliderView.rangeJoinedSplit.toolTip": "Drag left or right to widen the range",
+    "V3.SliderView.rangeZoneLower.toolTip": "Drag left to widen the range",
+    "V3.SliderView.rangeZoneUpper.toolTip": "Drag right to widen the range",
     // ship-check #22: the drop hints are the real build's (mapping-time-sliders)
     "V3.Slider.dropHint.visibility": "Show only cases in a range of %@",
     "V3.Slider.dropHint.selection": "Select cases in a range of %@",

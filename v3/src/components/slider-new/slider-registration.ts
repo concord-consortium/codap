@@ -68,8 +68,8 @@ registerTileComponentInfo({
   defaultWidth: kSliderDefaultWidth,
   isFixedHeight: true,
   // must be in sync with rendered size for auto placement code
-  // PROTOTYPE: +46 to match the taller tile in slider.scss
-  defaultHeight: 119
+  // PROTOTYPE: +46 to match the taller tile in slider.scss, +3 more for the Play button's 10px top gap (tile 147px)
+  defaultHeight: 122
 })
 
 // PROTOTYPE: take the toolbar button away from the original slider so the toolbar's Slider button

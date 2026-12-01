@@ -19,6 +19,8 @@ export function PlayPauseButton({ running, onClick }: IProps) {
       className={clsx("play-pause", running ? "running" : "paused")}
       data-testid="slider-play-pause"
       onClick={onClick}
+      // PROTOTYPE: a native tooltip, as on the slider's thumb
+      title={running ? t("V3.SliderView.pauseButton.toolTip") : t("V3.SliderView.playButton.toolTip")}
     >
       <span className="play-pause-face">
         {running

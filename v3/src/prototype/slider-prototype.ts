@@ -3,6 +3,7 @@
 // Opening CODAP with no document in the URL loads the Four Seals example and adds two sliders:
 //   "current (old) design" -- the original slider (components/slider), kept untouched for reference
 //   "new Variable Slider"  -- the copy we redesign (components/slider-new); its title follows its type
+//   a second new slider, v1.3, below it -- the same tile with end zones on the split thumb (sliderModel.endZones)
 // Four Seals is read-only, so every reload starts from this same state.
 
 const kPrototypeHash = "#file=examples:Four%20Seals"
@@ -46,26 +47,33 @@ export async function addPrototypeSliders() {
   const { mountPrototypeOptions } = await import("../components/slider-new/prototype-options-panel")
   mountPrototypeOptions()
 
-  // the new slider's title names its type ("new Variable Slider - ...") and follows it when the type changes
-  // in Config. The version and date live here -- update them with each round of changes.
-  const newSliderTitle = (typeLabel: string) => `new ${typeLabel} Slider - v1.2, updated: 11/24/26`
+  // a new slider's title names its type ("new Variable Slider - ...") and follows it when the type changes
+  // in Config. The versions and dates live here -- update them with each round of changes.
+  const titleFor = (version: string) => (typeLabel: string) => `new ${typeLabel} Slider - ${version}`
+  const v12Title = titleFor("v1.2, updated: 11/24/26")
+  // v1.3: the split thumb gets end zones
+  const v13Title = titleFor("v1.3, updated: 12/01/26")
 
   // to the right of Four Seals' tiles, which end at x = 715
   const sliders = [
-    { type: kSliderTileType, title: "current (old) design", y: 5 },
+    { type: kSliderTileType, title: v12Title, oldTitle: "current (old) design", y: 5 },
     // below the old slider (98px tall) with a 10px gap
-    { type: kSliderNewTileType, title: newSliderTitle(kSliderTypeLabels.variable), y: 113, width: kSliderDefaultWidth }
+    { type: kSliderNewTileType, title: v12Title, y: 113, width: kSliderDefaultWidth },
+    // below the v1.2 slider (147px tall as a Variable slider) with a 10px gap
+    { type: kSliderNewTileType, title: v13Title, y: 270, width: kSliderDefaultWidth, endZones: true }
   ]
   content.applyModelChange(() => {
     withoutUndo({ noDirty: true, suppressWarning: true })
-    sliders.forEach(({ type, title, y, width = 400 }) => {
+    sliders.forEach(({ type, title: newSliderTitle, oldTitle, y, width = 400, endZones = false }) => {
       const tile = createDefaultTileOfType(type)
       if (!tile) return
-      tile.setUserTitle(title)
+      tile.setUserTitle(oldTitle ?? newSliderTitle(kSliderTypeLabels.variable))
       content.insertTileInRow(tile, row, { x: 735, y, width })
 
       const sliderModel = tile.content
       if (type !== kSliderNewTileType || !isSliderModel(sliderModel)) return
+      // the model defaults to end zones (v1.3); the v1.2 tile turns them off
+      sliderModel.setEndZones(endZones)
       reaction(
         () => sliderModel.sliderType,
         (sliderType, prevType) => {

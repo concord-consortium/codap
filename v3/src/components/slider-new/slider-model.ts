@@ -76,7 +76,12 @@ export const SliderModel = TileContentModel
     // the user's and left in-range cases hidden (ship-check finding #1). Never part of undo/redo -- it records
     // ownership, and syncDataToRange reconciles it with the dataset's actual set-aside list every time.
     hiddenItemIds: types.array(types.string),
-    hiddenDataSetId: types.maybe(types.string)
+    hiddenDataSetId: types.maybe(types.string),
+    // PROTOTYPE (v1.3): the split thumb's ends are end zones -- the outer 12px of each half changes that end,
+    // the rest of the thumb moves the whole range, at any width (see slider-range-thumbs.tsx). On by default, so a
+    // slider added from the toolbar is the v1.3 design (Mike); prototype/slider-prototype.ts turns it off on the
+    // v1.2 tile, which keeps the joined-thumb design.
+    endZones: types.optional(types.boolean, true)
   })
   .volatile(() => ({
     axisHelper: undefined as Maybe<AxisHelper>,
@@ -336,6 +341,12 @@ export const SliderModel = TileContentModel
     },
     setIsAxisAnimating(animating: boolean) {
       self._isAxisAnimating = animating
+    }
+  }))
+  .actions(self => ({
+    // PROTOTYPE: only called while the prototype adds its tiles (inside its withoutUndo change)
+    setEndZones(endZones: boolean) {
+      self.endZones = endZones
     }
   }))
   // PROTOTYPE: linking a visibility/selection slider to an attribute

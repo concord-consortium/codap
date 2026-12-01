@@ -38,6 +38,12 @@ import "./slider.scss"
 // PROTOTYPE: 20px each side (was 15), so a thumb at the min or max sits 10px from the tile's edge,
 // like the play/pause button: 20 + the axis's 2px inset puts the value 22px in, less half the 24px thumb
 const kAxisMargin = 40
+// PROTOTYPE (v1.3 tile, end zones): a Visibility/Selection slider's thumb reaches 24px out from each end's value
+// (the half's 11px + the 12px zone + 1px of outline), and each zone's 24px target 36px out. At the min or max that
+// target must clear the tile's edge and CODAP's 5px resize border, so it keeps its full 24px (WCAG 2.5.8; a11y audit
+// 2026-12-01 measured 19px at 32px each side). 37px each side puts the zone 15px from the tile's edge (Mike chose
+// the full target over the 10px edge gap).
+const kEndZonesAxisMargin = 74
 
 // PROTOTYPE: lets attribute drags find the slider (drop ids are "slider-N-...drop", the overlay
 // "slider-N-drop-overlay"), so a drag from a case table onto the slider lands here
@@ -75,11 +81,13 @@ export const SliderComponent = observer(function SliderComponent({ tile } : ITil
   }, [])
 
   // width and positioning
+  const hasEndZones = !!sliderModel?.endZones && !!sliderModel?.isRangeSlider
+  const axisMargin = hasEndZones ? kEndZonesAxisMargin : kAxisMargin
   useEffect(() => {
     if ((width != null) && (height != null)) {
-      layout.setTileExtent(width - kAxisMargin, height)
+      layout.setTileExtent(width - axisMargin, height)
     }
-  }, [width, height, layout])
+  }, [width, height, layout, axisMargin])
 
   // Step size: use multipleOf when set; otherwise axis resolution for numeric, or unit offset for date
   const step = sliderModel?.scaleType === "date"
@@ -331,7 +339,7 @@ export const SliderComponent = observer(function SliderComponent({ tile } : ITil
   if (!sliderModel) return null
 
   const axisStyle: CSSProperties = {
-    width: width ? width - kAxisMargin : width,
+    width: width ? width - axisMargin : width,
   }
 
   const showInvalidRangeValue = (shown: string) =>
@@ -483,7 +491,7 @@ export const SliderComponent = observer(function SliderComponent({ tile } : ITil
                 }
               </div>
               <div {...trackProps} style={{ ...trackProps.style, position: "absolute" }}
-                   ref={trackRef} className="slider">
+                   ref={trackRef} className={clsx("slider", { "end-zones": hasEndZones })}>
                 {isRange
                   ? <SliderRangeThumbs sliderModel={sliderModel} state={state} trackRef={trackRef}
                                        onPanEnd={commitRange} running={running} setRunning={setRunning} />
