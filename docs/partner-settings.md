@@ -137,9 +137,9 @@ CODAP waits for it behind the splash screen for at most 5 seconds
 (`kPartnerConfigTimeout`), counted from the start of the request, because the
 cloud-file-manager fixes its providers and labels when it starts. A missing,
 broken, wrong-version or late config applies nothing, and CODAP opens as it does
-for everyone else. With `hideSplashScreen` or `componentMode` the wait shows a
-blank page. Any status other than success counts as
-missing: a missing production config returns 403 (that location can't be listed
+for everyone else; the console shows a warning naming the config id and why.
+With `hideSplashScreen` or `componentMode` the wait shows a blank page. Any
+status other than success counts as missing: a missing production config returns 403 (that location can't be listed
 publicly) and a missing staging one 404. Nothing retries a failed or late load,
 and a config isn't cached for offline use.
 

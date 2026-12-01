@@ -12,6 +12,7 @@ let fetchMock: jest.Mock
 
 interface IResponseOptions {
   ok?: boolean
+  status?: number
   delay?: number
 }
 
@@ -19,10 +20,11 @@ interface IResponseOptions {
  * Installs a fetch that answers with `body` after `delay` ms, or rejects with an AbortError when the
  * request's signal aborts first, as a real fetch does. `json()` throws when `body` is an Error.
  */
-function respondWith(body: unknown, { ok = true, delay = 0 }: IResponseOptions = {}) {
+function respondWith(body: unknown, { ok = true, status = 200, delay = 0 }: IResponseOptions = {}) {
   fetchMock = jest.fn((_url: string, init?: RequestInit) => new Promise((resolve, reject) => {
     const timer = setTimeout(() => resolve({
       ok,
+      status,
       json: () => body instanceof Error ? Promise.reject(body) : Promise.resolve(body)
     }), delay)
     init?.signal?.addEventListener("abort", () => {
@@ -38,10 +40,23 @@ function rejectWith(error: Error) {
   global.fetch = fetchMock
 }
 
+let warnSpy: jest.SpyInstance
+
+beforeEach(() => {
+  warnSpy = jest.spyOn(console, "warn").mockImplementation(() => undefined)
+})
+
 afterEach(() => {
   global.fetch = originalFetch
   partnerSettings.setSettings({})
+  warnSpy.mockRestore()
 })
+
+function expectWarning(reason: string) {
+  expect(warnSpy).toHaveBeenCalledTimes(1)
+  expect(warnSpy).toHaveBeenCalledWith(expect.stringContaining(kId))
+  expect(warnSpy).toHaveBeenCalledWith(expect.stringContaining(reason))
+}
 
 describe("loadPartnerConfig", () => {
   beforeEach(() => {
@@ -73,25 +88,29 @@ describe("loadPartnerConfig", () => {
     expect(getPartnerSetting("hideShare")).toBeUndefined()
     expect(isFeatureEnabled("combineDateTime")).toBe(false)
     expect(partnerSettings.configId).toBe(kId)
+    expect(warnSpy).not.toHaveBeenCalled()
   })
 
   it.each([
-    ["a 404", undefined, { ok: false }],
-    ["a 403 with a valid config", { version: 1, settings: { hidePlugins: true } }, { ok: false }],
-    ["malformed JSON", new SyntaxError("Unexpected token"), {}],
-    ["version 2", { version: 2, settings: { hidePlugins: true } }, {}],
-    ["a flags key in place of settings", { version: 1, flags: { hidePlugins: true } }, {}]
-  ])("applies nothing for %s", async (_label, body, options) => {
+    ["a 404", undefined, { ok: false, status: 404 }, "status 404"],
+    ["a 403 with a valid config", { version: 1, settings: { hidePlugins: true } }, { ok: false, status: 403 },
+      "status 403"],
+    ["malformed JSON", new SyntaxError("Unexpected token"), {}, "Unexpected token"],
+    ["version 2", { version: 2, settings: { hidePlugins: true } }, {}, "version"],
+    ["a flags key in place of settings", { version: 1, flags: { hidePlugins: true } }, {}, "settings"]
+  ])("applies nothing for %s, with a warning", async (_label, body, options, reason) => {
     respondWith(body, options)
     await load()
     expect(getPartnerSetting("hidePlugins")).toBeUndefined()
     expect(partnerSettings.configId).toBeUndefined()
+    expectWarning(reason)
   })
 
   it("applies nothing for a network error", async () => {
     rejectWith(new TypeError("Failed to fetch"))
     await load()
     expect(partnerSettings.configId).toBeUndefined()
+    expectWarning("Failed to fetch")
   })
 
   it("settles at the timeout and ignores a config that arrives later", async () => {
@@ -106,6 +125,7 @@ describe("loadPartnerConfig", () => {
     await jest.runAllTimersAsync()
     expect(getPartnerSetting("hidePlugins")).toBeUndefined()
     expect(partnerSettings.configId).toBeUndefined()
+    expectWarning(`no response within ${kPartnerConfigTimeout} ms`)
   })
 
   it("ignores a config whose body finishes reading after the deadline but before the abort runs", async () => {
@@ -125,6 +145,7 @@ describe("loadPartnerConfig", () => {
 
     expect(getPartnerSetting("hidePlugins")).toBeUndefined()
     expect(partnerSettings.configId).toBeUndefined()
+    expectWarning(`no response within ${kPartnerConfigTimeout} ms`)
   })
 })
 

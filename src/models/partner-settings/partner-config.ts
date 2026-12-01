@@ -17,14 +17,18 @@ export async function loadPartnerConfig(id: PartnerConfigId, url: string, timeou
   const controller = new AbortController()
   const deadline = performance.now() + timeout
   const timer = setTimeout(() => controller.abort(), timeout)
+  // CODAP starts without a partner config either way; the warning is for whoever is debugging a link
+  const skip = (reason: string) => console.warn(`Partner config ${id} not applied: ${reason}`)
   try {
     const response = await fetch(url, { cache: "no-cache", signal: controller.signal })
-    if (!response.ok) return
+    if (!response.ok) return skip(`status ${response.status}`)
     const config = parsePartnerConfig(await response.json())
-    if (config && performance.now() < deadline) partnerSettings.applyConfig(id, config.settings)
+    if (!config) return skip("not a config version this build accepts, or no settings object")
+    if (performance.now() >= deadline) return skip(`no response within ${timeout} ms`)
+    partnerSettings.applyConfig(id, config.settings)
   }
-  catch {
-    // missing, unreachable, malformed or late: CODAP starts without a partner config
+  catch (error) {
+    skip(controller.signal.aborted ? `no response within ${timeout} ms` : String(error))
   }
   finally {
     clearTimeout(timer)
