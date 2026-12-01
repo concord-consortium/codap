@@ -1,6 +1,11 @@
 html, body {
   margin: 0;
   padding: 0;
+  // The app's content is all absolutely/fixed positioned, so without an explicit height these collapse to 0.
+  // Chakra's reset makes body `position: relative`, so it is the containing block for react-aria popovers,
+  // which position themselves with `bottom` when they flip above their trigger. A zero-height body puts
+  // those popovers off the top of the screen.
+  height: 100%;
 }
 
 body {
