@@ -91,13 +91,19 @@ result per record, in the same order. An empty `records` gives an empty array. E
 whatever the formula produces: a number, text, a boolean, a date or an empty value. `a > 1`, for
 example, gives `true` or `false`.
 
-Only functions that work on a single set of values are available. Functions that summarize many
-cases, such as `mean` or `count`, need a data set, and fail here. v2 failed the whole request
-saying the function was unrecognized. v3 puts an internal error message in each record's place
-instead; see [Known limitations](#known-limitations).
+A name in backticks, as in `` `Common name` ``, matches the record key as written, `Common name`,
+as in v2.
 
-An entry of `records` that is not an object gives the text `Invalid record for evaluation` in its
-place. This check is new in v3.
+If the formula can't be evaluated for any record, the whole request fails, as in v2, with the
+error's text in `values.error`, such as `Error: Undefined symbol a`, and no results. That happens,
+for example, when the formula names something a record does not have.
+
+Only functions that work on a single set of values are available. Functions that summarize many
+cases, such as `mean` or `count`, need a data set, and fail the whole request. v2 failed it too,
+saying the function was unrecognized; v3's error message differs.
+
+An entry of `records` that is not an object fails the whole request with
+`Invalid record for evaluation`. This check is new in v3.
 
 ## Examples
 
@@ -178,22 +184,6 @@ sendRequest({
 })
 ```
 
-## Known limitations
-
-**An error for one record does not fail the request.** When evaluating the formula fails for a
-record, for example because the formula names something the record does not have, v3 puts the
-error's text, such as `Error: Undefined symbol a`, in that record's place and still replies
-`success: true`. v2 failed the whole request instead, with the error in `values.error` and no
-results. A plugin cannot tell such an entry from a formula that returns text. This is a known
-bug; the intended behavior is v2's. Until it is fixed, give every record a value for every name
-the formula uses.
-
-**A name in backticks does not match a record's key.** A formula can name something whose name
-contains spaces or punctuation by putting it in backticks, as in `` `Common name` ``. v2 looked
-that name up in each record as written. v3 does not find it, and gives an undefined-symbol error
-for every record. This is a known bug. Until it is fixed, use record keys that need no backticks,
-such as `CommonName`.
-
 ## Notifications
 
 This resource sends none.
@@ -204,6 +194,7 @@ This resource sends none.
 |---|---|
 | `A values object is required for this request.` | `notify` with no `values` |
 | `<action> <resource>: <field> required` | `notify` whose `values` has no `request`, a `request` other than `"evalExpression"`, no `source`, or no `records` array. It reads, for example, `notify formulaEngine: values.source required` |
+| `Invalid record for evaluation` | `notify` with an entry of `records` that is not an object |
 
 A formula that cannot be parsed fails the whole request, with the parser's message in
 `values.error`, such as `SyntaxError: Unexpected end of expression (char 4)`. The wording differs
