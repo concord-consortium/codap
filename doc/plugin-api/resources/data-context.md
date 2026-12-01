@@ -105,7 +105,7 @@ to it.
 | `managingController` | Names the tile that owns this context, by name or id |
 | `preventReorg` | Protects the context's attribute configuration. **Not applied today** |
 | `sort` | `{attr, isDescending}` — sorts the items by one attribute. `attr` is required |
-| `rerandomize` | When truthy, rerandomizes every random attribute in the context |
+| `rerandomize` | When truthy, rerandomizes every random attribute in the context. Every plugin, the requester included, is sent a [`dependentCases`](../notifications.md#receiving-them) notification |
 
 The three marked rows are known bugs — v2 honored all of them; see
 [Known limitations](#known-limitations). Properties not listed, such as `collections` and
