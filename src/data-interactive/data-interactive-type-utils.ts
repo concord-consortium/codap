@@ -7,7 +7,7 @@ import { v2ModelSnapshotFromV2ModelStorage } from "../models/data/v2-model"
 import { IGlobalValue } from "../models/global/global-value"
 import { IV2CollectionDefaults } from "../models/shared/data-set-metadata"
 import { getMetadataFromDataSet } from "../models/shared/shared-data-utils"
-import { kAttrIdPrefix, maybeToV2Id, toV2Id, toV2ItemId, toV3AttrId } from "../utilities/codap-utils"
+import { kAttrIdPrefix, maybeToV2Id, toV2Id, toV2ItemIdValue, toV3AttrId } from "../utilities/codap-utils"
 import { isFiniteNumber } from "../utilities/math-utils"
 import {
   ICodapV2Attribute, ICodapV2Case, ICodapV2CategoryMap, ICodapV2CollectionV3,
@@ -218,7 +218,7 @@ export interface IConvertDataSetToV2Options {
 export function getV2SetAsideItems<T>(dataSet: IDataSet, getValues: (itemId: string) => T) {
   return dataSet._itemIds
     .filter(itemId => dataSet.isItemSetAside(itemId))
-    .map(itemId => ({ id: toV2ItemId(itemId), values: getValues(itemId) }))
+    .map(itemId => ({ id: toV2ItemIdValue(itemId), values: getValues(itemId) }))
 }
 
 export function convertDataSetToV2(dataSet: IDataSet, options?: IConvertDataSetToV2Options): ICodapV2DataContextV3 {
@@ -286,7 +286,9 @@ export function convertDataSetToV2(dataSet: IDataSet, options?: IConvertDataSetT
     flexibleGroupingChangeFlag: isAttrConfigChanged,
     preventReorg: isAttrConfigProtected,
     ...(!omitSetAsideItems && {
+      // a v2 document stores item ids as text
       setAsideItems: getV2SetAsideItems(dataSet, itemId => dataSet.getItem(itemId, itemOptions) ?? {})
+        .map(item => ({ ...item, id: String(item.id) }))
     }),
     contextStorage: {
       _links_: { selectedCases },
@@ -298,7 +300,7 @@ export function convertDataSetToV2(dataSet: IDataSet, options?: IConvertDataSetT
 
 export function getV2ItemResult(dataContext: IDataSet, itemId: string) {
   return {
-    id: toV2Id(itemId),
+    id: toV2ItemIdValue(itemId),
     values: getCaseValues(itemId, dataContext)
   }
 }

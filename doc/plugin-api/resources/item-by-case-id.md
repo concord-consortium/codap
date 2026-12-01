@@ -71,8 +71,8 @@ update the case with [`caseByID`](case-by-id.md) instead.
 
 | Property | Notes |
 |---|---|
-| `createdCases` | always empty, in v2 as well |
-| `deletedCases` | the ids of the cases the change removed, such as a parent case left with no items. Currently always empty; see [Known limitations](#known-limitations) |
+| `createdCases` | the ids of the cases the change created, such as a new parent case. New in v3: v2's was always empty. A parent case whose only item takes a value no other case has keeps its id, so it is in neither list |
+| `deletedCases` | the ids of the cases the change removed, such as a parent case left with no items |
 | `changedCases` | new in v3. Holds the id of the item that changed, despite its name |
 
 ### What `delete` returns
@@ -145,11 +145,6 @@ Delete it:
 ```
 
 ## Known limitations
-
-**`update` does not report the cases it deletes.** When a change regroups the cases and removes
-one, such as a parent case left with no items, v2 listed its id in `deletedCases`. v3 always
-replies with an empty `deletedCases`. This is a known bug. Until it is fixed, a plugin that
-tracks case ids should read them again after changing a parent collection's attribute.
 
 **The text `true` and `false` reads back as a boolean.** An item updated with `true` reads back
 as `true`, as in v2. CODAP keeps every value as text, so it cannot tell that boolean

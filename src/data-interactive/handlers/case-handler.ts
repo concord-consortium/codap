@@ -3,7 +3,7 @@ import { createCasesNotification } from "../../models/data/data-set-notification
 import { ICase, ICaseCreation } from "../../models/data/data-set-types"
 import { IDataSet } from "../../models/data/data-set"
 import { isValueNonEmpty } from "../../utilities/math-utils"
-import { toV2Id, toV3CaseId } from "../../utilities/codap-utils"
+import { toV2Id, toV2ItemIdValue, toV3CaseId } from "../../utilities/codap-utils"
 import { registerDIHandler } from "../data-interactive-handler"
 import { DIHandler, DIResources, DIValues } from "../data-interactive-types"
 import { DIRequestCase } from "../data-interactive-data-set-types"
@@ -127,7 +127,7 @@ export const diCaseHandler: DIHandler = {
         // as in V2, each case is reported with the id of an item it contains
         const caseInfo = dataContext.caseInfoMap.get(id)
         const itemId = caseInfo?.childItemIds[0] ?? caseInfo?.hiddenChildItemIds[0]
-        return { id: toV2Id(id), itemID: itemId ? toV2Id(itemId) : undefined }
+        return { id: toV2Id(id), itemID: itemId ? toV2ItemIdValue(itemId) : undefined }
       })
     }
   },

@@ -1,5 +1,5 @@
 import { moveCasesNotification } from "../../models/data/data-set-notifications"
-import { toV2Id } from "../../utilities/codap-utils"
+import { toV2ItemIdValue } from "../../utilities/codap-utils"
 import { registerDIHandler } from "../data-interactive-handler"
 import { getV2ItemResult } from "../data-interactive-type-utils"
 import { DIHandler, DIItemSearchNotify, DIResources, DIValues } from "../data-interactive-types"
@@ -28,7 +28,7 @@ export const diItemSearchHandler: DIHandler = {
       notify: deleteItemsNotifications(dataContext, itemIds)
     })
 
-    return { success: true, values: itemIds.map(itemId => toV2Id(itemId)) }
+    return { success: true, values: itemIds.map(itemId => toV2ItemIdValue(itemId)) }
   },
 
   get(resources: DIResources) {

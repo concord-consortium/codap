@@ -56,10 +56,14 @@ notifications about changes it requested itself, so it never has to recognize an
 work. Changes the user makes are sent to every plugin. The changes a request makes after it waits
 are an exception; see [Known limitations](#known-limitations).
 
+`dependentCases` is also sent to the plugin that asked for the change. It reports values the
+plugin didn't send, such as the new random values drawn when the plugin updates a data context
+with `rerandomize`, so a plugin that rerandomizes can wait for it to learn that its data changed.
+
 v2 followed this rule only for data changes that recorded which plugin asked for them. `update`
 on `attribute`, the `createCases` sent when items are created, the `moveCases` sent when items are
-moved through `itemSearch`, `moveAttribute`, and `dependentCases` all went to the requester too,
-and v2 sent component notifications to every plugin, the requester included.
+moved through `itemSearch`, and `moveAttribute` all went to the requester too, and v2 sent component
+notifications to every plugin, the requester included.
 
 ## The envelope
 

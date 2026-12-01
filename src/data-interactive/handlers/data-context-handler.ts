@@ -128,7 +128,6 @@ export const diDataContextHandler: DIHandler = {
   },
 
   update(resources: DIResources, _values?: DIValues) {
-    // TODO rerandomize
     const { dataContext } = resources
     if (!dataContext) return dataContextNotFoundResult
 
