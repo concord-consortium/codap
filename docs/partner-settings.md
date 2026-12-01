@@ -85,10 +85,10 @@ module-scope read always finds the setting unset.
 ## Adding a setting
 
 Add its registry entry with a `type`, and add it to the expected list in
-`partner-settings-registry.test.ts` and to the expected manifest in
-`partner-settings-manifest.test.ts`. The registry test exists because a partner config
-naming a setting this build doesn't know is dropped silently, so renaming or
-retyping a setting has to be deliberate. A new `type` also needs a value type
+`partner-settings-registry.test.ts`; the manifest follows the registry. The
+registry test exists because a partner config naming a setting this build
+doesn't know is dropped silently, so renaming or retyping a setting has to be
+deliberate. A new `type` also needs a value type
 and a validator in `partner-setting-values.ts`; the validator map is typed so
 that a type without one doesn't compile. The type names (`boolean`, `string`,
 `url`, `image`, `documents`) are part of what partner config authors see, so

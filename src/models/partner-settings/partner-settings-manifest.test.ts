@@ -1,23 +1,15 @@
 import { parsePartnerConfig } from "./partner-environment"
 import { buildPartnerSettingsManifest } from "./partner-settings-manifest"
+import { kPartnerSettingNames, kPartnerSettings } from "./partner-settings-registry"
 
 describe("buildPartnerSettingsManifest", () => {
-  it("lists the accepted config versions and every partner setting with its type", () => {
-    expect(buildPartnerSettingsManifest()).toEqual({
-      manifestVersion: 1,
-      configVersions: [1],
-      settings: {
-        hideGoogleDrive: "boolean",
-        hideLocalFile: "boolean",
-        hidePlugins: "boolean",
-        hideShare: "boolean",
-        partnerDocuments: "documents",
-        partnerDocumentsLabel: "string",
-        partnerLogo: "image",
-        partnerName: "string",
-        partnerStorageDemoLabel: "string",
-        partnerTermsUrl: "url"
-      }
+  it("lists the accepted config versions and every registry setting with its type", () => {
+    const manifest = buildPartnerSettingsManifest()
+    expect(manifest.manifestVersion).toBe(1)
+    expect(manifest.configVersions).toEqual([1])
+    expect(Object.keys(manifest.settings).sort()).toEqual([...kPartnerSettingNames].sort())
+    kPartnerSettingNames.forEach(name => {
+      expect(manifest.settings[name]).toBe(kPartnerSettings[name].type)
     })
   })
 
