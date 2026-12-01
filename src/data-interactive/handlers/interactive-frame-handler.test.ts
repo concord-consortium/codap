@@ -1,4 +1,6 @@
 import { CloudFileManager } from "@concord-consortium/cloud-file-manager"
+import { when } from "mobx"
+import { getSnapshot, Instance } from "mobx-state-tree"
 import { kDefaultWebViewHeight, kDefaultWebViewWidth } from "../../components/web-view/web-view-registration"
 import { kWebViewTileType } from "../../components/web-view/web-view-defs"
 import {
@@ -7,6 +9,7 @@ import {
   kDefaultRespectEditableItemAttribute, kDefaultWebViewVersion
 } from "../../components/web-view/web-view-model"
 import { appState } from "../../models/app-state"
+import { TreeManager } from "../../models/history/tree-manager"
 import { uiState } from "../../models/ui-state"
 import { toV2Id } from "../../utilities/codap-utils"
 import { gLocale } from "../../utilities/translation/locale"
@@ -263,6 +266,34 @@ describe("DataInteractive InteractiveFrameHandler", () => {
         expect(result?.success).toBe(true)
         expect(dirty).toHaveBeenCalledWith(true)
         expect(uiState.isBusy).toBe(true)
+      })
+
+      it("dirty doesn't change the document or add to its undo history", async () => {
+        const { document } = appState
+        const treeManager = document.treeManagerAPI as Instance<typeof TreeManager>
+        const historySettled = () => when(() => treeManager.activeHistoryEntries.length === 0, { timeout: 2000 })
+        const tile = document.content!.createOrShowTile(kWebViewTileType)!
+        document.treeMonitor!.enableMonitoring()
+        try {
+          await historySettled()
+          const undoLevels = treeManager.undoManager.undoLevels
+          const redoLevels = treeManager.undoManager.redoLevels
+          const historyLength = treeManager.document.history.length
+          const revisionId = treeManager.revisionId
+          const snapshot = JSON.stringify(getSnapshot(document))
+
+          expect(handler.notify?.({ interactiveFrame: tile }, { dirty: true }).success).toBe(true)
+          await historySettled()
+
+          expect(dirty).toHaveBeenCalledWith(true)
+          expect(treeManager.undoManager.undoLevels).toBe(undoLevels)
+          expect(treeManager.undoManager.redoLevels).toBe(redoLevels)
+          expect(treeManager.document.history.length).toBe(historyLength)
+          expect(treeManager.revisionId).toBe(revisionId)
+          expect(JSON.stringify(getSnapshot(document))).toBe(snapshot)
+        } finally {
+          document.treeMonitor!.disableMonitoring()
+        }
       })
 
       it("dirty doesn't mark the document dirty without an interactiveFrame", () => {
