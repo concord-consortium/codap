@@ -11,8 +11,8 @@ describe("DataInteractive ConfigurationHandler", () => {
 
   beforeEach(() => {
     mockDocumentContent = {
-      gaussianFitEnabled: false,
-      setGaussianFitEnabled: jest.fn()
+      gaussianFitSetting: "",
+      setGaussianFitSetting: jest.fn()
     }
   })
 
@@ -33,14 +33,14 @@ describe("DataInteractive ConfigurationHandler", () => {
     })
 
     it("gets the configuration without an interactiveFrame, as from the host page", () => {
-      mockDocumentContent.gaussianFitEnabled = true
+      mockDocumentContent.gaussianFitSetting = "yes"
       const resources: DIResources = { configuration: "gaussianFitEnabled" }
       const result = handler.get?.(resources)
       expect(result).toEqual({ success: true, values: { name: "gaussianFitEnabled", value: "yes" } })
     })
 
     it("gets gaussianFitEnabled configuration when enabled", () => {
-      mockDocumentContent.gaussianFitEnabled = true
+      mockDocumentContent.gaussianFitSetting = "yes"
 
       const resources: DIResources = {
         interactiveFrame: {} as any,
@@ -51,7 +51,7 @@ describe("DataInteractive ConfigurationHandler", () => {
     })
 
     it("gets gaussianFitEnabled configuration when disabled", () => {
-      mockDocumentContent.gaussianFitEnabled = false
+      mockDocumentContent.gaussianFitSetting = ""
 
       const resources: DIResources = {
         interactiveFrame: {} as any,
@@ -61,8 +61,16 @@ describe("DataInteractive ConfigurationHandler", () => {
       expect(result).toEqual({ success: true, values: { name: "gaussianFitEnabled", value: "" } })
     })
 
+    it("returns the value as it is stored", () => {
+      const resources: DIResources = { configuration: "gaussianFitEnabled" }
+      for (const value of ["no", null]) {
+        mockDocumentContent.gaussianFitSetting = value
+        expect(handler.get?.(resources)).toEqual({ success: true, values: { name: "gaussianFitEnabled", value } })
+      }
+    })
+
     it("returns name in the result values", () => {
-      mockDocumentContent.gaussianFitEnabled = true
+      mockDocumentContent.gaussianFitSetting = "yes"
 
       const resources: DIResources = {
         interactiveFrame: {} as any,
@@ -104,8 +112,8 @@ describe("DataInteractive ConfigurationHandler", () => {
       expect(result).toEqual({ success: false, values: { error: 'unknown configuration "unknownConfig"' } })
     })
 
-    it("sets gaussianFitEnabled to true when value is 'yes'", () => {
-      mockDocumentContent.gaussianFitEnabled = false
+    it("stores 'yes', which turns gaussianFitEnabled on", () => {
+      mockDocumentContent.gaussianFitSetting = ""
 
       const resources: DIResources = {
         interactiveFrame: {} as any,
@@ -114,11 +122,11 @@ describe("DataInteractive ConfigurationHandler", () => {
       const values: DIUpdateConfigurationValue = { value: "yes" }
       const result = handler.update?.(resources, values)
       expect(result).toEqual({ success: true })
-      expect(mockDocumentContent.setGaussianFitEnabled).toHaveBeenCalledWith(true)
+      expect(mockDocumentContent.setGaussianFitSetting).toHaveBeenCalledWith("yes")
     })
 
-    it("sets gaussianFitEnabled to false when value is not 'yes'", () => {
-      mockDocumentContent.gaussianFitEnabled = true
+    it("stores any other value as given", () => {
+      mockDocumentContent.gaussianFitSetting = "yes"
 
       const resources: DIResources = {
         interactiveFrame: {} as any,
@@ -127,11 +135,11 @@ describe("DataInteractive ConfigurationHandler", () => {
       const values: DIUpdateConfigurationValue = { value: "no" }
       const result = handler.update?.(resources, values)
       expect(result).toEqual({ success: true })
-      expect(mockDocumentContent.setGaussianFitEnabled).toHaveBeenCalledWith(false)
+      expect(mockDocumentContent.setGaussianFitSetting).toHaveBeenCalledWith("no")
     })
 
     it("returns an error and leaves gaussianFitEnabled alone when value is missing", () => {
-      mockDocumentContent.gaussianFitEnabled = true
+      mockDocumentContent.gaussianFitSetting = "yes"
 
       const resources: DIResources = {
         interactiveFrame: {} as any,
@@ -141,7 +149,7 @@ describe("DataInteractive ConfigurationHandler", () => {
         const result = handler.update?.(resources, values)
         expect(result).toEqual({ success: false, values: { error: "Update configuration: value required" } })
       }
-      expect(mockDocumentContent.setGaussianFitEnabled).not.toHaveBeenCalled()
+      expect(mockDocumentContent.setGaussianFitSetting).not.toHaveBeenCalled()
     })
 
     it("updates the configuration without an interactiveFrame, as from the host page", () => {
@@ -149,7 +157,7 @@ describe("DataInteractive ConfigurationHandler", () => {
       const values: DIUpdateConfigurationValue = { value: "yes" }
       const result = handler.update?.(resources, values)
       expect(result).toEqual({ success: true })
-      expect(mockDocumentContent.setGaussianFitEnabled).toHaveBeenCalledWith(true)
+      expect(mockDocumentContent.setGaussianFitSetting).toHaveBeenCalledWith("yes")
     })
   })
 
@@ -161,29 +169,29 @@ describe("DataInteractive ConfigurationHandler", () => {
       }
 
       // Initially disabled
-      mockDocumentContent.gaussianFitEnabled = false
+      mockDocumentContent.gaussianFitSetting = ""
       let result = handler.get?.(resources)
       expect(result).toEqual({ success: true, values: { name: "gaussianFitEnabled", value: "" } })
 
       // Update to enabled
       let updateResult = handler.update?.(resources, { value: "yes" })
       expect(updateResult).toEqual({ success: true })
-      expect(mockDocumentContent.setGaussianFitEnabled).toHaveBeenCalledWith(true)
+      expect(mockDocumentContent.setGaussianFitSetting).toHaveBeenCalledWith("yes")
 
       // Verify state change
-      mockDocumentContent.gaussianFitEnabled = true
+      mockDocumentContent.gaussianFitSetting = "yes"
       result = handler.get?.(resources)
       expect(result).toEqual({ success: true, values: { name: "gaussianFitEnabled", value: "yes" } })
 
       // Update to disabled
       updateResult = handler.update?.(resources, { value: "no" })
       expect(updateResult).toEqual({ success: true })
-      expect(mockDocumentContent.setGaussianFitEnabled).toHaveBeenCalledWith(false)
+      expect(mockDocumentContent.setGaussianFitSetting).toHaveBeenCalledWith("no")
 
       // Verify state change
-      mockDocumentContent.gaussianFitEnabled = false
+      mockDocumentContent.gaussianFitSetting = "no"
       result = handler.get?.(resources)
-      expect(result).toEqual({ success: true, values: { name: "gaussianFitEnabled", value: "" } })
+      expect(result).toEqual({ success: true, values: { name: "gaussianFitEnabled", value: "no" } })
     })
   })
 })

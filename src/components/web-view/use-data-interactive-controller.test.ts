@@ -2,6 +2,7 @@ import { act, renderHook } from "@testing-library/react"
 import iframePhone from "iframe-phone"
 import { DIComponentInfo } from "../../data-interactive/data-interactive-types"
 import { diComponentHandler } from "../../data-interactive/handlers/component-handler"
+import { logMonitorManager } from "../../data-interactive/log-monitor-manager"
 import { uiNotificationMonitorManager } from "../../data-interactive/ui-notifications/ui-notification-monitor-manager"
 import { tourManager } from "../../lib/tour/tour-manager"
 import { appState } from "../../models/app-state"
@@ -97,20 +98,25 @@ describe("useDataInteractiveController", () => {
     expect(ParentEndpoint.mock.calls.length).toBeGreaterThan(connectionsAfterMount)
   })
 
-  it("removes the plugin's UI-notification monitors when the plugin disconnects", () => {
+  it("removes the plugin's UI-notification and log monitors when the plugin disconnects", () => {
     const documentContent = appState.document.content!
     const result = diComponentHandler.create!({}, { type: "webView", URL: "https://example.com/plugin.html" })
     const id = (result.values as DIComponentInfo).id!
     const tile = documentContent.tileMap.get(toV3Id(kWebViewIdPrefix, id))!
     uiNotificationMonitorManager.register(tile.id, { eventTypes: ["click"] })
     uiNotificationMonitorManager.register("some-other-tile", { eventTypes: ["click"] })
+    logMonitorManager.register(tile.id, { message: "*" })
+    logMonitorManager.register("some-other-tile", { message: "*" })
 
     const iframeRef = { current: document.createElement("iframe") }
     const { unmount } = renderHook(() => useDataInteractiveController(iframeRef, tile))
     unmount()
 
     expect(uiNotificationMonitorManager.snapshot().map(m => m.ownerTileId)).toEqual(["some-other-tile"])
+    expect(logMonitorManager.evaluateLogEvent({ message: "m", formatStr: "m" }).map(m => m.ownerId))
+      .toEqual(["some-other-tile"])
     uiNotificationMonitorManager.unregisterAll()
+    logMonitorManager.unregisterAll()
   })
 
   // A plugin that reloads its own page keeps the same url, so the effect doesn't re-run; iframe-phone
@@ -129,9 +135,11 @@ describe("useDataInteractiveController", () => {
 
     onConnected() // first page
     uiNotificationMonitorManager.register(tile.id, { eventTypes: ["click"] })
+    logMonitorManager.register(tile.id, { message: "*" })
     onConnected() // the page reloaded and handshook again
 
     expect(uiNotificationMonitorManager.snapshot().filter(m => m.ownerTileId === tile.id)).toHaveLength(0)
+    expect(logMonitorManager.evaluateLogEvent({ message: "m", formatStr: "m" })).toHaveLength(0)
     expect(cleanupForTile).toHaveBeenCalledWith(tile)
 
     cleanupForTile.mockRestore()

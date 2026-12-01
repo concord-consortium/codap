@@ -49,6 +49,10 @@ export interface IImportDataSetOptions {
   width?: number              // default width
 }
 
+function getGaussianFitSetting(pluginSetting: Maybe<string>) {
+  return pluginSetting || (urlParams.gaussianFit === undefined ? "" : urlParams.gaussianFit)
+}
+
 export const DocumentContentModel = BaseDocumentContentModel
   .named("DocumentContent")
   .props({
@@ -64,7 +68,8 @@ export const DocumentContentModel = BaseDocumentContentModel
     featureFlags: types.maybe(types.array(types.string))
   })
   .volatile(() => ({
-    _gaussianFitEnabled: false
+    // the gaussianFitEnabled value a plugin set; see gaussianFitSetting
+    _gaussianFitSetting: undefined as Maybe<string>
   }))
   // performs the specified action so that response actions are included and undo/redo strings assigned
   .actions(applyModelChange)
@@ -164,8 +169,14 @@ export const DocumentContentModel = BaseDocumentContentModel
       }
       return false
     },
+    // As in V2 (core.js:457-462), a plugin's non-empty value takes the place of the gaussianFit URL parameter's,
+    // which is null for a parameter given with no value; "" if neither is set
+    get gaussianFitSetting(): string | null {
+      return getGaussianFitSetting(self._gaussianFitSetting)
+    },
+    // only "yes" turns the setting on, as in V2 (plotted_average_adornment.js:888)
     get gaussianFitEnabled() {
-      return self._gaussianFitEnabled || urlParams.gaussianFit !== undefined
+      return getGaussianFitSetting(self._gaussianFitSetting) === "yes"
     },
     get iciEnabled() {
       return urlParams.ICI !== undefined
@@ -306,9 +317,9 @@ export const DocumentContentModel = BaseDocumentContentModel
     }
   }))
   .actions(self => ({
-    // The plugin api can set the gaussianFitEnabled state
-    setGaussianFitEnabled(enabled: boolean) {
-      self._gaussianFitEnabled = enabled
+    // The plugin api can set the gaussianFitEnabled value
+    setGaussianFitSetting(value: string) {
+      self._gaussianFitSetting = value
     }
   }))
 

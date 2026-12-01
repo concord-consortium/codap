@@ -15,6 +15,9 @@ import { logMonitorManager } from "./log-monitor-manager"
 import { valuesRequiredResult } from "./handlers/di-results"
 import "./register-handlers"
 
+// as the app does at startup; log monitors hear of events through the Logger's listeners
+Logger.initializeLogger(appState.document)
+
 // requests from the page CODAP is embedded in arrive with no tile, as from the embedded server
 function hostRequest(action: DIAction) {
   return processAction(action) as Promise<DISuccessResult>
@@ -81,11 +84,27 @@ describe("requests from the host page", () => {
 
       expect(undoRedoOperations(pluginSpy)).toEqual([])
     })
+
+    it("keeps the redo list when a log message dirties the document", async () => {
+      const notify = (operation: string) =>
+        hostRequest({ action: "notify", resource: "undoChangeNotice", values: { operation } })
+      await notify("undoableActionPerformed")
+      await waitForHistoryEntry()
+      await notify("undoButtonPress")
+      await waitForHistoryEntry()
+      const priorRevisionId = (appState as any).treeManager.revisionId
+
+      await hostRequest({ action: "notify", resource: "logMessage", values: { formatStr: "hello" } })
+      await waitForHistoryEntry()
+
+      expect(appState.isCurrentRevision(priorRevisionId)).toBe(false)
+      expect(appState.document.canRedo).toBe(true)
+    })
   })
 
   describe("configuration and configurationList", () => {
     afterEach(() => {
-      content.setGaussianFitEnabled(false)
+      content.setGaussianFitSetting("")
     })
 
     it("answers the host page as it answers a plugin", async () => {
@@ -108,13 +127,12 @@ describe("requests from the host page", () => {
       const registered = await hostRequest({
         action: "register", resource: "logMessageMonitor", values: { topic: "host.topic" }
       })
-      expect(registered.success).toBe(true)
-      expect(registered.values).toEqual({ logMonitor: { id: expect.any(Number), clientId: kHostPageId } })
+      expect(registered).toEqual({ success: true, logMonitor: { id: expect.any(Number), topic: "host.topic" } })
 
       await hostRequest({ action: "notify", resource: "logMessage", values: { formatStr: "hi", topic: "host.topic" } })
       const notices = received(hostPage.broadcastMessage, "logMessageNotice")
       expect(notices).toHaveLength(1)
-      expect(notices[0].values).toMatchObject({ message: "hi", topic: "host.topic" })
+      expect(notices[0].values).toMatchObject({ message: "hi", formatStr: "hi", topic: "host.topic", replaceArgs: [] })
       expect(received(pluginSpy, "logMessageNotice")).toHaveLength(0)
     })
 
@@ -136,7 +154,8 @@ describe("requests from the host page", () => {
         action: "notify", resource: "logMessage", values: { formatStr: "Host page did %@", replaceArgs: ["this"] }
       })
       expect(result.success).toBe(true)
-      expect(logSpy).toHaveBeenCalledWith("Host page did this", { 0: "this" }, undefined)
+      expect(logSpy).toHaveBeenCalledWith("Host page did this", { 0: "this" }, undefined,
+        { details: { formatStr: "Host page did %@", replaceArgs: ["this"], topic: undefined } })
     })
   })
 

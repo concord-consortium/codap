@@ -9,6 +9,7 @@
 import { CloudFileManager } from "@concord-consortium/cloud-file-manager"
 import { action, autorun, computed, makeObservable, observable, reaction, flow } from "mobx"
 import { destroy, getSnapshot } from "mobx-state-tree"
+import { nanoid } from "nanoid"
 import { DEBUG_DOCUMENT } from "../lib/debug"
 import { Logger } from "../lib/logger"
 import { t } from "../utilities/translation/translate"
@@ -83,6 +84,14 @@ class AppState {
    */
   isCurrentRevision(revisionId: string | undefined) {
     return revisionId === this.treeManager?.revisionId
+  }
+
+  /**
+   * Marks the document as changed for a change that records no history, such as a plugin's log message.
+   * A new revisionId dirties the document as a history entry's id does (see TreeManager.completeHistoryEntry).
+   */
+  dirtyDocument() {
+    this.treeManager?.setRevisionId(nanoid())
   }
 
   async getDocumentSnapshot(): Promise<ISerializedDocument> {

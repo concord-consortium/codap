@@ -2,7 +2,6 @@ import { LoggableObject, LoggableValue, logMessageWithReplacement } from "../../
 import { appState } from "../../models/app-state"
 import { registerDIHandler } from "../data-interactive-handler"
 import { DIHandler, DILogMessage, DIResources, DIValues } from "../data-interactive-types"
-import { logMonitorManager, LogEventInfo } from "../log-monitor-manager"
 import { valuesRequiredResult } from "./di-results"
 
 export const diLogMessageHandler: DIHandler = {
@@ -19,19 +18,15 @@ export const diLogMessageHandler: DIHandler = {
       argsArray?.forEach((value: LoggableValue, index: number) => {
         args[index.toString()] = value
       })
-      const logMessage = logMessageWithReplacement(message, args)
+      // The log reaches Logger.log, whose listener notifies log monitors once, with the format string,
+      // its values and the topic (log-monitor-manager.ts), as V2's logUserWithTopic did (debug.js:264-282).
+      // The change records nothing, and noDirty leaves the redo list alone, as V2's retainUndo did, so the
+      // document is dirtied directly, as V2 did (data_interactive_phone_handler.js:2231).
+      const logMessage = { ...logMessageWithReplacement(message, args), replaceArgs: argsArray ?? [], topic }
       model.applyModelChange(() => {},
         { noDirty: true, log: logMessage }
       )
-
-      // Evaluate against registered log monitors
-      const eventInfo: LogEventInfo = {
-        message: logMessage.message,
-        formatStr: message,
-        topic,
-        replaceArgs: argsArray
-      }
-      logMonitorManager.notifyMatchingMonitors(eventInfo)
+      appState.dirtyDocument()
 
       return { success: true }
     } else {

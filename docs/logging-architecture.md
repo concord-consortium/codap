@@ -208,7 +208,8 @@ This is the V3 implementation of V2's `logMessageMonitor` API.
 #### Registration
 
 Plugins register monitors via the `logMessageMonitor` resource with filter
-criteria. All filters on a single monitor are AND'd (all must match):
+criteria. As in V2, a monitor matches when any one of its filters matches, and
+a monitor must give at least one:
 
 | Filter | Matching |
 |--------|----------|
@@ -218,21 +219,30 @@ criteria. All filters on a single monitor are AND'd (all must match):
 | `formatPrefix` | Format string starts with prefix |
 | `message` | Exact match on formatted message, or `"*"` for all |
 
-Returns `{ success: true, values: { logMonitor: { id, clientId } } }`.
+Returns `{ success: true, logMonitor: { id, clientId, ...filters } }`, with the
+monitor next to `success` as in V2. `clientId` is the plugin's own value, if it
+gave one; the manager records the plugin's tile id (or `kHostPageId`) separately
+as the monitor's owner, which its notices go to. A plugin's monitors are removed
+when the plugin is closed or reloads (`use-data-interactive-controller.ts`).
 
-#### Two Notification Paths
+#### One Notification Path
 
-Log events reach the monitor system through two paths:
+A Logger listener registered by `LogMonitorManager` at module load time receives
+every logged event and dispatches it to matching monitors, once. Besides the
+`LogMessage`, the listener receives the event's details (`ILogEventDetails`):
+its format string, the values that filled it, and a plugin's topic. They reach
+`Logger.log` through its `details` option:
 
-1. **CODAP-originated events** — A Logger listener registered by
-   `LogMonitorManager` at module load time receives every `LogMessage`, constructs
-   a `LogEventInfo`, and dispatches to matching monitors. These events have no
-   topic.
+1. **CODAP-originated events** — `logMessageWithReplacement()` and the other
+   `log-message.ts` helpers record `formatStr` and `replaceArgs` in the
+   `ILogMessage`, and the document environment's `log` passes them on. An event
+   logged without them reports its message as its format string.
 
-2. **DI-originated events** — The `logMessage` handler calls
-   `logMonitorManager.notifyMatchingMonitors()` directly after logging, passing
-   the topic in the `LogEventInfo`. This is necessary because topic is a DI
-   monitor filtering concept — it never enters `LogMessage` or the server payload.
+2. **DI-originated events** — The `logMessage` handler logs through
+   `applyModelChange()` with `formatStr`, `replaceArgs` and `topic` in the
+   `ILogMessage`. Topic is a DI monitor filtering concept — it never enters
+   `LogMessage` or the server payload. The handler also dirties the document,
+   as V2 did.
 
 The `logMessageNotice` payload delivered to matching plugins:
 
@@ -244,8 +254,8 @@ The `logMessageNotice` payload delivered to matching plugins:
     message: string,      // formatted message
     formatStr: string,    // original format string
     topic?: string,       // only for DI-originated events
-    replaceArgs?: LoggableValue[],
-    logMonitor: { id, clientId }
+    replaceArgs: LoggableValue[],  // empty for an event with none
+    logMonitor: { id, clientId, ...filters }  // as register returned it
   }
 }
 ```

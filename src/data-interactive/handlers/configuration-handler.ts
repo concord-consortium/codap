@@ -7,12 +7,13 @@ export const diConfigurationHandler: DIHandler = {
   get(resources: DIResources) {
     const {configuration} = resources
     const documentContent = appState.document.content
-    let value : string | undefined
+    let value : string | null
     // Although there is currently only one configuration, we use a switch statement to
     // facilitate future expansion.
     switch (configuration) {
       case "gaussianFitEnabled":
-        value = documentContent?.gaussianFitEnabled ? "yes" : ''
+        // the value as it is stored, as in V2 (data_interactive_phone_handler.js:2415)
+        value = documentContent ? documentContent.gaussianFitSetting : ""
         break
       default:
         return {
@@ -35,7 +36,8 @@ export const diConfigurationHandler: DIHandler = {
     switch (configuration) {
       case "gaussianFitEnabled":
         if (value == null) return fieldRequiredResult("Update", "configuration", "value")
-        documentContent?.setGaussianFitEnabled(value === "yes")
+        // stored as given; only "yes" turns the setting on (see DocumentContentModel.gaussianFitEnabled)
+        documentContent?.setGaussianFitSetting(value)
         return { success: true }
       default:
         return {

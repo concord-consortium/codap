@@ -8,6 +8,12 @@ export interface ILogMessage {
   message: string
   args?: LoggableObject
   category?: AnalyticsCategory;
+  // the message before its placeholders were filled in, and the values that filled them, which
+  // log monitors receive (logMessageNotice)
+  formatStr?: string
+  replaceArgs?: LoggableValue[]
+  // a plugin's label for the event, which log monitors can match
+  topic?: string
 }
 
 export interface ILogFunctionEnv {
@@ -19,7 +25,8 @@ export type LogMessageFn = () => ILogMessage
 // e.g. logMessageWithReplacement("Moved category %@ into position of %@", { movedCat: string, targetCat: string })
 export function logMessageWithReplacement(message: string, args: LoggableObject,
                     category?: AnalyticsCategory): ILogMessage {
-  return { message: t(message, { vars: Object.values(args) }), args, category }
+  const replaceArgs = Object.values(args)
+  return { message: t(message, { vars: replaceArgs }), args, category, formatStr: message, replaceArgs }
 }
 
 export function stringify(obj: LoggableObject | object) {
@@ -30,7 +37,8 @@ export function stringify(obj: LoggableObject | object) {
 // e.g. logStringifiedObjectMessage("dragEnd: %@", { lower: number, upper: number })
 export function logStringifiedObjectMessage(message: string, args: LoggableObject,
             category?: AnalyticsCategory): ILogMessage {
-  return { message: t(message, { vars: [stringify(args)] }), args, category }
+  const replaceArgs = [stringify(args)]
+  return { message: t(message, { vars: replaceArgs }), args, category, formatStr: message, replaceArgs }
 }
 
 // Call this function before the change occurs to capture the initial model state.
@@ -56,6 +64,6 @@ export function logModelChangeFn(message: string, modelStateFn: ModelStateFn, op
     const argsInitial = Object.fromEntries(Object.entries(initial).map(([key, value]) => [initialKeyFn(key), value]))
     // final logged object contains initial and final values
     const args = { ...argsInitial, ...final }
-    return { message: t(message, { vars }), args, category }
+    return { message: t(message, { vars }), args, category, formatStr: message, replaceArgs: vars }
   }
 }

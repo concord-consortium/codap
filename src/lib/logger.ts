@@ -4,6 +4,7 @@ import { IDocumentModel } from "../models/document/document"
 import { partnerSettings } from "../models/partner-settings/partner-settings"
 import { urlParams } from "../utilities/url-params"
 import { AnalyticsCategory, mockGA } from "./analytics"
+import { LoggableValue } from "./log-message"
 
 // Set to true (temporarily) to debug logging to server specifically.
 // Otherwise, we assume that console.logs are sufficient.
@@ -54,6 +55,16 @@ export interface ILogOptions {
   // names of the args to send to Google Analytics; by default none are sent, because
   // args such as user-entered URLs or document names can identify a student
   analyticsArgs?: string[]
+  // what log monitors receive besides the event itself; see ILogEventDetails
+  details?: ILogEventDetails
+}
+
+// the event's format string, the values that filled its placeholders, and a plugin's topic for it,
+// which only log listeners receive
+export interface ILogEventDetails {
+  formatStr?: string
+  replaceArgs?: LoggableValue[]
+  topic?: string
 }
 
 // List of log messages that were generated before a Logger is initialized
@@ -95,7 +106,7 @@ interface IAnalyticsService {
   gtag?: (type: "event", event: string, data: IGAData) => void
 }
 
-type ILogListener = (logMessage: LogMessage) => void
+type ILogListener = (logMessage: LogMessage, details?: ILogEventDetails) => void
 
 export class Logger {
   public static isLoggingEnabled =
@@ -217,7 +228,7 @@ export class Logger {
     }
     this.logListeners.forEach(listener => {
       try {
-        listener(logMessage)
+        listener(logMessage, options?.details)
       } catch (e) {
         console.error("Logger listener threw an error:", e)
       }

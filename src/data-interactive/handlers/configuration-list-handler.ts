@@ -4,13 +4,15 @@ import { appState } from "../../models/app-state"
 
 export const diConfigurationListHandler: DIHandler = {
   get() {
-    const gaussianFitEnabled = appState.document.content?.gaussianFitEnabled
+    // the value as it is stored, as in V2 (data_interactive_phone_handler.js:2436-2443)
+    const content = appState.document.content
+    const gaussianFitSetting = content ? content.gaussianFitSetting : ""
     return {
       success: true,
       values: [
         {
           name: "gaussianFitEnabled",
-          value: gaussianFitEnabled ? "yes" : ''
+          value: gaussianFitSetting
         }
       ]
     }
