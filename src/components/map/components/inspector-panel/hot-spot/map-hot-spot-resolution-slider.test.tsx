@@ -1,6 +1,8 @@
 import { act, render, screen } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { ISerializedActionCall } from "mobx-state-tree"
+import { ReactElement } from "react"
+import { TileModelContext } from "../../../../../hooks/use-tile-model-context"
 import { AppHistoryService } from "../../../../../models/history/app-history-service"
 import { onAnyAction } from "../../../../../utilities/mst-utils"
 import { MapPointLayerModel } from "../../../models/map-point-layer-model"
@@ -14,6 +16,23 @@ jest.mock("../../../../../utilities/translation/translate", () => ({
 
 // applyModelChange requires a history service in the MST environment
 const createPointLayer = () => MapPointLayerModel.create(undefined, { historyService: new AppHistoryService() })
+
+// A tile that the notification functions accept as a map
+const tile = { id: "MAP1", content: { type: "Map" } } as any
+
+function createNotifyingPointLayer() {
+  const notify = jest.fn()
+  const historyService = new AppHistoryService()
+  historyService.setDependencies({ notify })
+  const pointLayer = MapPointLayerModel.create(undefined, { historyService })
+  // the `values` of each notification sent, in order
+  const sentValues = () => notify.mock.calls.map(([message]) => message.values)
+  return { pointLayer, notify, sentValues }
+}
+
+// Renders as the inspector does, inside its tile's context
+const renderInTile = (ui: ReactElement) =>
+  render(<TileModelContext.Provider value={tile}>{ui}</TileModelContext.Provider>)
 
 describe("formatBandwidth", () => {
   it("uses meters below a kilometer and kilometers above, with three significant digits", () => {
@@ -124,5 +143,41 @@ describe("MapHotSpotResolutionSlider", () => {
     expect(slider).toHaveAttribute("max", "2")
     expect(Number(slider.getAttribute("value"))).toBeCloseTo(-2)
     expect(slider).toHaveAttribute("aria-valuetext", "79.4 kilometers")
+  })
+
+  it("notifies with the bandwidth before and after when a change is committed", async () => {
+    const user = userEvent.setup()
+    const { pointLayer, sentValues } = createNotifyingPointLayer()
+    const { hotSpotModel } = pointLayer
+    hotSpotModel.setIsVisible(true)
+    const from = hotSpotModel.effectiveBandwidth
+    renderInTile(<MapHotSpotResolutionSlider mapPointLayerModel={pointLayer}/>)
+
+    const slider = screen.getByRole("slider")
+    act(() => slider.focus())
+    await user.keyboard("{End}")
+
+    expect(sentValues()).toHaveLength(1)
+    expect(sentValues()[0]).toMatchObject(
+      { operation: "change hot spot resolution", from, to: hotSpotModel.bandwidth })
+    expect(hotSpotModel.bandwidth).not.toBe(from)
+  })
+
+  it("doesn't notify when released at the committed bandwidth", async () => {
+    const user = userEvent.setup()
+    const { pointLayer, notify } = createNotifyingPointLayer()
+    const { hotSpotModel } = pointLayer
+    hotSpotModel.setIsVisible(true)
+    // the slider's minimum, so pressing Home doesn't move it
+    const bandwidth = 10000 * kResolutionRangeFactor
+    hotSpotModel.setBandwidth(bandwidth)
+    hotSpotModel.setDynamicBandwidth(bandwidth)
+    renderInTile(<MapHotSpotResolutionSlider mapPointLayerModel={pointLayer}/>)
+
+    const slider = screen.getByRole("slider")
+    act(() => slider.focus())
+    await user.keyboard("{Home}")
+
+    expect(notify).not.toHaveBeenCalled()
   })
 })

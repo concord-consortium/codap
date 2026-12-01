@@ -1,6 +1,8 @@
 import { act, render, screen } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { ISerializedActionCall } from "mobx-state-tree"
+import { ReactElement } from "react"
+import { TileModelContext } from "../../../../../hooks/use-tile-model-context"
 import { featureFlagManager } from "../../../../../models/feature-flags/feature-flag-manager"
 import { AppHistoryService } from "../../../../../models/history/app-history-service"
 import { onAnyAction } from "../../../../../utilities/mst-utils"
@@ -11,6 +13,23 @@ jest.mock("../../../../../utilities/translation/translate", () => ({
   t: (key: string) => key,
   translate: (key: string) => key
 }))
+
+// A tile that the notification functions accept as a map
+const tile = { id: "MAP1", content: { type: "Map" } } as any
+
+function createNotifyingPointLayer() {
+  const notify = jest.fn()
+  const historyService = new AppHistoryService()
+  historyService.setDependencies({ notify })
+  const pointLayer = MapPointLayerModel.create(undefined, { historyService })
+  // the `values` of each notification sent, in order
+  const sentValues = () => notify.mock.calls.map(([message]) => message.values)
+  return { pointLayer, notify, sentValues }
+}
+
+// Renders as the inspector does, inside its tile's context
+const renderInTile = (ui: ReactElement) =>
+  render(<TileModelContext.Provider value={tile}>{ui}</TileModelContext.Provider>)
 
 describe("MapHotSpotControl", () => {
   afterEach(() => {
@@ -230,5 +249,77 @@ describe("MapHotSpotControl", () => {
     act(() => slider.focus())
     await user.keyboard("{Home}")
     expect(hotSpotModel.colorBins).toBe(2)
+  })
+
+  // Notifications
+  function mountNotifyingHotSpot() {
+    featureFlagManager.setServerConfig({ mapHotSpot: "on" })
+    const result = createNotifyingPointLayer()
+    result.pointLayer.hotSpotModel.setIsVisible(true)
+    renderInTile(<MapHotSpotControl mapPointLayerModel={result.pointLayer}/>)
+    return result
+  }
+
+  it("notifies when the hot spot is hidden and shown", async () => {
+    const user = userEvent.setup()
+    const { sentValues } = mountNotifyingHotSpot()
+
+    const checkbox = screen.getByRole("checkbox", { name: "V3.Inspector.map.hotSpot" })
+    await user.click(checkbox)
+    await user.click(checkbox)
+
+    expect(sentValues().map(values => values.operation)).toEqual(["hide hot spot", "show hot spot"])
+    // from the map tile
+    expect(sentValues()[0]).toMatchObject({ id: 1, type: "DG.MapView", diType: "map" })
+  })
+
+  it("notifies with the opacity before and after, as percentages", async () => {
+    const user = userEvent.setup()
+    const { sentValues } = mountNotifyingHotSpot()
+
+    const slider = screen.getByRole("slider", { name: "V3.Inspector.map.hotSpotOpacity" })
+    act(() => slider.focus())
+    await user.keyboard("{ArrowRight}")
+
+    expect(sentValues()).toEqual([expect.objectContaining({ operation: "change hot spot opacity", from: 75, to: 76 })])
+  })
+
+  it("doesn't notify when the opacity is released at the committed value", async () => {
+    const user = userEvent.setup()
+    const { pointLayer, notify } = mountNotifyingHotSpot()
+    // full opacity is the slider's maximum, so pressing End doesn't move it
+    act(() => {
+      pointLayer.hotSpotModel.setOpacity(1)
+      pointLayer.hotSpotModel.setDynamicOpacity(1)
+    })
+
+    const slider = screen.getByRole("slider", { name: "V3.Inspector.map.hotSpotOpacity" })
+    act(() => slider.focus())
+    await user.keyboard("{End}")
+
+    expect(notify).not.toHaveBeenCalled()
+  })
+
+  it("notifies with the color ramp before and after", async () => {
+    const user = userEvent.setup()
+    const { sentValues } = mountNotifyingHotSpot()
+
+    await user.click(rampButton())
+    await user.click(screen.getByRole("option", { name: "V3.Inspector.map.hotSpotColorRamp.viridis" }))
+
+    expect(sentValues()).toEqual(
+      [expect.objectContaining({ operation: "change hot spot color ramp", from: "heat", to: "viridis" })])
+  })
+
+  it("sends nothing outside a tile", async () => {
+    const user = userEvent.setup()
+    featureFlagManager.setServerConfig({ mapHotSpot: "on" })
+    const { pointLayer, notify } = createNotifyingPointLayer()
+    render(<MapHotSpotControl mapPointLayerModel={pointLayer}/>)
+
+    await user.click(screen.getByRole("checkbox", { name: "V3.Inspector.map.hotSpot" }))
+
+    expect(pointLayer.hotSpotModel.isVisible).toBe(true)
+    expect(notify).not.toHaveBeenCalled()
   })
 })
