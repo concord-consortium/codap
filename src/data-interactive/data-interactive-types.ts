@@ -98,6 +98,7 @@ export interface DIInteractiveFrame {
 export interface DINotification {
   cursorMode?: boolean | string
   dirty?: boolean
+  image?: string
   request?: string
 }
 export interface DIItemSearchNotify {

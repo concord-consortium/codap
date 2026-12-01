@@ -224,3 +224,19 @@ export function downscaleImageFile(file: File): Promise<string> {
     reader.readAsDataURL(file)
   })
 }
+
+// Image types CODAP can save
+const kImageExtensions: Record<string, string> = {
+  "image/gif": "gif",
+  "image/png": "png"
+}
+
+// Splits a base64 data URI into its mime type and base64 content
+export function parseImageDataUri(dataUri: string) {
+  const match = /^data:([^;,]+);base64,(.+)$/.exec(dataUri)
+  if (!match) return
+
+  const [, mimeType, content] = match
+  const extension = kImageExtensions[mimeType]
+  return extension ? { content, extension, mimeType } : undefined
+}

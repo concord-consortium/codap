@@ -4,6 +4,7 @@ import { useCfmContext } from "../../../hooks/use-cfm-context"
 import { useTileModelContext } from "../../../hooks/use-tile-model-context"
 import { updateTileNotification } from "../../../models/tiles/tile-notifications"
 import { logMessageWithReplacement } from "../../../lib/log-message"
+import { parseImageDataUri } from "../../../utilities/image-utils"
 import { t } from "../../../utilities/translation/translate"
 import { isGraphContentModel } from "../models/graph-content-model"
 import { openInDrawTool } from "../../data-display/data-display-image-utils"
@@ -103,8 +104,7 @@ export const CameraMenuList = observer(function CameraMenuList() {
 
   const handleExportPNG = async () => {
     const snapshot = await getImageSnapshot()
-    let imageString = snapshot?.dataUri ?? ''
-    imageString = imageString.replace("data:image/png;base64,", "")
+    const imageString = parseImageDataUri(snapshot?.dataUri ?? "")?.content
     if (imageString) {
       cfm?.client.saveSecondaryFileAsDialog(imageString, "png", "image/png", () => null)
     } else {

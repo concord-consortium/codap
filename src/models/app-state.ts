@@ -258,6 +258,12 @@ class AppState {
     this.cfm?.client.dirty(true)
   }
 
+  // Shows the CFM's dialog for saving a file that isn't the document, such as an exported image.
+  // content is the file's contents, e.g. base64-encoded image data without the "data:...;base64," prefix.
+  saveSecondaryFile(content: string, extension: string, mimeType: string) {
+    this.cfm?.client.saveSecondaryFileAsDialog(content, extension, mimeType, () => null)
+  }
+
   @computed
   get appMode(): AppMode {
     return this.isPerformanceEnabled && (this.appModeCount > 0) ? "performance" : "normal"
