@@ -409,16 +409,18 @@ describe("Slider ComponentHandler", () => {
     const global = globalManager.getValueByName(globalValueName)!
     const other = globalManager.getValueByName(otherName)!
 
+    // a value that changes clears what can be redone
+    const changeSpy = jest.spyOn(appState.document, "applyModelChange")
     expect(diGlobalHandler.update!({ global }, { value: 1.3 }).success).toBe(true)
     expect(global.value).toBe(1.5)
+    expect(changeSpy).toHaveBeenLastCalledWith(expect.any(Function), expect.objectContaining({ keepRedo: false }))
     // rounded but not kept within the axis, as in v2
     expect(diGlobalHandler.update!({ global }, { value: 99.8 }).success).toBe(true)
     expect(global.value).toBe(100)
     // a value that rounds to the current one leaves what can be redone
-    const changeSpy = jest.spyOn(appState.document, "applyModelChange")
     expect(diGlobalHandler.update!({ global }, { value: 100.1 }).success).toBe(true)
     expect(global.value).toBe(100)
-    expect(changeSpy).toHaveBeenCalledWith(expect.any(Function), expect.objectContaining({ keepRedo: true }))
+    expect(changeSpy).toHaveBeenLastCalledWith(expect.any(Function), expect.objectContaining({ keepRedo: true }))
     changeSpy.mockRestore()
     // a global no slider shows is stored as sent
     expect(diGlobalHandler.update!({ global: other }, { value: 1.3 }).success).toBe(true)
