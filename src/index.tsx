@@ -11,6 +11,8 @@ import { theme } from "./theme"
 // load rather than waiting for React to mount
 import "./models/feature-flags/start-feature-flag-load"
 
+import { partnerConfigLoad } from "./models/partner-settings/start-partner-config-load"
+
 import "./index.scss"
 
 // Log the launch URL so testers can confirm where CODAP landed after any redirects.
@@ -20,8 +22,14 @@ console.log(`CODAP launched at ${window.location.hostname}${window.location.path
 // https://reactjs.org/blog/2022/03/08/react-18-upgrade-guide.html#updates-to-client-rendering-apis
 const container = document.getElementById(kCodapAppElementId)
 const root = createRoot(container!)
-root.render(
+const renderApp = () => root.render(
   <ChakraProvider theme={theme}>
     <App />
   </ChakraProvider>
 )
+// a partner config must be applied before the first render, which waits up to 5 seconds for it
+if (partnerConfigLoad) {
+  partnerConfigLoad.then(renderApp)
+} else {
+  renderApp()
+}

@@ -248,8 +248,8 @@ slider with properties, or set them with a following `update`.
 `update` only, and must be a number or text that reads as one, as for `update global`; anything
 else is refused with `global values must be numbers`, and nothing changes. As in v2, the value is
 rounded to the slider's `multipleOf`, if it has one, but it isn't kept within the slider's axis; a
-value too large to round is used as sent. Sending only `multipleOf` rounds the current value. v2
-also rounded a value set with `update global` on a slider's global value; that isn't rounded here.
+value too large to round is used as sent. Sending only `multipleOf` rounds the current value. A
+value set with `update global` on the slider's global value is rounded the same way.
 
 `multipleOf` must be a number or text that reads as one, as for `value`, and is stored as a
 number. Anything else is refused on `create` and `update` with `multipleOf must be a number.`, and

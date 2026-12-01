@@ -58,7 +58,7 @@ describe("formulaEngineHandler", () => {
     })).toEqual({ success: true, values: [] })
     expect(diFormulaEngineHandler.notify?.({}, {
       request: "evalExpression", source: "1", records: [1]
-    })).toEqual({ success: true, values: [kInvalidRecordString] })
+    })).toEqual({ success: false, values: { error: kInvalidRecordString } })
     expect(diFormulaEngineHandler.notify?.({}, {
       request: "evalExpression", source: "1", records: [{}]
     })).toEqual({ success: true, values: [1] })
@@ -70,7 +70,18 @@ describe("formulaEngineHandler", () => {
     })).toEqual({ success: true, values: [1, 1, 1] })
     expect(diFormulaEngineHandler.notify?.({}, {
       request: "evalExpression", source: "a + 1", records: [{}, {}, {}]
-    })).toEqual({ success: true, values: [kUndefinedSymbolA, kUndefinedSymbolA, kUndefinedSymbolA] })
+    })).toEqual({ success: false, values: { error: kUndefinedSymbolA } })
+    // as in v2, one record that fails fails the whole request
+    expect(diFormulaEngineHandler.notify?.({}, {
+      request: "evalExpression", source: "a + 1", records: [{ a: 1 }, {}, { a: 3 }]
+    })).toEqual({ success: false, values: { error: kUndefinedSymbolA } })
+    expect(diFormulaEngineHandler.notify?.({}, {
+      request: "evalExpression", source: "1", records: [{}, null]
+    })).toEqual({ success: false, values: { error: kInvalidRecordString } })
+    // an aggregate function, which needs a data set, fails too
+    expect(diFormulaEngineHandler.notify?.({}, {
+      request: "evalExpression", source: "mean(a)", records: [{ a: 1 }]
+    }).success).toBe(false)
     expect(diFormulaEngineHandler.notify?.({}, {
       request: "evalExpression", source: "a + 1", records: [{ a: 1 }, { a: 2 }, { a: 3}]
     })).toEqual({ success: true, values: [2, 3, 4] })
@@ -86,6 +97,26 @@ describe("formulaEngineHandler", () => {
     expect((diFormulaEngineHandler.notify?.({}, {
       request: "evalExpression", source: "π / a", records: [{ a: Math.PI }]
     }).values as any)?.[0]).toBeCloseTo(1)
+
+    // a backtick-quoted name matches the record key as written, as in v2
+    expect(diFormulaEngineHandler.notify?.({}, {
+      request: "evalExpression", source: "`Common name` + 1", records: [{ "Common name": 1 }, { "Common name": 2 }]
+    })).toEqual({ success: true, values: [2, 3] })
+    expect(diFormulaEngineHandler.notify?.({}, {
+      request: "evalExpression", source: "`2nd` * `a\\`b`", records: [{ "2nd": 2, "a`b": 3 }]
+    })).toEqual({ success: true, values: [6] })
+    // a key that is already another key's symbol keeps its own value, whatever the order of the keys
+    expect(diFormulaEngineHandler.notify?.({}, {
+      request: "evalExpression", source: "a_u20_b", records: [{ "a b": 1, a_u20_b: 2 }, { a_u20_b: 2, "a b": 1 }]
+    })).toEqual({ success: true, values: [2, 2] })
+
+    // keys that Object.prototype has are left out of the scope
+    expect(diFormulaEngineHandler.notify?.({}, {
+      request: "evalExpression", source: "a + 1", records: [JSON.parse('{ "__proto__": { "a": 1 } }')]
+    })).toEqual({ success: false, values: { error: kUndefinedSymbolA } })
+    expect(diFormulaEngineHandler.notify?.({}, {
+      request: "evalExpression", source: "b + 1", records: [{ constructor: 1, b: 2 }]
+    })).toEqual({ success: true, values: [3] })
 
     // Make sure we're using our own custom functions (in mathjs, = is asignment, but we treat it as equality)
     expect((diFormulaEngineHandler.notify?.({}, {

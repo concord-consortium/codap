@@ -1,3 +1,4 @@
+import { isSliderModel } from "../../components/slider/slider-model"
 import { kDefaultSliderName, kDefaultSliderValue } from "../../components/slider/slider-utils"
 import { appState } from "../../models/app-state"
 import { getSharedModelManager } from "../../models/tiles/tile-environment"
@@ -61,8 +62,13 @@ export const diGlobalHandler: DIHandler = {
     const { value } = values as DIGlobal
     if (!global || value == null) return { success: false, values: { error: t("V3.DI.Error.missingGlobalOrValue") } }
 
-    const _value = toGlobalValue(value)
-    if (_value == null) return illegalValueResult
+    const sentValue = toGlobalValue(value)
+    if (sentValue == null) return illegalValueResult
+    // as in v2, a global shown by a slider rounds to the slider's "multiple of"
+    let _value = sentValue
+    document.content?.tileMap.forEach(({ content }) => {
+      if (isSliderModel(content) && content.globalValue === global) _value = content.roundToIncrement(_value)
+    })
 
     document.applyModelChange(
       () => global.setValue(_value),

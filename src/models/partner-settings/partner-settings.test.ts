@@ -1,4 +1,5 @@
 import { autorun } from "mobx"
+import { PartnerConfigId } from "./partner-environment"
 import { kPartnerSettingNames } from "./partner-settings-registry"
 import { getPartnerSetting, PartnerSettings, partnerSettings } from "./partner-settings"
 
@@ -46,6 +47,19 @@ describe("PartnerSettings", () => {
     dispose()
 
     expect(observed).toEqual([undefined, "Example Publisher"])
+  })
+
+  it("applies a partner config's valid settings with its id, which setSettings clears", () => {
+    const settings = new PartnerSettings()
+    const id = "QrXXPTPCttyaWzII6app" as PartnerConfigId
+    settings.applyConfig(id, { hidePlugins: true, hideShare: "yes" })
+    expect(settings.configId).toBe(id)
+    expect(settings.get("hidePlugins")).toBe(true)
+    expect(settings.get("hideShare")).toBeUndefined()
+
+    settings.setSettings({})
+    expect(settings.configId).toBeUndefined()
+    expect(settings.get("hidePlugins")).toBeUndefined()
   })
 
   describe("getPartnerSetting", () => {

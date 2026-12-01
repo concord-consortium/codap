@@ -222,13 +222,8 @@ export const sliderComponentHandler: DIComponentHandler = {
 
     applySnapshot(content, snapshot)
 
-    // as in v2 (slider_model.js:133-144), round to multipleOf but don't clamp to the axis
     if (_value != null || multipleOf != null) {
-      // a slider saved with a negative multipleOf rounds as if it were positive
-      const increment = Math.abs(content.increment ?? 0)
-      const newValue = _value ?? content.globalValue.value
-      const rounded = increment ? Math.round(newValue / increment) * increment : newValue
-      content.globalValue.setValue(Number.isFinite(rounded) ? rounded : newValue)
+      content.globalValue.setValue(content.roundToIncrement(_value ?? content.globalValue.value))
     }
 
     return { success: true }

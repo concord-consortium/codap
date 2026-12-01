@@ -97,6 +97,9 @@ Key features:
 - **`run_remote_endpoint` support**: Set via `Logger.setRunRemoteEndpoint()` and
   included in every subsequent log message sent to the server. This links log
   entries to individual users in the LARA/Activity Player ecosystem.
+- **`partnerConfigId`**: Set from `partnerSettings.configId` when a partner config
+  was applied at startup, and absent otherwise. The log ingester stores it under
+  `extras`. See [partner-settings.md](partner-settings.md).
 - **`runKey` session support**: If a `runKey` URL parameter is present, it is used
   as the session ID instead of a random `nanoid()`. This matches V2 behavior for
   anonymous session tracking.

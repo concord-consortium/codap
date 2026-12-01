@@ -1,8 +1,10 @@
 import { observer } from "mobx-react-lite"
 import { Label, Slider, SliderTrack } from "react-aria-components"
+import { useTileModelContext } from "../../../../../hooks/use-tile-model-context"
 import { logStringifiedObjectMessage } from "../../../../../lib/log-message"
 import { t } from "../../../../../utilities/translation/translate"
 import { ValueTextSliderThumb } from "../../../../common/value-text-slider-thumb"
+import { changeHotSpotColorBinningNotification } from "../../../map-notifications"
 import { IMapPointLayerModel } from "../../../models/map-point-layer-model"
 import {
   colorBinsToSliderValue, getEffectiveColorBins, HotSpotColorBins, kContinuousColorBins, kContinuousSliderValue,
@@ -27,13 +29,15 @@ interface IProps {
  */
 export const MapHotSpotBinningSlider = observer(function MapHotSpotBinningSlider({ mapPointLayerModel }: IProps) {
   const { hotSpotModel } = mapPointLayerModel
+  const { tile } = useTileModelContext()
   const { displayColorBins } = hotSpotModel
   const colorBinsText = formatColorBins(displayColorBins)
 
   const commitColorBins = (colorBins: HotSpotColorBins) => {
     // Do not commit when nothing has changed. Compare with the effective value so that an out-of-range
     // saved count isn't replaced by the limit it is already treated as.
-    if (colorBins === hotSpotModel.effectiveColorBins) {
+    const from = hotSpotModel.effectiveColorBins
+    if (colorBins === from) {
       hotSpotModel.setDynamicColorBins(undefined)
       return
     }
@@ -41,6 +45,7 @@ export const MapHotSpotBinningSlider = observer(function MapHotSpotBinningSlider
     hotSpotModel.applyModelChange(() => {
       hotSpotModel.setColorBins(colorBins)
     }, {
+      notify: () => changeHotSpotColorBinningNotification(tile, mapPointLayerModel, from, colorBins),
       undoStringKey: "V3.Undo.map.changeHotSpotColorBinning",
       redoStringKey: "V3.Redo.map.changeHotSpotColorBinning",
       log: logStringifiedObjectMessage("mapAction: %@", {

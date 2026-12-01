@@ -85,7 +85,9 @@ numbers.
 | `value` | number | required. The new value, accepted as for `create`: a number, or text that reads as one. Anything else is refused with `global values must be numbers`, and the global value keeps its value. `0` is a value. A missing or `null` `value` is refused with `missing global or value` |
 
 The name cannot be changed. `update` replies `{ "success": true }`. A slider showing the global
-value moves to the new value.
+value moves to the new value. As in v2, when that slider has a "multiple of" setting, the value is
+rounded to the nearest multiple, but it isn't kept within the slider's axis; a value too large to
+round is used as sent.
 
 ### globalList
 
@@ -178,12 +180,6 @@ sendRequest({ action: "get", resource: "global[rate]" }, result => {
   if (result.success) setRate(result.values.value)
 })
 ```
-
-## Known limitations
-
-**`update` does not respect a slider's "multiple of" setting.** When a slider showing the global
-value restricts it to multiples of some number, v2 rounded a value a plugin set to the nearest
-multiple. v3 stores the value as sent. This is a known bug.
 
 ## Notifications
 
