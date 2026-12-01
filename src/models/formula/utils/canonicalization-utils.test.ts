@@ -75,7 +75,9 @@ describe("makeDisplayNamesSafe", () => {
 
 describe("customizeDisplayFormula", () => {
   it("leaves names that Object.prototype has alone", () => {
-    for (const name of ["toString", "valueOf", "constructor", "hasOwnProperty", "__proto__"]) {
+    for (const name of [
+      "toString", "valueOf", "constructor", "hasOwnProperty", "isPrototypeOf", "propertyIsEnumerable", "__proto__"
+    ]) {
       expect(customizeDisplayFormula(`${name} + 1`)).toEqual(`${name} + 1`)
     }
   })
