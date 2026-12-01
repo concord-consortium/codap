@@ -2,7 +2,7 @@ import { kTitleBarHeight } from "../components/constants"
 import { ICollectionModel } from "../models/data/collection"
 import { IDataSet } from "../models/data/data-set"
 import { ICaseCreation } from "../models/data/data-set-types"
-import { toV3AttrId, toV3CollectionId } from "../utilities/codap-utils"
+import { toV3AttrId, toV3CollectionId, toV3ItemId, v3ItemIdCandidates } from "../utilities/codap-utils"
 import { DICaseValue, DICaseValues, DIRequestCaseValues } from "./data-interactive-data-set-types"
 
 export function canonicalizeAttributeName(name: string, iCanonicalize = true) {
@@ -141,4 +141,9 @@ export function getAttribute(nameOrId: string, dataContext?: IDataSet, collectio
   return collection?.getAttributeByName(nameOrId) || collection?.getAttributeByName(canonicalAttrName) ||
     dataContext?.getAttributeByName(nameOrId) || dataContext?.getAttributeByName(canonicalAttrName) ||
     dataContext?.getAttribute(toV3AttrId(nameOrId)) // in case it's an id
+}
+
+// The stored id of the item a plugin names by `v2Id` (see v3ItemIdCandidates), or the usual form if no item has it
+export function findV3ItemId(dataSet: Maybe<IDataSet>, v2Id: number | string) {
+  return v3ItemIdCandidates(v2Id).find(itemId => dataSet?.hasItem(itemId)) ?? toV3ItemId(v2Id)
 }

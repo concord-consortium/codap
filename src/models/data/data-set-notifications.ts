@@ -1,7 +1,7 @@
 import {
   dataContextChangeNoticeResource, makeCallback, notification
 } from "../../data-interactive/notification-utils"
-import { toV2Id } from "../../utilities/codap-utils"
+import { toV2Id, toV2ItemIdValue } from "../../utilities/codap-utils"
 import { getMetadataFromDataSet } from "../shared/shared-data-utils"
 import { IAttribute } from "./attribute"
 import { ICollectionModel } from "./collection"
@@ -95,11 +95,11 @@ export function updateAttributesNotification(attrs: IAttribute[], data?: IDataSe
 
 export function createCasesNotification(caseIDs: string[], data?: IDataSet) {
   const caseID = caseIDs.length > 0 ? toV2Id(caseIDs[0]) : undefined
-  let itemIDs: number[] = []
+  let itemIDs: Array<number | string> = []
   caseIDs.forEach(caseId => {
     const aCase = data?.caseInfoMap.get(caseId)
     if (aCase) {
-      itemIDs = itemIDs.concat(aCase.childItemIds.concat(aCase.hiddenChildItemIds).map(itemId => toV2Id(itemId)))
+      itemIDs = itemIDs.concat(aCase.childItemIds.concat(aCase.hiddenChildItemIds).map(toV2ItemIdValue))
     }
   })
   const itemID = itemIDs.length > 0 ? itemIDs[0] : undefined
@@ -116,21 +116,21 @@ export function createCasesNotification(caseIDs: string[], data?: IDataSet) {
 // V2 sends `createItems` after the `createCases` notices for a plugin's `create item`
 // (data_context.js:785-795): `caseIDs` are the cases the items created, and `itemIDs`, parallel to it,
 // the item each case was built from (so an item can appear more than once)
-export function createItemsNotification(data: IDataSet, caseIDs: number[], itemIDs: number[]) {
+export function createItemsNotification(data: IDataSet, caseIDs: number[], itemIDs: Array<number | string>) {
   return dataSetNotification("createItems", { success: true, caseIDs, itemIDs }, data)
 }
 
 // V2 sends `updateItems` after the `updateCases` for a plugin's item update (data_context.js:804-843),
 // carrying only `success`. V3 additionally carries the updated items' ids.
 export function updateItemsNotification(data: IDataSet, itemIds: string[]) {
-  return dataSetNotification("updateItems", { success: true, itemIDs: itemIds.map(id => toV2Id(id)) }, data)
+  return dataSetNotification("updateItems", { success: true, itemIDs: itemIds.map(id => toV2ItemIdValue(id)) }, data)
 }
 
 // New in V3: `deleteItems` after the `deleteCases` for a plugin's item delete, with the deleted items'
 // ids. V2 had a deleteItems change but never forwarded it to plugins (data_context.js:919-945 returns
 // no `success`), so a plugin that tracks items had to map the deleted cases back to items.
 export function deleteItemsNotification(data: IDataSet, itemIds: string[]) {
-  return dataSetNotification("deleteItems", { success: true, itemIDs: itemIds.map(id => toV2Id(id)) }, data)
+  return dataSetNotification("deleteItems", { success: true, itemIDs: itemIds.map(id => toV2ItemIdValue(id)) }, data)
 }
 
 // As in V2, the moved cases are listed in full as well when there are any: V2's `notify caseByID` and `caseByIndex`

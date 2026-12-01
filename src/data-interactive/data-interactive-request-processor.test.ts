@@ -114,7 +114,7 @@ describe("setupRequestQueueProcessor", () => {
 
     const [i1, i2, i3] = responses.map(response => response.itemIDs![0])
     // the v2 id of the case in the given collection that contains the item
-    const caseOf = (itemId: number, collectionIndex: number) => {
+    const caseOf = (itemId: number | string, collectionIndex: number) => {
       const collectionId = dataset.collections[collectionIndex].id
       const entry = Array.from(dataset.caseInfoMap.entries()).find(([, info]) =>
         info.collectionId === collectionId && info.childItemIds.includes(toV3ItemId(itemId)))

@@ -79,16 +79,16 @@ describe("API data changes send dataContextChangeNotice", () => {
     const parentCase = (collectionIndex: number, index: number) =>
       dataset.getCasesForCollection(dataset.collections[collectionIndex].id)[index].__id__
     // collection1's "a" case takes the value of the existing "b" case
-    await request("update", "item", [{ id: toV2Id(parentCase(0, 0)), values: { a1: "b" } }])
+    await request("update", "collection[collection1].case", [{ id: toV2Id(parentCase(0, 0)), values: { a1: "b" } }])
     expect(changes()[0]).toEqual(empty)
-    expect(operations()).toEqual(["updateCases", "updateItems"])
+    expect(operations()).toEqual(["updateCases"])
 
     // collection2's (b, z) case takes the value of the existing (b, y) case
     broadcastSpy.mockClear()
     const bzCase = dataset.getCasesForCollection(dataset.collections[1].id)
       .find(aCase => dataset.getStrValue(aCase.__id__, dataset.attrIDFromName("a2")!) === "z")!.__id__
-    await request("update", "item", [{ id: toV2Id(bzCase), values: { a2: "y" } }])
-    expect(operations()).toEqual(["updateCases", "updateItems"])
+    await request("update", "collection[collection2].case", [{ id: toV2Id(bzCase), values: { a2: "y" } }])
+    expect(operations()).toEqual(["updateCases"])
     expect(changes()[0]).toEqual(empty)
 
     // the same kind of change through collection[...].case: collection1's only case "b" takes a new value...
@@ -110,13 +110,16 @@ describe("API data changes send dataContextChangeNotice", () => {
       expect(operations()).toEqual(["updateCases", "updateItems"])
     })
 
-  it("a list update item given a case id names the items it changed, not those set aside", async () => {
-    // collection1's "a" case holds items 0, 2 and 4; item 4 is set aside
-    dataset.hideCasesOrItems([dataset.itemIds[4]])
-    dataset.validateCases()
+  it("a list update item skips a case id, as in v2, and sends nothing", async () => {
     const aCase = dataset.getCasesForCollection(dataset.collections[0].id)[0].__id__
-    await request("update", "item", [{ id: toV2Id(aCase), values: { a3: 99 } }])
-    expect(changes()[1].result.itemIDs).toEqual([dataset.itemIds[0], dataset.itemIds[2]].map(id => toV2Id(id)))
+    const before = dataset.itemIds.map(itemId => dataset.getNumeric(itemId, dataset.attrIDFromName("a3")!))
+    const result = await processAction({
+      action: "update", resource: `dataContext[${dataset.name}].item`,
+      values: [{ id: toV2Id(aCase), values: { a3: 99 } }]
+    })
+    expect(result).toEqual({ success: false })
+    expect(dataset.itemIds.map(itemId => dataset.getNumeric(itemId, dataset.attrIDFromName("a3")!))).toEqual(before)
+    expect(operations()).toEqual([])
   })
 
   it("update compares against up-to-date grouping, so existing cases aren't reported as created", async () => {
@@ -304,6 +307,31 @@ describe("API data changes send dataContextChangeNotice", () => {
       [{ id: toV2Id(itemId), values: { a3: 1 } }, { id: toV2Id(itemId), values: { a3: 2 } }])
     expect(changes()[0].result.caseIDs).toEqual([toV2Id(dataset.getItemChildCaseId(itemId)!)])
     expect(changes()[1].result.itemIDs).toEqual([toV2Id(itemId)])
+  })
+
+  it("notices and replies report a plugin's text item id as given", async () => {
+    await request("create", "item", [{ id: "s9", values: { a1: "new", a2: "w", a3: 50, a4: -50 } }])
+    const created = changes()
+    expect(created.filter(({ operation }) => operation === "createCases").map(({ result }) => result.itemIDs))
+      .toEqual([["s9"], ["s9"], ["s9"]])
+    expect(created[3].result.itemIDs).toEqual(["s9", "s9", "s9"])
+
+    broadcastSpy.mockClear()
+    await request("update", "item", [{ id: "s9", values: { a3: 51 } }])
+    expect(changes().find(({ operation }) => operation === "updateItems").result.itemIDs).toEqual(["s9"])
+
+    broadcastSpy.mockClear()
+    await request("delete", "item", [{ id: "s9" }])
+    expect(changes().find(({ operation }) => operation === "deleteItems").result.itemIDs).toEqual(["s9"])
+
+    // itemSearch's delete reply and its deleteItems notice
+    await request("create", "item", [{ id: "t7", values: { a1: "gone", a2: "w", a3: 1, a4: 1 } }])
+    broadcastSpy.mockClear()
+    const searched = await processAction({
+      action: "delete", resource: `dataContext[${dataset.name}].itemSearch[a1==gone]`
+    })
+    expect(searched).toEqual({ success: true, values: ["t7"] })
+    expect(changes().find(({ operation }) => operation === "deleteItems").result.itemIDs).toEqual(["t7"])
   })
 
   it("delete caseByID and caseByIndex send deleteCases with the deleted case", async () => {

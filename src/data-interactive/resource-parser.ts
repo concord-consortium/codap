@@ -11,11 +11,11 @@ import { isCollectionModel } from "../models/data/collection"
 import { GlobalValueManager } from "../models/global/global-value-manager"
 import { getSharedDataSets } from "../models/shared/shared-data-utils"
 import { ITileModel } from "../models/tiles/tile-model"
-import { toV3CaseId, toV3GlobalId, toV3ItemId } from "../utilities/codap-utils"
+import { toV3CaseId, toV3GlobalId } from "../utilities/codap-utils"
 import { resolveAdornmentType } from "./data-interactive-adornment-base-types"
 import { ActionName, DIResources, DIResourceSelector, DIParsedOperand } from "./data-interactive-types"
 import { IDefaultDataContextLink } from "./default-data-context-link"
-import { getAttribute, getCollection, toPluginValue } from "./data-interactive-utils"
+import { findV3ItemId, getAttribute, getCollection, toPluginValue } from "./data-interactive-utils"
 import { evaluateCaseFormula, findTileFromNameOrId, parseSearchQuery } from "./resource-parser-utils"
 
 /**
@@ -287,7 +287,7 @@ export function resolveResources(
   }
 
   if (resourceSelector.itemByID) {
-    const itemId = toV3ItemId(resourceSelector.itemByID)
+    const itemId = findV3ItemId(dataContext, resourceSelector.itemByID)
     result.itemByID = dataContext?.getItem(itemId)
   }
 
