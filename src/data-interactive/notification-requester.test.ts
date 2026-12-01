@@ -96,7 +96,7 @@ describe("data context change notices and the requesting plugin", () => {
     expect(excludeTileIds).toEqual(["OTHER_TILE", "OTHER_TILE", undefined])
   })
 
-  // Testimate rerandomizes, then waits for this notice to learn the new values (CODAP-1779)
+  // Testimate rerandomizes, then waits for this notice to learn the new values
   it("sends a plugin the dependentCases notice caused by its own rerandomize request", async () => {
     const result = await processAction(
       { action: "update", resource: `dataContext[${datasetName}]`, values: { rerandomize: true } },
@@ -128,6 +128,7 @@ describe("data context change notices and the requesting plugin", () => {
     expect(isDependentCasesNotice({ operation: "dependentCases" })).toBe(true)
     expect(isDependentCasesNotice([{ operation: "dependentCases" }, { operation: "updateCases" }])).toBe(false)
     expect(isDependentCasesNotice([{ operation: "updateCases" }])).toBe(false)
+    expect(isDependentCasesNotice([])).toBe(false)
   })
 
   // each creates cases in new groups (a1), so every collection gets a createCases
