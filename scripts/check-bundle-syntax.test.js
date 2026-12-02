@@ -44,16 +44,36 @@ describe("check-bundle-syntax", () => {
     expect(result.stderr).toContain("1 of 2 scripts")
   })
 
+  it("parses an .mjs file as a module", () => {
+    write("assets/a.mjs", "import x from \"y\"\nexport default x")
+    expect(check().status).toBe(0)
+  })
+
   it("checks the inline scripts in an html file, but not external or non-JavaScript ones", () => {
     write("index.html", [
-      `<script defer src=assets/missing.js></script>`,
-      `<script type="application/json">{"not": "a script"}</script>`,
+      // a browser ignores the body of a script with a src
+      `<script defer src=assets/a.js>var re = /x/v</script>`,
+      `<script type="application/json">{"not": "a script", "re": /x/v}</script>`,
+      `<script type="importmap">{"imports": {}, "re": /x/v}</script>`,
       `<script>var ok = 1</script>`,
+      `<script type="module">import x from "y"</script>`,
       `<script type="text/javascript">var alsoOk = 2</script>`
     ].join("\n"))
-    expect(check().status).toBe(0)
+    const passing = check()
+    expect(passing.stdout).toContain("3 scripts parse as ES2022")
+    expect(passing.status).toBe(0)
+  })
 
-    write("index.html", `<script>var ok = 1</script>\n<script>var re = /x/v</script>`)
+  it.each([
+    `<script>var re = /x/v</script>`,
+    `<script type="">var re = /x/v</script>`,
+    `<script type = "application/javascript">var re = /x/v</script>`,
+    `<script TYPE=text/ecmascript>var re = /x/v</script>`,
+    `<script type="module">var re = /x/v</script>`,
+    `<script data-src="a.js">var re = /x/v</script>`,
+    `<script data-type="application/json">var re = /x/v</script>`
+  ])("fails a browser-run inline script with newer syntax: %s", element => {
+    write("index.html", `<script>var ok = 1</script>\n${element}`)
     const result = check()
     expect(result.status).toBe(1)
     expect(result.stderr).toContain("index.html (inline script 2)")

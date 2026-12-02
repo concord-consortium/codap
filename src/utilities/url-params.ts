@@ -309,11 +309,11 @@ export let urlParams: UrlParams = parseUrlParams(getSearchParams())
 
 export const setUrlParams = (search: string) => urlParams = parseUrlParams(search)
 
-export function booleanParam(param?: string | (string | null)[] | null): boolean {
+export function booleanParam(param?: UrlParamValue): boolean {
   // undefined => param is absent, which is treated as false
   if (param === undefined) return false
-  // a param that appears more than once is an array; the last
-  // occurrence wins, so that appending to a url overrides what it already said
+  // a param that appears more than once is an array; the last occurrence wins,
+  // so that appending to a url overrides what it already said
   if (Array.isArray(param)) return param.length > 0 && booleanParam(param[param.length - 1])
   // null => param is present without argument, which is treated as true
   if (param === null) return true

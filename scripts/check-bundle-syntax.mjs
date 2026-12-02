@@ -9,8 +9,6 @@ import { parse } from "acorn"
 import fs from "node:fs"
 import path from "node:path"
 
-// Chrome 103, which many school Chromebooks that no longer get updates are stuck on, supports all syntax
-// through ES2022.
 const kEcmaVersion = 2022
 
 // characters of source shown on each side of an error, since a minified bundle is one long line
@@ -18,10 +16,22 @@ const kContext = 60
 
 const kScriptFile = /\.m?js$/
 const kHtmlFile = /\.html$/
-// a script element without a src attribute
-const kInlineScript = /<script\b((?:(?!\bsrc=)[^>])*)>([\s\S]*?)<\/script>/gi
-// a type attribute that names something other than JavaScript, such as application/json
-const kNonJsType = /\btype=(?!["']?(?:text\/javascript|module)\b)/i
+const kScriptElement = /<script\b([^>]*)>([\s\S]*?)<\/script>/gi
+const kAttribute = /([^\s"'>\/=]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+)))?/g
+// the type values a browser runs as a classic script (the HTML spec's JavaScript MIME types); a script
+// element with any other type except "module" is a data block the browser doesn't run
+const kClassicScriptTypes = new Set(["", "application/ecmascript", "application/javascript",
+  "application/x-ecmascript", "application/x-javascript", "text/ecmascript", "text/javascript",
+  "text/javascript1.0", "text/javascript1.1", "text/javascript1.2", "text/javascript1.3", "text/javascript1.4",
+  "text/javascript1.5", "text/jscript", "text/livescript", "text/x-ecmascript", "text/x-javascript"])
+
+function attributesOf(tagText) {
+  const attributes = new Map()
+  for (const [, name, ...values] of tagText.matchAll(kAttribute)) {
+    attributes.set(name.toLowerCase(), values.find(value => value !== undefined) ?? "")
+  }
+  return attributes
+}
 
 function filesIn(target) {
   if (!fs.existsSync(target)) return []
@@ -36,11 +46,15 @@ function filesIn(target) {
 function sourcesIn(file) {
   const text = fs.readFileSync(file, "utf8")
   if (!kHtmlFile.test(file)) return [{ label: file, source: text, isModule: file.endsWith(".mjs") }]
-  return [...text.matchAll(kInlineScript)]
-    .filter(([, attributes]) => !kNonJsType.test(attributes))
-    .map(([, attributes, source], index) => ({
-      label: `${file} (inline script ${index + 1})`, source, isModule: /\btype=["']?module\b/i.test(attributes)
-    }))
+  return [...text.matchAll(kScriptElement)]
+    .map(([, tagText, source]) => {
+      const attributes = attributesOf(tagText)
+      const type = attributes.get("type")?.trim().toLowerCase() ?? ""
+      return { attributes, source, isModule: type === "module", isClassic: kClassicScriptTypes.has(type) }
+    })
+    // a browser ignores the body of a script element that has a src
+    .filter(({ attributes, isModule, isClassic }) => !attributes.has("src") && (isModule || isClassic))
+    .map(({ source, isModule }, index) => ({ label: `${file} (inline script ${index + 1})`, source, isModule }))
 }
 
 function check({ label, source, isModule }) {
