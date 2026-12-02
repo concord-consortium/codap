@@ -46,6 +46,23 @@ describe("LogMonitorManager", () => {
       expect(manager.evaluateLogEvent({ message: "test", formatStr: "test" })).toHaveLength(0)
     })
 
+    it("treats an empty id or clientId as not given, as V2 did", () => {
+      const m1 = manager.register("plugin-1", { message: "*", clientId: "watcher" })
+      const m2 = manager.register("plugin-1", { topic: "a", clientId: 0 })
+      // an empty clientId leaves the id to choose the monitor
+      manager.unregister({ id: m1.values.id, clientId: "" })
+      expect(manager.evaluateLogEvent({ message: "m", formatStr: "m", topic: "a" }).map(m => m.values.id))
+        .toEqual([m2.values.id])
+      // an empty clientId can't identify a monitor, and neither can an id of 0
+      manager.unregister({ clientId: 0 })
+      manager.unregister({ id: 0 })
+      expect(manager.evaluateLogEvent({ message: "m", formatStr: "m", topic: "a" })).toHaveLength(1)
+      manager.unregister({ id: 0, clientId: "other" })
+      expect(manager.evaluateLogEvent({ message: "m", formatStr: "m", topic: "a" })).toHaveLength(1)
+      manager.unregister({ id: m2.values.id, clientId: 0 })
+      expect(manager.evaluateLogEvent({ message: "m", formatStr: "m", topic: "a" })).toHaveLength(0)
+    })
+
     it("unregisters all monitors for an owner", () => {
       manager.register("plugin-1", { message: "*" })
       manager.register("plugin-1", { topic: "a" })
@@ -125,6 +142,18 @@ describe("LogMonitorManager", () => {
       expect(manager.evaluateLogEvent({ message: "start", formatStr: "start", topic: "other" })).toHaveLength(1)
       // neither matches
       expect(manager.evaluateLogEvent({ message: "stop", formatStr: "stop", topic: "other" })).toHaveLength(0)
+    })
+
+    it("matches a prefix only against text", () => {
+      manager.register("plugin-1", { formatPrefix: /game/ as unknown as string })
+      manager.register("plugin-1", { topicPrefix: "game" })
+      manager.register("plugin-1", { topic: [] as unknown as string })
+      const event = { message: "game over", formatStr: "game over", topic: ["game"] as unknown as string }
+      expect(() => manager.evaluateLogEvent(event)).not.toThrow()
+      expect(manager.evaluateLogEvent(event)).toHaveLength(0)
+      // an exact filter compares as V2 did, whatever its type
+      manager.register("plugin-1", { topic: 5 as unknown as string })
+      expect(manager.evaluateLogEvent({ message: "m", formatStr: "m", topic: 5 as unknown as string })).toHaveLength(1)
     })
 
     it("returns empty array when no monitors match", () => {

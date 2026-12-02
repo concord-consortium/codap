@@ -34,19 +34,22 @@ export interface LogEventInfo {
   replaceArgs?: LoggableValue[]
 }
 
-// whether the values give at least one filter property; as in V2, empty text counts as none
+// whether the values give at least one filter; as in V2, empty text counts as none
 // (data_interactive_phone_handler.js:2240)
 export function hasLogMonitorFilter(values: LogMonitorFilter) {
   return kLogMonitorFilterKeys.some(key => !!values[key])
 }
 
-// A monitor matches when any one of the properties it gives matches, as in V2 (notification_manager.js:256-267)
+const isText = (value: unknown): value is string => typeof value === "string" && value !== ""
+
+// A monitor matches when any one of its filters matches, as in V2 (notification_manager.js:256-267).
+// A prefix matches only text, so a plugin's stray value can't throw here.
 function matchesFilter(filter: LogMonitorFilter, event: LogEventInfo): boolean {
   const { topic, topicPrefix, formatStr, formatPrefix, message } = filter
   return (!!topic && event.topic === topic) ||
-    (!!topicPrefix && !!event.topic?.startsWith(topicPrefix)) ||
+    (isText(topicPrefix) && isText(event.topic) && event.topic.startsWith(topicPrefix)) ||
     (!!formatStr && event.formatStr === formatStr) ||
-    (!!formatPrefix && !!event.formatStr?.startsWith(formatPrefix)) ||
+    (isText(formatPrefix) && isText(event.formatStr) && event.formatStr.startsWith(formatPrefix)) ||
     (!!message && (message === "*" || event.message === message))
 }
 
@@ -93,17 +96,19 @@ export class LogMonitorManager {
     return monitor
   }
 
-  // Removes the monitors with the given id and/or clientId; given both, a monitor must match both.
-  // As in V2 (data_interactive_phone_handler.js:2280-2289), this applies to every plugin's monitors.
+  // Removes the monitors with the given id and/or clientId; given both, a monitor must match both. As in V2
+  // (data_interactive_phone_handler.js:2280-2289), empty values count as not given, and this applies to every
+  // plugin's monitors.
   unregister({ id, clientId }: { id?: unknown, clientId?: unknown }) {
+    if (!id && !clientId) return
     this.monitors = this.monitors.filter(({ values }) => {
-      if (id != null && id !== values.id) return true
-      return clientId != null && clientId !== values.clientId
+      if (id && id !== values.id) return true
+      return !!clientId && clientId !== values.clientId
     })
   }
 
-  // Removes the monitors a plugin registered, when it is closed or reloaded, as V2 did
-  // (data_interactive_phone_handler.js:149-154)
+  // Removes the monitors a plugin registered, when it is closed, as V2 did
+  // (data_interactive_phone_handler.js:149-154), or reloads
   unregisterOwner(ownerId: string) {
     this.monitors = this.monitors.filter(m => m.ownerId !== ownerId)
   }
@@ -120,9 +125,7 @@ export class LogMonitorManager {
 export const logMonitorManager = new LogMonitorManager()
 logMonitorManager.setDocumentProvider(() => appState.document)
 
-// Register a Logger listener to evaluate every logged event, CODAP's own and those plugins and the host page
-// send with logMessage, against registered monitors. The details give an event's format string, the values that
-// filled it and its topic; an event logged without them reports its message as its format string.
+// The one path by which logged events reach log monitors; see "One Notification Path" in docs/logging-architecture.md
 Logger.registerLogListener((logMessage, details) => {
   const eventInfo: LogEventInfo = {
     message: logMessage.event,

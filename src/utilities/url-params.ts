@@ -100,10 +100,13 @@ export interface UrlParams {
    */
   partner?: string | (string | null)[] | null
   /*
-   * [V2] When present enables the gaussian fit feature of the normal curve adornment.
-   * value: ignored
+   * [V2] Enables the gaussian fit feature of the normal curve adornment.
+   * V3 semantics: parsed via booleanParam(); absent defaults to false.
+   * The values "false", "no", and "0" (any case) explicitly disable it; other values (including "yes") enable it.
+   * A non-empty gaussianFitEnabled configuration value from a plugin takes the place of this parameter.
+   * value: boolean-like string
    */
-  gaussianFit?: string | null
+  gaussianFit?: string | (string | null)[] | null
   /*
    * [V2] Returns the index of a guide page, if set as a query parameter. This
    * is taken to designate the guide page that should be present when CODAP opens

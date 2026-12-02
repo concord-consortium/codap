@@ -63,7 +63,7 @@ describe("DataInteractive ConfigurationHandler", () => {
 
     it("returns the value as it is stored", () => {
       const resources: DIResources = { configuration: "gaussianFitEnabled" }
-      for (const value of ["no", null]) {
+      for (const value of ["no", "true"]) {
         mockDocumentContent.gaussianFitSetting = value
         expect(handler.get?.(resources)).toEqual({ success: true, values: { name: "gaussianFitEnabled", value } })
       }

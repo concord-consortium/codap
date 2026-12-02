@@ -9,8 +9,9 @@ true in v2. `configurationList` lists the settings and their current values.
 
 `gaussianFitEnabled` adds a Gaussian fit to histograms: when it is on, a graph showing a
 histogram offers Gaussian fit options among its measures. CODAP can also be started with it on,
-through the URL parameter `gaussianFit=yes`; a plugin turns it on or off with `update`, and a value
-it sets takes the place of the parameter's.
+through the URL parameter `gaussianFit` (with no value, or any value but `false`, `no` or `0` in any
+case; if it's repeated, the last one counts). A plugin turns it on or off with `update`, and a
+non-empty value it sets takes the place of the parameter's.
 
 ## Supported actions
 
@@ -57,15 +58,15 @@ effect on either. v2 did not resolve a data context for them at all.
 | `name` | the setting's name |
 | `value` | the setting's value as it is stored |
 
-The stored value is whatever a plugin last set, or failing that the value of the `gaussianFit` URL
-parameter (`null` if the parameter had no value), or `""` if neither was set. Only `"yes"` turns
-the setting on, so compare `value` with `"yes"` rather than testing whether it is empty.
+The stored value is whatever a plugin last set. Failing that, it is `"yes"` if the `gaussianFit` URL
+parameter turned the setting on and `""` otherwise. Only `"yes"` turns the setting on, so compare
+`value` with `"yes"` rather than testing whether it is empty.
 
 ### What `update` accepts
 
 | Property | Type | Notes |
 |---|---|---|
-| `value` | String | required. `"yes"` turns the setting on; any other value turns it off. An empty value hands the setting back to the `gaussianFit` URL parameter, if CODAP was started with one |
+| `value` | String | required. `"yes"` turns the setting on; any other value turns it off. An empty value hands the setting back to the `gaussianFit` URL parameter |
 
 `update` replies `{ "success": true }`, and the change takes effect at once.
 

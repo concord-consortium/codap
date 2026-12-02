@@ -55,7 +55,7 @@ export interface ILogOptions {
   // names of the args to send to Google Analytics; by default none are sent, because
   // args such as user-entered URLs or document names can identify a student
   analyticsArgs?: string[]
-  // what log monitors receive besides the event itself; see ILogEventDetails
+  // what log listeners receive besides the event itself; see ILogEventDetails
   details?: ILogEventDetails
 }
 

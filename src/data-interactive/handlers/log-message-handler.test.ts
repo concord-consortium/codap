@@ -8,6 +8,7 @@ import { appState } from "../../models/app-state"
 import { kHostPageId } from "../../lib/embedded-mode/embedded-mode-registry"
 import { IWebViewModel } from "../../components/web-view/web-view-model"
 import { Logger } from "../../lib/logger"
+import { logModelChangeFn } from "../../lib/log-message"
 
 Logger.initializeLogger(appState.document)
 
@@ -73,6 +74,27 @@ describe("DataInteractive LogMessageHandler", () => {
     const [[noValuesNotice]] = broadcastSpy.mock.calls.filter(([message]) => message.resource === "logMessageNotice")
     expect(noValuesNotice.values.replaceArgs).toEqual([])
     expect(noValuesNotice.values).not.toHaveProperty("topic")
+
+    broadcastSpy.mockRestore()
+    logMonitorManager.unregisterAll()
+  })
+
+  it("notifies a monitor of CODAP's own events, with their format string and values", () => {
+    const interactiveFrame = appState.document.content!.createOrShowTile(kWebViewTileType)!
+    const broadcastSpy = jest.spyOn(appState.document.content!, "broadcastMessage")
+    logMonitorManager.unregisterAll()
+    logMonitorManager.register(interactiveFrame.id, { formatPrefix: "Moved point" })
+
+    let point = { x: 1, y: 2 }
+    const log = logModelChangeFn("Moved point from (%@, %@) to (%@, %@)", () => point)
+    appState.document.content!.applyModelChange(() => { point = { x: 3, y: 4 } }, { log, noDirty: true })
+
+    const notices = broadcastSpy.mock.calls.filter(([message]) => message.resource === "logMessageNotice")
+    expect(notices).toHaveLength(1)
+    expect(notices[0][0].values).toEqual({
+      message: "Moved point from (1, 2) to (3, 4)", formatStr: "Moved point from (%@, %@) to (%@, %@)",
+      replaceArgs: [1, 2, 3, 4], logMonitor: { id: expect.any(Number), formatPrefix: "Moved point" }
+    })
 
     broadcastSpy.mockRestore()
     logMonitorManager.unregisterAll()
@@ -144,5 +166,6 @@ describe("DataInteractive LogMessageMonitorHandler", () => {
 
   it("refuses unregister with neither id nor clientId", () => {
     expect(handler.unregister!({}, {}).success).toBe(false)
+    expect(handler.unregister!({}, { id: 0, clientId: "" }).success).toBe(false)
   })
 })

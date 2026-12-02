@@ -42,7 +42,8 @@ apply. Naming a `dataContext` in the selector has no effect.
 
 ### What `register` accepts
 
-At least one of the first five properties is required, and empty text counts as not given.
+At least one of the first five properties, the monitor's filters, is required, and empty text counts
+as not given.
 
 | Property | Type | Notes |
 |---|---|---|
@@ -51,9 +52,9 @@ At least one of the first five properties is required, and empty text counts as 
 | `formatStr` | String | Matches an event whose `formatStr` is exactly this |
 | `formatPrefix` | String | Matches an event whose `formatStr` begins with this |
 | `message` | String | Matches an event whose message, with its placeholders filled in, is exactly this. `"*"` matches every event |
-| `clientId` | any | Optional. A value of your own that identifies the monitor, for `unregister` |
+| `clientId` | any | Optional. A value of your own that identifies the monitor, for `unregister`. `unregister` can't use an empty one, such as `0`, `false` or `""` |
 
-**A monitor matches an event when any one of the properties it gives matches.** A monitor with
+**A monitor matches an event when any one of the filters it gives matches.** A monitor with
 both `topic` and `formatPrefix` matches an event with that topic, and also one whose `formatStr`
 has that prefix.
 
@@ -84,7 +85,8 @@ wording are CODAP's own and can differ between versions; see
 | `id` | number | The id CODAP gave the monitor |
 | `clientId` | any | The `clientId` you gave when registering. Removes every monitor registered with it |
 
-Give one of them, or both to remove a monitor only if it matches both. `unregister` replies
+Give one of them, or both to remove a monitor only if it matches both. An empty value, such as
+`0` or `""`, counts as not given, as in v2. `unregister` replies
 `{ "success": true }`, even when nothing matched. It removes matching monitors whichever plugin
 registered them, as in v2, so choose a `clientId` that other plugins are unlikely to use.
 

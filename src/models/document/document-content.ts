@@ -4,7 +4,7 @@ import { getRegisteredEmbeddedModeHandler, kHostPageId } from "../../lib/embedde
 import { kWebViewTileType } from "../../components/web-view/web-view-defs"
 import { isWebViewModel } from "../../components/web-view/web-view-model"
 import { t } from "../../utilities/translation/translate"
-import { getGuideIndex, urlParams } from "../../utilities/url-params"
+import { booleanParam, getGuideIndex, urlParams } from "../../utilities/url-params"
 import { getPositionOfNewComponent } from "../../utilities/view-utils"
 import { createTileSnapshotOfType, INewTileOptions } from "../codap/create-tile"
 import { DataSet, IDataSet, IDataSetSnapshot } from "../data/data-set"
@@ -47,10 +47,6 @@ export interface IImportDataSetOptions {
   createDefaultTile?: boolean // default true
   defaultTileType?: string    // default kCaseTableTileType
   width?: number              // default width
-}
-
-function getGaussianFitSetting(pluginSetting: Maybe<string>) {
-  return pluginSetting || (urlParams.gaussianFit === undefined ? "" : urlParams.gaussianFit)
 }
 
 export const DocumentContentModel = BaseDocumentContentModel
@@ -169,14 +165,17 @@ export const DocumentContentModel = BaseDocumentContentModel
       }
       return false
     },
-    // As in V2 (core.js:457-462), a plugin's non-empty value takes the place of the gaussianFit URL parameter's,
-    // which is null for a parameter given with no value; "" if neither is set
-    get gaussianFitSetting(): string | null {
-      return getGaussianFitSetting(self._gaussianFitSetting)
+    // As in V2 (core.js:457-462), a plugin's non-empty value takes the place of the gaussianFit URL parameter.
+    // Without one, the setting is "yes" when the URL parameter turns the fit on and "" otherwise.
+    get gaussianFitSetting(): string {
+      return self._gaussianFitSetting || (booleanParam(urlParams.gaussianFit) ? "yes" : "")
     },
-    // only "yes" turns the setting on, as in V2 (plotted_average_adornment.js:888)
+    // A plugin's value turns the fit on only when it is "yes", as in V2 (plotted_average_adornment.js:1016, 1029,
+    // 1152 and plotted_average_model.js:282); the URL parameter follows booleanParam, like other boolean parameters.
     get gaussianFitEnabled() {
-      return getGaussianFitSetting(self._gaussianFitSetting) === "yes"
+      return self._gaussianFitSetting
+        ? self._gaussianFitSetting === "yes"
+        : booleanParam(urlParams.gaussianFit)
     },
     get iciEnabled() {
       return urlParams.ICI !== undefined

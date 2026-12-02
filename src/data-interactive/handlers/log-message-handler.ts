@@ -18,10 +18,8 @@ export const diLogMessageHandler: DIHandler = {
       argsArray?.forEach((value: LoggableValue, index: number) => {
         args[index.toString()] = value
       })
-      // The log reaches Logger.log, whose listener notifies log monitors once, with the format string,
-      // its values and the topic (log-monitor-manager.ts), as V2's logUserWithTopic did (debug.js:264-282).
-      // The change records nothing, and noDirty leaves the redo list alone, as V2's retainUndo did, so the
-      // document is dirtied directly, as V2 did (data_interactive_phone_handler.js:2231).
+      // The log reaches log monitors through Logger.log (log-monitor-manager.ts). noDirty keeps the redo list,
+      // so AppState.dirtyDocument marks the change, as V2 did (data_interactive_phone_handler.js:2231).
       const logMessage = { ...logMessageWithReplacement(message, args), replaceArgs: argsArray ?? [], topic }
       model.applyModelChange(() => {},
         { noDirty: true, log: logMessage }

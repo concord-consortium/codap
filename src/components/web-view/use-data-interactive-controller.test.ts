@@ -1,6 +1,7 @@
 import { act, renderHook } from "@testing-library/react"
 import iframePhone from "iframe-phone"
 import { DIComponentInfo } from "../../data-interactive/data-interactive-types"
+import { setupRequestQueueProcessor } from "../../data-interactive/data-interactive-request-processor"
 import { diComponentHandler } from "../../data-interactive/handlers/component-handler"
 import { logMonitorManager } from "../../data-interactive/log-monitor-manager"
 import { uiNotificationMonitorManager } from "../../data-interactive/ui-notifications/ui-notification-monitor-manager"
@@ -8,6 +9,7 @@ import { tourManager } from "../../lib/tour/tour-manager"
 import { appState } from "../../models/app-state"
 import { toV3Id } from "../../utilities/codap-utils"
 import { extractOrigin, useDataInteractiveController } from "./use-data-interactive-controller"
+import { RequestQueue } from "./request-queue"
 import { IWebViewModel } from "./web-view-model"
 import { kWebViewIdPrefix } from "./web-view-registration"
 
@@ -121,7 +123,7 @@ describe("useDataInteractiveController", () => {
 
   // A plugin that reloads its own page keeps the same url, so the effect doesn't re-run; iframe-phone
   // reports the reloaded page's handshake through the connection callback instead.
-  it("clears the previous page's monitors and tour when the plugin reconnects", () => {
+  it("clears the previous page's queued requests, monitors and tour when the plugin reconnects", () => {
     const documentContent = appState.document.content!
     const result = diComponentHandler.create!({}, { type: "webView", URL: "https://example.com/reloads.html" })
     const id = (result.values as DIComponentInfo).id!
@@ -133,11 +135,17 @@ describe("useDataInteractiveController", () => {
     const { unmount } = renderHook(() => useDataInteractiveController(iframeRef, tile))
     const onConnected = ParentEndpoint.mock.calls[ParentEndpoint.mock.calls.length - 1][2] as () => void
 
+    const setupProcessor = setupRequestQueueProcessor as jest.Mock
+    const requestQueue = setupProcessor.mock.calls[setupProcessor.mock.calls.length - 1][0] as RequestQueue
+
     onConnected() // first page
     uiNotificationMonitorManager.register(tile.id, { eventTypes: ["click"] })
     logMonitorManager.register(tile.id, { message: "*" })
+    // a request the first page sent that is still waiting, e.g. while a cell is being edited
+    requestQueue.push({ request: { action: "register", resource: "logMessageMonitor" }, callback: jest.fn() })
     onConnected() // the page reloaded and handshook again
 
+    expect(requestQueue.length).toBe(0)
     expect(uiNotificationMonitorManager.snapshot().filter(m => m.ownerTileId === tile.id)).toHaveLength(0)
     expect(logMonitorManager.evaluateLogEvent({ message: "m", formatStr: "m" })).toHaveLength(0)
     expect(cleanupForTile).toHaveBeenCalledWith(tile)

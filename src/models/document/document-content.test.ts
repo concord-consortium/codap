@@ -87,9 +87,14 @@ describe("DocumentContent", () => {
       // [url search, plugin value, setting, enabled]
       ["", undefined, "", false],
       ["?gaussianFit=yes", undefined, "yes", true],
-      ["?gaussianFit=no", undefined, "no", false],
-      ["?gaussianFit", undefined, null, false],
+      ["?gaussianFit=true", undefined, "yes", true],
+      ["?gaussianFit", undefined, "yes", true],
+      ["?gaussianFit=no", undefined, "", false],
+      ["?gaussianFit=false", undefined, "", false],
+      ["?gaussianFit=0", undefined, "", false],
+      ["?gaussianFit=yes&gaussianFit=no", undefined, "", false],
       ["", "yes", "yes", true],
+      ["", "true", "true", false],
       ["?gaussianFit=yes", "no", "no", false],
       ["?gaussianFit=no", "yes", "yes", true],
       ["?gaussianFit=yes", "", "yes", true]
