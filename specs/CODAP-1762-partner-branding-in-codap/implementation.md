@@ -260,7 +260,7 @@ The rendered menu bar test runs against the real CFM build, so it shows `seconda
 
 ### Show the partner logo, name and terms link in the About dialog
 
-**Summary**: In both views the partner logo sits beside the CODAP logo, and in the About view the partner name sits under it; the About view's links row gets the terms link after Concord's Terms of Use. A logo that fails to load is hidden (R2, R3, R4, R6, R7, R8, R12, R13).
+**Summary**: In both views the partner logo sits beside the CODAP logo, centered on it, with the partner name directly under it; the About view's links row gets the terms link after Concord's Terms of Use. A logo that fails to load is hidden (R2, R3, R4, R6, R7, R8, R12, R13).
 
 **Files affected**:
 - `src/components/about-dialog/about-dialog.tsx`
@@ -285,12 +285,12 @@ function PartnerIdentity({ showName }: IPartnerIdentityProps) {
   const name = showName ? getPartnerSetting("partnerName") : undefined
   if (!logo && !name) return null
   return (
-    <div className="about-dialog-partner" data-testid="about-dialog-partner">
+    <div className={`about-dialog-partner${logo && name ? " with-name" : ""}`} data-testid="about-dialog-partner">
       {logo &&
         <img className="about-dialog-partner-logo" src={logo.url} alt={logo.alt}
           onError={() => setLogoFailed(true)} data-testid="about-dialog-partner-logo"/>
       }
-      {name && <span data-testid="about-dialog-partner-name">{name}</span>}
+      {name && <span className="about-dialog-partner-name" data-testid="about-dialog-partner-name">{name}</span>}
     </div>
   )
 }
@@ -319,7 +319,7 @@ function Logos({ showPartnerName }: ILogosProps) {
         }
 
 // WelcomeView
-      <Logos/>
+      <Logos showPartnerName={true}/>
       <p className="about-dialog-text welcome-dialog-margin">{t("V3.AboutDialog.welcome.intro")}</p>
 ```
 
@@ -334,12 +334,26 @@ function Logos({ showPartnerName }: ILogosProps) {
   }
 
   .about-dialog-partner {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 4px;
+    display: grid;
+    justify-items: center;
     max-width: 180px;
     overflow-wrap: anywhere;
+    text-align: center;
+
+    // the empty first row matches the name's height, so the logo stays centered on the CODAP logo
+    &.with-name {
+      grid-template-rows: 1fr auto 1fr;
+      row-gap: 4px;
+
+      .about-dialog-partner-logo {
+        grid-row: 2;
+      }
+
+      .about-dialog-partner-name {
+        grid-row: 3;
+        align-self: start;
+      }
+    }
   }
 
   .about-dialog-partner-logo {
@@ -348,7 +362,7 @@ function Logos({ showPartnerName }: ILogosProps) {
   }
 ```
 
-Partner text reaches the page only as a React text child (`{name}`, `{partnerTerms.label}`) or an attribute (`alt`, `href`, `src`). `PartnerIdentity` isn't an observer: settings are fixed before CODAP renders. Each view mounts its own `PartnerIdentity`, so a failed logo is retried when the view changes and hidden again by the same error. Without a partner config the logos row holds only the CODAP logo, centered as before. The CODAP logo (240 pixels) plus the gap and the 180-pixel partner block fit the dialog's 500-pixel body. With a terms link the links row holds four links and wraps to two lines.
+Partner text reaches the page only as a React text child (`{name}`, `{partnerTerms.label}`) or an attribute (`alt`, `href`, `src`). `PartnerIdentity` isn't an observer: settings are fixed before CODAP renders. With a name under the logo, the partner block is a three-row grid whose empty first row matches the name's height, so the partner logo's center stays on the CODAP logo's while the name sits right under it. Both views pass `showPartnerName`; the prop stays so a view can leave the name out. Each view mounts its own `PartnerIdentity`, so a failed logo is retried when the view changes and hidden again by the same error. Without a partner config the logos row holds only the CODAP logo, centered as before. The CODAP logo (240 pixels) plus the gap and the 180-pixel partner block fit the dialog's 500-pixel body. With a terms link the links row holds four links and wraps to two lines.
 
 Tests, a `describe("partner branding")` inside `describe("AboutDialog")` (imports `fireEvent`, `PartnerConfigId` and `partnerSettings`):
 
@@ -384,6 +398,7 @@ Tests, a `describe("partner branding")` inside `describe("AboutDialog")` (import
       expect(logo).toHaveAttribute("src", kLogoUrl)
       expect(logo).not.toHaveAttribute("tabindex")
       expect(screen.getByTestId("about-dialog-partner-name")).toHaveTextContent("Example Partner Learning")
+      expect(screen.getByTestId("about-dialog-partner")).toHaveClass("with-name")
       expect(screen.getByRole("img", { name: "CODAP, a product of The Concord Consortium" })).toBeInTheDocument()
     })
 
@@ -392,13 +407,15 @@ Tests, a `describe("partner branding")` inside `describe("AboutDialog")` (import
       await setup()
       expect(screen.getByTestId("about-dialog-partner-name")).toHaveTextContent("Example Partner Learning")
       expect(screen.queryByTestId("about-dialog-partner-logo")).not.toBeInTheDocument()
+      expect(screen.getByTestId("about-dialog-partner")).not.toHaveClass("with-name")
     })
 
-    it("shows the partner's logo but not its name in the welcome view", async () => {
+    it("shows the partner's logo and name in the welcome view", async () => {
       partnerSettings.applyConfig(kId, kSettings)
       await setup("welcome")
       expect(screen.getByRole("img", { name: "Example Partner Learning logo" })).toHaveAttribute("src", kLogoUrl)
-      expect(screen.queryByTestId("about-dialog-partner-name")).not.toBeInTheDocument()
+      expect(screen.getByTestId("about-dialog-partner-name")).toHaveTextContent("Example Partner Learning")
+      expect(screen.getByTestId("about-dialog-partner")).toHaveClass("with-name")
     })
 
     it("hides a partner logo that fails to load", async () => {
@@ -576,7 +593,7 @@ text, and `getPartnerTerms()` gives the terms link and its label.
 | Setting | Shown |
 | --- | --- |
 | `partnerLogo` | The header, after the CODAP logo (the cloud-file-manager's `secondaryLogo` option); the About dialog's About view and welcome view, beside CODAP's logo. Hidden wherever it fails to load. |
-| `partnerName` | The About view, under the partner logo, and in the terms link's label. |
+| `partnerName` | The About and welcome views, under the partner logo, and in the terms link's label. |
 | `partnerTermsUrl` | The About view's links row, after Concord's Terms of Use, and the Help menu, after Privacy Page. Labeled "`<name>` Terms of Use", or "Partner Terms of Use" without a name. Opens in a new tab with no access to CODAP's. |
 
 Partner text is rendered only as React text or attribute values.
@@ -620,7 +637,7 @@ The whole plan was built from these code blocks on CODAP-1759's branch, with CFM
 - **Each step on its own:** with only the steps before it applied, each passed `npm run build:tsc` and its tests: helpers 7, header and Help menu 7, About dialog 40, welcome 95. Lint was clean on every changed file with both `eslint.config.mjs` and `eslint.build.config.mjs` (CI's `npm run lint:build`).
 - **Whole suite:** Jest 454 suites passed (1 skipped), 5647 tests passed (15 skipped).
 - **Mutations**, each failing at least one test: dropping `"copy"` from the hash list (1), dropping the `configId` condition from the welcome rule (5), dropping `secondaryLogo` (1), dropping `"noopener"` (1), rendering the name with `dangerouslySetInnerHTML` (1), dropping the logo's `onError` (1), and dropping the config-id check in `getPartnerLogo` (1).
-- **Dev server,** with the test config: the header logo after the CODAP logo; the welcome and About views with the partner logo beside the CODAP logo (the About view's row 418 pixels wide in a 500-pixel body, the CODAP logo still 240), the name under the partner logo, and "Example Partner Learning Terms of Use ↗" after Terms of Use, the links row wrapping to two lines; `#file=examples:Mammals` opening with no welcome view on the partner link and with it on regular CODAP.
+- **Dev server,** with the test config: the header logo after the CODAP logo; the welcome and About views with the partner logo beside the CODAP logo (the About view's row 418 pixels wide in a 500-pixel body, the CODAP logo still 240), the name directly under the partner logo with the two logos' centers on one line, and "Example Partner Learning Terms of Use ↗" after Terms of Use, the links row wrapping to two lines; `#file=examples:Mammals` opening with no welcome view on the partner link and with it on regular CODAP.
 - **No Cypress test:** a partner link fetches its config from the staging location, which CI's Cypress run would reach over the network. The unit tests cover the logic; the branch-build hand checks in requirements.md cover the browser. Existing Cypress tests don't use partner links, so they're unaffected.
 
 ## Self-Review

@@ -7,11 +7,11 @@
 
 ## Overview
 
-On a partner link (`?partner=<config id>`), CODAP shows the partner's logo in its header, About dialog and welcome view, the partner's name in the About dialog, and the partner's terms link in the About dialog and the Help menu, all beside CODAP's and Concord's own branding. A partner link that opens straight into a document skips the welcome view. Without a partner config CODAP is unchanged.
+On a partner link (`?partner=<config id>`), CODAP shows the partner's logo in its header, About dialog and welcome view, the partner's name in the About dialog and welcome view, and the partner's terms link in the About dialog and the Help menu, all beside CODAP's and Concord's own branding. A partner link that opens straight into a document skips the welcome view. Without a partner config CODAP is unchanged.
 
 ## Project Owner Overview
 
-Concord is building a partner-branded CODAP for publishers: "Partner CODAP, powered by Concord". Earlier stories gave CODAP partner settings (CODAP-1758) and a `?partner=` link that loads a partner's config before CODAP starts (CODAP-1759), but nothing a user sees uses them yet. This story makes the branding visible: the partner's logo next to the CODAP logo, the partner's name in the About dialog, and a link to the partner's terms beside Concord's. The CODAP logo, Concord's attribution and Concord's Terms of Use always stay, and CODAP's colors, fonts and layout don't change.
+Concord is building a partner-branded CODAP for publishers: "Partner CODAP, powered by Concord". Earlier stories gave CODAP partner settings (CODAP-1758) and a `?partner=` link that loads a partner's config before CODAP starts (CODAP-1759), but nothing a user sees uses them yet. This story makes the branding visible: the partner's logo next to the CODAP logo, the partner's name in the About dialog and welcome view, and a link to the partner's terms beside Concord's. The CODAP logo, Concord's attribution and Concord's Terms of Use always stay, and CODAP's colors, fonts and layout don't change.
 
 It also stops the welcome view from covering a document that a partner link opens directly, since a partner's lesson link should land students in the lesson. Regular CODAP keeps showing the welcome view as it does today. The header logo needs a cloud-file-manager (CFM) option added by CFM-25, so this story moves CODAP onto CFM-25's prerelease.
 
@@ -23,7 +23,7 @@ This story uses three settings:
 
 | Setting | Value after validation | Shown in |
 | --- | --- | --- |
-| `partnerName` | non-blank text with no `<` or `>` | About dialog |
+| `partnerName` | non-blank text with no `<` or `>` | About dialog, welcome view |
 | `partnerLogo` | `{ file, alt }`, `file` a plain `png`/`jpg`/`jpeg`/`gif`/`webp` name, `alt` non-blank with no `<` or `>` | header, About dialog, welcome view |
 | `partnerTermsUrl` | absolute `https:` link, no credentials, not a JSONP-style link | About dialog links row, Help menu |
 
@@ -49,7 +49,7 @@ Validation already drops any value that fails, so this story never sees markup i
 
 ### Name
 
-- **R4.** When the config sets a partner name, the About dialog's main view shows it with the partner logo, under the logo in the partner block beside the CODAP logo, or in that block on its own when there is no logo. The welcome view doesn't show the name. *Verify:* About dialog tests with name and logo, name only, and neither.
+- **R4.** When the config sets a partner name, the About dialog's main view and the welcome view show it with the partner logo, directly under the logo in the partner block beside the CODAP logo, or in that block on its own when there is no logo. The partner logo stays centered on the CODAP logo either way. *Verify:* About dialog tests with name and logo in both views, name only, and neither.
 - **R5.** On the branch build, a hand re-upload of the test config's `config.json` with a changed `partnerName` (with `Cache-Control: no-cache`) shows the new name in the About dialog after a reload; the original `config.json` is then restored with `no-cache`. *Verify:* by hand, by someone with write access to the staging partner config location.
 
 ### Terms link
@@ -146,7 +146,7 @@ Checked on the dev server (localhost, so the staging config location) with CFM-2
 - B) Partner logo above the CODAP logo.
 - C) Partner logo beside the CODAP logo in one row.
 
-**Decision**: C (Doug, stage 8). In both views the partner block (the logo, and in the About view the name under it) sits beside the CODAP logo. The CODAP logo keeps its 240-pixel width; the partner logo is capped at 72 pixels high and 180 wide, and the name wraps within 180 pixels, so the row fits the 520-pixel dialog. Checked on the dev server with the test config: the About view's row measured 418 pixels in a 500-pixel body, with the CODAP logo still 240 wide.
+**Decision**: C (Doug, stage 8). In both views the partner block (the logo, with the name under it) sits beside the CODAP logo, the partner logo centered on it (Doug, at implementation: the name shows in the welcome view too, and stays right under the logo). The CODAP logo keeps its 240-pixel width; the partner logo is capped at 72 pixels high and 180 wide, and the name wraps within 180 pixels, so the row fits the 520-pixel dialog. Checked on the dev server with the test config: the About view's row measured 418 pixels in a 500-pixel body, with the CODAP logo still 240 wide.
 
 ## Self-Review
 
