@@ -202,7 +202,7 @@ text, and `getPartnerTerms()` gives the terms link and its label.
 | Setting | Shown |
 | --- | --- |
 | `partnerLogo` | The header, after the CODAP logo (the cloud-file-manager's `secondaryLogo` option); the About dialog's About view and welcome view, beside CODAP's logo. Hidden wherever it fails to load. |
-| `partnerName` | The About view, under the partner logo, and in the terms link's label. |
+| `partnerName` | The About and welcome views, under the partner logo, and in the terms link's label. |
 | `partnerTermsUrl` | The About view's links row, after Concord's Terms of Use, and the Help menu, after Privacy Page. Labeled "`<name>` Terms of Use", or "Partner Terms of Use" without a name. Opens in a new tab with no access to CODAP's. |
 
 Partner text is rendered only as React text or attribute values.

@@ -351,6 +351,7 @@ describe("AboutDialog", () => {
       expect(logo).toHaveAttribute("src", kLogoUrl)
       expect(logo).not.toHaveAttribute("tabindex")
       expect(screen.getByTestId("about-dialog-partner-name")).toHaveTextContent("Example Partner Learning")
+      expect(screen.getByTestId("about-dialog-partner")).toHaveClass("with-name")
       expect(screen.getByRole("img", { name: "CODAP, a product of The Concord Consortium" })).toBeInTheDocument()
     })
 
@@ -359,13 +360,15 @@ describe("AboutDialog", () => {
       await setup()
       expect(screen.getByTestId("about-dialog-partner-name")).toHaveTextContent("Example Partner Learning")
       expect(screen.queryByTestId("about-dialog-partner-logo")).not.toBeInTheDocument()
+      expect(screen.getByTestId("about-dialog-partner")).not.toHaveClass("with-name")
     })
 
-    it("shows the partner's logo but not its name in the welcome view", async () => {
+    it("shows the partner's logo and name in the welcome view", async () => {
       partnerSettings.applyConfig(kId, kSettings)
       await setup("welcome")
       expect(screen.getByRole("img", { name: "Example Partner Learning logo" })).toHaveAttribute("src", kLogoUrl)
-      expect(screen.queryByTestId("about-dialog-partner-name")).not.toBeInTheDocument()
+      expect(screen.getByTestId("about-dialog-partner-name")).toHaveTextContent("Example Partner Learning")
+      expect(screen.getByTestId("about-dialog-partner")).toHaveClass("with-name")
     })
 
     it("hides a partner logo that fails to load", async () => {

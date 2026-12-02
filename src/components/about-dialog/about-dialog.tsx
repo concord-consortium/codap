@@ -174,12 +174,12 @@ function PartnerIdentity({ showName }: IPartnerIdentityProps) {
   const name = showName ? getPartnerSetting("partnerName") : undefined
   if (!logo && !name) return null
   return (
-    <div className="about-dialog-partner" data-testid="about-dialog-partner">
+    <div className={`about-dialog-partner${logo && name ? " with-name" : ""}`} data-testid="about-dialog-partner">
       {logo &&
         <img className="about-dialog-partner-logo" src={logo.url} alt={logo.alt}
           onError={() => setLogoFailed(true)} data-testid="about-dialog-partner-logo"/>
       }
-      {name && <span data-testid="about-dialog-partner-name">{name}</span>}
+      {name && <span className="about-dialog-partner-name" data-testid="about-dialog-partner-name">{name}</span>}
     </div>
   )
 }
@@ -275,7 +275,7 @@ function AboutView({ acknowledgementsButtonRef, librariesState, onShowLibraries 
 function WelcomeView() {
   return (
     <div className="about-dialog-identity">
-      <Logos/>
+      <Logos showPartnerName={true}/>
       <p className="about-dialog-text welcome-dialog-margin">{t("V3.AboutDialog.welcome.intro")}</p>
     </div>
   )
