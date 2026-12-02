@@ -371,6 +371,20 @@ describe("DataInteractive InteractiveFrameHandler", () => {
         expect(uiState.isBusy).toBe(true)
       })
 
+      it("an invalid image prevents dirty and the request from taking effect", () => {
+        const tile = appState.document.content!.createOrShowTile(kWebViewTileType)!
+        expect(uiState.isBusy).toBe(false)
+        const image = `data:image/jpeg;base64,${pngContent}`
+        const result = handler.notify?.({ interactiveFrame: tile }, { dirty: true, image, request: "indicateBusy" })
+        expect(result).toEqual({
+          success: false,
+          values: { error: `Failed to parse image data uri: ${image.slice(0, 20)}` }
+        })
+        expect(dirty).not.toHaveBeenCalled()
+        expect(saveSecondaryFileAsDialog).not.toHaveBeenCalled()
+        expect(uiState.isBusy).toBe(false)
+      })
+
       it("an image succeeds when there is no CFM", () => {
         appState.setCFM(undefined as unknown as CloudFileManager)
         const tile = appState.document.content!.createOrShowTile(kWebViewTileType)!

@@ -59,15 +59,17 @@ export const diInteractiveFrameHandler: DIHandler = {
 
     const { cursorMode, dirty, image, request } = values as DINotification
 
-    if (dirty) appState.markDocumentDirty()
-
     if (image != null) {
       const imageData = typeof image === "string" ? parseImageDataUri(image) : undefined
+
+      // If the image is illegal, immediately end in failure without handling other requests
       if (!imageData) return errorResult(t("V3.DI.Error.invalidImageDataUri", { vars: [String(image).slice(0, 20)] }))
 
       const { content, extension, mimeType } = imageData
       appState.saveSecondaryFile(content, extension, mimeType)
     }
+
+    if (dirty) appState.markDocumentDirty()
 
     switch (request) {
       case "indicateBusy": {
