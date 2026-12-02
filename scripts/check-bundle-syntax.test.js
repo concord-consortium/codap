@@ -71,7 +71,9 @@ describe("check-bundle-syntax", () => {
     `<script TYPE=text/ecmascript>var re = /x/v</script>`,
     `<script type="module">var re = /x/v</script>`,
     `<script data-src="a.js">var re = /x/v</script>`,
-    `<script data-type="application/json">var re = /x/v</script>`
+    `<script data-type="application/json">var re = /x/v</script>`,
+    `<script>var re = /x/v</script >`,
+    `<script>var re = /x/v</script\n>`
   ])("fails a browser-run inline script with newer syntax: %s", element => {
     write("index.html", `<script>var ok = 1</script>\n${element}`)
     const result = check()

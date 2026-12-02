@@ -16,7 +16,7 @@ const kContext = 60
 
 const kScriptFile = /\.m?js$/
 const kHtmlFile = /\.html$/
-const kScriptElement = /<script\b([^>]*)>([\s\S]*?)<\/script>/gi
+const kScriptElement = /<script\b([^>]*)>([\s\S]*?)<\/script\s*>/gi
 const kAttribute = /([^\s"'>\/=]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+)))?/g
 // the type values a browser runs as a classic script (the HTML spec's JavaScript MIME types); a script
 // element with any other type except "module" is a data block the browser doesn't run
