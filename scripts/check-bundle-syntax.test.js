@@ -58,7 +58,9 @@ describe("check-bundle-syntax", () => {
       `<script>var ok = 1</script>`,
       `<script type="module">import x from "y"</script>`,
       `<script type="text/javascript">var alsoOk = 2</script>`,
-      `<script data-note="a > b">var stillOk = 3</script>`
+      `<script data-note="a > b">var stillOk = 3</script>`,
+      `<!-- <script>var re = /x/v</script> -->`,
+      `<template><script>var re = /x/v</script></template>`
     ].join("\n"))
     const passing = check()
     expect(passing.stdout).toContain("4 scripts parse as ES2022")
@@ -75,7 +77,9 @@ describe("check-bundle-syntax", () => {
     `<script data-type="application/json">var re = /x/v</script>`,
     `<script>var re = /x/v</script >`,
     `<script>var re = /x/v</script\n>`,
-    `<script>// </script\u00A0>\nvar re = /x/v</script>`
+    `<script>// </script\u00A0>\nvar re = /x/v</script>`,
+    `<!-- <script>var ok = 2</script> --><script>var re = /x/v</script>`,
+    `<script>\n<!--\n// <script>\n// </script>\nvar re = /x/v\n</script>`
   ])("fails a browser-run inline script with newer syntax: %s", element => {
     write("index.html", `<script>var ok = 1</script>\n${element}`)
     const result = check()

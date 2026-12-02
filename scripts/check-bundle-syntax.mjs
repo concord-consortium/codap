@@ -8,6 +8,7 @@
 import { parse } from "acorn"
 import fs from "node:fs"
 import path from "node:path"
+import { parse as parseHtml } from "parse5"
 
 const kEcmaVersion = 2022
 
@@ -16,8 +17,6 @@ const kContext = 60
 
 const kScriptFile = /\.m?js$/
 const kHtmlFile = /\.html$/
-const kScriptElement = /<script\b((?:[^>"']|"[^"]*"|'[^']*')*)>([\s\S]*?)<\/script[\t\n\f\r ]*>/gi
-const kAttribute = /([^\s"'>\/=]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+)))?/g
 // the type values a browser runs as a classic script (the HTML spec's JavaScript MIME types); a script
 // element with any other type except "module" is a data block the browser doesn't run
 const kClassicScriptTypes = new Set(["", "application/ecmascript", "application/javascript",
@@ -25,12 +24,11 @@ const kClassicScriptTypes = new Set(["", "application/ecmascript", "application/
   "text/javascript1.0", "text/javascript1.1", "text/javascript1.2", "text/javascript1.3", "text/javascript1.4",
   "text/javascript1.5", "text/jscript", "text/livescript", "text/x-ecmascript", "text/x-javascript"])
 
-function attributesOf(tagText) {
-  const attributes = new Map()
-  for (const [, name, ...values] of tagText.matchAll(kAttribute)) {
-    attributes.set(name.toLowerCase(), values.find(value => value !== undefined) ?? "")
-  }
-  return attributes
+// the script elements an HTML parser finds, in document order; a <template>'s contents are a separate
+// fragment the browser doesn't run, so they aren't visited
+function scriptElementsIn(node) {
+  return (node.childNodes ?? []).flatMap(child =>
+    child.nodeName === "script" ? [child] : scriptElementsIn(child))
 }
 
 function filesIn(target) {
@@ -46,9 +44,10 @@ function filesIn(target) {
 function sourcesIn(file) {
   const text = fs.readFileSync(file, "utf8")
   if (!kHtmlFile.test(file)) return [{ label: file, source: text, isModule: file.endsWith(".mjs") }]
-  return [...text.matchAll(kScriptElement)]
-    .map(([, tagText, source]) => {
-      const attributes = attributesOf(tagText)
+  return scriptElementsIn(parseHtml(text))
+    .map(element => {
+      const attributes = new Map(element.attrs.map(({ name, value }) => [name, value]))
+      const source = element.childNodes.map(child => child.value ?? "").join("")
       const type = attributes.get("type")?.trim().toLowerCase() ?? ""
       return { attributes, source, isModule: type === "module", isClassic: kClassicScriptTypes.has(type) }
     })
