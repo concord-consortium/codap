@@ -21,8 +21,8 @@ const kSplitLabels: Record<string, string> = {
 }
 
 const kChevronLabels: Record<string, string> = {
-  joined: "Only when the halves join; left half changes the lower end of the range otherwise",
-  always: "Always; left half always moves the whole range"
+  joined: "Displays chevron only when the halves join; lefthand thumb changes the lower end of the range otherwise",
+  always: "Displays chevron always; lefthand thumb always moves the whole range"
 }
 
 interface IGroupProps<T extends string> {
