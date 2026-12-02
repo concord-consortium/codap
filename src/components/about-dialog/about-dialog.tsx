@@ -168,7 +168,6 @@ interface IPartnerIdentityProps {
   showName?: boolean
 }
 
-// the partner's logo, and optionally name, from the applied partner config; nothing without one
 function PartnerIdentity({ showName }: IPartnerIdentityProps) {
   const [logoFailed, setLogoFailed] = useState(false)
   const logo = logoFailed ? undefined : getPartnerLogo()

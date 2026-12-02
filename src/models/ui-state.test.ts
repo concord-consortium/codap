@@ -544,7 +544,8 @@ describe("UIState", () => {
         ["", "#file=examples:Mammals"],
         ["", "#file=https://example.com/doc.codap"],
         ["", "#copy=1234"],
-        ["", "#foo=bar&file=examples:Mammals"]
+        ["", "#foo=bar&file=examples:Mammals"],
+        ["", "#file=&file=examples:Mammals"]
       ])("should be false when %s%s opens a document", (search, hash) => {
         setUrlParams(search)
         window.history.replaceState(null, "", `/${hash}`)

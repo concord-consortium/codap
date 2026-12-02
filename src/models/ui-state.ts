@@ -433,12 +433,12 @@ export class UIState {
 
 /*
  * The raw (undecoded) value of a `#name=value` parameter, found as the cloud-file-manager finds it: the first
- * `&`-separated pair whose key is `name`. The cloud-file-manager opens nothing for an empty value.
+ * `&`-separated pair whose key is `name` and whose value isn't empty.
  */
 function getHashParam(name: string) {
   for (const pair of window.location.hash.slice(1).split("&")) {
     const [key, value] = pair.split("=")
-    if (key === name) return value
+    if (key === name && value) return value
   }
 }
 
