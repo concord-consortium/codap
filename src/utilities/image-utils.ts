@@ -226,10 +226,10 @@ export function downscaleImageFile(file: File): Promise<string> {
 }
 
 // Image types CODAP can save
-const kImageExtensions: Record<string, string> = {
-  "image/gif": "gif",
-  "image/png": "png"
-}
+const kImageExtensions = new Map<string, string>([
+  ["image/gif", "gif"],
+  ["image/png", "png"]
+])
 
 // True if content is valid, padded base64: only base64 characters, at most two "=" at the end,
 // and a length that is a multiple of 4
@@ -244,6 +244,6 @@ export function parseImageDataUri(dataUri: string) {
   if (!match) return
 
   const [, mimeType, content] = match
-  const extension = kImageExtensions[mimeType]
+  const extension = kImageExtensions.get(mimeType)
   return extension && isBase64(content) ? { content, extension, mimeType } : undefined
 }

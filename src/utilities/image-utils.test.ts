@@ -844,7 +844,10 @@ describe("parseImageDataUri", () => {
     ["missing padding", "data:image/png;base64,AAA"],
     ["too much padding", "data:image/png;base64,A==="],
     ["only padding", "data:image/png;base64,===="],
-    ["padding in the middle", "data:image/png;base64,AA==AAAA"]
+    ["padding in the middle", "data:image/png;base64,AA==AAAA"],
+    ["an inherited object property as the mime type", "data:constructor;base64,AAAA"],
+    ["__proto__ as the mime type", "data:__proto__;base64,AAAA"],
+    ["toString as the mime type", "data:toString;base64,AAAA"]
   ])("returns undefined for %s", (_desc, dataUri) => {
     expect(parseImageDataUri(dataUri)).toBeUndefined()
   })
