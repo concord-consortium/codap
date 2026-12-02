@@ -300,7 +300,6 @@ interface ILogosProps {
   showPartnerName?: boolean
 }
 
-// CODAP's logo, with the partner's logo (and, if asked, name) beside it on a partner link
 function Logos({ showPartnerName }: ILogosProps) {
   return (
     <div className="about-dialog-logos">
@@ -469,7 +468,6 @@ The existing focus tests ("starts with focus on Get started", the view switches 
 import { partnerSettings } from "./partner-settings/partner-settings"
 
 // fields, after _suppressWelcome
-  // whether CODAP opens straight into a document at startup
   private _opensDocument = false
 
 // constructor, after _suppressWelcome is set
@@ -478,9 +476,10 @@ import { partnerSettings } from "./partner-settings/partner-settings"
 
 // getter
   // Whether the About dialog should open on its welcome view when CODAP loads. It still opens when a document
-  // opens automatically, except once a partner config is applied, but not for di, sample, or dashboard launches,
-  // in embedded contexts, when startup dialogs are suppressed, or when the user has asked not to see it again.
-  // The partner config is applied before CODAP renders, so it is known by the time this is read.
+  // opens automatically, but not for di, sample, or dashboard launches, in embedded contexts, when startup dialogs
+  // are suppressed, or when the user has asked not to see it again. Once a partner config is applied, it doesn't
+  // open when a document opens automatically either. The config is applied before CODAP renders, so it is known
+  // by the time this is read.
   get shouldShowWelcome() {
     if (this._opensDocument && partnerSettings.configId) return false
     return !persistentState.hideWelcome && !this.minimalChrome && !this.standaloneMode && !this._suppressWelcome
