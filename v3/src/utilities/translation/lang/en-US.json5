@@ -1580,8 +1580,9 @@
     "V3.SliderView.rangeUpper.toolTip": "Drag to change the upper end of the range",
     "V3.SliderView.rangeBand.toolTip": "Drag to move the range",
     "V3.SliderView.rangeJoinedSplit.toolTip": "Drag left or right to widen the range",
-    "V3.SliderView.rangeZoneLower.toolTip": "Drag left to widen the range",
-    "V3.SliderView.rangeZoneUpper.toolTip": "Drag right to widen the range",
+    "V3.SliderView.rangeZoneLower.toolTip": "Drag left to make a range",
+    "V3.SliderView.rangeZoneUpper.toolTip": "Drag right to make a range",
+    "V3.SliderView.rangeJoinedOpen.toolTip": "Drag right to make a range",
     // ship-check #22: the drop hints are the real build's (mapping-time-sliders)
     "V3.Slider.dropHint.visibility": "Show only cases in a range of %@",
     "V3.Slider.dropHint.selection": "Select cases in a range of %@",

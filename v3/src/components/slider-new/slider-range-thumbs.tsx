@@ -99,7 +99,7 @@ const RangeEndThumb = function RangeEndThumb({
         ? <div className="zone-shape" style={{ left: shapeOffset }}>
             <ThumbShape part={index === 0 ? "lower-zone" : "upper-zone"} joined={collapsed} />
           </div>
-        : <ThumbShape part={which} />}
+        : <ThumbShape part={which} joined={isJoined} />}
       <input {...mergeProps(inputProps, focusProps)} ref={inputRef} className="codap-visually-hidden"
         data-testid={`slider-range-input-${which}`}
         // its own name only (ship-check #8): React Aria also labels each thumb with the whole slider's label,
@@ -387,6 +387,11 @@ export const SliderRangeThumbs = observer(function SliderRangeThumbs({
       <RangeEndThumb index={1} x={upperX} state={state} trackRef={trackRef} attrName={attrName}
                      valueText={spoken(upper)} isJoined={isJoined} onJoinedKey={handleJoinedKey} zones={zones}
                      collapsed={isCollapsed} />
+      {/* v1.2: the range's keyboard ring, drawn over the thumbs (Mike, 2026-12-02); see .range-band-ring */}
+      {!zones && isBandFocusVisible &&
+        <div className={`range-band-ring band-${prototypeOptions.bandHeight}`} aria-hidden="true"
+             style={{ left: lowerX, width: Math.max(0, upperX - lowerX) }} />
+      }
       {zones && isBandFocusVisible &&
         <svg className="range-focus-ring" aria-hidden="true" width={1} height={1}>
           <ShapeFocusRing {...rangeRing()} />
@@ -412,7 +417,9 @@ export const SliderRangeThumbs = observer(function SliderRangeThumbs({
         <div
           className={clsx("range-split", { dragging: isSplitting })}
           data-testid="slider-range-split"
-          title={t("V3.SliderView.rangeJoinedSplit.toolTip")}
+          // matches its right-pointing chevron, and there's no range yet while the ends are together (v1.2.1, Mike);
+          // a drag to the left still pulls the lower end out
+          title={t("V3.SliderView.rangeJoinedOpen.toolTip")}
           // stays where the press started, so the capture isn't disturbed while the ends move apart
           style={{ left: (isSplitting && splitLeft.current != null ? splitLeft.current : lowerX - kHalfOverlap) }}
           onPointerDown={handleSplitPointerDown}

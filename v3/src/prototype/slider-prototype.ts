@@ -50,7 +50,7 @@ export async function addPrototypeSliders() {
   // a new slider's title names its type ("new Variable Slider - ...") and follows it when the type changes
   // in Config. The versions and dates live here -- update them with each round of changes.
   const titleFor = (version: string) => (typeLabel: string) => `new ${typeLabel} Slider - ${version}`
-  const v12Title = titleFor("v1.2, updated: 11/24/26")
+  const v12Title = titleFor("v1.2.1, updated: 12/02/26")
   // v1.3: the split thumb gets end zones
   const v13Title = titleFor("v1.3, updated: 12/01/26")
 

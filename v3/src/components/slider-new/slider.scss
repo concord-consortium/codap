@@ -520,10 +520,22 @@ $attribute-row-height: $attribute-button-offset + $attribute-button-height + $at
       &:has(.range-band-hit.dragging) .range-band {
         background-color: vars.$accent-light-1;
       }
-      // keyboard focus rings the visible bar (2px, 2px out, like the thumbs), not its taller target
-      &:has(.range-band-hit.focus-visible) .range-band {
+      // keyboard focus rings the visible bar (2px, 2px out, like the thumbs), not its taller target. The ring is
+      // its own element (slider-range-thumbs.tsx), not the bar's outline: the bar sits under the thumbs (z-index 2),
+      // so its outline was hidden where it crosses the halves. The ring is drawn in front of them (Mike, 2026-12-02).
+      // Same box as the bar for each "Split Thumb Range Band" option (see .range-band above).
+      .range-band-ring {
+        height: 30px - 2px;
         outline: 2px solid vars.$focus-outline-color;
         outline-offset: 2px;
+        pointer-events: none;
+        position: absolute;
+        top: 12px - 30px + 2px;
+        z-index: 7;
+
+        &.band-full { height: 30px; top: 12px - 30px; }
+        &.band-body { height: 24px; top: 12px - 30px; }
+        &.band-top-bottom-inset { height: 24px - 2px - 2px; top: 12px - 30px + 2px; }
       }
 
       // its target: the whole stretch between the two values (the halves' targets only reach outward),
@@ -683,6 +695,14 @@ $attribute-row-height: $attribute-button-offset + $attribute-button-height + $at
         z-index: 7;
         &.dragging { cursor: ew-resize; }
         &::after { left: 1px; }
+      }
+      // v1.2: the joined right half's chevron (thumb-shape.tsx), styled like the end zones' chevrons
+      .range-thumb:not(.zones) .zone-chevron {
+        fill: none;
+        stroke: vars.$accent;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+        stroke-width: 1.5px;
       }
       // the halves under the overlays still show hover and dragging: the left half for a move (both halves
       // while it moves), the right half for a split (React Aria marks the end being pulled out)

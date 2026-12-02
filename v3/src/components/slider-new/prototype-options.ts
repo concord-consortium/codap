@@ -21,7 +21,8 @@ export const kDecorationOpacityPasses = (stop: number) => stop >= 75
 
 class PrototypeOptions {
   thumbDecoration: ThumbDecoration = "lines"
-  splitDecoration: SplitDecoration = "lines"
+  // starts at None (Mike, 2026-12-02)
+  splitDecoration: SplitDecoration = "none"
   bandHeight: BandHeight = "top-inset"
   // starts at 75%, the lighter of the two stops that keep 3:1 (Mike)
   decorationOpacity = 75

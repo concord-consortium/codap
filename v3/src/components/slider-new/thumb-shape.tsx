@@ -44,6 +44,10 @@ const kZoneShape = {
   upperZone: "M23 1H32A3 3 0 0 1 35 4V20A3 3 0 0 1 32 23H23Z",
   upperChevron: "M27 8L31 12L27 16"
 }
+// v1.2: while the range's ends are joined, the right half (which pulls them apart) shows a right-pointing chevron
+// in place of its two grip lines (Mike, 2026-12-02); once the ends are apart it's grip lines again. Same chevron as
+// the end zones' (4px wide, 8px tall, 1.5px), centred where the half's grip pair is (x 16-19, centre 17.5; y 12).
+const kJoinedUpperChevron = "M15.5 8L19.5 12L15.5 16"
 // PROTOTYPE option (prototype-options.ts), "Thumb Decoration Style": grip lines on the thumb itself, in the
 // outline's teal, 1.5px, 8px long, 3px apart, centred on the body's height (y 12) -- four across a whole thumb,
 // centred on it (x 12; Mike; not two, which beside the Play/Pause button read as "pause"), two across each half of a
@@ -72,7 +76,7 @@ const kRingPad = Math.ceil(kRingOuter) + 1               // room around the box 
 type ThumbPart = "full" | "lower" | "upper" | "lower-zone" | "upper-zone"
 interface IProps {
   part?: ThumbPart
-  // end zones only: the ends are together, so there's no line between the halves (Mike)
+  // the range's ends are together. End zones: no line between the halves (Mike). v1.2 "upper": the chevron
   joined?: boolean
 }
 
@@ -104,7 +108,10 @@ export const ThumbShape = observer(function ThumbShape({ part = "full", joined =
       <path className="shape" d={d} />
       {isZone && <path className="zone-chevron"
                        d={part === "lower-zone" ? kZoneShape.lowerChevron : kZoneShape.upperChevron} />}
-      {prototypeOptions.thumbDecoration === "lines" && grip(part, joined)}
+      {part === "upper" && joined
+        // whatever the Thumb Decoration Style: it says what the half does, so it isn't a decoration
+        ? <path className="zone-chevron" d={kJoinedUpperChevron} />
+        : prototypeOptions.thumbDecoration === "lines" && grip(part, joined)}
       {/* drawn last, so nothing in the thumb covers it -- a focused end zone's ring runs over the rest of its half
           on the inner side (a11y audit 2026-12-01: it used to be hidden there) */}
       <rect className="focus-ring" {...ring} mask={`url(#${maskId})`} />
