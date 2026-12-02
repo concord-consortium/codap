@@ -6,7 +6,7 @@ import { DEBUG_UNDO } from "../../lib/debug"
 import { ICoreNotification, ICoreNotifyFunctionEnv } from "../../data-interactive/notification-core-types"
 import { sendNotice } from "../../data-interactive/notification-batch"
 import { getNotificationRequesterTileId } from "../../data-interactive/notification-requester"
-import { isDataContextChangeNotice } from "../../data-interactive/notification-utils"
+import { isDataContextChangeNotice, isDependentCasesNotice } from "../../data-interactive/notification-utils"
 import { isAnsweringUndoRedo } from "../../data-interactive/undo-redo-answer"
 import { getRunningActionCall, isChildOfUndoRedo, isUndoingOrRedoing, runningCalls } from "./tree-types"
 import { withoutUndo } from "./without-undo"
@@ -81,9 +81,12 @@ export class AppHistoryService implements IHistoryService {
     if (notify && this.tileEnv?.notify) {
       for (const { message, callback } of resolveNotifications(notify)) {
         // a plugin isn't sent the data context change notices broadcast while its own request is being
-        // handled (see notification-requester.ts)
+        // handled (see notification-requester.ts), except dependentCases, which reports values the plugin
+        // didn't send, such as those its rerandomize request drew. V2 sent it with no requester
+        // (data_context.js:2376-2378), so every plugin got it.
         const _excludeTileId = excludeTileId ??
-          (isDataContextChangeNotice(message.resource) ? getNotificationRequesterTileId() : undefined)
+          (isDataContextChangeNotice(message.resource) && !isDependentCasesNotice(message.values)
+            ? getNotificationRequesterTileId() : undefined)
         sendNotice(this.tileEnv.notify, message, callback ?? (() => null), notifyTileId, _excludeTileId)
       }
     }

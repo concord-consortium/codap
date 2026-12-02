@@ -80,6 +80,11 @@ interface ICustomizeOptions {
   ternaryFunctionName?: string
 }
 
+// the map's own entry for the text, so that a name such as toString or constructor isn't replaced with the
+// method Object.prototype gives it
+const ownReplacement = (replaceMap: Record<string, string>, nodeText: string) =>
+  Object.prototype.hasOwnProperty.call(replaceMap, nodeText) ? replaceMap[nodeText] : undefined
+
 type CustomizationFn = (formula: string, cursor: TreeCursor, options: ICustomizeOptions) => Maybe<IReplacement>
 
 const customizations: Record<string, CustomizationFn> = {
@@ -90,7 +95,7 @@ const customizations: Record<string, CustomizationFn> = {
       "÷": "/",
       "%": " mod "
     }
-    const replacement = replaceMap[nodeText]
+    const replacement = ownReplacement(replaceMap, nodeText)
     return replacement ? { from: cursor.from, to: cursor.to, replacement } : undefined
   },
   BlockComment: (formula, cursor) => {
@@ -105,7 +110,7 @@ const customizations: Record<string, CustomizationFn> = {
       "≤": "<=",
       "≥": ">="
     }
-    const replacement = replaceMap[nodeText]
+    const replacement = ownReplacement(replaceMap, nodeText)
     return replacement ? { from: cursor.from, to: cursor.to, replacement } : undefined
   },
   // replace ternary operator with if() function
@@ -158,7 +163,7 @@ const customizations: Record<string, CustomizationFn> = {
       // != is a CompareOp token of its own, so it's unaffected
       "!": " not "
     }
-    const replacement = replaceMap[nodeText]
+    const replacement = ownReplacement(replaceMap, nodeText)
     return replacement ? { from: cursor.from, to: cursor.to, replacement } : undefined
   },
   VariableName: (formula, cursor) => {
@@ -167,7 +172,7 @@ const customizations: Record<string, CustomizationFn> = {
       "π": "pi",
       "∞": "Infinity"
     }
-    const replacement = replaceMap[nodeText]
+    const replacement = ownReplacement(replaceMap, nodeText)
     return replacement ? { from: cursor.from, to: cursor.to, replacement } : undefined
   }
 }
