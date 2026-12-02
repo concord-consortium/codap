@@ -279,7 +279,6 @@ interface IPartnerIdentityProps {
   showName?: boolean
 }
 
-// the partner's logo, and optionally name, from the applied partner config; nothing without one
 function PartnerIdentity({ showName }: IPartnerIdentityProps) {
   const [logoFailed, setLogoFailed] = useState(false)
   const logo = logoFailed ? undefined : getPartnerLogo()
@@ -488,12 +487,12 @@ import { partnerSettings } from "./partner-settings/partner-settings"
 // module level, before `export const uiState`
 /*
  * The raw (undecoded) value of a `#name=value` parameter, found as the cloud-file-manager finds it: the first
- * `&`-separated pair whose key is `name`. The cloud-file-manager opens nothing for an empty value.
+ * `&`-separated pair whose key is `name` and whose value isn't empty.
  */
 function getHashParam(name: string) {
   for (const pair of window.location.hash.slice(1).split("&")) {
     const [key, value] = pair.split("=")
-    if (key === name) return value
+    if (key === name && value) return value
   }
 }
 ```
@@ -517,7 +516,8 @@ Tests, a `describe("on a partner link")` inside `describe("shouldShowWelcome")` 
         ["", "#file=examples:Mammals"],
         ["", "#file=https://example.com/doc.codap"],
         ["", "#copy=1234"],
-        ["", "#foo=bar&file=examples:Mammals"]
+        ["", "#foo=bar&file=examples:Mammals"],
+        ["", "#file=&file=examples:Mammals"]
       ])("should be false when %s%s opens a document", (search, hash) => {
         setUrlParams(search)
         window.history.replaceState(null, "", `/${hash}`)
