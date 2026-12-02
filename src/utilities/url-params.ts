@@ -87,9 +87,9 @@ export interface UrlParams {
    * registry (src/models/feature-flags/) and ignored if unrecognized.
    * value: comma-separated flag names, each optionally prefixed with "-" to disable,
    *   e.g. "residualPlot,-someOtherFeature". The parameter may also be repeated,
-   *   e.g. "?features=residualPlot&features=-someOtherFeature", in which case
-   *   it parses as an array of the individual occurrences. An
-   *   occurrence written without a value is null, so the entries are nullable.
+   *   e.g. "?features=residualPlot&features=-someOtherFeature", in which case the
+   *   parameter parses as an array of the individual occurrences. An occurrence
+   *   written without a value is null, so the entries are nullable.
    */
   features?: string | (string | null)[] | null
   /*

@@ -124,8 +124,8 @@ describe("urlParams", () => {
   })
 
   // a parameter that appears more than once parses as an array rather than a
-  // string; a repeated param must not throw, because these are read
-  // during startup where a throw keeps the document from displaying at all
+  // string; a repeated param must not throw, because these are read during
+  // startup where a throw keeps the document from displaying at all
   it("booleanParam takes the last occurrence of a repeated param", () => {
     const { booleanParam } = require("./url-params")
 

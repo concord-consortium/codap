@@ -146,8 +146,7 @@ describe("FeatureFlagManager", () => {
   })
 
   // a url parameter that appears more than once parses as an array rather than
-  // a string, a form users reach for as readily as the
-  // comma-separated one
+  // a string, a form users reach for as readily as the comma-separated one
   describe("repeated features parameter", () => {
     it("combines the tokens of every occurrence", () => {
       setUrlParams("?features=MappingTime&features=ESTEEM")

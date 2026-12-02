@@ -132,7 +132,6 @@ jobs:
         with:
           path: .cache/webpack/
           key: ${{steps.restore-webpack-cache.outputs.cache-primary-key}}
-      # Fails when a dependency brings in syntax the oldest supported Chrome can't parse
       - name: Check Bundle Syntax
         run: npm run check:bundle-syntax
       - uses: actions/upload-artifact@v4
