@@ -167,6 +167,9 @@ nothing runs; only its terms link and four hide settings apply. Re-uploading
 either needs write access to the staging location, and keeps the cache rule
 above.
 
+No Cypress spec uses a partner link, because the config would be read over the
+network from the staging location; unit tests cover the partner logic.
+
 Log messages are sent only from `*.concord.org` hosts, so check `partnerConfigId`
 in outgoing log requests on a branch build, not on localhost (where the `logger`
 debug flag prints each message to the console instead). Branch builds send to the
@@ -205,12 +208,24 @@ text, and `getPartnerTerms()` gives the terms link and its label.
 | `partnerName` | The About and welcome views, under the partner logo, and in the terms link's label. |
 | `partnerTermsUrl` | The About view's links row, after Concord's Terms of Use, and the Help menu, after Privacy Page. Labeled "`<name>` Terms of Use", or "Partner Terms of Use" without a name. Opens in a new tab with no access to CODAP's. |
 
-Partner text is rendered only as React text or attribute values.
+Partner text is rendered only as React text or attribute values, and is shown as
+written in every language; only CODAP's own labels are translated.
+
+The logo's address needs the config id, so a logo set with `setSettings` alone,
+as a test might, shows nowhere. Tests that need the logo set it with
+`applyConfig`.
+
+The header logo uses the cloud-file-manager's `secondaryLogo` option, which first
+shipped in its `2.4.0-pre.1` prerelease (npm's `next` tag). `package.json` pins
+that prerelease exactly, with no `~` or `^`, until a cloud-file-manager release
+that includes the option replaces it.
 
 On a partner link with an applied config, the welcome view doesn't open when
 CODAP starts straight into a document (`?url=`, `#shared=`, `#file=` or
-`#copy=`); on regular CODAP it still does. "Don't show this again" is one choice
-per browser, shared by every partner link and regular CODAP.
+`#copy=`); on regular CODAP it still does. `#newInFolder=` starts a new, empty
+document, so the welcome view still opens for it. A partner link whose config is
+missing, rejected or late counts as regular CODAP. "Don't show this again" is one
+choice per browser, shared by every partner link and regular CODAP.
 
 ## Not built yet
 

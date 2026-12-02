@@ -113,6 +113,8 @@ describe("useCloudFileManager", () => {
   })
 })
 
+// The hook registers its log listener only on its first render in this file, so this block stays after
+// the "useCloudFileManager" block, whose Logger forwarding test has to render it first.
 describe("useCloudFileManager partner logo", () => {
   afterEach(() => {
     partnerSettings.setSettings({})
