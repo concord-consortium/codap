@@ -31,6 +31,7 @@
   }
 
   .about-dialog-logo {
+    flex-shrink: 0;
     width: 240px;
   }
 
@@ -44,6 +45,27 @@
 
   .about-dialog-copyright {
     margin-top: 6px;
+  }
+
+  .about-dialog-logos {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 16px;
+  }
+
+  .about-dialog-partner {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    max-width: 180px;
+    overflow-wrap: anywhere;
+  }
+
+  .about-dialog-partner-logo {
+    max-height: 72px;
+    max-width: 180px;
   }
 
   .about-dialog-divider {
