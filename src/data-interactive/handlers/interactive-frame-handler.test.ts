@@ -309,6 +309,77 @@ describe("DataInteractive InteractiveFrameHandler", () => {
       })
     })
 
+    describe("image", () => {
+      // 16x16 red PNG and 1x1 transparent GIF
+      const pngContent = "iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAIAAACQkWg2AAAAFklEQVR4nGO4o6FBEmIY1TCqYfhqAAAy" +
+        "BCwQhvh37QAAAABJRU5ErkJggg=="
+      const gifContent = "R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7"
+      const dirty = jest.fn()
+      const saveSecondaryFileAsDialog = jest.fn()
+
+      beforeEach(() => {
+        dirty.mockClear()
+        saveSecondaryFileAsDialog.mockClear()
+        appState.setCFM({ client: { dirty, saveSecondaryFileAsDialog } } as unknown as CloudFileManager)
+      })
+
+      afterEach(() => {
+        appState.setCFM(undefined as unknown as CloudFileManager)
+      })
+
+      it.each([
+        ["PNG", `data:image/png;base64,${pngContent}`, pngContent, "png", "image/png"],
+        ["GIF", `data:image/gif;base64,${gifContent}`, gifContent, "gif", "image/gif"]
+      ])("a %s opens the save dialog with its base64 content, extension and MIME type",
+      (_type, image, content, extension, mimeType) => {
+        const tile = appState.document.content!.createOrShowTile(kWebViewTileType)!
+        const result = handler.notify?.({ interactiveFrame: tile }, { image })
+        expect(result?.success).toBe(true)
+        expect(saveSecondaryFileAsDialog).toHaveBeenCalledTimes(1)
+        expect(saveSecondaryFileAsDialog).toHaveBeenCalledWith(content, extension, mimeType, expect.any(Function))
+        expect(dirty).not.toHaveBeenCalled()
+      })
+
+      it.each([
+        ["an unsupported image type", `data:image/jpeg;base64,${pngContent}`],
+        ["a non-image type", `data:text/plain;base64,${pngContent}`],
+        ["a data URI that isn't base64", "data:image/png,abc"],
+        ["a data URI with no content", "data:image/png;base64,"],
+        ["a string that isn't a data URI", pngContent],
+        ["an empty string", ""],
+        ["a number", 42],
+        ["an object", { image: "data:image/png;base64,abc" }]
+      ])("%s returns an error and doesn't open the save dialog", (_desc, image) => {
+        const tile = appState.document.content!.createOrShowTile(kWebViewTileType)!
+        const result = handler.notify?.({ interactiveFrame: tile }, { image } as any)
+        expect(result).toEqual({
+          success: false,
+          values: { error: `Failed to parse image data uri: ${String(image).slice(0, 20)}` }
+        })
+        expect(saveSecondaryFileAsDialog).not.toHaveBeenCalled()
+      })
+
+      it("dirty, image and indicateBusy in one message all take effect", () => {
+        const tile = appState.document.content!.createOrShowTile(kWebViewTileType)!
+        expect(uiState.isBusy).toBe(false)
+        const result = handler.notify?.({ interactiveFrame: tile }, {
+          dirty: true, image: `data:image/png;base64,${pngContent}`, request: "indicateBusy"
+        })
+        expect(result?.success).toBe(true)
+        expect(dirty).toHaveBeenCalledWith(true)
+        expect(saveSecondaryFileAsDialog).toHaveBeenCalledWith(pngContent, "png", "image/png", expect.any(Function))
+        expect(uiState.isBusy).toBe(true)
+      })
+
+      it("an image succeeds when there is no CFM", () => {
+        appState.setCFM(undefined as unknown as CloudFileManager)
+        const tile = appState.document.content!.createOrShowTile(kWebViewTileType)!
+        const result = handler.notify?.({ interactiveFrame: tile }, { image: `data:image/png;base64,${pngContent}` })
+        expect(result?.success).toBe(true)
+        expect(saveSecondaryFileAsDialog).not.toHaveBeenCalled()
+      })
+    })
+
     // Unrecognized requests return success to avoid breaking plugins.
     it("returns success for unrecognized requests", () => {
       const tile = appState.document.content!.createOrShowTile(kWebViewTileType)!
