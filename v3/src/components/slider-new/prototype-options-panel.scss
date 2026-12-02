@@ -133,3 +133,21 @@
     }
   }
 }
+
+// the v1.2.1 tile's own options box (prototype-options-panel.tsx): one column, placed beside the tile by script,
+// so not pinned to the workspace's bottom right
+.prototype-options.prototype-tile-options {
+  bottom: auto;
+  grid-template-columns: auto;
+  right: auto;
+  // where it would run past the window's right edge, the box narrows and the options wrap (Mike). A wrapped
+  // option grows past the 24px row: 4px above and below its lines, the radio level with the first line.
+  .prototype-option {
+    align-items: flex-start;
+    height: auto;
+    min-height: 24px;
+    padding: 4px 0;
+
+    input { flex: none; }
+  }
+}

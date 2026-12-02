@@ -40,6 +40,12 @@ const kHalfOverlap = kThumbHalfOverlap
 const endLabel = (index: 0 | 1, attrName: string) => `${index === 0 ? "Lower" : "Upper"} bound of ${attrName}`
 const joinedLabel = (index: 0 | 1, attrName: string) =>
   `${attrName}, joined, ${index === 0 ? "arrow keys move it" : "arrow keys pull it apart"}`
+// v1.2.1, "Split Thumb Chevron: Always": the left half moves the range and the right half only widens it rightward
+// from a joined thumb, so their names say that instead
+const alwaysLabel = (index: 0 | 1, attrName: string, isJoined: boolean) =>
+  index === 0
+    ? (isJoined ? joinedLabel(0, attrName) : `Range of ${attrName}, arrow keys move it`)
+    : (isJoined ? `${attrName}, joined, right arrow makes a range` : endLabel(1, attrName))
 
 interface IEndProps {
   index: 0 | 1
@@ -56,14 +62,20 @@ interface IEndProps {
   zones: boolean
   // and the ends are together (then there's no line between the halves)
   collapsed: boolean
+  // PROTOTYPE (v1.2.1, "Split Thumb Chevron: Always"): the right half always shows its chevron and the left half
+  // always moves the whole range
+  chevronAlways: boolean
+  // the left half's keys when it moves the whole range (the band's keys); returns true if it handled the key
+  onMoveKey: (key: string) => boolean
 }
 
 const RangeEndThumb = function RangeEndThumb({
-  index, x, state, trackRef, isJoined, attrName, valueText, onJoinedKey, zones, collapsed
+  index, x, state, trackRef, isJoined, attrName, valueText, onJoinedKey, zones, collapsed, chevronAlways, onMoveKey
 }: IEndProps) {
   const inputRef = useRef<HTMLInputElement | null>(null)
   const { thumbProps, inputProps, isDragging } = useSliderThumb(
-    { index, trackRef, inputRef, "aria-label": isJoined ? joinedLabel(index, attrName) : endLabel(index, attrName) },
+    { index, trackRef, inputRef, "aria-label": chevronAlways ? alwaysLabel(index, attrName, isJoined)
+        : isJoined ? joinedLabel(index, attrName) : endLabel(index, attrName) },
     state
   )
   const { isFocusVisible, focusProps } = useFocusRing()
@@ -72,6 +84,8 @@ const RangeEndThumb = function RangeEndThumb({
   // widens the range one way; a joined v1.2 thumb's halves are covered by the move/split overlays (titled below)
   const toolTip = zones && collapsed
     ? t(index === 0 ? "V3.SliderView.rangeZoneLower.toolTip" : "V3.SliderView.rangeZoneUpper.toolTip")
+    // "Always": a joined right half has no split overlay over it, so it says what the overlay would
+    : chevronAlways && collapsed && index === 1 ? t("V3.SliderView.rangeJoinedOpen.toolTip")
     : t(index === 0 ? "V3.SliderView.rangeLower.toolTip" : "V3.SliderView.rangeUpper.toolTip")
   // End zones: this element is only the zone's target, 24px wide -- the zone plus 13px further out -- so presses
   // on the rest of the half fall through to the band's target, which moves the range. The two targets meet at the
@@ -99,7 +113,7 @@ const RangeEndThumb = function RangeEndThumb({
         ? <div className="zone-shape" style={{ left: shapeOffset }}>
             <ThumbShape part={index === 0 ? "lower-zone" : "upper-zone"} joined={collapsed} />
           </div>
-        : <ThumbShape part={which} joined={isJoined} />}
+        : <ThumbShape part={which} chevron={index === 1 && (isJoined || chevronAlways)} />}
       <input {...mergeProps(inputProps, focusProps)} ref={inputRef} className="codap-visually-hidden"
         data-testid={`slider-range-input-${which}`}
         // its own name only (ship-check #8): React Aria also labels each thumb with the whole slider's label,
@@ -108,7 +122,7 @@ const RangeEndThumb = function RangeEndThumb({
         aria-valuetext={valueText}
         // a joined thumb's keys are ours (React Aria would only move one end, or be blocked by the other)
         onKeyDownCapture={e => {
-          if (isJoined && onJoinedKey(index, e.key)) {
+          if ((isJoined && onJoinedKey(index, e.key)) || (chevronAlways && index === 0 && onMoveKey(e.key))) {
             e.preventDefault()
             e.stopPropagation()
           }
@@ -159,6 +173,8 @@ export const SliderRangeThumbs = observer(function SliderRangeThumbs({
   // top of the file)
   const zones = sliderModel.endZones
   const isJoined = isCollapsed && !sliderModel.endZones
+  // PROTOTYPE (v1.2.1 option, prototype-options.ts): the right half's chevron always on, the left half always moves
+  const chevronAlways = !zones && prototypeOptions.splitChevron === "always"
   // with end zones, out to the dividers' outer edges, 12px from each value (see RangeEndThumb)
   const bandHitLeft = zones ? lowerX - kThumbHalfWidth : lowerX + kHalfOverlap
   const bandHitWidth = zones
@@ -211,18 +227,18 @@ export const SliderRangeThumbs = observer(function SliderRangeThumbs({
   // arrow keys on the band move the whole range by one step; Page keys by ten; Home/End to the ends.
   // A joined range snaps to values in the data, so for it the arrow keys step to the next/previous value
   // (a one-step move would just snap back).
-  const handleBandKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
+  // returns true if it handled the key (also used by the left half when it moves the range, v1.2.1 "Always")
+  const bandKey = (key: string) => {
     const step = state.step || 1
     const values = sliderModel.sortedValues
-    if (isCollapsed && values.length && ["ArrowLeft", "ArrowDown", "ArrowRight", "ArrowUp"].includes(e.key)) {
-      e.preventDefault()
-      const up = e.key === "ArrowRight" || e.key === "ArrowUp"
+    if (isCollapsed && values.length && ["ArrowLeft", "ArrowDown", "ArrowRight", "ArrowUp"].includes(key)) {
+      const up = key === "ArrowRight" || key === "ArrowUp"
       const next = up ? values.find(v => v > lower) : [...values].reverse().find(v => v < lower)
       if (next != null) onPanEnd(next, next)
-      return
+      return true
     }
     let lo: number | undefined
-    switch (e.key) {
+    switch (key) {
       case "ArrowLeft": case "ArrowDown": lo = lower - step; break
       case "ArrowRight": case "ArrowUp": lo = lower + step; break
       case "PageDown": lo = lower - 10 * step; break
@@ -230,10 +246,13 @@ export const SliderRangeThumbs = observer(function SliderRangeThumbs({
       case "Home": lo = min; break
       case "End": lo = max - width; break
     }
-    if (lo == null) return
-    e.preventDefault()
+    if (lo == null) return false
     const [newLo, newHi] = panTo(lo, width)
     onPanEnd(newLo, newHi)
+    return true
+  }
+  const handleBandKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
+    if (bandKey(e.key)) e.preventDefault()
   }
 
   // collapsed: the ends are stacked, so the first horizontal movement picks one and drags it
@@ -303,6 +322,8 @@ export const SliderRangeThumbs = observer(function SliderRangeThumbs({
         if (nextUp != null) onPanEnd(v, nextUp)
         return true
       case "ArrowLeft": case "ArrowDown":
+        // "Always": the right half only sets the width, so there's nothing to narrow
+        if (chevronAlways) return true
         if (nextDown != null) {
           onPanEnd(nextDown, v)
           boxRef.current?.querySelector<HTMLInputElement>('[data-testid="slider-range-input-lower"]')?.focus()
@@ -359,7 +380,7 @@ export const SliderRangeThumbs = observer(function SliderRangeThumbs({
           which part is on top is set by z-index in slider.scss, not by this order */}
       <RangeEndThumb index={0} x={lowerX} state={state} trackRef={trackRef} attrName={attrName}
                      valueText={spoken(lower)} isJoined={isJoined} onJoinedKey={handleJoinedKey} zones={zones}
-                     collapsed={isCollapsed} />
+                     collapsed={isCollapsed} chevronAlways={chevronAlways} onMoveKey={bandKey} />
       <div
         aria-label={`${sliderModel.sliderType === "visibility" ? "Visible" : "Selected"} range of ${attrName}`}
         aria-valuemax={max}
@@ -386,7 +407,7 @@ export const SliderRangeThumbs = observer(function SliderRangeThumbs({
       />
       <RangeEndThumb index={1} x={upperX} state={state} trackRef={trackRef} attrName={attrName}
                      valueText={spoken(upper)} isJoined={isJoined} onJoinedKey={handleJoinedKey} zones={zones}
-                     collapsed={isCollapsed} />
+                     collapsed={isCollapsed} chevronAlways={chevronAlways} onMoveKey={bandKey} />
       {/* v1.2: the range's keyboard ring, drawn over the thumbs (Mike, 2026-12-02); see .range-band-ring */}
       {!zones && isBandFocusVisible &&
         <div className={`range-band-ring band-${prototypeOptions.bandHeight}`} aria-hidden="true"
@@ -397,13 +418,14 @@ export const SliderRangeThumbs = observer(function SliderRangeThumbs({
           <ShapeFocusRing {...rangeRing()} />
         </svg>
       }
-      {/* joined: the left half moves the whole thumb (the band's pan, with a zero-width range) */}
-      {isJoined && !isSplitting &&
+      {/* joined: the left half moves the whole thumb (the band's pan, with a zero-width range); with
+          "Split Thumb Chevron: Always" (v1.2.1) it moves the whole range at every width */}
+      {(isJoined || chevronAlways) && !isSplitting &&
         <div
           className={clsx("range-move", { dragging: isPanning })}
           data-testid="slider-range-move"
-          // one thumb now, so a whole thumb's tooltip (Mike)
-          title={t("V3.SliderView.thumbView.toolTip")}
+          // one thumb now, so a whole thumb's tooltip (Mike); split, it moves the range, as the band does
+          title={t(isJoined ? "V3.SliderView.thumbView.toolTip" : "V3.SliderView.rangeBand.toolTip")}
           style={{ left: lowerX - kThumbHalfWidth }}
           onPointerDown={handleBandPointerDown}
           onPointerMove={handleBandPointerMove}
@@ -412,8 +434,9 @@ export const SliderRangeThumbs = observer(function SliderRangeThumbs({
           {...stopTrackHandlers}
         />
       }
-      {/* joined: the right half splits it */}
-      {((isJoined && !isPanning) || isSplitting) &&
+      {/* joined: the right half splits it. With "Always" there's no split overlay: the right half is just the upper
+          end, which can only move right from the lower one */}
+      {((isJoined && !isPanning && !chevronAlways) || isSplitting) &&
         <div
           className={clsx("range-split", { dragging: isSplitting })}
           data-testid="slider-range-split"

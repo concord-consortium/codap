@@ -44,7 +44,7 @@ export async function addPrototypeSliders() {
   if (!content || !row) return
 
   // the design options box at the bottom right of the workspace
-  const { mountPrototypeOptions } = await import("../components/slider-new/prototype-options-panel")
+  const { mountPrototypeOptions, mountTileOptions } = await import("../components/slider-new/prototype-options-panel")
   mountPrototypeOptions()
 
   // a new slider's title names its type ("new Variable Slider - ...") and follows it when the type changes
@@ -62,6 +62,8 @@ export async function addPrototypeSliders() {
     // below the v1.2 slider (147px tall as a Variable slider) with a 10px gap
     { type: kSliderNewTileType, title: v13Title, y: 270, width: kSliderDefaultWidth, endZones: true }
   ]
+  // the v1.2.1 tile gets its own options box beside it (Split Thumb Chevron)
+  let v121TileId: string | undefined
   content.applyModelChange(() => {
     withoutUndo({ noDirty: true, suppressWarning: true })
     sliders.forEach(({ type, title: newSliderTitle, oldTitle, y, width = 400, endZones = false }) => {
@@ -74,6 +76,7 @@ export async function addPrototypeSliders() {
       if (type !== kSliderNewTileType || !isSliderModel(sliderModel)) return
       // the model defaults to end zones (v1.3); the v1.2 tile turns them off
       sliderModel.setEndZones(endZones)
+      if (!endZones) v121TileId = tile.id
       reaction(
         () => sliderModel.sliderType,
         (sliderType, prevType) => {
@@ -87,4 +90,10 @@ export async function addPrototypeSliders() {
       )
     })
   })
+  if (v121TileId) {
+    mountTileOptions(v121TileId)
+    // start with the v1.2.1 tile selected, so its inspector buttons show (Mike, 2026-12-02)
+    const { uiState } = await import("../models/ui-state")
+    uiState.setFocusedTile(v121TileId)
+  }
 }

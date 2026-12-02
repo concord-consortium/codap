@@ -44,8 +44,8 @@ const kZoneShape = {
   upperZone: "M23 1H32A3 3 0 0 1 35 4V20A3 3 0 0 1 32 23H23Z",
   upperChevron: "M27 8L31 12L27 16"
 }
-// v1.2: while the range's ends are joined, the right half (which pulls them apart) shows a right-pointing chevron
-// in place of its two grip lines (Mike, 2026-12-02); once the ends are apart it's grip lines again. Same chevron as
+// v1.2.1: the right half (which pulls the ends apart) can show a right-pointing chevron in place of its two grip
+// lines (Mike, 2026-12-02) -- while the ends are joined, or always (the "Split Thumb Chevron" option). Same chevron as
 // the end zones' (4px wide, 8px tall, 1.5px), centred where the half's grip pair is (x 16-19, centre 17.5; y 12).
 const kJoinedUpperChevron = "M15.5 8L19.5 12L15.5 16"
 // PROTOTYPE option (prototype-options.ts), "Thumb Decoration Style": grip lines on the thumb itself, in the
@@ -76,11 +76,13 @@ const kRingPad = Math.ceil(kRingOuter) + 1               // room around the box 
 type ThumbPart = "full" | "lower" | "upper" | "lower-zone" | "upper-zone"
 interface IProps {
   part?: ThumbPart
-  // the range's ends are together. End zones: no line between the halves (Mike). v1.2 "upper": the chevron
+  // end zones only: the ends are together, so there's no line between the halves (Mike)
   joined?: boolean
+  // v1.2.1 "upper" only: the chevron instead of the grip lines
+  chevron?: boolean
 }
 
-export const ThumbShape = observer(function ThumbShape({ part = "full", joined = false }: IProps) {
+export const ThumbShape = observer(function ThumbShape({ part = "full", joined = false, chevron = false }: IProps) {
   const maskId = `thumb-focus-ring-${useId().replace(/:/g, "")}`
   const halfWidth = kThumbWidth / 2 + kThumbHalfOverlap
   const zoneHalfWidth = halfWidth + kEndZoneWidth
@@ -108,7 +110,7 @@ export const ThumbShape = observer(function ThumbShape({ part = "full", joined =
       <path className="shape" d={d} />
       {isZone && <path className="zone-chevron"
                        d={part === "lower-zone" ? kZoneShape.lowerChevron : kZoneShape.upperChevron} />}
-      {part === "upper" && joined
+      {part === "upper" && chevron
         // whatever the Thumb Decoration Style: it says what the half does, so it isn't a decoration
         ? <path className="zone-chevron" d={kJoinedUpperChevron} />
         : prototypeOptions.thumbDecoration === "lines" && grip(part, joined)}
