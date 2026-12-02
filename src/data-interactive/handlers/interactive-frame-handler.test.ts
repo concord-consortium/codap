@@ -345,6 +345,7 @@ describe("DataInteractive InteractiveFrameHandler", () => {
         ["a non-image type", `data:text/plain;base64,${pngContent}`],
         ["a data URI that isn't base64", "data:image/png,abc"],
         ["a data URI with no content", "data:image/png;base64,"],
+        ["a data URI whose content isn't valid base64", "data:image/png;base64,not*base64!"],
         ["a string that isn't a data URI", pngContent],
         ["an empty string", ""],
         ["a number", 42],

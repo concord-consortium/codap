@@ -231,12 +231,19 @@ const kImageExtensions: Record<string, string> = {
   "image/png": "png"
 }
 
-// Splits a base64 data URI into its mime type and base64 content
+// True if content is valid, padded base64: only base64 characters, at most two "=" at the end,
+// and a length that is a multiple of 4
+function isBase64(content: string) {
+  return content.length % 4 === 0 && /^[A-Za-z0-9+/]+={0,2}$/.test(content)
+}
+
+// Splits a base64 data URI into its mime type and base64 content.
+// Returns undefined if the mime type isn't supported or the content isn't valid base64.
 export function parseImageDataUri(dataUri: string) {
   const match = /^data:([^;,]+);base64,(.+)$/.exec(dataUri)
   if (!match) return
 
   const [, mimeType, content] = match
   const extension = kImageExtensions[mimeType]
-  return extension ? { content, extension, mimeType } : undefined
+  return extension && isBase64(content) ? { content, extension, mimeType } : undefined
 }
