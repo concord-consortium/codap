@@ -49,6 +49,8 @@ class AppState {
   private titleMonitorDisposer: (() => void) | undefined
   private featureFlagMonitorDisposer: (() => void) | undefined
   private pendingDirtyResetTimeout: ReturnType<typeof setTimeout> | undefined
+  // Counts changes to plugin state that plugins report with notify interactiveFrame { dirty: true }.
+  private pluginRevisionId = 0
 
   constructor() {
     this.currentDocument = createCodapDocument()
@@ -76,20 +78,28 @@ class AppState {
   }
 
   /**
-   * Check if this revisionId is the same as the current document's revisionId
-   *
-   * @param revisionId required but can be undefined
-   * @returns
+   * Check if a snapshot from getDocumentSnapshot still reflects the current document, i.e. neither the
+   * document nor any plugin's state has changed since it was taken
    */
-  isCurrentRevision(revisionId: string | undefined) {
-    return revisionId === this.treeManager?.revisionId
+  isCurrentSnapshot(snapshot: Pick<ISerializedDocument, "revisionId" | "pluginRevisionId">) {
+    // getDocumentSnapshot leaves out an empty revisionId and a pluginRevisionId of 0
+    return (snapshot.revisionId ?? "") === (this.treeManager?.revisionId ?? "") &&
+      (snapshot.pluginRevisionId ?? 0) === this.pluginRevisionId
   }
 
   async getDocumentSnapshot(): Promise<ISerializedDocument> {
+    // Read pluginRevisionId before serializing, since serializing asks plugins for their state and a
+    // plugin's state can change while CODAP waits. A change then makes the snapshot look out of date,
+    // which costs at most an extra save. (revisionId is read afterwards, since storing the plugins'
+    // state changes the document.)
+    const pluginRevisionId = this.pluginRevisionId
     const snapshot = await serializeCodapDocument(this.currentDocument)
     const revisionId = this.treeManager?.revisionId
     if (revisionId) {
       snapshot.revisionId = revisionId
+    }
+    if (pluginRevisionId) {
+      snapshot.pluginRevisionId = pluginRevisionId
     }
     addFeatureFlagGrants(snapshot)
 
@@ -255,6 +265,7 @@ class AppState {
   }
 
   markDocumentDirty() {
+    this.pluginRevisionId++
     this.cfm?.client.dirty(true)
   }
 

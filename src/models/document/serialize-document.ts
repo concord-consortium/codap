@@ -5,8 +5,13 @@ import { ICodapV2DocumentJson } from "../../v2/codap-v2-types"
 import { exportV2Document } from "../../v2/export-v2-document"
 import { IDocumentModel, IDocumentModelSnapshot } from "./document"
 
-export type ISerializedV3Document = IDocumentModelSnapshot & {revisionId?: string}
-export type ISerializedV2Document = ICodapV2DocumentJson & {revisionId?: string}
+// revisionId and pluginRevisionId identify the state of the document when it was serialized
+interface ISerializedRevisionIds {
+  revisionId?: string
+  pluginRevisionId?: number
+}
+export type ISerializedV3Document = IDocumentModelSnapshot & ISerializedRevisionIds
+export type ISerializedV2Document = ICodapV2DocumentJson & ISerializedRevisionIds
 export type ISerializedDocument = ISerializedV3Document | ISerializedV2Document
 
 export async function serializeDocument<T>(

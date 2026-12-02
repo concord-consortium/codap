@@ -3,7 +3,11 @@ import {
   ClientEventCallback, CloudFileManagerClient, CloudFileManagerClientEvent
 } from "@concord-consortium/cloud-file-manager"
 import { getSnapshot } from "mobx-state-tree"
+import "../../components/web-view/web-view-registration"
+import { kWebViewTileType } from "../../components/web-view/web-view-defs"
+import { diInteractiveFrameHandler } from "../../data-interactive/handlers/interactive-frame-handler"
 import { appState } from "../../models/app-state"
+import { TreeManagerType } from "../../models/history/tree-manager"
 import { uiState } from "../../models/ui-state"
 import { createCodapDocument, isCodapDocument } from "../../models/codap/create-codap-document"
 import { ICodapV2DocumentJson } from "../../v2/codap-v2-types"
@@ -89,6 +93,54 @@ describe("handleCFMEvent", () => {
     expect(isCodapDocument(contentArg)).toBe(true)
 
     expect(contentArg.metadata.shared).toEqual(mockSharingInfo)
+  })
+
+  describe("savedFile", () => {
+    // Runs getContent, then savedFile with the content getContent produced, as the CFM does when it saves.
+    // duringSave runs while the save is in progress, between the two.
+    async function save(duringSave?: () => void) {
+      const getContentEvent = { type: "getContent", callback: jest.fn() }
+      await handleCFMEvent({} as CloudFileManagerClient, getContentEvent as unknown as CloudFileManagerClientEvent)
+      const content = getContentEvent.callback.mock.calls[0][0]
+
+      duringSave?.()
+
+      const dirty = jest.fn()
+      const savedFileEvent = { type: "savedFile", data: { content } }
+      await handleCFMEvent({ dirty } as unknown as CloudFileManagerClient,
+        savedFileEvent as unknown as CloudFileManagerClientEvent)
+      return dirty
+    }
+
+    it("leaves the document clean when nothing changed during the save", async () => {
+      expect(await save()).not.toHaveBeenCalled()
+    })
+
+    it("marks the document dirty again when the document changed during the save", async () => {
+      const treeManager = appState.document.treeManagerAPI as TreeManagerType
+      const revisionId = treeManager.revisionId
+      try {
+        expect(await save(() => treeManager.setRevisionId("changed-during-save"))).toHaveBeenCalledWith(true)
+      } finally {
+        treeManager.setRevisionId(revisionId)
+      }
+    })
+
+    it("marks the document dirty again when a plugin sends dirty: true during the save", async () => {
+      const tile = appState.document.content!.createOrShowTile(kWebViewTileType)!
+      try {
+        const dirty = await save(() => {
+          const result = diInteractiveFrameHandler.notify?.({ interactiveFrame: tile }, { dirty: true })
+          expect(result?.success).toBe(true)
+        })
+        expect(dirty).toHaveBeenCalledWith(true)
+
+        // once that change is saved, the document stays clean
+        expect(await save()).not.toHaveBeenCalled()
+      } finally {
+        appState.document.content!.deleteTile(tile.id)
+      }
+    })
   })
 
   it("handles the sharedFile message", async () => {

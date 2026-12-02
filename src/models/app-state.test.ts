@@ -1,6 +1,10 @@
 import { CloudFileManager } from "@concord-consortium/cloud-file-manager"
+import iframePhone from "iframe-phone"
 import { reaction } from "mobx"
 import { getSnapshot } from "mobx-state-tree"
+import "../components/web-view/web-view-registration"
+import { kWebViewTileType } from "../components/web-view/web-view-defs"
+import { IWebViewModel } from "../components/web-view/web-view-model"
 import { Logger } from "../lib/logger"
 import { TreeManagerType } from "./history/tree-manager"
 import { appState } from "./app-state"
@@ -43,6 +47,58 @@ describe("AppState", () => {
     const docModel = DocumentModel.create(isCodapDocument(snap) ? snap : { type: "CODAP" })
     const docSnap = await serializeDocument(docModel, doc => getSnapshot(doc))
     expect(docSnap).toEqual(snap)
+  })
+
+  // This must run before any test that calls markDocumentDirty, since appState is shared and
+  // pluginRevisionId only increases
+  it("leaves pluginRevisionId out of snapshots until a plugin reports a change", async () => {
+    const snap = await appState.getDocumentSnapshot()
+    expect("pluginRevisionId" in snap).toBe(false)
+    expect(appState.isCurrentSnapshot(snap)).toBe(true)
+  })
+
+  it("markDocumentDirty makes earlier snapshots out of date without changing revisionId", async () => {
+    const treeManager = appState.document.treeManagerAPI as TreeManagerType
+    const revisionId = treeManager.revisionId
+    const before = await appState.getDocumentSnapshot()
+    expect(appState.isCurrentSnapshot(before)).toBe(true)
+
+    appState.markDocumentDirty()
+    expect(treeManager.revisionId).toBe(revisionId)
+    expect(appState.isCurrentSnapshot(before)).toBe(false)
+
+    const after = await appState.getDocumentSnapshot()
+    expect(after.pluginRevisionId).toBeGreaterThan(0)
+    expect(appState.isCurrentSnapshot(after)).toBe(true)
+  })
+
+  it("isCurrentSnapshot compares both revisionId and pluginRevisionId", async () => {
+    const snap = await appState.getDocumentSnapshot()
+    expect(appState.isCurrentSnapshot(snap)).toBe(true)
+    expect(appState.isCurrentSnapshot({ ...snap, revisionId: "other-revision" })).toBe(false)
+    expect(appState.isCurrentSnapshot({ ...snap, pluginRevisionId: (snap.pluginRevisionId ?? 0) + 1 })).toBe(false)
+  })
+
+  it("a plugin change reported while a snapshot is being taken makes that snapshot out of date", async () => {
+    const tile = appState.document.content!.createOrShowTile(kWebViewTileType)!
+    const webView = tile.content as IWebViewModel
+    // the plugin replies with its state, then reports a change before the snapshot completes
+    webView.setDataInteractiveController({
+      call(message: unknown, callback: (result: unknown) => void) {
+        callback({ values: { step: 1 } })
+        appState.markDocumentDirty()
+      }
+    } as unknown as iframePhone.IframePhoneRpcEndpoint)
+    try {
+      const snap = await appState.getDocumentSnapshot()
+      expect(appState.isCurrentSnapshot(snap)).toBe(false)
+      // the next snapshot is current
+      webView.setDataInteractiveController(undefined)
+      expect(appState.isCurrentSnapshot(await appState.getDocumentSnapshot())).toBe(true)
+    } finally {
+      webView.setDataInteractiveController(undefined)
+      appState.document.content!.deleteTile(tile.id)
+    }
   })
 
   it("markDocumentDirty tells the CFM the document is dirty", () => {
