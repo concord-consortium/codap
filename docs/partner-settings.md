@@ -193,6 +193,25 @@ config versions this build accepts. `webpack.config.js` evaluates the manifest
 module through `scripts/partner-settings-manifest.js`, whose header says what the
 module may import.
 
+## Where partner settings show
+
+`partner-branding.ts` turns the applied config into what CODAP shows:
+`getPartnerLogo()` gives the logo's address in the config's folder and its alt
+text, and `getPartnerTerms()` gives the terms link and its label.
+
+| Setting | Shown |
+| --- | --- |
+| `partnerLogo` | The header, after the CODAP logo (the cloud-file-manager's `secondaryLogo` option); the About dialog's About view and welcome view, beside CODAP's logo. Hidden wherever it fails to load. |
+| `partnerName` | The About view, under the partner logo, and in the terms link's label. |
+| `partnerTermsUrl` | The About view's links row, after Concord's Terms of Use, and the Help menu, after Privacy Page. Labeled "`<name>` Terms of Use", or "Partner Terms of Use" without a name. Opens in a new tab with no access to CODAP's. |
+
+Partner text is rendered only as React text or attribute values.
+
+On a partner link with an applied config, the welcome view doesn't open when
+CODAP starts straight into a document (`?url=`, `#shared=`, `#file=` or
+`#copy=`); on regular CODAP it still does. "Don't show this again" is one choice
+per browser, shared by every partner link and regular CODAP.
+
 ## Not built yet
 
 - Limits on the length of partner text values or the size of a partner documents
