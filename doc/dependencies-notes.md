@@ -2,6 +2,8 @@
 
 Notes on dependencies, particularly reasons for not updating to their latest versions.
 
+webpack doesn't transpile dependencies, so their syntax reaches browsers unchanged. CI parses the production build as ES2022 (`npm run check:bundle-syntax`; see [Building](../README.md#building)), so an update that brings in newer syntax fails the build.
+
 ## Development Dependencies
 
 |Dependency                           |Current Version|Latest Version|Notes                                                                                          |
