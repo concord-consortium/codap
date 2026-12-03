@@ -52,8 +52,11 @@ export function stringify(obj: LoggableObject | object) {
 // e.g. logStringifiedObjectMessage("dragEnd: %@", { lower: number, upper: number })
 export function logStringifiedObjectMessage(message: string, args: LoggableObject,
             category?: AnalyticsCategory): ILogMessage {
-  const replaceArgs = [stringify(args)]
-  return { message: t(message, { vars: replaceArgs }), args, category, formatStr: message, replaceArgs }
+  const values = [stringify(args)]
+  return {
+    message: t(message, { vars: values }), args, category, formatStr: message,
+    replaceArgs: usedReplaceArgs(message, values)
+  }
 }
 
 // Call this function before the change occurs to capture the initial model state.

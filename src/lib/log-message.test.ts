@@ -16,6 +16,7 @@ describe("log-message", () => {
       message: "dragEnd: { lower: 1, upper: 2 }", args: { lower: 1, upper: 2 }, category: undefined,
       formatStr: "dragEnd: %@", replaceArgs: ["{ lower: 1, upper: 2 }"]
     })
+    expect(logStringifiedObjectMessage("Close calculator", { type: "Calculator" }).replaceArgs).toEqual([])
   })
 
   it("logModelChangeFn reports the initial and final values", () => {
