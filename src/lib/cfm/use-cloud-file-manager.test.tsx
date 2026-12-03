@@ -219,6 +219,10 @@ describe("getMenuBar", () => {
 describe("getProviders", () => {
   const googleDriveAppId = process.env.GOOGLE_DRIVE_APP_ID
 
+  beforeEach(() => {
+    delete process.env.GOOGLE_DRIVE_APP_ID
+  })
+
   afterEach(() => {
     partnerSettings.setSettings({})
     // assigning undefined to a process.env key stores the string "undefined"
