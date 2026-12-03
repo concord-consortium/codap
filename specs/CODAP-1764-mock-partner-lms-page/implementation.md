@@ -754,8 +754,9 @@ embeds and shows the config's logo in its own header. CODAP opens on the config'
 first document (looking inside folders in order), as a lesson link would, so the
 welcome view doesn't open. Documents whose names a link can't open (a name with `:`,
 or with the text `%20` or `%25`) are passed over; with no other documents, or a
-config CODAP ignores, it opens empty. Without a valid id it embeds regular CODAP
-and shows no logo.
+config that is missing, late or ignored, it opens empty and the welcome view shows
+as on any partner link. Without a valid id it embeds regular CODAP and shows no
+logo.
 
 It embeds the CODAP deployed beside it, and reads its config from that CODAP's
 partner config location, not its own:
