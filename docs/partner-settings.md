@@ -24,7 +24,8 @@ Each entry in the registry (`partner-settings-registry.ts`) has a `type`:
 | `documents` | the cloud-file-manager read-only list: every item has a name that isn't blank, every document a `url` that passes the `url` rule and a name a `#file=partner:` link can open that no earlier document has, every folder inline `children` only; at most 10 folder levels deep. An item that fails is dropped on its own, and a list left empty counts as not set |
 
 No text value (a `string`, alt text, a document's name or description) may contain
-`<` or `>`.
+`<` or `>`, and no text value other than a description may equal the name of a
+built-in object property, such as `constructor`, `toString` or `__proto__`.
 
 ## Validation
 
@@ -235,7 +236,10 @@ language; only CODAP's own labels are translated. The one exception: the
 cloud-file-manager shows document and folder names and descriptions as text, but
 passes the documents label and the demo storage label through its own
 translation function first, so a label containing `%{...}`, or equal to one of
-its `~` string keys, isn't shown as written.
+its `~` string keys, isn't shown as written. That function looks labels up in
+plain objects and fails on anything but a string, so a label naming a built-in
+object property would crash the Open and Save dialogs; the validator drops such
+text.
 
 The logo's address needs the config id, so a logo set with `setSettings` alone,
 as a test might, shows nowhere. Tests that need the logo set it with

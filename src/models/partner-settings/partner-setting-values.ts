@@ -57,8 +57,12 @@ function isPartnerText(value: unknown): value is string {
   return typeof value === "string" && !kMarkupCharRegex.test(value)
 }
 
+/*
+ * The cloud-file-manager looks labels up in its plain-object string tables and calls `replace` on what it
+ * finds, so a label naming a built-in object property ("constructor", "__proto__") crashes its dialogs.
+ */
 function isNonBlankPartnerText(value: unknown): value is string {
-  return isPartnerText(value) && value.trim() !== ""
+  return isPartnerText(value) && value.trim() !== "" && !(value in Object.prototype)
 }
 
 export function isObject(value: unknown): value is Record<string, unknown> {

@@ -150,6 +150,19 @@ describe("validatePartnerSettings", () => {
       .toEqual({})
   })
 
+  it.each(["constructor", "toString", "valueOf", "hasOwnProperty", "__proto__", "__defineGetter__"])(
+    "drops text equal to the built-in object property %j", text => {
+      expect(validatePartnerSettings(
+        { partnerName: text, partnerDocumentsLabel: text, partnerStorageDemoLabel: text,
+          partnerLogo: { file: "logo-1.png", alt: text }, partnerDocuments: [{ name: text, url: kDocUrl }] }
+      )).toEqual({})
+    })
+
+  it("keeps text that only contains a built-in object property's name", () => {
+    expect(validatePartnerSettings({ partnerDocumentsLabel: "Constructor", partnerStorageDemoLabel: "toString()" }))
+      .toEqual({ partnerDocumentsLabel: "Constructor", partnerStorageDemoLabel: "toString()" })
+  })
+
   it("drops text containing < or >", () => {
     expect(validatePartnerSettings({ partnerName: "<img src=x onerror=alert(1)>", partnerDocumentsLabel: "a > b" }))
       .toEqual({})
