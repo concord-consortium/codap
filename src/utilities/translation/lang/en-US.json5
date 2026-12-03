@@ -1820,6 +1820,9 @@
 
     "V3.ExternalLink.opensInNewTab": "(opens in a new tab)",
 
+    "V3.Partner.termsOfUse": "Partner Terms of Use",
+    "V3.Partner.termsOfUseNamed": "%{partnerName} Terms of Use",
+
     "V3.AboutDialog.logoAlt": "CODAP, a product of The Concord Consortium",
     "V3.AboutDialog.version": "Version %{version} · build %{build}",
     "V3.AboutDialog.copyright": "© 1996–%{year} The Concord Consortium, Inc.",

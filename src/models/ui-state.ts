@@ -2,6 +2,7 @@ import { action, makeObservable, observable } from "mobx"
 import { RefObject } from "react"
 import { scrollTileIntoView } from "../utilities/dom-utils"
 import { booleanParam, hasInteractiveApiContext, urlParams } from "../utilities/url-params"
+import { partnerSettings } from "./partner-settings/partner-settings"
 import { persistentState } from "./persistent-state"
 import { ITileModel } from "./tiles/tile-model"
 import { AboutDialogView, RulerState, RulerStateKey } from "./ui-state-types"
@@ -38,6 +39,7 @@ export class UIState {
   @observable
   private _hideUserEntryModal = false
   private _suppressWelcome = false
+  private _opensDocument = false
   // the About dialog is open whenever this is set; it's the view the dialog opened on
   // Undefined is required so the field exists when makeObservable() runs in CI Cypress tests.
   @observable
@@ -115,6 +117,8 @@ export class UIState {
     // (a data interactive, a sample data set, or the dashboard) as well as embedded contexts.
     this._suppressWelcome = !!sample || booleanParam(dashboard) || !!di ||
       booleanParam(noEntryModal) || hasInteractiveApiContext()
+    // CODAP opens a `?url=` document; the cloud-file-manager opens these hash parameters' documents
+    this._opensDocument = !!url || ["shared", "file", "copy"].some(name => !!getHashParam(name))
 
     // Initialize standalone mode
     this._standaloneMode = booleanParam(standalone)
@@ -252,8 +256,11 @@ export class UIState {
 
   // Whether the About dialog should open on its welcome view when CODAP loads. It still opens when a document
   // opens automatically, but not for di, sample, or dashboard launches, in embedded contexts, when startup dialogs
-  // are suppressed, or when the user has asked not to see it again.
+  // are suppressed, or when the user has asked not to see it again. Once a partner config is applied, it doesn't
+  // open when a document opens automatically either. The config is applied before CODAP renders, so it is known
+  // by the time this is read.
   get shouldShowWelcome() {
+    if (this._opensDocument && partnerSettings.configId) return false
     return !persistentState.hideWelcome && !this.minimalChrome && !this.standaloneMode && !this._suppressWelcome
   }
 
@@ -421,6 +428,17 @@ export class UIState {
   @action
   toggleRulerStateVisibility(key: RulerStateKey) {
     this.rulerState[key] = !this.rulerState[key]
+  }
+}
+
+/*
+ * The raw (undecoded) value of a `#name=value` parameter, found as the cloud-file-manager finds it: the first
+ * `&`-separated pair whose key is `name` and whose value isn't empty.
+ */
+function getHashParam(name: string) {
+  for (const pair of window.location.hash.slice(1).split("&")) {
+    const [key, value] = pair.split("=")
+    if (key === name && value) return value
   }
 }
 

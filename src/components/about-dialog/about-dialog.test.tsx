@@ -1,8 +1,10 @@
-import { act, render, screen, waitFor } from "@testing-library/react"
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { userEvent } from "@testing-library/user-event"
 import { RefObject, useRef, useState } from "react"
 import build from "../../../build_number.json"
 import pkg from "../../../package.json"
+import { PartnerConfigId } from "../../models/partner-settings/partner-environment"
+import { partnerSettings } from "../../models/partner-settings/partner-settings"
 import { persistentState } from "../../models/persistent-state"
 import { AboutDialogView } from "../../models/ui-state-types"
 import { displayVersion } from "../../utilities/version-utils"
@@ -315,6 +317,103 @@ describe("AboutDialog", () => {
       expect(screen.getByText("The library list couldn't be loaded.")).toBeInTheDocument()
       expect(screen.getByRole("link", { name: "THIRD-PARTY-NOTICES (opens in a new tab)" }))
         .toHaveAttribute("href", "THIRD-PARTY-NOTICES.md")
+    })
+  })
+
+  describe("partner branding", () => {
+    const kId = "QrXXPTPCttyaWzII6app" as PartnerConfigId
+    const kLogoUrl = "https://token-service-files.s3.amazonaws.com/codap-partner-config/QrXXPTPCttyaWzII6app/logo-1.png"
+    const kSettings = {
+      partnerName: "Example Partner Learning",
+      partnerLogo: { file: "logo-1.png", alt: "Example Partner Learning logo" },
+      partnerTermsUrl: "https://example.org/terms"
+    }
+
+    beforeEach(() => {
+      persistentState.setHideWelcome(false)
+    })
+
+    afterEach(() => {
+      jest.restoreAllMocks()
+      partnerSettings.setSettings({})
+    })
+
+    it("shows nothing of a partner without a partner config", async () => {
+      await setup()
+      expect(screen.queryByTestId("about-dialog-partner")).not.toBeInTheDocument()
+      expect(screen.queryByTestId("about-dialog-links-partner-terms-of-use")).not.toBeInTheDocument()
+    })
+
+    it("shows the partner's logo and name in the About view, the logo not focusable", async () => {
+      partnerSettings.applyConfig(kId, kSettings)
+      await setup()
+      const logo = screen.getByRole("img", { name: "Example Partner Learning logo" })
+      expect(logo).toHaveAttribute("src", kLogoUrl)
+      expect(logo).not.toHaveAttribute("tabindex")
+      expect(screen.getByTestId("about-dialog-partner-name")).toHaveTextContent("Example Partner Learning")
+      expect(screen.getByTestId("about-dialog-partner")).toHaveClass("with-name")
+      expect(screen.getByRole("img", { name: "CODAP, a product of The Concord Consortium" })).toBeInTheDocument()
+    })
+
+    it("shows the partner's name on its own without a logo", async () => {
+      partnerSettings.applyConfig(kId, { partnerName: "Example Partner Learning" })
+      await setup()
+      expect(screen.getByTestId("about-dialog-partner-name")).toHaveTextContent("Example Partner Learning")
+      expect(screen.queryByTestId("about-dialog-partner-logo")).not.toBeInTheDocument()
+      expect(screen.getByTestId("about-dialog-partner")).not.toHaveClass("with-name")
+    })
+
+    it("shows the partner's logo and name in the welcome view", async () => {
+      partnerSettings.applyConfig(kId, kSettings)
+      await setup("welcome")
+      expect(screen.getByRole("img", { name: "Example Partner Learning logo" })).toHaveAttribute("src", kLogoUrl)
+      expect(screen.getByTestId("about-dialog-partner-name")).toHaveTextContent("Example Partner Learning")
+      expect(screen.getByTestId("about-dialog-partner")).toHaveClass("with-name")
+    })
+
+    it("hides a partner logo that fails to load", async () => {
+      partnerSettings.applyConfig(kId, { partnerLogo: kSettings.partnerLogo })
+      await setup("welcome")
+      fireEvent.error(screen.getByTestId("about-dialog-partner-logo"))
+      expect(screen.queryByTestId("about-dialog-partner-logo")).not.toBeInTheDocument()
+    })
+
+    it("links the partner's terms after Concord's Terms of Use, labeled with the partner's name", async () => {
+      partnerSettings.applyConfig(kId, kSettings)
+      await setup()
+      const link = screen.getByRole("link", { name: "Example Partner Learning Terms of Use (opens in a new tab)" })
+      expect(link).toHaveAttribute("href", "https://example.org/terms")
+      expect(link).toHaveAttribute("target", "_blank")
+      expect(link).toHaveAttribute("rel", "noopener noreferrer")
+      // eslint-disable-next-line testing-library/no-node-access
+      expect(link.previousElementSibling).toBe(screen.getByTestId("about-dialog-links-terms-of-use"))
+      expect(screen.getAllByRole("link", { name: "Terms of Use (opens in a new tab)" })).toHaveLength(2)
+    })
+
+    it("labels the partner's terms \"Partner Terms of Use\" without a partner name", async () => {
+      partnerSettings.applyConfig(kId, { partnerTermsUrl: "https://example.org/terms" })
+      await setup()
+      expect(screen.getByRole("link", { name: "Partner Terms of Use (opens in a new tab)" }))
+        .toHaveAttribute("href", "https://example.org/terms")
+    })
+
+    it("shows partner text as text, never as markup", async () => {
+      const kMarkup = "<img src=x onerror=alert(1)>"
+      partnerSettings.applyConfig(kId, {})
+      // validation never lets markup through, so the store's reads are stubbed to return it
+      const values: Record<string, unknown> = {
+        partnerName: `${kMarkup}Example`,
+        partnerLogo: { file: "logo-1.png", alt: `${kMarkup}Example logo` },
+        partnerTermsUrl: "https://example.org/terms"
+      }
+      jest.spyOn(partnerSettings, "get").mockImplementation((name: string) => values[name] as any)
+      const { container } = await setup()
+      expect(screen.getByTestId("about-dialog-partner-name")).toHaveTextContent(`${kMarkup}Example`)
+      expect(screen.getByTestId("about-dialog-partner-logo")).toHaveAttribute("alt", `${kMarkup}Example logo`)
+      expect(screen.getByTestId("about-dialog-links-partner-terms-of-use"))
+        .toHaveTextContent(`${kMarkup}Example Terms of Use`)
+      // eslint-disable-next-line testing-library/no-node-access
+      expect(container.ownerDocument.querySelectorAll('img[src="x"]')).toHaveLength(0)
     })
   })
 })

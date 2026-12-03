@@ -6,6 +6,7 @@ import { useMemo } from "use-memo-one"
 import { codapResourcesUrl } from "../../constants"
 import { appState } from "../../models/app-state"
 import { isCodapDocument } from "../../models/codap/create-codap-document"
+import { getPartnerLogo, getPartnerTerms } from "../../models/partner-settings/partner-branding"
 import { persistentState } from "../../models/persistent-state"
 import { uiState } from "../../models/ui-state"
 import { gLocale } from "../../utilities/translation/locale"
@@ -217,6 +218,7 @@ function getHelpUrl() {
 export function getMenuBar(cfm: CloudFileManager) {
   const isToolbarTop = persistentState.toolbarPosition === "Top"
   const isAccelOn = !persistentState.disableGraphicsAcceleration
+  const partnerTerms = getPartnerTerms()
   return {
     onInfoClick() {
       window.open(projectWebSiteURL, "_blank")
@@ -248,6 +250,15 @@ export function getMenuBar(cfm: CloudFileManager) {
             name: t("DG.AppController.optionMenuItems.toPrivacyPage"),
             action: () => window.open(privacyPolicyURL, "_blank")
           },
+          ...(partnerTerms
+            ? [{
+                icon: PrivacyPolicyIcon,
+                name: partnerTerms.label,
+                // without a testId the cloud-file-manager builds one from the label, which holds the partner's name
+                testId: "partner-terms-of-use",
+                action: () => window.open(partnerTerms.url, "_blank", "noopener,noreferrer")
+              }]
+            : []),
           { separator: true },
           {
             icon: AboutIcon,
@@ -408,6 +419,7 @@ export function useCloudFileManager(optionsArg: CFMAppOptions, hookOptions?: IUs
       ],
       appIcon: CODAPLogo,
       appFocusRingIcon: CODAPLogoFocus,
+      secondaryLogo: getPartnerLogo(),
       ...options.current
     }
 

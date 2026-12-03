@@ -2,6 +2,8 @@ import { act, render, renderHook, screen, waitFor } from "@testing-library/react
 import { CloudFileManager, CloudFileManagerClientEvent } from "@concord-consortium/cloud-file-manager"
 import { ReactNode } from "react"
 import { Root } from "react-dom/client"
+import { PartnerConfigId } from "../../models/partner-settings/partner-environment"
+import { partnerSettings } from "../../models/partner-settings/partner-settings"
 import { uiState } from "../../models/ui-state"
 import { LogMessage, Logger } from "../logger"
 import { getMenuBar, useCloudFileManager } from "./use-cloud-file-manager"
@@ -111,9 +113,70 @@ describe("useCloudFileManager", () => {
   })
 })
 
+// The hook registers its log listener only on its first render in this file, so this block stays after
+// the "useCloudFileManager" block, whose Logger forwarding test has to render it first.
+describe("useCloudFileManager partner logo", () => {
+  afterEach(() => {
+    partnerSettings.setSettings({})
+  })
+
+  async function renderMenuBar() {
+    render(<div id="container-div" data-testid="container-div"/>)
+    renderHook(() => useCloudFileManager({ appOrMenuElemId: "container-div" }))
+    // eslint-disable-next-line testing-library/no-node-access
+    await waitFor(() => expect(document.querySelector(".menu-bar")).toBeInTheDocument())
+  }
+
+  it("shows the partner logo in the menu bar", async () => {
+    partnerSettings.applyConfig("QrXXPTPCttyaWzII6app" as PartnerConfigId, {
+      partnerLogo: { file: "logo-1.png", alt: "Example Partner Learning logo" }
+    })
+    await renderMenuBar()
+    const logo = screen.getByTestId("cfm-menu-bar-secondary-logo")
+    expect(logo).toHaveAttribute("alt", "Example Partner Learning logo")
+    expect(logo).toHaveAttribute("src",
+      "https://token-service-files.s3.amazonaws.com/codap-partner-config/QrXXPTPCttyaWzII6app/logo-1.png")
+  })
+
+  it("shows no partner logo without a partner config", async () => {
+    await renderMenuBar()
+    expect(screen.queryByTestId("cfm-menu-bar-secondary-logo")).not.toBeInTheDocument()
+  })
+})
+
 describe("getMenuBar", () => {
   afterEach(() => {
     uiState.closeAboutDialog()
+    partnerSettings.setSettings({})
+  })
+
+  function getHelpMenuItems() {
+    const menuBar = getMenuBar({} as CloudFileManager)
+    return menuBar.otherMenus.find(menu => menu.className === "help-menu")!.menu as
+      Array<{ name?: string, testId?: string, action?: () => void }>
+  }
+
+  it("has no partner terms item without a partner config", () => {
+    expect(getHelpMenuItems().map(item => item.name)).toEqual([
+      "Help Pages and Videos...", "Help Forum...", "The CODAP Project...", "Privacy Page...", undefined,
+      "About CODAP..."
+    ])
+  })
+
+  it("lists the partner's terms after the Privacy Page item, opening them with noopener and noreferrer", () => {
+    partnerSettings.applyConfig("QrXXPTPCttyaWzII6app" as PartnerConfigId, {
+      partnerName: "Example Partner Learning", partnerTermsUrl: "https://example.org/terms"
+    })
+    const items = getHelpMenuItems()
+    expect(items.map(item => item.name)).toEqual([
+      "Help Pages and Videos...", "Help Forum...", "The CODAP Project...", "Privacy Page...",
+      "Example Partner Learning Terms of Use", undefined, "About CODAP..."
+    ])
+    expect(items[4].testId).toBe("partner-terms-of-use")
+    const spyOpen = jest.spyOn(window, "open").mockImplementation(() => null)
+    items[4].action!()
+    expect(spyOpen).toHaveBeenCalledWith("https://example.org/terms", "_blank", "noopener,noreferrer")
+    spyOpen.mockRestore()
   })
 
   it("ends the Help menu with a separator and an About CODAP item that opens the About dialog", () => {
