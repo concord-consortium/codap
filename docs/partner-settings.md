@@ -21,7 +21,7 @@ Each entry in the registry (`partner-settings-registry.ts`) has a `type`:
 | `string`    | text; empty or whitespace-only counts as not set              |
 | `url`       | a link starting `https://` that parses, has no user name or password, and that jQuery can't treat as JSONP |
 | `image`     | `{ "file": "<name>.png", "alt": "<text>" }`: a plain file name (a letter or digit first, then letters, digits, `_` or `-`) ending png, jpg, jpeg, gif or webp, and alt text that isn't blank |
-| `documents` | the cloud-file-manager read-only list: every item has a name that isn't blank, every document a `url` that passes the `url` rule, every folder inline `children` only; at most 10 folder levels deep. An item that fails is dropped on its own, and a list left empty counts as not set |
+| `documents` | the cloud-file-manager read-only list: every item has a name that isn't blank, every document a `url` that passes the `url` rule and a name a `#file=partner:` link can open that no earlier document has, every folder inline `children` only; at most 10 folder levels deep. An item that fails is dropped on its own, and a list left empty counts as not set |
 
 No text value (a `string`, alt text, a document's name or description) may contain
 `<` or `>`.
@@ -61,10 +61,20 @@ A folder whose items are all dropped stays, empty: an author may make an empty
 folder on purpose. Text values are kept exactly as written; only the check for
 blank text ignores whitespace.
 
-Give every document a distinct name. The cloud-file-manager reopens a read-only
-document after a reload by its name, so with two documents of the same name a
-reload can open the wrong one, and a name containing `:` or `%` may not reopen
-at all.
+The cloud-file-manager opens a read-only document from a `#file=partner:<name>`
+link, the link a reload or a Share link uses, by its name, so a document whose
+name a link can't open is dropped (`isPartnerLinkableName`):
+
+- The link reader keeps only the text between the first and second `:`, so a name containing
+  `:` is dropped.
+- The reader decodes the link again while it contains `%20` or `%25`, then runs
+  `unescape()` on the name, so a name with a `%` sequence that either step would
+  change, or that fails to decode, is dropped: "50%25" opens as "50%", and
+  "a%20%" doesn't open at all. A `%` that starts no such sequence, as in "100%",
+  is kept.
+- A link opens the first document with its name, searching each folder in full
+  before the items after it, so a later document with the same name is dropped.
+  Folder names may repeat, and may contain `:`, since links open only documents.
 
 ## Reading a setting
 

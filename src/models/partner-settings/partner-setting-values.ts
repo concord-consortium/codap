@@ -94,27 +94,45 @@ function validateImage(value: unknown): IPartnerImage | undefined {
   return { file, alt }
 }
 
-function validateItem(item: unknown, depth: number): PartnerDocumentItem[] {
+/*
+ * Whether a `#file=partner:<name>` link opens the document named `name`. Follows the cloud-file-manager's
+ * own steps: it writes the name with `encodeURIComponent`, decodes the hash again while it holds `%20` or
+ * `%25`, keeps only the text between its first and second `:`, and looks the name up after `unescape`.
+ */
+export function isPartnerLinkableName(name: string) {
+  try {
+    let value = decodeURIComponent(encodeURIComponent(name))
+    while (/%20|%25/.test(value)) value = decodeURIComponent(value)
+    return !value.includes(":") && unescape(value) === name
+  }
+  catch {
+    return false
+  }
+}
+
+// `fileNames` collects the documents kept so far; a link opens the first document with its name
+function validateItem(item: unknown, depth: number, fileNames: Set<string>): PartnerDocumentItem[] {
   if (!isObject(item) || !isNonBlankPartnerText(item.name)) return []
   const { name } = item
   if (item.type === "folder") {
     if (depth > kMaxPartnerFolderDepth) return []
-    const children = validateItems(item.children, depth + 1)
+    const children = validateItems(item.children, depth + 1, fileNames)
     return children ? [{ name, type: "folder", children }] : []
   }
-  if (!isValidPartnerUrl(item.url)) return []
+  if (!isValidPartnerUrl(item.url) || !isPartnerLinkableName(name) || fileNames.has(name)) return []
+  fileNames.add(name)
   const { url, description } = item
   return [isPartnerText(description) ? { name, url, description } : { name, url }]
 }
 
 // `depth` is the folder level the items sit in; the top-level list is level 1
-function validateItems(value: unknown, depth: number): PartnerDocumentItem[] | undefined {
+function validateItems(value: unknown, depth: number, fileNames: Set<string>): PartnerDocumentItem[] | undefined {
   if (!Array.isArray(value)) return
-  return value.flatMap(item => validateItem(item, depth))
+  return value.flatMap(item => validateItem(item, depth, fileNames))
 }
 
 function validateDocuments(value: unknown): PartnerDocumentItem[] | undefined {
-  const items = validateItems(value, 1)
+  const items = validateItems(value, 1, new Set())
   return items?.length ? items : undefined
 }
 
