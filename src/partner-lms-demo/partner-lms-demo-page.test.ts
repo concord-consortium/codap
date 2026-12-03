@@ -70,7 +70,11 @@ describe("getEmbeddedCodapUrl", () => {
       "https://codap.concord.org/app/version/3.3.0/index.html"],
     ["https://codap.concord.org/app/branch/main/partner-lms-demo.html",
       "https://codap.concord.org/app/branch/main/index.html"],
-    ["http://localhost:8080/partner-lms-demo.html", "http://localhost:8080/index.html"]
+    ["http://localhost:8080/partner-lms-demo.html", "http://localhost:8080/index.html"],
+    ["https://codap.concord.org/foo/app/partner-lms-demo/",
+      "https://codap.concord.org/foo/app/partner-lms-demo/index.html"],
+    ["https://codap.concord.org/app/partner-lms-demo/x/",
+      "https://codap.concord.org/app/partner-lms-demo/x/index.html"]
   ])("embeds the CODAP beside %s", (page, codap) => {
     expect(getEmbeddedCodapUrl(pageAt(page)).href).toBe(codap)
   })
