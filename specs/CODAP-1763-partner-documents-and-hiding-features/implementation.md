@@ -262,9 +262,9 @@ Add these rows to the table, after `partnerTermsUrl`:
 
 | Setting | Shown |
 | --- | --- |
-| `partnerDocuments` | The Open dialog's document tab, in place of Example Documents, under `partnerDocumentsLabel` or "Partner Documents". Opens from `#file=partner:<name>`; on such a link `#file=examples:` finds no provider. |
+| `partnerDocuments` | The Open dialog's document tab, in place of Example Documents, under `partnerDocumentsLabel` or "Partner Documents". Opens from `#file=partner:<name>`; on a partner link with documents, `#file=examples:` finds no provider. |
 | `partnerDocumentsLabel` | That tab's label; ignored without documents. |
-| `partnerStorageDemoLabel` | A demo storage tab (the cloud-file-manager's `placeholderStorage`), the first storage tab in the Open, Save and export dialogs, so Save and export open on it. It saves nothing, and the cloud-file-manager never saves to it automatically. |
+| `partnerStorageDemoLabel` | A demo storage tab (the cloud-file-manager's `placeholderStorage`), the first storage tab in the Open, Save and export dialogs, so Save and export open on it unless the open document came from another storage tab. It saves nothing, and the cloud-file-manager never saves to it automatically. |
 | `hideGoogleDrive` | Hides Google Drive in the Open, Save and export dialogs. |
 | `hideLocalFile` | Hides local files in the Open, Save and export dialogs, the Import dialog's local-file tab, and the graph's "Add background image" item. |
 | `hideShare` | Hides the File menu's Share entry and the Revert submenu's "Shared view...". |
