@@ -6,9 +6,24 @@ import { PartnerConfigId } from "../../models/partner-settings/partner-environme
 import { partnerSettings } from "../../models/partner-settings/partner-settings"
 import { uiState } from "../../models/ui-state"
 import { LogMessage, Logger } from "../logger"
-import { getMenuBar, useCloudFileManager } from "./use-cloud-file-manager"
+import { gLocale } from "../../utilities/translation/locale"
+import { getFileMenuConfig, getMenuBar, getProviders, useCloudFileManager } from "./use-cloud-file-manager"
 
 let spySetMenuBarInfo: jest.SpyInstance | undefined
+
+// Google Drive joins the providers whenever its app id is set, so every test starts without it; the tests
+// that need Google Drive set it themselves
+const googleDriveAppId = process.env.GOOGLE_DRIVE_APP_ID
+
+beforeEach(() => {
+  delete process.env.GOOGLE_DRIVE_APP_ID
+})
+
+afterEach(() => {
+  // assigning undefined to a process.env key stores the string "undefined"
+  if (googleDriveAppId === undefined) delete process.env.GOOGLE_DRIVE_APP_ID
+  else process.env.GOOGLE_DRIVE_APP_ID = googleDriveAppId
+})
 
 jest.mock("./cfm-utils", () => {
   const cfmUtils = jest.requireActual("./cfm-utils")
@@ -115,23 +130,25 @@ describe("useCloudFileManager", () => {
 
 // The hook registers its log listener only on its first render in this file, so this block stays after
 // the "useCloudFileManager" block, whose Logger forwarding test has to render it first.
-describe("useCloudFileManager partner logo", () => {
+describe("useCloudFileManager partner settings", () => {
   afterEach(() => {
     partnerSettings.setSettings({})
   })
 
-  async function renderMenuBar() {
+  async function initCfm() {
     render(<div id="container-div" data-testid="container-div"/>)
-    renderHook(() => useCloudFileManager({ appOrMenuElemId: "container-div" }))
+    let cfm: CloudFileManager | undefined
+    renderHook(() => { cfm = useCloudFileManager({ appOrMenuElemId: "container-div" }).cfm })
     // eslint-disable-next-line testing-library/no-node-access
     await waitFor(() => expect(document.querySelector(".menu-bar")).toBeInTheDocument())
+    return cfm!
   }
 
   it("shows the partner logo in the menu bar", async () => {
     partnerSettings.applyConfig("QrXXPTPCttyaWzII6app" as PartnerConfigId, {
       partnerLogo: { file: "logo-1.png", alt: "Example Partner Learning logo" }
     })
-    await renderMenuBar()
+    await initCfm()
     const logo = screen.getByTestId("cfm-menu-bar-secondary-logo")
     expect(logo).toHaveAttribute("alt", "Example Partner Learning logo")
     expect(logo).toHaveAttribute("src",
@@ -139,8 +156,27 @@ describe("useCloudFileManager partner logo", () => {
   })
 
   it("shows no partner logo without a partner config", async () => {
-    await renderMenuBar()
+    await initCfm()
     expect(screen.queryByTestId("cfm-menu-bar-secondary-logo")).not.toBeInTheDocument()
+  })
+
+  it("gives CFM the partner's documents and demo tab, and leaves out local files", async () => {
+    partnerSettings.applyConfig("QrXXPTPCttyaWzII6app" as PartnerConfigId, {
+      partnerDocuments: [{ name: "Mammals", url: "https://example.org/mammals.codap" }],
+      partnerStorageDemoLabel: "Example Partner Classroom",
+      hideLocalFile: true
+    })
+    const cfm = await initCfm()
+    expect(cfm.client.state.availableProviders.map(provider => provider.name)).toEqual(
+      ["readOnly", "placeholderStorage", "lara", "interactiveApi", "documentStore"])
+    const providers = cfm.client.providers as Record<string, unknown>
+    expect(providers.partner).toBe(providers.readOnly)
+    expect(cfm.client.appOptions.ui?.importDialog).toEqual({ hideLocalFile: true })
+  })
+
+  it("passes no import dialog option without a partner config", async () => {
+    const cfm = await initCfm()
+    expect(cfm.client.appOptions.ui?.importDialog).toBeUndefined()
   })
 })
 
@@ -191,5 +227,108 @@ describe("getMenuBar", () => {
     aboutItem.action()
     expect(uiState.initialAboutDialogView).toBe("about")
     expect(uiState.aboutDialogReturnFocusRef?.current).toBe(screen.getByRole("button", { name: "Help" }))
+  })
+})
+
+describe("getProviders", () => {
+  afterEach(() => {
+    partnerSettings.setSettings({})
+  })
+
+  const names = () => getProviders().map(p => typeof p === "string" ? p : `${p.name}:${p.displayName ?? ""}`)
+  const documentsProvider = () => getProviders()[0] as Record<string, unknown>
+  const defaultNames = ["readOnly:Example Documents", "lara:", "documentStore:Concord Cloud", "localFile"]
+  const partnerDocuments = [{ name: "Mammals", url: "https://example.org/mammals.codap" }]
+
+  it("gives the default providers without partner settings", () => {
+    expect(names()).toEqual(defaultNames)
+    expect(documentsProvider()).toMatchObject({ urlDisplayName: "examples", alphabetize: false })
+    expect(documentsProvider().src).toMatch(/example-documents\/index\.json$/)
+  })
+
+  it("lists the partner's documents under the partner's label", () => {
+    partnerSettings.setSettings({ partnerDocuments, partnerDocumentsLabel: "Example Partner Lessons" })
+    expect(documentsProvider()).toEqual({
+      name: "readOnly", displayName: "Example Partner Lessons", urlDisplayName: "partner", json: partnerDocuments
+    })
+  })
+
+  it("labels partner documents \"Partner Documents\" when there is no label", () => {
+    partnerSettings.setSettings({ partnerDocuments })
+    expect(documentsProvider().displayName).toBe("Partner Documents")
+  })
+
+  it("keeps Example Documents for a label without documents", () => {
+    partnerSettings.setSettings({ partnerDocumentsLabel: "Example Partner Lessons" })
+    expect(names()).toEqual(defaultNames)
+    partnerSettings.setSettings({ partnerDocumentsLabel: "Example Partner Lessons", partnerDocuments: [] })
+    expect(names()).toEqual(defaultNames)
+  })
+
+  it("leaves out local files when hidden", () => {
+    partnerSettings.setSettings({ hideLocalFile: true })
+    expect(names()).toEqual(["readOnly:Example Documents", "lara:", "documentStore:Concord Cloud"])
+  })
+
+  it("puts Google Drive second when available, and leaves it out when hidden", () => {
+    process.env.GOOGLE_DRIVE_APP_ID = "test-app-id"
+    expect(names()[1]).toBe("googleDrive:")
+    partnerSettings.setSettings({ hideGoogleDrive: true })
+    expect(names()).toEqual(defaultNames)
+  })
+
+  it("puts the demo storage tab right after the documents", () => {
+    process.env.GOOGLE_DRIVE_APP_ID = "test-app-id"
+    partnerSettings.setSettings({ partnerStorageDemoLabel: "Example Partner Classroom" })
+    expect(getProviders()[1]).toEqual({ name: "placeholderStorage", displayName: "Example Partner Classroom" })
+    expect(names()).toEqual([
+      "readOnly:Example Documents", "placeholderStorage:Example Partner Classroom", "googleDrive:", "lara:",
+      "documentStore:Concord Cloud", "localFile"
+    ])
+  })
+
+  it("is unchanged by settings it doesn't use", () => {
+    partnerSettings.setSettings({ partnerName: "Example Partner Learning" })
+    expect(names()).toEqual(defaultNames)
+  })
+})
+
+describe("getFileMenuConfig", () => {
+  afterEach(() => {
+    partnerSettings.setSettings({})
+    gLocale.setCurrent("en-US")
+  })
+
+  type MenuEntry = string | { name?: string, action?: unknown, items?: MenuEntry[] }
+  const outline = (menu: MenuEntry[]) => menu.map(entry => {
+    if (typeof entry === "string") return entry
+    if (!entry.items) return entry.name
+    return `${entry.name}: ${entry.items.map(item => typeof item === "string" ? item : item.action).join(",")}`
+  })
+
+  it("has Share and Shared view without partner settings", () => {
+    expect(outline(getFileMenuConfig({} as CloudFileManager))).toEqual([
+      "New", "Open...", "Close", "Import...", "Revert: revertToLastOpenedDialog,revertToSharedDialog", "separator",
+      "Save...", "Make a copy", "Share: shareGetLink,shareUpdate", "Rename..."
+    ])
+  })
+
+  it("leaves out Share and Shared view with hideShare", () => {
+    partnerSettings.setSettings({ hideShare: true })
+    expect(outline(getFileMenuConfig({} as CloudFileManager))).toEqual([
+      "New", "Open...", "Close", "Import...", "Revert: revertToLastOpenedDialog", "separator",
+      "Save...", "Make a copy", "Rename..."
+    ])
+  })
+
+  it("still leaves out Share in the menu rebuilt on a language change", () => {
+    partnerSettings.setSettings({ hideShare: true })
+    const replaceMenu = jest.fn()
+    const cfm = { client: { replaceMenu } } as unknown as CloudFileManager
+    getMenuBar(cfm).languageMenu.onLangChanged("es")
+    expect(outline(replaceMenu.mock.calls[0][0].menu as MenuEntry[])).toEqual([
+      "Nuevo", "Abrir...", "Cerrar", "Importar...", "Revertir...: revertToLastOpenedDialog", "separator",
+      "Guardar...", "Crear una copia", "Renombrar"
+    ])
   })
 })

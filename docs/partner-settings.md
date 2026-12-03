@@ -21,10 +21,11 @@ Each entry in the registry (`partner-settings-registry.ts`) has a `type`:
 | `string`    | text; empty or whitespace-only counts as not set              |
 | `url`       | a link starting `https://` that parses, has no user name or password, and that jQuery can't treat as JSONP |
 | `image`     | `{ "file": "<name>.png", "alt": "<text>" }`: a plain file name (a letter or digit first, then letters, digits, `_` or `-`) ending png, jpg, jpeg, gif or webp, and alt text that isn't blank |
-| `documents` | the cloud-file-manager read-only list: every item has a name that isn't blank, every document a `url` that passes the `url` rule, every folder inline `children` only; at most 10 folder levels deep. An item that fails is dropped on its own, and a list left empty counts as not set |
+| `documents` | the cloud-file-manager read-only list: every item has a name that isn't blank, every document a `url` that passes the `url` rule and a name a `#file=partner:` link can open that no earlier document has, every folder inline `children` only; at most 10 folder levels deep. An item that fails is dropped on its own, and a list left empty counts as not set |
 
 No text value (a `string`, alt text, a document's name or description) may contain
-`<` or `>`.
+`<` or `>`, and no text value other than a description may equal the name of a
+built-in object property, such as `constructor`, `toString` or `__proto__`.
 
 ## Validation
 
@@ -61,10 +62,20 @@ A folder whose items are all dropped stays, empty: an author may make an empty
 folder on purpose. Text values are kept exactly as written; only the check for
 blank text ignores whitespace.
 
-Give every document a distinct name. The cloud-file-manager reopens a read-only
-document after a reload by its name, so with two documents of the same name a
-reload can open the wrong one, and a name containing `:` or `%` may not reopen
-at all.
+The cloud-file-manager opens a read-only document from a `#file=partner:<name>`
+link, the link a reload or a Share link uses, by its name, so a document whose
+name a link can't open is dropped (`isPartnerLinkableName`):
+
+- The link reader keeps only the text between the first and second `:`, so a name containing
+  `:` is dropped.
+- The reader decodes the link again while it contains `%20` or `%25`, then runs
+  `unescape()` on the name, so a name with a `%` sequence that either step would
+  change, or that fails to decode, is dropped: "50%25" opens as "50%", and
+  "a%20%" doesn't open at all. A `%` that starts no such sequence, as in "100%",
+  is kept.
+- A link opens the first document with its name, searching each folder in full
+  before the items after it, so a later document with the same name is dropped.
+  Folder names may repeat, and may contain `:`, since links open only documents.
 
 ## Reading a setting
 
@@ -170,6 +181,10 @@ above.
 No Cypress spec uses a partner link, because the config would be read over the
 network from the staging location; unit tests cover the partner logic.
 
+A local build shows Google Drive only with the keys in `.env` that
+[google-drive.md](../doc/google-drive.md) describes, so check `hideGoogleDrive`
+on a branch build or with that file in place.
+
 Log messages are sent only from `*.concord.org` hosts, so check `partnerConfigId`
 in outgoing log requests on a branch build, not on localhost (where the `logger`
 debug flag prints each message to the console instead). Branch builds send to the
@@ -207,9 +222,24 @@ text, and `getPartnerTerms()` gives the terms link and its label.
 | `partnerLogo` | The header, after the CODAP logo (the cloud-file-manager's `secondaryLogo` option); the About dialog's About view and welcome view, beside CODAP's logo. Hidden wherever it fails to load. |
 | `partnerName` | The About and welcome views, under the partner logo, and in the terms link's label. |
 | `partnerTermsUrl` | The About view's links row, after Concord's Terms of Use, and the Help menu, after Privacy Page. Labeled "`<name>` Terms of Use", or "Partner Terms of Use" without a name. Opens in a new tab with no access to CODAP's. |
+| `partnerDocuments` | The Open dialog's document tab, in place of Example Documents, under `partnerDocumentsLabel` or "Partner Documents". Opens from `#file=partner:<name>`; on a partner link with documents, `#file=examples:` finds no provider. |
+| `partnerDocumentsLabel` | That tab's label; ignored without documents. |
+| `partnerStorageDemoLabel` | A demo storage tab (the cloud-file-manager's `placeholderStorage`), the first storage tab in the Open, Save and export dialogs, so Save and export open on it unless the open document came from another storage tab. It saves nothing, and the cloud-file-manager never saves to it automatically. |
+| `hideGoogleDrive` | Hides Google Drive in the Open, Save and export dialogs. |
+| `hideLocalFile` | Hides local files in the Open, Save and export dialogs, the Import dialog's local-file tab, and the graph's "Add background image" item. |
+| `hideShare` | Hides the File menu's Share entry and the Revert submenu's "Shared view...". |
+| `hidePlugins` | Hides the Plugins button. |
 
-Partner text is rendered only as React text or attribute values, and is shown as
-written in every language; only CODAP's own labels are translated.
+Partner text is rendered only as React text or attribute values, or passed to
+the cloud-file-manager as an option value, and is shown as written in every
+language; only CODAP's own labels are translated. The one exception: the
+cloud-file-manager shows document and folder names and descriptions as text, but
+passes the documents label and the demo storage label through its own
+translation function first, so a label containing `%{...}`, or equal to one of
+its `~` string keys, isn't shown as written. That function looks labels up in
+plain objects and fails on anything but a string, so a label naming a built-in
+object property would crash the Open and Save dialogs; the validator drops such
+text.
 
 The logo's address needs the config id, so a logo set with `setSettings` alone,
 as a test might, shows nowhere. Tests that need the logo set it with
@@ -226,6 +256,16 @@ CODAP starts straight into a document (`?url=`, `#shared=`, `#file=` or
 document, so the welcome view still opens for it. A partner link whose config is
 missing, rejected or late counts as regular CODAP. "Don't show this again" is one
 choice per browser, shared by every partner link and regular CODAP.
+
+Hiding is a convenience, not a lock. Dropping a file or a URL, plugin links
+(`di=`), the Web Page tile and the plugin API all still work, and removing
+`?partner=` gives regular CODAP. A `#file=` link naming a hidden storage option
+shows the cloud-file-manager's "no provider" message. CODAP applies a config as
+it is: one that hides Google Drive and local files without a demo label gets
+Save and export dialogs with no tabs. The partner config authoring page must
+refuse to save such a config: its config rules check reports hiding both Google
+Drive and local files without a demo label as an error. Nothing in CODAP itself
+checks it.
 
 ## Not built yet
 
