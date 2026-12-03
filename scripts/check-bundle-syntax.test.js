@@ -21,8 +21,8 @@ describe("check-bundle-syntax", () => {
     fs.writeFileSync(path.join(dir, file), text)
   }
 
-  function check() {
-    return spawnSync(process.execPath, [kScript, dir], { encoding: "utf8" })
+  function check(...targets) {
+    return spawnSync(process.execPath, [kScript, ...(targets.length ? targets : [dir])], { encoding: "utf8" })
   }
 
   it("passes ES2022 syntax, including class fields and static blocks", () => {
@@ -44,9 +44,39 @@ describe("check-bundle-syntax", () => {
     expect(result.stderr).toContain("1 of 2 scripts")
   })
 
+  it("shows the code around an error, on one line", () => {
+    write("assets/index.js", `// ${"x".repeat(100)}\nconst ok = 1\nconst percentSign = /%/gv\nconst after = 2`)
+    const result = check()
+    expect(result.stderr).toMatch(/\n {2}near: x+ const ok = 1 const percentSign = \/%\/gv const after = 2\n/)
+    expect(result.stderr).not.toContain("// x")
+  })
+
   it("parses an .mjs file as a module", () => {
     write("assets/a.mjs", "import x from \"y\"\nexport default x")
     expect(check().status).toBe(0)
+  })
+
+  it("parses a .js file and a classic inline script as scripts, not modules", () => {
+    write("assets/a.js", "with (Math) var r = max(1, 2)")
+    write("index.html", "<script>with (Math) var r = max(1, 2)</script>")
+    const result = check()
+    expect(result.stdout).toContain("2 scripts parse as ES2022")
+    expect(result.status).toBe(0)
+  })
+
+  it("checks dist in the current folder when given no target", () => {
+    write("dist/assets/index.js", "const percentSign = /%/gv")
+    const result = spawnSync(process.execPath, [kScript], { cwd: dir, encoding: "utf8" })
+    expect(result.status).toBe(1)
+    expect(result.stderr).toContain(path.join("dist", "assets", "index.js"))
+  })
+
+  it("checks a single file given as the target", () => {
+    write("assets/a.js", "const percentSign = /%/gv")
+    write("assets/b.js", "const ok = 1")
+    const result = check(path.join(dir, "assets/b.js"))
+    expect(result.stdout).toContain("1 scripts parse as ES2022")
+    expect(result.status).toBe(0)
   })
 
   it("checks the inline scripts in an html file, but not external or non-JavaScript ones", () => {
@@ -87,9 +117,25 @@ describe("check-bundle-syntax", () => {
     expect(result.stderr).toContain("index.html (inline script 2)")
   })
 
+  it("numbers an inline script by its position among all the file's script elements", () => {
+    write("index.html", [
+      `<script src="assets/a.js"></script>`,
+      `<script type="application/json">{}</script>`,
+      `<script>var re = /x/v</script>`
+    ].join("\n"))
+    expect(check().stderr).toContain("index.html (inline script 3)")
+  })
+
   it("fails when there is nothing to check, so a missing build can't pass", () => {
     write("readme.txt", "no scripts here")
     expect(check().status).toBe(2)
-    expect(spawnSync(process.execPath, [kScript, path.join(dir, "missing")]).status).toBe(2)
+    expect(check(path.join(dir, "missing")).status).toBe(2)
+  })
+
+  it("fails when a target doesn't exist, even if another one passes", () => {
+    write("assets/a.js", "const ok = 1")
+    const result = check(dir, path.join(dir, "missing"))
+    expect(result.status).toBe(2)
+    expect(result.stderr).toContain(`Not found: ${path.join(dir, "missing")}`)
   })
 })

@@ -32,7 +32,6 @@ function scriptElementsIn(node) {
 }
 
 function filesIn(target) {
-  if (!fs.existsSync(target)) return []
   if (!fs.statSync(target).isDirectory()) return [target]
   return fs.readdirSync(target, { recursive: true })
     .map(file => path.join(target, file))
@@ -45,15 +44,16 @@ function sourcesIn(file) {
   const text = fs.readFileSync(file, "utf8")
   if (!kHtmlFile.test(file)) return [{ label: file, source: text, isModule: file.endsWith(".mjs") }]
   return scriptElementsIn(parseHtml(text))
-    .map(element => {
+    .map((element, index) => {
       const attributes = new Map(element.attrs.map(({ name, value }) => [name, value]))
       const source = element.childNodes.map(child => child.value ?? "").join("")
       const type = attributes.get("type")?.trim().toLowerCase() ?? ""
-      return { attributes, source, isModule: type === "module", isClassic: kClassicScriptTypes.has(type) }
+      // numbered among all the file's script elements, so the number matches the element's position
+      const label = `${file} (inline script ${index + 1})`
+      return { attributes, label, source, isModule: type === "module", isClassic: kClassicScriptTypes.has(type) }
     })
     // a browser ignores the body of a script element that has a src
     .filter(({ attributes, isModule, isClassic }) => !attributes.has("src") && (isModule || isClassic))
-    .map(({ source, isModule }, index) => ({ label: `${file} (inline script ${index + 1})`, source, isModule }))
 }
 
 function check({ label, source, isModule }) {
@@ -69,8 +69,14 @@ function check({ label, source, isModule }) {
   }
 }
 
-const targets = process.argv.slice(2)
-const sources = (targets.length ? targets : ["dist"]).flatMap(filesIn).flatMap(sourcesIn)
+const isDefaultTarget = process.argv.length <= 2
+const targets = isDefaultTarget ? ["dist"] : process.argv.slice(2)
+const missing = targets.filter(target => !fs.existsSync(target))
+if (missing.length) {
+  console.error(`Not found: ${missing.join(", ")}${isDefaultTarget ? "; build first with `npm run build:webpack`" : ""}`)
+  process.exit(2)
+}
+const sources = targets.flatMap(filesIn).flatMap(sourcesIn)
 if (!sources.length) {
   console.error("No JavaScript to check; build first with `npm run build:webpack`")
   process.exit(2)
