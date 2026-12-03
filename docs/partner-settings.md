@@ -262,8 +262,10 @@ Hiding is a convenience, not a lock. Dropping a file or a URL, plugin links
 `?partner=` gives regular CODAP. A `#file=` link naming a hidden storage option
 shows the cloud-file-manager's "no provider" message. CODAP applies a config as
 it is: one that hides Google Drive and local files without a demo label gets
-Save and export dialogs with no tabs. The partner config authoring page is to
-refuse such a config.
+Save and export dialogs with no tabs. The partner config authoring page must
+refuse to save such a config: its config rules check reports hiding both Google
+Drive and local files without a demo label as an error. Nothing in CODAP itself
+checks it.
 
 ## Not built yet
 
