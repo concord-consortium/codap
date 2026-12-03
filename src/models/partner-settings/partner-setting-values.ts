@@ -99,19 +99,20 @@ function validateImage(value: unknown): IPartnerImage | undefined {
 }
 
 /*
- * Whether a `#file=partner:<name>` link opens the document named `name`. Follows the cloud-file-manager's
- * own steps: it writes the name with `encodeURIComponent`, decodes the hash again while it holds `%20` or
- * `%25`, keeps only the text between its first and second `:`, and looks the name up after `unescape`.
+ * Whether a `#file=partner:<name>` link opens the document named `name`. The cloud-file-manager writes the
+ * name with `encodeURIComponent` (which throws on a lone surrogate), decodes the hash again while it holds
+ * `%20` or `%25`, keeps only the text between its first and second `:`, and looks the name up after
+ * `unescape`. A name `unescape` leaves unchanged has no `%20` or `%25`, so it skips the extra decoding and
+ * comes back as written; any other name comes back changed or not at all.
  */
 export function isPartnerLinkableName(name: string) {
   try {
-    let value = decodeURIComponent(encodeURIComponent(name))
-    while (/%20|%25/.test(value)) value = decodeURIComponent(value)
-    return !value.includes(":") && unescape(value) === name
+    encodeURIComponent(name)
   }
   catch {
     return false
   }
+  return !name.includes(":") && unescape(name) === name
 }
 
 // `fileNames` collects the documents kept so far; a link opens the first document with its name

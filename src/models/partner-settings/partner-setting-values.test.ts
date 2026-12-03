@@ -89,6 +89,12 @@ describe("isPartnerLinkableName", () => {
     expect(isPartnerLinkableName(name)).toBe(false)
   })
 
+  it("rejects a long nested percent sequence without decoding it level by level", () => {
+    const start = performance.now()
+    expect(isPartnerLinkableName(`%${"25".repeat(50000)}`)).toBe(false)
+    expect(performance.now() - start).toBeLessThan(500)
+  })
+
   // the cloud-file-manager's own hash reader, followed by the split and unescape its client and provider apply
   it.each([...kLinkable, ...kNotLinkable])("agrees with the cloud-file-manager reading a link to %j", name => {
     let opened: string | undefined
