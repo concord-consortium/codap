@@ -326,9 +326,9 @@ describe("getFileMenuConfig", () => {
     const replaceMenu = jest.fn()
     const cfm = { client: { replaceMenu } } as unknown as CloudFileManager
     getMenuBar(cfm).languageMenu.onLangChanged("es")
-    const menu = outline(replaceMenu.mock.calls[0][0].menu as MenuEntry[])
-    expect(menu).toHaveLength(9)
-    expect(menu[0]).toBe("Nuevo")
-    expect(menu.some(entry => entry?.includes("shareGetLink"))).toBe(false)
+    expect(outline(replaceMenu.mock.calls[0][0].menu as MenuEntry[])).toEqual([
+      "Nuevo", "Abrir...", "Cerrar", "Importar...", "Revertir...: revertToLastOpenedDialog", "separator",
+      "Guardar...", "Crear una copia", "Renombrar"
+    ])
   })
 })
