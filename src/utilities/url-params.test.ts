@@ -9,9 +9,15 @@ describe("parseUrlParams", () => {
     expect(Object.keys(parseUrlParams("?&&"))).toEqual([])
   })
 
-  it("accepts a query with or without its leading ?", () => {
+  it("accepts a query with or without a leading ?, # or &", () => {
     expect(parseUrlParams("?a=1").a).toBe("1")
     expect(parseUrlParams("a=1").a).toBe("1")
+    expect(parseUrlParams("#a=1").a).toBe("1")
+    expect(parseUrlParams("&a=1").a).toBe("1")
+  })
+
+  it("ignores whitespace around the query", () => {
+    expect(parseUrlParams(" ?a=1\n")).toEqual({ a: "1" })
   })
 
   it("tells a bare param from one with an empty value", () => {

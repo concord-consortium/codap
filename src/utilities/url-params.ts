@@ -286,7 +286,8 @@ type UrlParamValue = string | null | (string | null)[]
 const decodeUrlParam = (text: string) => new URLSearchParams(`=${text}`).get("") ?? ""
 
 /*
- * Parses a query string, with or without its leading "?", into an object keyed by name.
+ * Parses a query string, with or without a leading "?", "#" or "&" and ignoring whitespace around it,
+ * into an object keyed by name.
  * A parameter written without "=" is null, so "?dashboard" can be told apart from "?dashboard=",
  * which is "". A parameter that appears more than once is an array of its values in url order.
  * The object has no prototype, so a parameter named like an Object method ("?toString") is
