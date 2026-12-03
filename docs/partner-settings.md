@@ -207,9 +207,21 @@ text, and `getPartnerTerms()` gives the terms link and its label.
 | `partnerLogo` | The header, after the CODAP logo (the cloud-file-manager's `secondaryLogo` option); the About dialog's About view and welcome view, beside CODAP's logo. Hidden wherever it fails to load. |
 | `partnerName` | The About and welcome views, under the partner logo, and in the terms link's label. |
 | `partnerTermsUrl` | The About view's links row, after Concord's Terms of Use, and the Help menu, after Privacy Page. Labeled "`<name>` Terms of Use", or "Partner Terms of Use" without a name. Opens in a new tab with no access to CODAP's. |
+| `partnerDocuments` | The Open dialog's document tab, in place of Example Documents, under `partnerDocumentsLabel` or "Partner Documents". Opens from `#file=partner:<name>`; on a partner link with documents, `#file=examples:` finds no provider. |
+| `partnerDocumentsLabel` | That tab's label; ignored without documents. |
+| `partnerStorageDemoLabel` | A demo storage tab (the cloud-file-manager's `placeholderStorage`), the first storage tab in the Open, Save and export dialogs, so Save and export open on it unless the open document came from another storage tab. It saves nothing, and the cloud-file-manager never saves to it automatically. |
+| `hideGoogleDrive` | Hides Google Drive in the Open, Save and export dialogs. |
+| `hideLocalFile` | Hides local files in the Open, Save and export dialogs, the Import dialog's local-file tab, and the graph's "Add background image" item. |
+| `hideShare` | Hides the File menu's Share entry and the Revert submenu's "Shared view...". |
+| `hidePlugins` | Hides the Plugins button. |
 
-Partner text is rendered only as React text or attribute values, and is shown as
-written in every language; only CODAP's own labels are translated.
+Partner text is rendered only as React text or attribute values, or passed to
+the cloud-file-manager as an option value, and is shown as written in every
+language; only CODAP's own labels are translated. The one exception: the
+cloud-file-manager shows document and folder names and descriptions as text, but
+passes the documents label and the demo storage label through its own
+translation function first, so a label containing `%{...}`, or equal to one of
+its `~` string keys, isn't shown as written.
 
 The logo's address needs the config id, so a logo set with `setSettings` alone,
 as a test might, shows nowhere. Tests that need the logo set it with
@@ -226,6 +238,14 @@ CODAP starts straight into a document (`?url=`, `#shared=`, `#file=` or
 document, so the welcome view still opens for it. A partner link whose config is
 missing, rejected or late counts as regular CODAP. "Don't show this again" is one
 choice per browser, shared by every partner link and regular CODAP.
+
+Hiding is a convenience, not a lock. Dropping a file or a URL, plugin links
+(`di=`), the Web Page tile and the plugin API all still work, and removing
+`?partner=` gives regular CODAP. A `#file=` link naming a hidden storage option
+shows the cloud-file-manager's "no provider" message. CODAP applies a config as
+it is: one that hides Google Drive and local files without a demo label gets
+Save and export dialogs with no tabs. The partner config authoring page is to
+refuse such a config.
 
 ## Not built yet
 
