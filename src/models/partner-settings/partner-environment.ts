@@ -10,6 +10,9 @@ import { kPartnerConfigVersions } from "./partner-settings-manifest"
 
 export type PartnerEnvironment = "production" | "staging"
 
+// how long CODAP, and the mock partner LMS page, wait for a partner config before going on without it
+export const kPartnerConfigTimeout = 5000
+
 export const kPartnerConfigLocations: Record<PartnerEnvironment, string> = {
   production: "https://cc-project-resources.s3.amazonaws.com/codap-partner-config/",
   staging: "https://token-service-files.s3.amazonaws.com/codap-partner-config/"

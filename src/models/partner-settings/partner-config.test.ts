@@ -1,7 +1,7 @@
 import { setUrlParams } from "../../utilities/url-params"
 import { isFeatureEnabled } from "../feature-flags/feature-flag-manager"
-import { kPartnerConfigLocations, PartnerConfigId } from "./partner-environment"
-import { kPartnerConfigTimeout, loadPartnerConfig, startPartnerConfigLoad } from "./partner-config"
+import { loadPartnerConfig, startPartnerConfigLoad } from "./partner-config"
+import { kPartnerConfigLocations, kPartnerConfigTimeout, PartnerConfigId } from "./partner-environment"
 import { getPartnerSetting, partnerSettings } from "./partner-settings"
 
 const kId = "QrXXPTPCttyaWzII6app" as PartnerConfigId
