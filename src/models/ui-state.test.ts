@@ -169,6 +169,22 @@ describe("UIState", () => {
       const uiState = new UIState()
       expect(uiState.shouldRenderAnnouncementBanner).toBe(false)
     })
+
+    describe("on a partner link", () => {
+      afterEach(() => {
+        partnerSettings.setSettings({})
+      })
+
+      it("should hide AnnouncementBanner when a partner config is applied", () => {
+        partnerSettings.applyConfig("QrXXPTPCttyaWzII6app" as PartnerConfigId, {})
+        expect(new UIState().shouldRenderAnnouncementBanner).toBe(false)
+      })
+
+      it("should show AnnouncementBanner when settings are set without a partner config", () => {
+        partnerSettings.setSettings({ partnerName: "Example Partner Learning" })
+        expect(new UIState().shouldRenderAnnouncementBanner).toBe(true)
+      })
+    })
   })
 
   describe("component interaction", () => {

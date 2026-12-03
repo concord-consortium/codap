@@ -118,7 +118,7 @@ the address CODAP runs at:
 | Host | Path | Environment |
 | --- | --- | --- |
 | `codap.concord.org` | `/app/`, `/app/version/<tag>/` (CODAP, latest and pinned) | production |
-| `codap.concord.org` | `/app/partner-config/`, `/app/partner-lms-demo/` (the authoring and mock pages) | production |
+| `codap.concord.org` | `/app/partner-config/`, `/app/partner-lms-demo/` (the authoring page, and the mock page, which reads configs by the CODAP it embeds; see Mock partner LMS page) | production |
 | `codap.concord.org` | everything else, including `/app/staging`, `/app/index-staging.html`, beta and `/app/branch/<name>/` | staging |
 | any other host, including `codap3.concord.org` and `localhost` | every path | staging |
 
@@ -133,9 +133,9 @@ against a real partner's config. The locations are:
 A partner's logo address (`partnerLogoUrl`) is in the same folder as its config,
 built from the logo's validated file name. The environment rule, the locations,
 the id check, the config and logo addresses and the config check all live in
-`partner-environment.ts`, which is meant to be shared with the partner config
-authoring page and the mock partner LMS page; its header says what it may
-import. Don't swap in another host rule
+`partner-environment.ts`, which the mock partner LMS page shares and the partner
+config authoring page is to share; its header says what it may import. Don't
+swap in another host rule
 already in the repo: `rollbar-settings.js` treats `codap3.concord.org` like
 `codap.concord.org` and gives `/version/<tag>/` no environment, and
 `isProductionLogHost` in `logger.ts` reads only the first path segment, so it
@@ -255,7 +255,8 @@ CODAP starts straight into a document (`?url=`, `#shared=`, `#file=` or
 `#copy=`); on regular CODAP it still does. `#newInFolder=` starts a new, empty
 document, so the welcome view still opens for it. A partner link whose config is
 missing, rejected or late counts as regular CODAP. "Don't show this again" is one
-choice per browser, shared by every partner link and regular CODAP.
+choice per browser, shared by every partner link and regular CODAP. Concord's
+announcement banner doesn't show on a partner link with an applied config.
 
 Hiding is a convenience, not a lock. Dropping a file or a URL, plugin links
 (`di=`), the Web Page tile and the plugin API all still work, and removing
@@ -266,6 +267,43 @@ Save and export dialogs with no tabs. The partner config authoring page must
 refuse to save such a config: its config rules check reports hiding both Google
 Drive and local files without a demo label as an error. Nothing in CODAP itself
 checks it.
+
+## Mock partner LMS page
+
+`partner-lms-demo.html` is a made-up course page, labeled "Demonstration mockup", with
+CODAP in a plain iframe, for showing publishers partner-branded CODAP inside a course
+page. Give it a config with `?partner=<config id>`; it passes the id to the CODAP it
+embeds and shows the config's logo in its own header. CODAP opens on the config's
+first document (looking inside folders in order), as a lesson link would, so the
+welcome view doesn't open. Documents whose names a link can't open are dropped by
+validation (see Validation); with no other documents, or a
+config that is missing, late or ignored, it opens empty and the welcome view shows
+as on any partner link. Without a valid id it embeds regular CODAP and shows no
+logo.
+
+It embeds the CODAP deployed beside it, and reads its config from that CODAP's
+partner config location, not its own:
+
+| Page | Embeds | Reads configs from |
+| --- | --- | --- |
+| `/app/partner-lms-demo/` | `/app/` | production |
+| `/app/partner-lms-demo-staging/` | `/app/staging` | staging |
+| `codap3.concord.org/partner-lms-demo/`, `/partner-lms-demo-staging/` | `/`, `/staging` | staging |
+| `/app/version/<tag>/partner-lms-demo.html` | that version's `index.html` | production |
+| `/app/branch/<name>/partner-lms-demo.html`, the dev server | that build's `index.html` | staging |
+
+The release copies need their trailing `/`: without it the site redirects to a
+missing page. The page shows the logo only when CODAP would: the config's version is
+accepted and the logo passes validation. The page and CODAP fetch the config
+separately, so they can disagree: if only the page's request fails or times out,
+CODAP shows the partner's branding while the page shows no logo and CODAP opens no
+document. The code is in `src/partner-lms-demo/`, built
+as its own webpack entry, so it bundles only the partner-settings modules it uses, not the CODAP app. The page and its CODAP share a
+host, so it shows how CODAP looks inside a course page, not what a partner's
+cross-origin iframe changes, such as storage partitioning or sign-in pop-ups.
+
+The production and staging release workflows promote `partner-lms-demo-top.html` with
+`.github/scripts/release-top-page.sh`; see [deploy.md](../doc/deploy.md).
 
 ## Not built yet
 

@@ -8,6 +8,10 @@ Each build also writes `oss-libraries.json`, `THIRD-PARTY-NOTICES.md` and `LICEN
 
 A released version is promoted to the top-level `index.html` by [`release-v3-production.yml`](../.github/workflows/release-v3-production.yml) via `workflow_dispatch`. [`release-v3-beta.yml`](../.github/workflows/release-v3-beta.yml) and [`release-v3-ai4vs.yml`](../.github/workflows/release-v3-ai4vs.yml) promote a version the same way, to `beta` and `ai4vs`. [`release-v3-staging.yml`](../.github/workflows/release-v3-staging.yml) copies to two destinations, `index-staging.html` and `staging`, in two separate steps.
 
+The production and staging workflows also promote the mock partner LMS page, the version's `partner-lms-demo-top.html`, to its release copies, `partner-lms-demo/index.html` and `partner-lms-demo-staging/index.html`, served `no-cache` like `index.html`. The beta and ai4vs workflows have no mock page.
+
+They promote it with [`release-top-page.sh`](../.github/scripts/release-top-page.sh), whose header explains the headers it sets and what it does when the tag has no page (any version built before the page). The workflows run the script from the branch they are dispatched from, not from the tag, so a tag older than the script can still be released.
+
 See the Deployment section of the [README](../README.md) for the full release process.
 
 ## AWS Access
