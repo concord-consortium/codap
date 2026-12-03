@@ -294,7 +294,10 @@ partner config location, not its own:
 
 The top-level addresses need their trailing `/`: without it the site redirects to a
 missing page. The page shows the logo only when CODAP would: the config's version is
-accepted and the logo passes validation. The code is in `src/partner-lms-demo/`, built
+accepted and the logo passes validation. The page and CODAP fetch the config
+separately, so they can disagree: if only the page's request fails or times out,
+CODAP shows the partner's branding while the page shows no logo and CODAP opens no
+document. The code is in `src/partner-lms-demo/`, built
 as its own webpack entry, so it bundles none of CODAP. The page and its CODAP share a
 host, so it shows how CODAP looks inside a course page, not what a partner's
 cross-origin iframe changes, such as storage partitioning or sign-in pop-ups.
