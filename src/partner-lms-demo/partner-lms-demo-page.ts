@@ -5,11 +5,7 @@ import {
 } from "../models/partner-settings/partner-environment"
 import { PartnerDocumentItem, validatePartnerSettings } from "../models/partner-settings/partner-setting-values"
 
-/*
- * The release copies of this page, under `/app/` on codap.concord.org and at the top of
- * codap3.concord.org, which serve the same files. Each embeds the CODAP released beside it
- * (`staging/` with a slash is a 404).
- */
+// the release copies of this page, under `/app/`, or at the root of a host that serves the release folder there
 const kReleasedPage = /^(\/app)?\/partner-lms-demo(-staging)?\/(index\.html)?$/
 
 // the page's `partner` value, when it is a single valid config id
@@ -20,8 +16,8 @@ export function getPartnerLmsDemoConfigId(search: string): PartnerConfigId | und
 }
 
 /*
- * The CODAP deployed beside the page: the released CODAP for a release copy, otherwise the
- * index.html in the page's own folder (versioned and branch builds, the dev server).
+ * The CODAP deployed beside the page: the released CODAP for a release copy (`staging`, since `staging/`
+ * is a 404), otherwise the index.html in the page's own folder (versioned and branch builds, the dev server).
  */
 export function getEmbeddedCodapUrl(location: Pick<Location, "href" | "pathname">) {
   const released = kReleasedPage.exec(location.pathname)

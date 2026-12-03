@@ -10,7 +10,7 @@ import { kPartnerConfigVersions } from "./partner-settings-manifest"
 
 export type PartnerEnvironment = "production" | "staging"
 
-// how long CODAP, and the mock partner LMS page, wait for a partner config before going on without it
+// how long a partner config may take to arrive before CODAP goes on without it
 export const kPartnerConfigTimeout = 5000
 
 export const kPartnerConfigLocations: Record<PartnerEnvironment, string> = {
