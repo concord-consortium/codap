@@ -67,7 +67,6 @@ function getDocumentsProvider(): CFMProviderOptions {
   }
 }
 
-// CFM fixes its providers at init, so partner settings that hide or add one apply only at startup
 export function getProviders(): Array<CFMProviderOptions | string> {
   const partnerStorageDemoLabel = getPartnerSetting("partnerStorageDemoLabel")
   return [
@@ -316,7 +315,7 @@ The steps' code and tests were applied as written to this worktree (with CFM-25'
 - Dev server, `?partner=QrXXPTPCttyaWzII6app`: no Plugins button on the tool shelf; a new graph's camera menu has no "Add background image" and still has "Export PNG image", which opens "Export File As ..." with only the "Example Partner Classroom" tab.
 - After stage 8 moved the demo tab first, a throwaway test gave CFM `readOnly`, `placeholderStorage` and `"localFile"` in that order: `availableProviders` kept the order, and `autoProvider("save")` returned nothing, so the demo tab's position can't make it a save target.
 - Self-review round 2 rebuilt every step from this file's text, with the planned tests written out: type check clean, `lint` and `lint:build` clean on all six files, 37 tests pass. Eleven mutations each failed at least one planned test: partner documents ignored, the `partner` key set to `examples`, the "Partner Documents" default dropped, local files or Google Drive not hidden, the demo tab moved last, the import option always passed, "Shared view..." or Share kept with `hideShare`, the Plugins button kept, and "Add background image" kept.
-- The code diff is 147 lines in `use-cloud-file-manager.ts`, 9 in `camera-menu-list.tsx`, 4 in `tool-shelf.tsx` and 1 in `en-US.json5`, within the steps' estimates.
+- The code diff is 140 lines in `use-cloud-file-manager.ts`, 9 in `camera-menu-list.tsx`, 4 in `tool-shelf.tsx` and 1 in `en-US.json5`, within the steps' estimates.
 
 ## Open Questions
 

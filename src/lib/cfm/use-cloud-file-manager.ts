@@ -356,7 +356,6 @@ function getDocumentsProvider(): CFMProviderOptions {
   }
 }
 
-// CFM fixes its providers at init, so partner settings that hide or add one apply only at startup
 export function getProviders(): Array<CFMProviderOptions | string> {
   const partnerStorageDemoLabel = getPartnerSetting("partnerStorageDemoLabel")
   return [
