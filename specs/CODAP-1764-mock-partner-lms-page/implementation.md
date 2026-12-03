@@ -285,6 +285,7 @@ import { join } from "path"
 import {
   kPartnerConfigLocations, kPartnerConfigTimeout, PartnerConfigId
 } from "../models/partner-settings/partner-environment"
+import { PartnerDocumentItem } from "../models/partner-settings/partner-setting-values"
 import {
   getEmbeddedCodapSrc, getEmbeddedCodapUrl, getFirstPartnerDocumentName, getPartnerLmsDemoConfigId,
   loadPartnerLmsDemoConfig, startPartnerLmsDemo
@@ -295,7 +296,7 @@ const kOtherId = "iKPvX8SvXTlMFsdSBrWn"
 const kTemplate = readFileSync(join(__dirname, "partner-lms-demo.html"), "utf8")
 const kLogo = { file: "logo-1.png", alt: "Example Partner Learning logo" }
 const kDocumentUrl = "https://codap-resources.s3.amazonaws.com/example-documents/documents/mammals.codap"
-const kDocuments = [
+const kDocuments: PartnerDocumentItem[] = [
   { name: "Unit 1", type: "folder", children: [
     { name: "Empty", type: "folder", children: [] },
     { name: "Roller Coasters", url: kDocumentUrl }
@@ -318,6 +319,7 @@ function answerWith(body: unknown, ok = true) {
 
 afterEach(() => {
   global.fetch = originalFetch
+  jest.useRealTimers()
 })
 
 describe("getPartnerLmsDemoConfigId", () => {
@@ -371,7 +373,7 @@ describe("getEmbeddedCodapSrc", () => {
 
 describe("getFirstPartnerDocumentName", () => {
   it("finds the first document, looking inside folders in order and past empty ones", () => {
-    expect(getFirstPartnerDocumentName(kDocuments as never)).toBe("Roller Coasters")
+    expect(getFirstPartnerDocumentName(kDocuments)).toBe("Roller Coasters")
   })
 
   it.each([
@@ -442,7 +444,6 @@ describe("loadPartnerLmsDemoConfig", () => {
     const result = loadPartnerLmsDemoConfig(kId, "production")
     await jest.advanceTimersByTimeAsync(kPartnerConfigTimeout)
     expect(await result).toEqual({})
-    jest.useRealTimers()
   })
 })
 
