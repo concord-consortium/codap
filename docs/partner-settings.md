@@ -231,3 +231,7 @@ choice per browser, shared by every partner link and regular CODAP.
 
 - Limits on the length of partner text values or the size of a partner documents
   list.
+- Partner text in more than one language. A partner text value, such as the
+  logo's alt text or a label, is one string shown as written under every
+  `?lang=`, so a partner can't serve students in two languages. The name is a
+  proper noun and needs no translation.
