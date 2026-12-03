@@ -1,6 +1,7 @@
 $page-gutter: 16px;
 
-// the page fills the window and CODAP takes the height left below the lesson, so the page doesn't scroll
+// the page fills the window and CODAP takes the height left below the lesson, so the page doesn't scroll;
+// a window too short to leave CODAP 400px scrolls instead of shrinking CODAP below usable size
 body {
   display: flex;
   flex-direction: column;
