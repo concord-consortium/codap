@@ -120,6 +120,19 @@ describe("Logger", () => {
       expect(logMessage.session).toBeDefined()
     })
 
+    it("passes an event's details to listeners, also for an event logged before initialization", () => {
+      const listener = jest.fn()
+      Logger.registerLogListener(listener)
+      const details = { formatStr: "Moved %@", replaceArgs: ["x"], topic: "game.move" }
+      Logger.log("Moved x", { 0: "x" }, "general", { details })
+      Logger.initializeLogger(mockDocument)
+      Logger.log("Plain event")
+
+      expect(listener).toHaveBeenCalledTimes(2)
+      expect(listener.mock.calls[0][1]).toEqual(details)
+      expect(listener.mock.calls[1][1]).toBeUndefined()
+    })
+
     it("dispatches to multiple listeners", () => {
       Logger.initializeLogger(mockDocument)
       const listener1 = jest.fn()

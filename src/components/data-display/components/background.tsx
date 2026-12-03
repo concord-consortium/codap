@@ -165,7 +165,9 @@ export const Background = forwardRef<SVGGElement | HTMLDivElement, IProps>((prop
   const onDragEnd = useCallback(() => {
     const numCases = datasetsArray.reduce((sum, data) => sum + data.selection.size, 0)
     if (numCases > 0) {
-      Logger.log(`marqueeSelection: ${numCases}`, { numCases }, "plot")
+      // as V2 logged it (plot_background_view.js:248)
+      Logger.log(`marqueeSelection: ${numCases}`, { numCases }, "plot",
+        { details: { formatStr: "marqueeSelection: %@", replaceArgs: [numCases] } })
     }
     marqueeState.setMarqueeRect({x: 0, y: 0, width: 0, height: 0})
     selectionTree.current = null

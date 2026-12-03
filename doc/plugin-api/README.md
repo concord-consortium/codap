@@ -212,12 +212,11 @@ Most ids in this API are numbers — attributes, cases, collections, components,
 uses prefixed strings internally (`ATTR...`, `DATA...`) and converts them at the boundary, so
 constructing a request from a v3 internal string id will not resolve.
 
-Some resources are exceptions and return their internal string id directly:
+One resource is an exception and returns its internal string id directly:
 
 | Resource | Id it returns |
 |---|---|
 | `adornment`, `adornmentList` | The adornment's `ADRN...` string. The selector matches on it, so round-tripping works. |
-| `logMessageMonitor` | `clientId` is intended to be the plugin's own value, as in v2. v3 currently reports the plugin's tile id string instead, or `"__hostPage__"` for a monitor the host page registered, a known bug; see [`logMessageMonitor`](resources/log-message-monitor.md#known-limitations). |
 
 This is why "pass back what you were given" is the reliable rule: it holds for both cases,
 whereas "ids are numbers" does not. Do not parse an id, construct one, or assume its type.

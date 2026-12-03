@@ -67,8 +67,8 @@ export const createDocumentModel = (snapshot?: IDocumentModelSnapshot) => {
   ))
 
   // configure logging
-  fullEnvironment.log = function({ message, args, category }) {
-    Logger.log(message, args, category)
+  fullEnvironment.log = function({ message, args, category, formatStr, replaceArgs, topic }) {
+    Logger.log(message, args, category, { details: { formatStr, replaceArgs, topic } })
   }
 
   // configure notifications

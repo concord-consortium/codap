@@ -7,6 +7,10 @@ import { logMonitorManager } from "../log-monitor-manager"
 import { appState } from "../../models/app-state"
 import { kHostPageId } from "../../lib/embedded-mode/embedded-mode-registry"
 import { IWebViewModel } from "../../components/web-view/web-view-model"
+import { Logger } from "../../lib/logger"
+import { logModelChangeFn } from "../../lib/log-message"
+
+Logger.initializeLogger(appState.document)
 
 describe("DataInteractive LogMessageHandler", () => {
   const handler = diLogMessageHandler
@@ -33,28 +37,67 @@ describe("DataInteractive LogMessageHandler", () => {
     notify(resources, values)
     expect(webViewContent.applyModelChange).toHaveBeenCalled()
     expect(webViewContent.applyModelChange).toHaveBeenCalledWith(expect.any(Function), {
-      noDirty: true, log: {message: "This is a log message with replacement", args: {0: "replacement"}}
+      noDirty: true,
+      log: {
+        message: "This is a log message with replacement", args: {0: "replacement"},
+        formatStr: "This is a log message with %@", replaceArgs: ["replacement"], topic: undefined
+      }
     })
   })
 
-  it("passes topic to log monitor evaluation", () => {
+  it("dirties the document", () => {
     const interactiveFrame = appState.document.content!.createOrShowTile(kWebViewTileType)!
-    const resources: DIResources = { interactiveFrame }
-    const values: DIValues = {
-      formatStr: "game event: %@",
-      replaceArgs: ["start"],
-      topic: "game.lifecycle"
-    }
+    const priorRevisionId = (appState as any).treeManager.revisionId
+    notify({ interactiveFrame }, { formatStr: "plugin state changed" })
+    expect(appState.isCurrentRevision(priorRevisionId)).toBe(false)
+  })
 
+  it("notifies a matching monitor once, with the format string, its values and the topic", () => {
+    const interactiveFrame = appState.document.content!.createOrShowTile(kWebViewTileType)!
+    const broadcastSpy = jest.spyOn(appState.document.content!, "broadcastMessage")
     logMonitorManager.unregisterAll()
-    const evaluateSpy = jest.spyOn(logMonitorManager, "evaluateLogEvent")
+    logMonitorManager.register(interactiveFrame.id, { message: "*" })
 
-    notify(resources, values)
+    notify({ interactiveFrame }, { formatStr: "game event: %@", replaceArgs: "start", topic: "game.lifecycle" })
 
-    expect(evaluateSpy).toHaveBeenCalledWith(
-      expect.objectContaining({ topic: "game.lifecycle" })
-    )
-    evaluateSpy.mockRestore()
+    const notices = broadcastSpy.mock.calls.filter(([message]) => message.resource === "logMessageNotice")
+    expect(notices).toHaveLength(1)
+    expect(notices[0][0].values).toEqual({
+      message: "game event: start", formatStr: "game event: %@", topic: "game.lifecycle", replaceArgs: ["start"],
+      logMonitor: { id: expect.any(Number), message: "*" }
+    })
+    expect(notices[0][2]).toBe(interactiveFrame.id)
+
+    // a message with no values reports an empty replaceArgs
+    broadcastSpy.mockClear()
+    notify({ interactiveFrame }, { formatStr: "game over" })
+    const [[noValuesNotice]] = broadcastSpy.mock.calls.filter(([message]) => message.resource === "logMessageNotice")
+    expect(noValuesNotice.values.replaceArgs).toEqual([])
+    expect(noValuesNotice.values).not.toHaveProperty("topic")
+
+    broadcastSpy.mockRestore()
+    logMonitorManager.unregisterAll()
+  })
+
+  it("notifies a monitor of CODAP's own events, with their format string and values", () => {
+    const interactiveFrame = appState.document.content!.createOrShowTile(kWebViewTileType)!
+    const broadcastSpy = jest.spyOn(appState.document.content!, "broadcastMessage")
+    logMonitorManager.unregisterAll()
+    logMonitorManager.register(interactiveFrame.id, { formatPrefix: "Moved point" })
+
+    let point = { x: 1, y: 2 }
+    const log = logModelChangeFn("Moved point from (%@, %@) to (%@, %@)", () => point)
+    appState.document.content!.applyModelChange(() => { point = { x: 3, y: 4 } }, { log, noDirty: true })
+
+    const notices = broadcastSpy.mock.calls.filter(([message]) => message.resource === "logMessageNotice")
+    expect(notices).toHaveLength(1)
+    expect(notices[0][0].values).toEqual({
+      message: "Moved point from (1, 2) to (3, 4)", formatStr: "Moved point from (%@, %@) to (%@, %@)",
+      replaceArgs: [1, 2, 3, 4], logMonitor: { id: expect.any(Number), formatPrefix: "Moved point" }
+    })
+
+    broadcastSpy.mockRestore()
+    logMonitorManager.unregisterAll()
   })
 })
 
@@ -67,11 +110,19 @@ describe("DataInteractive LogMessageMonitorHandler", () => {
 
   it("registers a monitor with valid filter", () => {
     const resources = { interactiveFrame: { id: "plugin-1" } } as any
-    const values = { message: "*" } as any
+    const values = { message: "*", clientId: "watcher" } as any
     const result = handler.register!(resources, values)
-    expect(result.success).toBe(true)
-    expect((result as any).values.logMonitor.id).toBeDefined()
-    expect((result as any).values.logMonitor.clientId).toBe("plugin-1")
+    expect(result).toEqual({
+      success: true, logMonitor: { id: expect.any(Number), clientId: "watcher", message: "*" }
+    })
+    expect(logMonitorManager.evaluateLogEvent({ message: "m", formatStr: "m" })[0].ownerId).toBe("plugin-1")
+  })
+
+  it("refuses a monitor with no filter properties", () => {
+    const resources = { interactiveFrame: { id: "plugin-1" } } as any
+    const result = handler.register!(resources, { clientId: "watcher", topic: "" })
+    expect(result).toEqual({ success: false, values: { error: expect.stringContaining("At least one") } })
+    expect(logMonitorManager.evaluateLogEvent({ message: "m", formatStr: "m", topic: "" })).toHaveLength(0)
   })
 
   it("registers a monitor for the host page when there is no interactiveFrame", () => {
@@ -79,7 +130,8 @@ describe("DataInteractive LogMessageMonitorHandler", () => {
     const values = { message: "*" } as any
     const result = handler.register!(resources, values)
     expect(result.success).toBe(true)
-    expect((result as any).values.logMonitor.clientId).toBe(kHostPageId)
+    expect((result as any).logMonitor).toEqual({ id: expect.any(Number), message: "*" })
+    expect(logMonitorManager.evaluateLogEvent({ message: "m", formatStr: "m" })[0].ownerId).toBe(kHostPageId)
   })
 
   it("returns error when no values provided", () => {
@@ -91,23 +143,29 @@ describe("DataInteractive LogMessageMonitorHandler", () => {
   it("unregisters by monitor ID", () => {
     const resources = { interactiveFrame: { id: "plugin-1" } } as any
     const registerResult = handler.register!(resources, { message: "*" })
-    const monitorId = (registerResult as any).values.logMonitor.id
+    const monitorId = (registerResult as any).logMonitor.id
 
     const result = handler.unregister!(resources, { id: monitorId })
     expect(result.success).toBe(true)
+    expect(logMonitorManager.evaluateLogEvent({ message: "m", formatStr: "m" })).toHaveLength(0)
   })
 
   it("unregisters by clientId", () => {
     const resources = { interactiveFrame: { id: "plugin-1" } } as any
-    handler.register!(resources, { message: "*" })
+    handler.register!(resources, { message: "*", clientId: "watcher" })
 
-    const result = handler.unregister!(resources, { clientId: "plugin-1" })
+    const result = handler.unregister!(resources, { clientId: "watcher" })
     expect(result.success).toBe(true)
+    expect(logMonitorManager.evaluateLogEvent({ message: "m", formatStr: "m" })).toHaveLength(0)
   })
 
-  it("returns failure for unregister with invalid ID", () => {
+  it("replies success to unregister with an id that matches no monitor", () => {
     const resources = {} as any
-    const result = handler.unregister!(resources, { id: 9999 })
-    expect(result.success).toBe(false)
+    expect(handler.unregister!(resources, { id: 9999 })).toEqual({ success: true })
+  })
+
+  it("refuses unregister with neither id nor clientId", () => {
+    expect(handler.unregister!({}, {}).success).toBe(false)
+    expect(handler.unregister!({}, { id: 0, clientId: "" }).success).toBe(false)
   })
 })

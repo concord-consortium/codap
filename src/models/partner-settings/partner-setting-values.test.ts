@@ -1,5 +1,6 @@
+import getHashParam from "@concord-consortium/cloud-file-manager/dist/cjs/utils/get-hash-param"
 import {
-  isValidPartnerImageFile, isValidPartnerUrl, kMaxPartnerFolderDepth, validatePartnerSettings
+  isPartnerLinkableName, isValidPartnerImageFile, isValidPartnerUrl, kMaxPartnerFolderDepth, validatePartnerSettings
 } from "./partner-setting-values"
 
 const kDocUrl = "https://example.org/mammals.json"
@@ -76,6 +77,42 @@ describe("isValidPartnerImageFile", () => {
     })
 })
 
+describe("isPartnerLinkableName", () => {
+  const kLinkable = ["Mammals", "100%", "Fish & Chips", "x=y", "50%zz", "Ünïcødé"]
+  const kNotLinkable = ["Unit 1: Mammals", "a:b", "50%25", "a%20%", "50%41", "a%u0041", "lone \ud800"]
+
+  it.each(kLinkable)("accepts %j", name => {
+    expect(isPartnerLinkableName(name)).toBe(true)
+  })
+
+  it.each(kNotLinkable)("rejects %j", name => {
+    expect(isPartnerLinkableName(name)).toBe(false)
+  })
+
+  it("rejects a long nested percent sequence without decoding it level by level", () => {
+    const start = performance.now()
+    expect(isPartnerLinkableName(`%${"25".repeat(50000)}`)).toBe(false)
+    expect(performance.now() - start).toBeLessThan(500)
+  })
+
+  // the cloud-file-manager's own hash reader, followed by the split and unescape its client and provider apply
+  it.each([...kLinkable, ...kNotLinkable])("agrees with the cloud-file-manager reading a link to %j", name => {
+    let opened: string | undefined
+    try {
+      window.location.hash = `#file=partner:${encodeURIComponent(name)}`
+      const [, params] = (getHashParam("file") ?? "").split(":")
+      opened = unescape(params)
+    }
+    catch {
+      opened = undefined
+    }
+    finally {
+      window.location.hash = ""
+    }
+    expect(opened === name).toBe(isPartnerLinkableName(name))
+  })
+})
+
 describe("validatePartnerSettings", () => {
   it("keeps valid values of every type", () => {
     const settings = {
@@ -117,6 +154,19 @@ describe("validatePartnerSettings", () => {
   it("treats empty and whitespace-only text as not set", () => {
     expect(validatePartnerSettings({ partnerStorageDemoLabel: "", partnerDocumentsLabel: "  ", partnerName: 7 }))
       .toEqual({})
+  })
+
+  it.each(["constructor", "toString", "valueOf", "hasOwnProperty", "__proto__", "__defineGetter__"])(
+    "drops text equal to the built-in object property %j", text => {
+      expect(validatePartnerSettings(
+        { partnerName: text, partnerDocumentsLabel: text, partnerStorageDemoLabel: text,
+          partnerLogo: { file: "logo-1.png", alt: text }, partnerDocuments: [{ name: text, url: kDocUrl }] }
+      )).toEqual({})
+    })
+
+  it("keeps text that only contains a built-in object property's name", () => {
+    expect(validatePartnerSettings({ partnerDocumentsLabel: "Constructor", partnerStorageDemoLabel: "toString()" }))
+      .toEqual({ partnerDocumentsLabel: "Constructor", partnerStorageDemoLabel: "toString()" })
   })
 
   it("drops text containing < or >", () => {
@@ -200,6 +250,43 @@ describe("validatePartnerSettings", () => {
       ]
       expect(validatePartnerSettings({ partnerDocuments }))
         .toEqual({ partnerDocuments: [{ name: "Good", url: kDocUrl }] })
+    })
+
+    it("drops documents a partner link can't open by name", () => {
+      const partnerDocuments = [
+        { name: "Unit 1: Mammals", url: kDocUrl },
+        { name: "50%25", url: kDocUrl },
+        { name: "a%20%", url: kDocUrl },
+        { name: "100%", url: kDocUrl },
+        { name: "Fish & Chips", url: kDocUrl },
+        { name: "x=y", url: kDocUrl },
+        // only documents open from links, so a folder's name may hold a colon
+        { name: "Unit 2: Fish", type: "folder", children: [{ name: "Trout", url: kDocUrl }] }
+      ]
+      expect(validatePartnerSettings({ partnerDocuments })).toEqual({ partnerDocuments: [
+        { name: "100%", url: kDocUrl },
+        { name: "Fish & Chips", url: kDocUrl },
+        { name: "x=y", url: kDocUrl },
+        { name: "Unit 2: Fish", type: "folder", children: [{ name: "Trout", url: kDocUrl }] }
+      ] })
+    })
+
+    it("keeps the first document with a name, in the order a link searches, and drops later ones", () => {
+      const otherUrl = "https://example.org/other.json"
+      const partnerDocuments = [
+        { name: "Unit 1", type: "folder", children: [{ name: "Mammals", url: kDocUrl }] },
+        { name: "Mammals", url: otherUrl, description: "the second Mammals" },
+        // a folder may share a document's name, since links only open documents
+        { name: "Mammals", type: "folder", children: [] },
+        // a document that fails its other checks doesn't claim its name
+        { name: "Fish", url: "http://example.org/fish.json" },
+        { name: "Fish", url: otherUrl }
+      ]
+      expect(validatePartnerSettings({ partnerDocuments })).toEqual({ partnerDocuments: [
+        { name: "Unit 1", type: "folder", children: [{ name: "Mammals", url: kDocUrl }] },
+        { name: "Mammals", type: "folder", children: [] },
+        { name: "Fish", url: otherUrl }
+      ] })
     })
 
     it("keeps a folder whose children were all dropped", () => {
