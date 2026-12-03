@@ -8,6 +8,7 @@ import { getSharedModelManager } from "../tiles/tile-environment"
 import { IDocumentModel } from "./document"
 import { IDocumentContentModel } from "./document-content"
 import { FreeTileRow } from "./free-tile-row"
+import { setUrlParams } from "../../utilities/url-params"
 
 describe("DocumentContent", () => {
   let document: IDocumentModel
@@ -76,6 +77,32 @@ describe("DocumentContent", () => {
 
       expect(spy1).not.toHaveBeenCalled()
       expect(spy2).not.toHaveBeenCalled()
+    })
+  })
+
+  describe("gaussianFitEnabled", () => {
+    afterEach(() => setUrlParams(""))
+
+    it.each([
+      // [url search, plugin value, setting, enabled]
+      ["", undefined, "", false],
+      ["?gaussianFit=yes", undefined, "yes", true],
+      ["?gaussianFit=true", undefined, "yes", true],
+      ["?gaussianFit", undefined, "yes", true],
+      ["?gaussianFit=no", undefined, "", false],
+      ["?gaussianFit=false", undefined, "", false],
+      ["?gaussianFit=0", undefined, "", false],
+      ["?gaussianFit=yes&gaussianFit=no", undefined, "", false],
+      ["", "yes", "yes", true],
+      ["", "true", "true", false],
+      ["?gaussianFit=yes", "no", "no", false],
+      ["?gaussianFit=no", "yes", "yes", true],
+      ["?gaussianFit=yes", "", "yes", true]
+    ])("with URL %p and plugin value %p, the setting is %p", (search, pluginValue, setting, enabled) => {
+      setUrlParams(search)
+      if (pluginValue != null) content.setGaussianFitSetting(pluginValue)
+      expect(content.gaussianFitSetting).toBe(setting)
+      expect(content.gaussianFitEnabled).toBe(enabled)
     })
   })
 })

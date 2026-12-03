@@ -8,6 +8,11 @@ export interface ILogMessage {
   message: string
   args?: LoggableObject
   category?: AnalyticsCategory;
+  // the message before its placeholders were filled in, and the values that filled them (logMessageNotice)
+  formatStr?: string
+  replaceArgs?: LoggableValue[]
+  // a plugin's label for the event, which log monitors can match
+  topic?: string
 }
 
 export interface ILogFunctionEnv {
@@ -16,10 +21,27 @@ export interface ILogFunctionEnv {
 
 export type LogMessageFn = () => ILogMessage
 
+// The values a format string's placeholders use, as translate() fills them: "%@" takes the value at its own
+// position among the placeholders, and "%@2" takes the second value.
+export function usedReplaceArgs(formatStr: string, values: LoggableValue[]) {
+  let count = 0
+  let position = 0
+  for (const [, , index] of formatStr.matchAll(/%({[^}]*}|@(\d*))/g)) {
+    ++position
+    if (index) count = Math.max(count, Number(index))
+    else if (index === "") count = Math.max(count, position)
+  }
+  return values.slice(0, count)
+}
+
 // e.g. logMessageWithReplacement("Moved category %@ into position of %@", { movedCat: string, targetCat: string })
 export function logMessageWithReplacement(message: string, args: LoggableObject,
                     category?: AnalyticsCategory): ILogMessage {
-  return { message: t(message, { vars: Object.values(args) }), args, category }
+  const values = Object.values(args)
+  return {
+    message: t(message, { vars: values }), args, category, formatStr: message,
+    replaceArgs: usedReplaceArgs(message, values)
+  }
 }
 
 export function stringify(obj: LoggableObject | object) {
@@ -30,7 +52,11 @@ export function stringify(obj: LoggableObject | object) {
 // e.g. logStringifiedObjectMessage("dragEnd: %@", { lower: number, upper: number })
 export function logStringifiedObjectMessage(message: string, args: LoggableObject,
             category?: AnalyticsCategory): ILogMessage {
-  return { message: t(message, { vars: [stringify(args)] }), args, category }
+  const values = [stringify(args)]
+  return {
+    message: t(message, { vars: values }), args, category, formatStr: message,
+    replaceArgs: usedReplaceArgs(message, values)
+  }
 }
 
 // Call this function before the change occurs to capture the initial model state.
@@ -56,6 +82,8 @@ export function logModelChangeFn(message: string, modelStateFn: ModelStateFn, op
     const argsInitial = Object.fromEntries(Object.entries(initial).map(([key, value]) => [initialKeyFn(key), value]))
     // final logged object contains initial and final values
     const args = { ...argsInitial, ...final }
-    return { message: t(message, { vars }), args, category }
+    return {
+      message: t(message, { vars }), args, category, formatStr: message, replaceArgs: usedReplaceArgs(message, vars)
+    }
   }
 }

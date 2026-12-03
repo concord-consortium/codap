@@ -107,7 +107,11 @@ export function useResidualMarquee(props: IUseResidualMarquee) {
       if (draggingRef.current) {
         suppressClickRef.current = true // the trailing click must not deselect what the drag selected
         const numCases = dataset.selection.size
-        if (numCases > 0) Logger.log(`marqueeSelection: ${numCases}`, { numCases }, "plot")
+        if (numCases > 0) {
+          // as V2 logged it (plot_background_view.js:248)
+          Logger.log(`marqueeSelection: ${numCases}`, { numCases }, "plot",
+            { details: { formatStr: "marqueeSelection: %@", replaceArgs: [numCases] } })
+        }
       }
     }
 

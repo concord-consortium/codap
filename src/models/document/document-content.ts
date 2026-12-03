@@ -4,7 +4,7 @@ import { getRegisteredEmbeddedModeHandler, kHostPageId } from "../../lib/embedde
 import { kWebViewTileType } from "../../components/web-view/web-view-defs"
 import { isWebViewModel } from "../../components/web-view/web-view-model"
 import { t } from "../../utilities/translation/translate"
-import { getGuideIndex, urlParams } from "../../utilities/url-params"
+import { booleanParam, getGuideIndex, urlParams } from "../../utilities/url-params"
 import { getPositionOfNewComponent } from "../../utilities/view-utils"
 import { createTileSnapshotOfType, INewTileOptions } from "../codap/create-tile"
 import { DataSet, IDataSet, IDataSetSnapshot } from "../data/data-set"
@@ -64,7 +64,8 @@ export const DocumentContentModel = BaseDocumentContentModel
     featureFlags: types.maybe(types.array(types.string))
   })
   .volatile(() => ({
-    _gaussianFitEnabled: false
+    // the gaussianFitEnabled value a plugin set; see gaussianFitSetting
+    _gaussianFitSetting: undefined as Maybe<string>
   }))
   // performs the specified action so that response actions are included and undo/redo strings assigned
   .actions(applyModelChange)
@@ -164,8 +165,17 @@ export const DocumentContentModel = BaseDocumentContentModel
       }
       return false
     },
+    // As in V2 (core.js:457-462), a plugin's non-empty value takes the place of the gaussianFit URL parameter.
+    // Without one, the setting is "yes" when the URL parameter turns the fit on and "" otherwise.
+    get gaussianFitSetting(): string {
+      return self._gaussianFitSetting || (booleanParam(urlParams.gaussianFit) ? "yes" : "")
+    },
+    // A plugin's value turns the fit on only when it is "yes", as in V2 (plotted_average_adornment.js:1016, 1029,
+    // 1152 and plotted_average_model.js:282); the URL parameter follows booleanParam, like other boolean parameters.
     get gaussianFitEnabled() {
-      return self._gaussianFitEnabled || urlParams.gaussianFit !== undefined
+      return self._gaussianFitSetting
+        ? self._gaussianFitSetting === "yes"
+        : booleanParam(urlParams.gaussianFit)
     },
     get iciEnabled() {
       return urlParams.ICI !== undefined
@@ -306,9 +316,9 @@ export const DocumentContentModel = BaseDocumentContentModel
     }
   }))
   .actions(self => ({
-    // The plugin api can set the gaussianFitEnabled state
-    setGaussianFitEnabled(enabled: boolean) {
-      self._gaussianFitEnabled = enabled
+    // The plugin api can set the gaussianFitEnabled value
+    setGaussianFitSetting(value: string) {
+      self._gaussianFitSetting = value
     }
   }))
 

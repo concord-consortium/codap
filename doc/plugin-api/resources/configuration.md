@@ -9,7 +9,9 @@ true in v2. `configurationList` lists the settings and their current values.
 
 `gaussianFitEnabled` adds a Gaussian fit to histograms: when it is on, a graph showing a
 histogram offers Gaussian fit options among its measures. CODAP can also be started with it on,
-through the URL parameter `gaussianFit`; a plugin turns it on with `update`.
+through the URL parameter `gaussianFit` (with no value, or any value but `false`, `no` or `0` in any
+case; if it's repeated, the last one counts). A plugin turns it on or off with `update`, and a
+non-empty value it sets takes the place of the parameter's.
 
 ## Supported actions
 
@@ -54,17 +56,17 @@ effect on either. v2 did not resolve a data context for them at all.
 | Property | Notes |
 |---|---|
 | `name` | the setting's name |
-| `value` | the setting's value as it is stored. v3 currently reports only `"yes"` or `""`; see [Known limitations](#known-limitations) |
+| `value` | the setting's value as it is stored |
 
-The stored value is whatever a plugin last set, or failing that the value of the `gaussianFit` URL
-parameter (`null` if the parameter had no value), or `""` if neither was set. Only `"yes"` turns
-the setting on, so compare `value` with `"yes"` rather than testing whether it is empty.
+The stored value is whatever a plugin last set. Failing that, it is `"yes"` if the `gaussianFit` URL
+parameter turned the setting on and `""` otherwise. Only `"yes"` turns the setting on, so compare
+`value` with `"yes"` rather than testing whether it is empty.
 
 ### What `update` accepts
 
 | Property | Type | Notes |
 |---|---|---|
-| `value` | String | required. `"yes"` turns the setting on; any other value turns it off |
+| `value` | String | required. `"yes"` turns the setting on; any other value turns it off. An empty value hands the setting back to the `gaussianFit` URL parameter |
 
 `update` replies `{ "success": true }`, and the change takes effect at once.
 
@@ -142,19 +144,6 @@ sendRequest({
   if (!result.success) console.warn(result.values?.error)
 })
 ```
-
-## Known limitations
-
-**The `gaussianFit` URL parameter cannot be overridden.** In v3 the parameter turns the setting
-on whatever its value, even `gaussianFit=no`, and while it is present a plugin cannot turn the
-setting off: `update` replies success, and `get` still reports `"yes"`. In v2 only
-`gaussianFit=yes` turned the setting on, and a non-empty value a plugin set took the place of
-the parameter's. This is a known bug.
-
-**`get` reports `"yes"` or empty text, not the stored value.** v3 reports `"yes"` when the
-setting is on and `""` when it is off, whatever value a plugin set or the URL parameter gave. v2
-reported the value as stored, so a plugin that set `"no"` read back `"no"`. This is a known bug.
-Comparing `value` with `"yes"` works in both.
 
 ## Notifications
 

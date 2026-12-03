@@ -140,6 +140,14 @@ export interface DIDeleteAdornment {
 export interface DIUpdateAdornment {
   adornment: IAdornmentModelSnapshot
 }
-export interface DILogMonitorResult {
-  logMonitor: { id: number, clientId: string }
+// a log monitor as logMessageMonitor's register replies with it: its id, the plugin's own clientId and
+// the filter properties it gave
+export interface DILogMonitorValues {
+  id: number
+  clientId?: unknown
+  topic?: string
+  topicPrefix?: string
+  formatStr?: string
+  formatPrefix?: string
+  message?: string
 }

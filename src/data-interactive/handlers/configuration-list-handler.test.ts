@@ -6,20 +6,25 @@ describe("DataInteractive ConfigurationListHandler", () => {
   const content = appState.document.content!
 
   afterEach(() => {
-    content.setGaussianFitEnabled(false)
+    content.setGaussianFitSetting("")
   })
 
   describe("get", () => {
     it("returns gaussianFitEnabled as 'yes' when enabled, without an interactiveFrame, as from the host page", () => {
-      content.setGaussianFitEnabled(true)
+      content.setGaussianFitSetting("yes")
       const result = handler.get?.({})
       expect(result).toEqual({ success: true, values: [{ name: "gaussianFitEnabled", value: "yes" }] })
     })
 
-    it("returns gaussianFitEnabled as '' when disabled, without an interactiveFrame, as from the host page", () => {
-      content.setGaussianFitEnabled(false)
+    it("returns gaussianFitEnabled as '' when nothing set it, without an interactiveFrame, as from the host", () => {
       const result = handler.get?.({})
       expect(result).toEqual({ success: true, values: [{ name: "gaussianFitEnabled", value: "" }] })
+    })
+
+    it("returns the value as a plugin set it", () => {
+      content.setGaussianFitSetting("no")
+      const result = handler.get?.({})
+      expect(result).toEqual({ success: true, values: [{ name: "gaussianFitEnabled", value: "no" }] })
     })
   })
 })

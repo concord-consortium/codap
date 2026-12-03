@@ -42,8 +42,8 @@ apply. Naming a `dataContext` in the selector has no effect.
 
 ### What `register` accepts
 
-At least one of the first five properties is required. v3 currently accepts a monitor with none;
-see [Known limitations](#known-limitations).
+At least one of the first five properties, the monitor's filters, is required, and empty text counts
+as not given.
 
 | Property | Type | Notes |
 |---|---|---|
@@ -52,11 +52,11 @@ see [Known limitations](#known-limitations).
 | `formatStr` | String | Matches an event whose `formatStr` is exactly this |
 | `formatPrefix` | String | Matches an event whose `formatStr` begins with this |
 | `message` | String | Matches an event whose message, with its placeholders filled in, is exactly this. `"*"` matches every event |
-| `clientId` | any | Optional. A value of your own that identifies the monitor, for `unregister`. v3 currently ignores it; see [Known limitations](#known-limitations) |
+| `clientId` | any | Optional. A value of your own that identifies the monitor, for `unregister`. `unregister` can't use an empty one, such as `0`, `false` or `""` |
 
-**A monitor matches an event when any one of the properties it gives matches.** A monitor with
+**A monitor matches an event when any one of the filters it gives matches.** A monitor with
 both `topic` and `formatPrefix` matches an event with that topic, and also one whose `formatStr`
-has that prefix. See [Known limitations](#known-limitations).
+has that prefix.
 
 Only events a plugin, or the host page, logs with `logMessage` can have a `topic`. Events from
 CODAP's own interface have none, so `topic` and `topicPrefix` never match them. Their names and
@@ -77,7 +77,6 @@ wording are CODAP's own and can differ between versions; see
 ```
 
 `logMonitor` holds the monitor's `id`, which CODAP assigns, and the properties you registered.
-v3 currently replies differently; see [Known limitations](#known-limitations).
 
 ### What `unregister` accepts
 
@@ -86,12 +85,13 @@ v3 currently replies differently; see [Known limitations](#known-limitations).
 | `id` | number | The id CODAP gave the monitor |
 | `clientId` | any | The `clientId` you gave when registering. Removes every monitor registered with it |
 
-Give one of them. `unregister` replies `{ "success": true }`, even when nothing matched. v3
-currently replies `{ "success": false }` to an `id` that matches no monitor; see
-[Known limitations](#known-limitations).
+Give one of them, or both to remove a monitor only if it matches both. An empty value, such as
+`0` or `""`, counts as not given, as in v2. `unregister` replies
+`{ "success": true }`, even when nothing matched. It removes matching monitors whichever plugin
+registered them, as in v2, so choose a `clientId` that other plugins are unlikely to use.
 
-Monitors are not saved with the document. Register them again each time your plugin loads, and
-see [Known limitations](#known-limitations) for unregistering first.
+Monitors are not saved with the document. CODAP removes a plugin's monitors when the plugin is
+closed or reloads, so register them again each time your plugin loads.
 
 ## Examples
 
@@ -117,8 +117,7 @@ sendRequest({
   resource: "logMessageMonitor",
   values: { message: "*" }
 }, result => {
-  // v3 currently puts logMonitor in values; see Known limitations
-  monitorID = (result.logMonitor ?? result.values?.logMonitor)?.id
+  monitorID = result.logMonitor?.id
 })
 
 function requestHandler(command, callback) {
@@ -145,47 +144,12 @@ function requestHandler(command, callback) {
 
 ## Known limitations
 
-**Monitors outlive the plugin.** v2 removed a plugin's monitors when the plugin was closed or its
-document closed. v3 keeps them until they are unregistered, so a plugin that is reloaded and
-registers again receives each event once per registration. This is a known bug. Until it is
-fixed, unregister your monitors by `id` before registering again, or when your plugin unloads.
-
-**A monitor matches only when every property it gives matches.** v2 notified a monitor when any
-one of its properties matched; v3 requires all of them to. A monitor that gives one property
-behaves the same in both. This is a known bug. Until it is fixed, register a separate monitor
-for each property.
-
-**`register` accepts a monitor with no properties, and it matches every event.** v2 refused one,
-with an error saying at least one of the five properties was required. This is a known bug.
-
-**`register` replies with `logMonitor` inside `values`, holding only `id` and `clientId`.** v2
-put `logMonitor` next to `success` and included the properties you registered. This is a known
-bug. Until it is fixed, read `result.logMonitor ?? result.values.logMonitor`.
-
-**Your `clientId` is ignored.** v3 records CODAP's own id for your plugin, or `"__hostPage__"`
-for the page CODAP is embedded in, as the monitor's `clientId`. It reports that id in the reply
-and in each notice, and `unregister` with your own `clientId` removes nothing, although it replies
-`{ "success": true }`. This is a known bug. Until it is fixed, unregister monitors by `id`.
-
-**`unregister` with an `id` that matches no monitor replies `{ "success": false }`.** v2 replied
-`{ "success": true }`. This is a known bug.
-
-**A monitor can be told about a log message twice.** When a plugin or the host page sends
-`logMessage`, CODAP first treats the message as one of its own events: it has no `topic` and no
-`replaceArgs`, and its `formatStr` is the message with its placeholders already filled in. A
-monitor that matches that, such as one with `message: "*"`, receives a notice for it, and then
-the notice described under [Notifications](#notifications). v2 sent only the second. This is a
-known bug. A monitor that gives `topic` or `topicPrefix` receives only the second, so until it is
-fixed, give your plugin's log messages a topic and monitor them by it.
-
-**The `formatStr` of an event from CODAP's own interface is the finished message.** v2 reported
-the format string with its placeholders, and the values in
-`replaceArgs`, so `formatStr` and `formatPrefix` matched every event of a kind. v3 reports the
-message with its values already filled in, and no `replaceArgs`. This is a known bug.
-
-**`replaceArgs` is missing from a notice for an event with no values.** v2 always sent
-`replaceArgs` as an array, empty when the event had no values. v3 leaves the property out. This
-is a known bug. Until it is fixed, read it as `replaceArgs ?? []`.
+**Some of CODAP's own events report their finished message as `formatStr`.** CODAP reports most
+of its events with the format string and the values that filled it, as v2 did. A few build the
+message with its values already in it, such as `Joined <collection> to <collection>`, so their
+`formatStr` is the finished message and their `replaceArgs` is empty. v2 built some of its
+messages the same way; where it gave an event a format string, this is a known bug. To follow
+such an event, match the start of the message with `formatPrefix`.
 
 ## Notifications
 
@@ -211,13 +175,11 @@ registered the monitor a notification on `logMessageNotice`. It has no `operatio
 | `message` | the logged message, with its placeholders filled in |
 | `formatStr` | the message as it was given, with its placeholders |
 | `topic` | the event's topic. Absent for an event with none |
-| `replaceArgs` | the values for the placeholders, as an array, which is empty for an event with none. v3 currently leaves it out for such an event; see [Known limitations](#known-limitations) |
+| `replaceArgs` | the values for the placeholders, as an array, which is empty for an event with none |
 | `logMonitor` | the monitor that matched, as `register` returned it |
 
 Each matching monitor gets its own notice, so a plugin with two matching monitors receives the
-event twice. v2 also added which of the monitor's properties had matched; v3 does not. And v3's
-`logMonitor` holds only `id` and `clientId`, as its `register` reply does; see
-[Known limitations](#known-limitations) and
+event twice. v2 also added which of the monitor's properties had matched; v3 does not. See
 [the notification catalog](../notifications.md#everything-else).
 
 ## Errors
@@ -225,11 +187,11 @@ event twice. v2 also added which of the monitor's properties had matched; v3 doe
 | Error | Condition |
 |---|---|
 | `A values object is required for this request.` | `register` with no `values` |
+| `At least one of the following values must be passed: topic, topicPrefix, formatStr, formatPrefix or message.` | `register` with none of the five properties, or only empty ones |
 | `id or clientId required` | `unregister` with neither `id` nor `clientId` |
 
-v2 reported a `register` with none of the five properties with an error naming them, and an
-`unregister` with neither `id` nor `clientId` with an error saying that the monitor id or
-`clientId` was missing from `values`.
+v2 reported an `unregister` with neither `id` nor `clientId` with an error saying that the
+monitor id or `clientId` was missing from `values`.
 
 ## See also
 
