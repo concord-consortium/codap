@@ -1,0 +1,71 @@
+// a generic course page; nothing here is any real partner's styling
+$page-gutter: 16px;
+
+// the page fills the window and CODAP takes the height left below the lesson, so the page doesn't scroll
+body {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  height: 100dvh;
+  margin: 0;
+  background: #f4f5f7;
+  color: #1f2328;
+  font-family: Arial, Helvetica, sans-serif;
+}
+
+.lms-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  padding: 12px $page-gutter;
+  background: #ffffff;
+  border-bottom: 1px solid #d0d7de;
+}
+
+.partner-logo {
+  max-height: 48px;
+  max-width: 180px;
+}
+
+.lms-platform {
+  font-weight: bold;
+}
+
+.demo-label {
+  margin-left: auto;
+  padding: 4px 8px;
+  border-radius: 4px;
+  background: #ffd54f;
+  color: #1f2328;
+  text-transform: uppercase;
+  font-size: 0.875rem;
+}
+
+.lms-lesson {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  padding: 0 $page-gutter $page-gutter;
+
+  h1 {
+    margin: 4px 0 8px;
+    font-size: 1.5rem;
+  }
+}
+
+.lms-course {
+  margin: 12px 0 0;
+  color: #57606a;
+}
+
+.codap-frame {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  flex: 1;
+  min-height: 400px;
+  border: 1px solid #d0d7de;
+  background: #ffffff;
+}

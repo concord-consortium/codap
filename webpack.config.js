@@ -104,6 +104,13 @@ module.exports = (env, argv) => {
       templateParameters: indexHtmlTemplateParameters,
       chunks: ['main'],
     }),
+    // the mock partner LMS page; see docs/partner-settings.md
+    new HtmlWebpackPlugin({
+      filename: 'partner-lms-demo.html',
+      template: 'src/partner-lms-demo/partner-lms-demo.html',
+      favicon: 'src/public/favicon.ico',
+      chunks: ['partner-lms-demo'],
+    }),
     ...(DEPLOY_PATH ? [new HtmlWebpackPlugin({
       filename: "index-top.html",
       template: "src/index.html",
@@ -111,6 +118,13 @@ module.exports = (env, argv) => {
       templateParameters: indexHtmlTemplateParameters,
       publicPath: DEPLOY_PATH,
       chunks: ['main'],
+    }), new HtmlWebpackPlugin({
+      // released one folder below the top level, in partner-lms-demo/ and partner-lms-demo-staging/
+      filename: 'partner-lms-demo-top.html',
+      template: 'src/partner-lms-demo/partner-lms-demo.html',
+      favicon: 'src/public/favicon.ico',
+      publicPath: `../${DEPLOY_PATH}`,
+      chunks: ['partner-lms-demo'],
     })] : []),
     // Test harness for embedded mode - only included in dev builds
     ...(devMode ? [new HtmlWebpackPlugin({
@@ -209,6 +223,7 @@ module.exports = (env, argv) => {
     devtool: devMode ? 'eval-cheap-module-source-map' : 'source-map',
     entry: {
       main: './src/index.tsx',
+      'partner-lms-demo': './src/partner-lms-demo/partner-lms-demo.ts',
     },
     mode: 'development',
     output: {
