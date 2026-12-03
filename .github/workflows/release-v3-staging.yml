@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: The git tag for the version to use for index-staging.html
+        description: The git tag for the version to use for index-staging.html, staging and the mock partner LMS page
         required: true
 env:
   BUCKET: models-resources
