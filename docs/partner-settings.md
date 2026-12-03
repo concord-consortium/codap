@@ -272,6 +272,7 @@ partner config location, not its own:
 | --- | --- | --- |
 | `/app/partner-lms-demo/` | `/app/` | production |
 | `/app/partner-lms-demo-staging/` | `/app/staging` | staging |
+| `codap3.concord.org/partner-lms-demo/`, `/partner-lms-demo-staging/` | `/`, `/staging` | staging |
 | `/app/version/<tag>/partner-lms-demo.html` | that version's `index.html` | production |
 | `/app/branch/<name>/partner-lms-demo.html`, the dev server | that build's `index.html` | staging |
 

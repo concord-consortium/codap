@@ -5,11 +5,12 @@ import {
 } from "../models/partner-settings/partner-environment"
 import { PartnerDocumentItem, validatePartnerSettings } from "../models/partner-settings/partner-setting-values"
 
-// the release copies of this page, each with the CODAP released beside it (`/app/staging/` is a 404)
-const kReleasedPages: Array<[RegExp, string]> = [
-  [/^\/app\/partner-lms-demo\/(index\.html)?$/, "/app/"],
-  [/^\/app\/partner-lms-demo-staging\/(index\.html)?$/, "/app/staging"]
-]
+/*
+ * The release copies of this page, under `/app/` on codap.concord.org and at the top of
+ * codap3.concord.org, which serve the same files. Each embeds the CODAP released beside it
+ * (`staging/` with a slash is a 404).
+ */
+const kReleasedPage = /^(\/app)?\/partner-lms-demo(-staging)?\/(index\.html)?$/
 
 // the page's `partner` value, when it is a single valid config id
 export function getPartnerLmsDemoConfigId(search: string): PartnerConfigId | undefined {
@@ -23,8 +24,9 @@ export function getPartnerLmsDemoConfigId(search: string): PartnerConfigId | und
  * index.html in the page's own folder (versioned and branch builds, the dev server).
  */
 export function getEmbeddedCodapUrl(location: Pick<Location, "href" | "pathname">) {
-  const released = kReleasedPages.find(([page]) => page.test(location.pathname))
-  return new URL(released ? released[1] : "index.html", location.href)
+  const released = kReleasedPage.exec(location.pathname)
+  const path = released ? `${released[1] ?? ""}/${released[2] ? "staging" : ""}` : "index.html"
+  return new URL(path, location.href)
 }
 
 /*

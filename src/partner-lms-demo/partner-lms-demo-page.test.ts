@@ -62,6 +62,10 @@ describe("getEmbeddedCodapUrl", () => {
     ["https://codap.concord.org/app/partner-lms-demo/index.html", "https://codap.concord.org/app/"],
     ["https://codap.concord.org/app/partner-lms-demo-staging/", "https://codap.concord.org/app/staging"],
     ["https://codap.concord.org/app/partner-lms-demo-staging/index.html", "https://codap.concord.org/app/staging"],
+    ["https://codap3.concord.org/partner-lms-demo/", "https://codap3.concord.org/"],
+    ["https://codap3.concord.org/partner-lms-demo/index.html", "https://codap3.concord.org/"],
+    ["https://codap3.concord.org/partner-lms-demo-staging/", "https://codap3.concord.org/staging"],
+    ["https://codap3.concord.org/partner-lms-demo-staging/index.html", "https://codap3.concord.org/staging"],
     ["https://codap.concord.org/app/version/3.3.0/partner-lms-demo.html",
       "https://codap.concord.org/app/version/3.3.0/index.html"],
     ["https://codap.concord.org/app/branch/main/partner-lms-demo.html",
@@ -198,6 +202,7 @@ describe("startPartnerLmsDemo", () => {
     ["a versioned page", "https://codap.concord.org/app/version/3.3.0/partner-lms-demo.html", "production"],
     ["the production release copy", "https://codap.concord.org/app/partner-lms-demo/", "production"],
     ["the staging release copy", "https://codap.concord.org/app/partner-lms-demo-staging/", "staging"],
+    ["the production release copy on codap3", "https://codap3.concord.org/partner-lms-demo/", "staging"],
     ["a branch page", "https://codap.concord.org/app/branch/main/partner-lms-demo.html", "staging"],
     ["the dev server", "http://localhost:8080/partner-lms-demo.html", "staging"]
   ] as const)("reads the config for %s from the embedded CODAP's location", async (_case, href, environment) => {
