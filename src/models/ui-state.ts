@@ -198,8 +198,9 @@ export class UIState {
     return !this.minimalChrome && !this.standaloneMode
   }
 
+  // Concord's announcements are for regular CODAP, not a partner's teachers and students
   get shouldRenderAnnouncementBanner() {
-    return !this.minimalChrome && !hasInteractiveApiContext()
+    return !this.minimalChrome && !hasInteractiveApiContext() && !partnerSettings.configId
   }
 
   // Component interaction restrictions apply ONLY to componentMode, NOT embeddedMode.
