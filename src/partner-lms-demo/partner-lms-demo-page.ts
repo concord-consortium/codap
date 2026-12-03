@@ -5,7 +5,7 @@ import {
 } from "../models/partner-settings/partner-environment"
 import { PartnerDocumentItem, validatePartnerSettings } from "../models/partner-settings/partner-setting-values"
 
-// the release copies of this page, each with the CODAP released beside it
+// the release copies of this page, each with the CODAP released beside it (`/app/staging/` is a 404)
 const kReleasedPages: Array<[RegExp, string]> = [
   [/^\/app\/partner-lms-demo\/(index\.html)?$/, "/app/"],
   [/^\/app\/partner-lms-demo-staging\/(index\.html)?$/, "/app/staging"]
