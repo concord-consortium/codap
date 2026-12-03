@@ -11,6 +11,20 @@ import { getFileMenuConfig, getMenuBar, getProviders, useCloudFileManager } from
 
 let spySetMenuBarInfo: jest.SpyInstance | undefined
 
+// Google Drive joins the providers whenever its app id is set, so every test starts without it; the tests
+// that need Google Drive set it themselves
+const googleDriveAppId = process.env.GOOGLE_DRIVE_APP_ID
+
+beforeEach(() => {
+  delete process.env.GOOGLE_DRIVE_APP_ID
+})
+
+afterEach(() => {
+  // assigning undefined to a process.env key stores the string "undefined"
+  if (googleDriveAppId === undefined) delete process.env.GOOGLE_DRIVE_APP_ID
+  else process.env.GOOGLE_DRIVE_APP_ID = googleDriveAppId
+})
+
 jest.mock("./cfm-utils", () => {
   const cfmUtils = jest.requireActual("./cfm-utils")
 
@@ -217,17 +231,8 @@ describe("getMenuBar", () => {
 })
 
 describe("getProviders", () => {
-  const googleDriveAppId = process.env.GOOGLE_DRIVE_APP_ID
-
-  beforeEach(() => {
-    delete process.env.GOOGLE_DRIVE_APP_ID
-  })
-
   afterEach(() => {
     partnerSettings.setSettings({})
-    // assigning undefined to a process.env key stores the string "undefined"
-    if (googleDriveAppId === undefined) delete process.env.GOOGLE_DRIVE_APP_ID
-    else process.env.GOOGLE_DRIVE_APP_ID = googleDriveAppId
   })
 
   const names = () => getProviders().map(p => typeof p === "string" ? p : `${p.name}:${p.displayName ?? ""}`)
