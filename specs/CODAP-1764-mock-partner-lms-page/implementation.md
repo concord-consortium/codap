@@ -634,11 +634,11 @@ In `v3/webpack.config.js`:
       ...
       chunks: ['main'],
     }), new HtmlWebpackPlugin({
-      // released one folder below the top level, at partner-lms-demo/index.html
+      // released one folder below the top level, in partner-lms-demo/ and partner-lms-demo-staging/
       filename: 'partner-lms-demo-top.html',
       template: 'src/partner-lms-demo/partner-lms-demo.html',
       favicon: 'src/public/favicon.ico',
-      publicPath: '../' + DEPLOY_PATH,
+      publicPath: `../${DEPLOY_PATH}`,
       chunks: ['partner-lms-demo'],
     })] : []),
 ```
