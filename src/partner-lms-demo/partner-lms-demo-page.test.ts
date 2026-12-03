@@ -172,6 +172,24 @@ describe("loadPartnerLmsDemoConfig", () => {
     await jest.advanceTimersByTimeAsync(kPartnerConfigTimeout)
     expect(await result).toEqual({})
   })
+
+  it("ignores a config whose body finishes reading after the deadline but before the abort runs", async () => {
+    const start = performance.now()
+    const now = jest.spyOn(performance, "now").mockReturnValue(start)
+    fetchMock = jest.fn(() => Promise.resolve({
+      ok: true,
+      json: () => {
+        now.mockReturnValue(start + kPartnerConfigTimeout)
+        return Promise.resolve({ version: 1, settings: { partnerLogo: kLogo, partnerDocuments: kDocuments } })
+      }
+    }))
+    global.fetch = fetchMock
+
+    const result = await loadPartnerLmsDemoConfig(kId, "production")
+    now.mockRestore()
+
+    expect(result).toEqual({})
+  })
 })
 
 describe("startPartnerLmsDemo", () => {

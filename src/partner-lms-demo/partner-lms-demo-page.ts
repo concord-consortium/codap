@@ -75,12 +75,14 @@ export async function loadPartnerLmsDemoConfig(
   id: PartnerConfigId, environment: PartnerEnvironment, timeout = kPartnerConfigTimeout
 ): Promise<IPartnerLmsDemoConfig> {
   const controller = new AbortController()
+  const deadline = performance.now() + timeout
   const timer = setTimeout(() => controller.abort(), timeout)
   try {
     const response = await fetch(partnerConfigUrl(environment, id), { cache: "no-cache", signal: controller.signal })
     if (!response.ok) return {}
     const config = parsePartnerConfig(await response.json())
-    if (!config) return {}
+    // as in loadPartnerConfig, a body can finish reading after the deadline but before the abort runs
+    if (!config || performance.now() >= deadline) return {}
     const settings = validatePartnerSettings(config.settings)
     const logo = settings.partnerLogo
     const logoUrl = logo && partnerLogoUrl(environment, id, logo.file)
