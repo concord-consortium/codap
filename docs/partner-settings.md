@@ -170,6 +170,10 @@ above.
 No Cypress spec uses a partner link, because the config would be read over the
 network from the staging location; unit tests cover the partner logic.
 
+A local build shows Google Drive only with the keys in `.env` that
+[google-drive.md](../doc/google-drive.md) describes, so check `hideGoogleDrive`
+on a branch build or with that file in place.
+
 Log messages are sent only from `*.concord.org` hosts, so check `partnerConfigId`
 in outgoing log requests on a branch build, not on localhost (where the `logger`
 debug flag prints each message to the console instead). Branch builds send to the

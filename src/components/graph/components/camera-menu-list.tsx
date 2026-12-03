@@ -137,6 +137,7 @@ export const CameraMenuList = observer(function CameraMenuList() {
         : null
             }
           </>
+        // without local files the Import dialog offers only its URL tab, which can't supply an image
         : getPartnerSetting("hideLocalFile")
           ? null
           : <MenuItem data-testid="add-background-image" onAction={addBackgroundImage}>
