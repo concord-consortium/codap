@@ -1,4 +1,73 @@
-import { getDataInteractiveUrl, removeDevUrlParams, removeSearchParams, setUrlParams } from "./url-params"
+import {
+  getDataInteractiveUrl, parseUrlParams, removeDevUrlParams, removeSearchParams, setUrlParams
+} from "./url-params"
+
+describe("parseUrlParams", () => {
+  it("returns no params for an empty query", () => {
+    expect(Object.keys(parseUrlParams(""))).toEqual([])
+    expect(Object.keys(parseUrlParams("?"))).toEqual([])
+    expect(Object.keys(parseUrlParams("?&&"))).toEqual([])
+  })
+
+  it("accepts a query with or without a leading ?, # or &", () => {
+    expect(parseUrlParams("?a=1").a).toBe("1")
+    expect(parseUrlParams("a=1").a).toBe("1")
+    expect(parseUrlParams("#a=1").a).toBe("1")
+    expect(parseUrlParams("&a=1").a).toBe("1")
+  })
+
+  it("ignores whitespace around the query", () => {
+    expect(parseUrlParams(" ?a=1\n")).toEqual({ a: "1" })
+  })
+
+  it("tells a bare param from one with an empty value", () => {
+    const params = parseUrlParams("?bare&empty=")
+    expect(params.bare).toBeNull()
+    expect(params.empty).toBe("")
+    expect(params.absent).toBeUndefined()
+  })
+
+  it("splits each param on its first =", () => {
+    expect(parseUrlParams("?url=https://example.com/doc?a=1").url).toBe("https://example.com/doc?a=1")
+    expect(parseUrlParams("?=value")[""]).toBe("value")
+  })
+
+  it("collects a repeated param into an array in url order", () => {
+    expect(parseUrlParams("?a=1&a=2&a=3").a).toEqual(["1", "2", "3"])
+    expect(parseUrlParams("?a&a=2&a=").a).toEqual([null, "2", ""])
+    expect(parseUrlParams("?a=1&b=2&a=3")).toEqual({ a: ["1", "3"], b: "2" })
+  })
+
+  it("decodes + as a space in names and values", () => {
+    expect(parseUrlParams("?a+b=c+d")["a b"]).toBe("c d")
+    expect(parseUrlParams("?a=c%2Bd").a).toBe("c+d")
+  })
+
+  it("decodes percent escapes in names and values", () => {
+    expect(parseUrlParams("?di=https%3A%2F%2Fexample.com%2Fplugin%3Fx%3D1%26y%3D2").di)
+      .toBe("https://example.com/plugin?x=1&y=2")
+    expect(parseUrlParams("?di%2Doverride=a")["di-override"]).toBe("a")
+    expect(parseUrlParams("?name=caf%C3%A9").name).toBe("café")
+  })
+
+  it("keeps a % that doesn't start a valid escape", () => {
+    expect(parseUrlParams("?a=100%").a).toBe("100%")
+    expect(parseUrlParams("?a=%zz%20b").a).toBe("%zz b")
+    expect(parseUrlParams("?a%=1")["a%"]).toBe("1")
+  })
+
+  it("replaces an escape that isn't valid UTF-8 with U+FFFD", () => {
+    expect(parseUrlParams("?a=x%C3").a).toBe("x\uFFFD")
+  })
+
+  it("treats a param named like an Object method as an ordinary param", () => {
+    const params = parseUrlParams("?toString&constructor=1&constructor=2&__proto__=x")
+    expect(params.toString).toBeNull()
+    expect(params.constructor).toEqual(["1", "2"])
+    expect(Object.keys(params)).toContain("__proto__")
+    expect(params.__proto__).toBe("x")
+  })
+})
 
 describe("urlParams", () => {
   // In Jest 30+ with jsdom 25+, window.location is non-configurable
@@ -60,9 +129,9 @@ describe("urlParams", () => {
     expect(booleanParam("unexpected")).toBe(true)
   })
 
-  // query-string yields an array rather than a string when a parameter appears
-  // more than once; a repeated param must not throw, because these are read
-  // during startup where a throw keeps the document from displaying at all
+  // a parameter that appears more than once parses as an array rather than a
+  // string; a repeated param must not throw, because these are read during
+  // startup where a throw keeps the document from displaying at all
   it("booleanParam takes the last occurrence of a repeated param", () => {
     const { booleanParam } = require("./url-params")
 

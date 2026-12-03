@@ -16,8 +16,8 @@ export class FeatureFlagManager {
 
   private get urlFlags(): ReadonlyMap<FeatureFlagName, boolean> {
     const flags = new Map<FeatureFlagName, boolean>()
-    // query-string yields an array rather than a string when `features` appears
-    // more than once in the url. The repeated and comma-separated forms mean the
+    // `features` parses as an array rather than a string when it appears more
+    // than once in the url. The repeated and comma-separated forms mean the
     // same thing, so flatten to a single token list; tokens stay in url order,
     // which is what lets a later one override an earlier one. An occurrence
     // written without a value parses as null and names no flag, so it drops out.

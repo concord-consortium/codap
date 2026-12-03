@@ -136,6 +136,10 @@ npm run start:secure
 # Production build
 npm run build
 
+# Fail if the built bundle uses syntax newer than ES2022 (run after a build; CI runs it on every production
+# build, but local builds and the dev-server builds Cypress uses don't run it)
+npm run check:bundle-syntax
+
 # TypeScript type check only (fast, no webpack)
 npm run build:tsc
 

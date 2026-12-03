@@ -20,7 +20,7 @@
     },
     "transformIgnorePatterns": [
       "/comments/ESM-only (https://gist.github.com/sindresorhus/a39789f98801d908bbc7ff3ecc99d99c) modules that should not be transformed by ts-jest",
-      "/node_modules/(?!(d3|d3-(.+)|decode-uri-component|delaunator|earcut|escape-string-regexp|filter-obj|@internationalized|internmap|mime|nanoid|query-string|random|@react-aria|react-aria|react-aria-components|@?react-leaflet|react-error-boundary|react-resize-detector|@react-stately|@react-types|robust-predicates|split-on-first)/)"
+      "/node_modules/(?!(d3|d3-(.+)|delaunator|earcut|escape-string-regexp|@internationalized|internmap|mime|nanoid|random|@react-aria|react-aria|react-aria-components|@?react-leaflet|react-error-boundary|react-resize-detector|@react-stately|@react-types|robust-predicates)/)"
     ],
     "setupFilesAfterEnv": [
       "<rootDir>/src/test/setupTests.ts"
@@ -71,6 +71,7 @@
     "build:top-test": "cross-env DEPLOY_PATH=specific/release/ webpack --mode production --output-path top-test/specific/release && cp top-test/specific/release/index-top.html top-test/",
     "build:tsc": "tsc --noEmit --skipLibCheck",
     "build:webpack": "webpack --mode production",
+    "check:bundle-syntax": "node scripts/check-bundle-syntax.mjs",
     "clean:all": "npm run clean:cache && npm run clean:patches && npm install",
     "clean:cache": "rimraf .cache",
     "clean:patches": "rimraf node_modules/@dnd-kit node_modules/react-data-grid",
@@ -153,6 +154,7 @@
     "@typescript-eslint/eslint-plugin": "8.60.0",
     "@typescript-eslint/parser": "8.60.0",
     "@welldone-software/why-did-you-render": "^8.0.3",
+    "acorn": "^8.16.0",
     "autoprefixer": "^10.7.0",
     "caniuse-lite": "^1.0.30001826",
     "clean-webpack-plugin": "^4.0.0",
@@ -189,6 +191,7 @@
     "json5-loader": "^4.0.1",
     "mini-css-extract-plugin": "^2.10.2",
     "npm-run-all": "^4.1.5",
+    "parse5": "^7.3.0",
     "patch-package": "^8.0.1",
     "postcss-loader": "^8.2.1",
     "resize-observer-polyfill": "^1.5.1",
@@ -252,7 +255,6 @@
     "pixi.js": "~8.23.0",
     "pluralize": "^8.0.0",
     "prop-types": "^15.8.1",
-    "query-string": "^10.0.0",
     "random": "^5.5.1",
     "react": "^18.3.1",
     "react-aria": "^3.53.1",
