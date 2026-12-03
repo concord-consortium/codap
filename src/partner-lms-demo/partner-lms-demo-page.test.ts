@@ -87,6 +87,11 @@ describe("getEmbeddedCodapSrc", () => {
     expect(getEmbeddedCodapSrc(new URL("https://codap.concord.org/app/branch/main/index.html"), kId, "Roller Coasters"))
       .toBe(`https://codap.concord.org/app/branch/main/index.html?partner=${kId}#file=partner:Roller%20Coasters`)
   })
+
+  it("encodes a document name that holds characters with a meaning in the address", () => {
+    expect(new URL(getEmbeddedCodapSrc(new URL("http://localhost:8080/index.html"), kId, "Café & Crème #2, 50% sample")).hash)
+      .toBe("#file=partner:Caf%C3%A9%20%26%20Cr%C3%A8me%20%232%2C%2050%25%20sample")
+  })
 })
 
 describe("getFirstPartnerDocumentName", () => {

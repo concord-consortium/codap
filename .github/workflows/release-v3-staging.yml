@@ -1,4 +1,5 @@
-# Update codap3.concord.org/index-staging.html, codap3.concord.org/staging and partner-lms-demo-staging/
+# Update codap3.concord.org/index-staging.html, codap3.concord.org/staging and
+# codap3.concord.org/partner-lms-demo-staging/
 name: Release v3 Staging
 on:
   workflow_dispatch:
