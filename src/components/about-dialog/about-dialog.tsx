@@ -164,14 +164,10 @@ function CodapLogo() {
   return <img className="about-dialog-logo" src={AboutScreenLogo} alt={t("V3.AboutDialog.logoAlt")}/>
 }
 
-interface IPartnerIdentityProps {
-  showName?: boolean
-}
-
-function PartnerIdentity({ showName }: IPartnerIdentityProps) {
+function PartnerIdentity() {
   const [logoFailed, setLogoFailed] = useState(false)
   const logo = logoFailed ? undefined : getPartnerLogo()
-  const name = showName ? getPartnerSetting("partnerName") : undefined
+  const name = getPartnerSetting("partnerName")
   if (!logo && !name) return null
   return (
     <div className={`about-dialog-partner${logo && name ? " with-name" : ""}`} data-testid="about-dialog-partner">
@@ -184,15 +180,11 @@ function PartnerIdentity({ showName }: IPartnerIdentityProps) {
   )
 }
 
-interface ILogosProps {
-  showPartnerName?: boolean
-}
-
-function Logos({ showPartnerName }: ILogosProps) {
+function Logos() {
   return (
     <div className="about-dialog-logos">
       <CodapLogo/>
-      <PartnerIdentity showName={showPartnerName}/>
+      <PartnerIdentity/>
     </div>
   )
 }
@@ -210,7 +202,7 @@ function AboutView({ acknowledgementsButtonRef, librariesState, onShowLibraries 
   return (
     <>
       <div className="about-dialog-identity">
-        <Logos showPartnerName={true}/>
+        <Logos/>
         <div>{t("V3.app.fullName")}</div>
         <div className="about-dialog-version">
           {t("V3.AboutDialog.version", { vars: { version, build: build.buildNumber } })}
@@ -275,7 +267,7 @@ function AboutView({ acknowledgementsButtonRef, librariesState, onShowLibraries 
 function WelcomeView() {
   return (
     <div className="about-dialog-identity">
-      <Logos showPartnerName={true}/>
+      <Logos/>
       <p className="about-dialog-text welcome-dialog-margin">{t("V3.AboutDialog.welcome.intro")}</p>
     </div>
   )
