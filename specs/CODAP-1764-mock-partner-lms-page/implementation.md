@@ -15,11 +15,11 @@ Every code block below was built as throwaway code on this branch, then removed:
 **Summary**: Prepares `v3/webpack.config.js` for a second entry without adding one. With a second entry, HtmlWebpackPlugin would inject every entry's script into every page unless each instance lists its `chunks`, and `output.filename` needs `[name]` so the entries' scripts don't share a name. CODAP's own files keep their names. A commit of its own, so the build change is reviewed apart from the page.
 
 **Files affected**:
-- `v3/webpack.config.js`: a named `main` entry, an `output.filename` that keeps CODAP's script name and uses `[name]` for any other entry, `chunks: ['main']` on the `index.html` and `index-top.html` plugins.
+- `v3/webpack.config.js`: a named `main` entry, an `output.filename` that keeps CODAP's script name and uses `[name]` for any other entry, a `chunkFilename` that keeps the lazy-loaded chunks at `assets/index.[contenthash].js`, `chunks: ['main']` on the `index.html` and `index-top.html` plugins.
 
-**Estimated diff size**: ~12 lines
+**Estimated diff size**: ~14 lines
 
-Nothing in CODAP's build is renamed (Doug, stage 8). The entry is named `main`, webpack's default name for a single entry, so the CSS keeps `assets/main.[contenthash].css`, and `output.filename` is a function that keeps `assets/index.[contenthash].js` for the `main` chunk and gives every other entry `assets/[name].[contenthash].js`. Checked in a throwaway production build with the mock page added: `index.html` and `index-top.html` load `assets/index.<hash>.js` and `assets/main.<hash>.css` as before (only the content hash differs, as on any build), and the page loads `assets/partner-lms-demo.<hash>.js` and `.css`. The embedded-mode harness has `inject: false` and needs no `chunks`.
+Nothing in CODAP's build is renamed (Doug, stage 8). The entry is named `main`, webpack's default name for a single entry, so the CSS keeps `assets/main.[contenthash].css`, and `output.filename` is a function that keeps `assets/index.[contenthash].js` for the `main` chunk and gives every other entry `assets/[name].[contenthash].js`. Webpack infers `chunkFilename` from a string `filename` but not from a function, so without its own `chunkFilename` CODAP's lazy-loaded chunks would move to the build's root as `[id].js`, with no content hash; `chunkFilename: 'assets/index.[contenthash].js'` keeps the name the deployed builds use for them (checked against `/app/version/3.2.0/`), and with it the production build is byte-identical to the one before this change. Checked in a throwaway production build with the mock page added: `index.html` and `index-top.html` load `assets/index.<hash>.js` and `assets/main.<hash>.css` as before (only the content hash differs, as on any build), and the page loads `assets/partner-lms-demo.<hash>.js` and `.css`. The embedded-mode harness has `inject: false` and needs no `chunks`.
 
 ```js
     new HtmlWebpackPlugin({
@@ -46,9 +46,10 @@ Nothing in CODAP's build is renamed (Doug, stage 8). The entry is named `main`, 
     mode: 'development',
     output: {
       path: path.resolve(__dirname, 'dist'),
-      // CODAP's script is index.<hash>.js, as the release notes' asset sizes list it; other entries use their names
+      // the release notes' asset sizes look for CODAP's script and lazy chunks as index.<hash>.js
       filename: ({ chunk }) =>
         chunk?.name === 'main' ? 'assets/index.[contenthash].js' : 'assets/[name].[contenthash].js',
+      chunkFilename: 'assets/index.[contenthash].js',
     },
 ```
 
