@@ -15,6 +15,7 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       id-token: write
+      contents: read
     steps:
       - uses: aws-actions/configure-aws-credentials@v6
         with:
@@ -24,6 +25,15 @@ jobs:
           aws s3 cp
           s3://${{ env.BUCKET }}/${{ env.PREFIX }}/version/${{ github.event.inputs.version }}/${{ env.SRC_FILE }}
           s3://${{ env.BUCKET }}/${{ env.PREFIX }}/${{ env.DEST_FILE }}
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: .github/scripts
+      - name: Release the mock partner LMS page
+        env:
+          VERSION: ${{ github.event.inputs.version }}
+        run: >
+          bash .github/scripts/release-top-page.sh ${{ env.BUCKET }} ${{ env.PREFIX }} "$VERSION"
+          partner-lms-demo-top.html partner-lms-demo/index.html
   rollbar:
     needs: release
     permissions:
