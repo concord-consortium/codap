@@ -41,18 +41,13 @@ import { getPartnerSetting } from "../../models/partner-settings/partner-setting
 New functions, after `getMenuBar`:
 
 ```ts
-// Google Drive needs the build's keys and an https or localhost origin
 function isGoogleDriveAvailable() {
   const { protocol, hostname } = document.location
   return !!process.env.GOOGLE_DRIVE_APP_ID &&
     (protocol === "https:" || hostname === "localhost" || hostname === "127.0.0.1")
 }
 
-/*
- * The read-only document list: a partner config's documents, under its label, in place of
- * Concord's example documents. Partner documents open from `#file=partner:<name>` links, so a
- * `#file=examples:` link never opens a partner document of the same name.
- */
+// partner documents open from `#file=partner:<name>` links, so `#file=examples:` never reaches one
 function getDocumentsProvider(): CFMProviderOptions {
   const partnerDocuments = getPartnerSetting("partnerDocuments")
   if (partnerDocuments) {
@@ -137,10 +132,10 @@ In `initCfm`, the `ui` options gain the import option, `providers: getProviders(
 - `partnerDocumentsLabel` alone, and `partnerDocuments: []`: Example Documents as with no settings.
 - `hideLocalFile`: no `"localFile"`; every other entry unchanged.
 - with `process.env.GOOGLE_DRIVE_APP_ID` set (jsdom's origin is `http://localhost`): `googleDrive` second; with `hideGoogleDrive` too, no `googleDrive`.
-- `partnerStorageDemoLabel`: `{ name: "placeholderStorage", displayName: <label> }` second, right after the documents; with `GOOGLE_DRIVE_APP_ID` set too, `googleDrive` comes third.
+- `partnerStorageDemoLabel`, with `GOOGLE_DRIVE_APP_ID` set: `{ name: "placeholderStorage", displayName: <label> }` second, and the whole list is documents, demo tab, `googleDrive`, `lara`, `documentStore`, `"localFile"`.
 - `partnerName` alone: the same list as with no settings.
 
-And one hook test in the existing `describe("useCloudFileManager partner logo")` (renamed `"useCloudFileManager partner settings"`), so CFM itself accepts what CODAP passes: with documents, a demo label and `hideLocalFile` applied, `cfm.client.state.availableProviders` names are `readOnly`, `placeholderStorage`, `lara`, `interactiveApi`, `documentStore` (no `localFile`), `cfm.client.providers.partner` is the read-only provider, and `cfm.client.appOptions.ui.importDialog` is `{ hideLocalFile: true }`; without settings `importDialog` is undefined.
+And one hook test in the existing `describe("useCloudFileManager partner logo")` (renamed `"useCloudFileManager partner settings"`, whose `renderMenuBar` helper becomes an `initCfm` that also returns the CFM), so CFM itself accepts what CODAP passes: with documents, a demo label and `hideLocalFile` applied, `cfm.client.state.availableProviders` names are `readOnly`, `placeholderStorage`, `lara`, `interactiveApi`, `documentStore` (no `localFile`), `cfm.client.providers.partner` is the read-only provider, and `cfm.client.appOptions.ui.importDialog` is `{ hideLocalFile: true }`; without settings `importDialog` is undefined.
 
 ---
 
@@ -218,7 +213,7 @@ import { getPartnerSetting } from "../../models/partner-settings/partner-setting
 
 `ToolShelf` is already an `observer`, and the setting is fixed before it renders.
 
-**Tests:** the file mocks `PluginsButton` as `() => null`; make it `() => <div data-testid="mock-plugins-button"/>`, a `div` so the shelf's button-based keyboard tests are unaffected (all 13 still pass with it). Add `describe("Tool shelf partner settings")`: the mock renders without settings, and is absent with `hidePlugins` on.
+**Tests:** the file mocks `PluginsButton` as `() => null`; make it `() => <div data-testid="mock-plugins-button"/>`, a `div` so the shelf's button-based keyboard tests are unaffected (all 13 still pass with it). Add `describe("Tool shelf partner settings")`: the mock renders without settings, and is absent with `hidePlugins` on. Its `afterEach` clears the settings inside `act()`, since the shelf is still mounted then and re-renders.
 
 ---
 
@@ -246,6 +241,8 @@ import { getPartnerSetting } from "../../../models/partner-settings/partner-sett
 
 - no settings: "Add background image" (`add-background-image`) and "Export PNG image" (`export-png-image`) show.
 - `hideLocalFile`: `add-background-image` is absent and `export-png-image` still shows.
+
+As with the tool shelf, `afterEach` clears the settings inside `act()`.
 
 ---
 
