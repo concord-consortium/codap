@@ -42,20 +42,10 @@ export function getEmbeddedCodapSrc(codapUrl: URL, id: PartnerConfigId | undefin
   return src.href
 }
 
-/*
- * Whether the cloud-file-manager can open a partner document by name from a `#file=partner:` link.
- * It splits the link's value at every ":", and keeps decoding a value that still holds "%20" or "%25".
- */
-function canOpenFromLink(name: string) {
-  return !name.includes(":") && !/%20|%25/.test(name)
-}
-
-// the first document in a partner's list that a link can open, looking inside folders in order
+// the first document in a partner's validated list, looking inside folders in order
 export function getFirstPartnerDocumentName(items: PartnerDocumentItem[] | undefined): string | undefined {
   for (const item of items ?? []) {
-    const name = "children" in item
-      ? getFirstPartnerDocumentName(item.children)
-      : canOpenFromLink(item.name) ? item.name : undefined
+    const name = "children" in item ? getFirstPartnerDocumentName(item.children) : item.name
     if (name) return name
   }
   return undefined

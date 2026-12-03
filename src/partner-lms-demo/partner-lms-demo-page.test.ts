@@ -103,17 +103,6 @@ describe("getFirstPartnerDocumentName", () => {
     expect(getFirstPartnerDocumentName(kDocuments)).toBe("Roller Coasters")
   })
 
-  it.each([
-    ["a colon", "Lesson 1: Intro"],
-    ["an encoded space", "Rates in %20"],
-    ["an encoded percent sign", "Rates in %25"]
-  ])("skips a document whose name has %s, which a link can't open", (_case, name) => {
-    expect(getFirstPartnerDocumentName([
-      { name, url: kDocumentUrl },
-      { name: "Café & Crème #2, 50% sample", url: kDocumentUrl }
-    ])).toBe("Café & Crème #2, 50% sample")
-  })
-
   it("finds nothing in a list with no documents", () => {
     expect(getFirstPartnerDocumentName([{ name: "Empty", type: "folder", children: [] }])).toBeUndefined()
     expect(getFirstPartnerDocumentName(undefined)).toBeUndefined()
@@ -151,6 +140,14 @@ describe("loadPartnerLmsDemoConfig", () => {
   ])("returns no document for %s", async (_case, config) => {
     answerWith(config)
     expect((await loadPartnerLmsDemoConfig(kId, "production")).documentName).toBeUndefined()
+  })
+
+  it("passes over a document whose name a link can't open", async () => {
+    answerWith({ version: 1, settings: { partnerDocuments: [
+      { name: "Lesson 1: Intro", url: kDocumentUrl },
+      { name: "Café & Crème #2, 50% sample", url: kDocumentUrl }
+    ] } })
+    expect((await loadPartnerLmsDemoConfig(kId, "production")).documentName).toBe("Café & Crème #2, 50% sample")
   })
 
   it("returns nothing for a missing config", async () => {

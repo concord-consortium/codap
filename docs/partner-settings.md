@@ -275,8 +275,8 @@ CODAP in a plain iframe, for showing publishers partner-branded CODAP inside a c
 page. Give it a config with `?partner=<config id>`; it passes the id to the CODAP it
 embeds and shows the config's logo in its own header. CODAP opens on the config's
 first document (looking inside folders in order), as a lesson link would, so the
-welcome view doesn't open. Documents whose names a link can't open (a name with `:`,
-or with the text `%20` or `%25`) are passed over; with no other documents, or a
+welcome view doesn't open. Documents whose names a link can't open are dropped by
+validation (see Validation); with no other documents, or a
 config that is missing, late or ignored, it opens empty and the welcome view shows
 as on any partner link. Without a valid id it embeds regular CODAP and shows no
 logo.
