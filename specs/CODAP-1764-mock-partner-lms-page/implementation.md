@@ -8,7 +8,7 @@
 
 Six commits, each building and passing on its own. No dependency or lockfile change: the page uses only CODAP's own partner modules, and the CFM pin comes from CODAP-1762's branch when this story is restacked.
 
-Every code block below was built as throwaway code on this branch, then removed: `build:tsc`, `eslint` with both `eslint.config.mjs` and `eslint.build.config.mjs`, the page's 44 tests, the two new `ui-state` tests and `partner-config`'s tests pass; deleting the logo's error listener, or reading the config from the page's own address instead of the embedded CODAP's, each fails a test, as do removing the banner condition, the document hash, the folder search, the check for names a link can't open, or the config's time limit, or setting the iframe's address before the config loads. A production build with `DEPLOY_PATH=version/zz-test/` gave the four pages below, each loading only its own script and CSS, a 4.5 KB mock page script, and an `oss-libraries.json` identical to the build without the page. `partner-lms-demo-top.html`, served from `/app/partner-lms-demo/` beside a copy of that build at `/app/version/zz-test/`, loaded its script and CSS from `../version/zz-test/`.
+Every code block below was built as throwaway code on this branch, then removed: `build:tsc`, `eslint` with both `eslint.config.mjs` and `eslint.build.config.mjs`, the page's 45 tests, the two new `ui-state` tests and `partner-config`'s tests pass; deleting the logo's error listener, or reading the config from the page's own address instead of the embedded CODAP's, each fails a test, as do removing the banner condition, the document hash, the folder search, the check for names a link can't open, or the config's time limit, or setting the iframe's address before the config loads. A production build with `DEPLOY_PATH=version/zz-test/` gave the four pages below, each loading only its own script and CSS, a 4.5 KB mock page script, and an `oss-libraries.json` identical to the build without the page. `partner-lms-demo-top.html`, served from `/app/partner-lms-demo/` beside a copy of that build at `/app/version/zz-test/`, loaded its script and CSS from `../version/zz-test/`.
 
 ### Name webpack output files by entry and give each page its chunks
 
@@ -369,6 +369,11 @@ describe("getEmbeddedCodapSrc", () => {
     expect(getEmbeddedCodapSrc(new URL("https://codap.concord.org/app/branch/main/index.html"), kId, "Roller Coasters"))
       .toBe(`https://codap.concord.org/app/branch/main/index.html?partner=${kId}#file=partner:Roller%20Coasters`)
   })
+
+  it("encodes a document name that holds characters with a meaning in the address", () => {
+    expect(new URL(getEmbeddedCodapSrc(new URL("http://localhost:8080/index.html"), kId, "Café & Crème #2, 50% sample")).hash)
+      .toBe("#file=partner:Caf%C3%A9%20%26%20Cr%C3%A8me%20%232%2C%2050%25%20sample")
+  })
 })
 
 describe("getFirstPartnerDocumentName", () => {
@@ -541,7 +546,6 @@ startPartnerLmsDemo()
 ```
 
 ```scss
-// a generic course page; nothing here is any real partner's styling
 $page-gutter: 16px;
 
 // the page fills the window and CODAP takes the height left below the lesson, so the page doesn't scroll
@@ -898,7 +902,7 @@ Measured on the applied plan, the page-logic step is 391 lines (235 of them test
 ### Checked, nothing found (round 3)
 
 - **Fresh-eyes Implementer:** every step's placement instructions (the banner tests after the `interactiveApi` test, the timeout move, the second `chunks` on `index-top.html`, the workflow steps after the existing copies) applied without guessing; each step built and passed alone; both workflows parse, with the folded `run:` giving one command line.
-- **Spec Consistency:** every requirement has a step and a verify; the page's 44 tests, the banner step's ~20 lines and the webpack step's ~12 lines match the applied code; Jira CODAP-1764's criteria match R1 to R18.
+- **Spec Consistency:** every requirement has a step and a verify; the page's 45 tests, the banner step's ~20 lines and the webpack step's ~12 lines match the applied code; Jira CODAP-1764's criteria match R1 to R18.
 - **Code Reviewer:** the `data-testid`s are kebab-case on the page's own prefix, the new TypeScript has no semicolons and stays under 120 columns, and test files sit beside their sources.
 - **Reviewer of the PR:** why plain DOM, why a script and why the banner change is here are each answered by a judgment call or R17; the release checkout takes the dispatching branch's script, not the tag's, which is what lets an old tag's release delete the page.
 - **i18n:** no CODAP string or translation file changes; the page's bundle holds only its own two modules and four partner-settings ones (source map checked), so `translate` isn't bundled.
