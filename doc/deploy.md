@@ -8,6 +8,8 @@ Each build also writes `oss-libraries.json`, `THIRD-PARTY-NOTICES.md` and `LICEN
 
 A released version is promoted to the top-level `index.html` by [`release-v3-production.yml`](../.github/workflows/release-v3-production.yml) via `workflow_dispatch`. [`release-v3-beta.yml`](../.github/workflows/release-v3-beta.yml) and [`release-v3-ai4vs.yml`](../.github/workflows/release-v3-ai4vs.yml) promote a version the same way, to `beta` and `ai4vs`. [`release-v3-staging.yml`](../.github/workflows/release-v3-staging.yml) copies to two destinations, `index-staging.html` and `staging`, in two separate steps.
 
+The production and staging workflows also promote the mock partner LMS page, the version's `partner-lms-demo-top.html`, to `partner-lms-demo/index.html` and `partner-lms-demo-staging/index.html`, with [`release-top-page.sh`](../.github/scripts/release-top-page.sh). The copy is served `no-cache`, like `index.html`: the deploy action gives every other file in a version folder a one-year max-age, which a plain copy would keep. When the tag has no `partner-lms-demo-top.html` (any version built before the page), the script deletes the top-level copy and prints a notice, and the release goes on.
+
 See the Deployment section of the [README](../README.md) for the full release process.
 
 ## AWS Access
