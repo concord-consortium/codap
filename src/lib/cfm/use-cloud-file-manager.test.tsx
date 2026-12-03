@@ -6,7 +6,8 @@ import { PartnerConfigId } from "../../models/partner-settings/partner-environme
 import { partnerSettings } from "../../models/partner-settings/partner-settings"
 import { uiState } from "../../models/ui-state"
 import { LogMessage, Logger } from "../logger"
-import { getMenuBar, getProviders, useCloudFileManager } from "./use-cloud-file-manager"
+import { gLocale } from "../../utilities/translation/locale"
+import { getFileMenuConfig, getMenuBar, getProviders, useCloudFileManager } from "./use-cloud-file-manager"
 
 let spySetMenuBarInfo: jest.SpyInstance | undefined
 
@@ -280,5 +281,45 @@ describe("getProviders", () => {
   it("is unchanged by settings it doesn't use", () => {
     partnerSettings.setSettings({ partnerName: "Example Partner Learning" })
     expect(names()).toEqual(defaultNames)
+  })
+})
+
+describe("getFileMenuConfig", () => {
+  afterEach(() => {
+    partnerSettings.setSettings({})
+    gLocale.setCurrent("en-US")
+  })
+
+  type MenuEntry = string | { name?: string, action?: unknown, items?: MenuEntry[] }
+  const outline = (menu: MenuEntry[]) => menu.map(entry => {
+    if (typeof entry === "string") return entry
+    if (!entry.items) return entry.name
+    return `${entry.name}: ${entry.items.map(item => typeof item === "string" ? item : item.action).join(",")}`
+  })
+
+  it("has Share and Shared view without partner settings", () => {
+    expect(outline(getFileMenuConfig({} as CloudFileManager))).toEqual([
+      "New", "Open...", "Close", "Import...", "Revert: revertToLastOpenedDialog,revertToSharedDialog", "separator",
+      "Save...", "Make a copy", "Share: shareGetLink,shareUpdate", "Rename..."
+    ])
+  })
+
+  it("leaves out Share and Shared view with hideShare", () => {
+    partnerSettings.setSettings({ hideShare: true })
+    expect(outline(getFileMenuConfig({} as CloudFileManager))).toEqual([
+      "New", "Open...", "Close", "Import...", "Revert: revertToLastOpenedDialog", "separator",
+      "Save...", "Make a copy", "Rename..."
+    ])
+  })
+
+  it("still leaves out Share in the menu rebuilt on a language change", () => {
+    partnerSettings.setSettings({ hideShare: true })
+    const replaceMenu = jest.fn()
+    const cfm = { client: { replaceMenu } } as unknown as CloudFileManager
+    getMenuBar(cfm).languageMenu.onLangChanged("es")
+    const menu = outline(replaceMenu.mock.calls[0][0].menu as MenuEntry[])
+    expect(menu).toHaveLength(9)
+    expect(menu[0]).toBe("Nuevo")
+    expect(menu.some(entry => entry?.includes("shareGetLink"))).toBe(false)
   })
 })

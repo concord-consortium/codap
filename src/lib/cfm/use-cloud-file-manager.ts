@@ -168,7 +168,8 @@ const locales = [
   }
 ]
 
-function getFileMenuConfig(cfm: CloudFileManager) {
+export function getFileMenuConfig(cfm: CloudFileManager) {
+  const hideShare = getPartnerSetting("hideShare")
   return [
     { name: t('DG.fileMenu.menuItem.newDocument'), action: 'newFileDialog', icon: FileNewIcon },
     { name: t('DG.fileMenu.menuItem.openDocument'), action: 'openFileDialog', icon: FileOpenIcon },
@@ -188,19 +189,25 @@ function getFileMenuConfig(cfm: CloudFileManager) {
       items: [
         { name: t('DG.fileMenu.menuItem.revertToOpened'), action: 'revertToLastOpenedDialog',
           icon: FileRecentlyOpenedStateIcon },
-        { name: t('DG.fileMenu.menuItem.revertToShared'), action: 'revertToSharedDialog', icon: FileSharedViewIcon }
+        ...(hideShare
+          ? []
+          : [{ name: t('DG.fileMenu.menuItem.revertToShared'), action: 'revertToSharedDialog',
+              icon: FileSharedViewIcon }])
       ]
     },
     'separator',
     { name: t('DG.fileMenu.menuItem.saveDocument'), action: 'saveFileAsDialog', icon: FileSaveIcon },
     { name: t('DG.fileMenu.menuItem.copyDocument'), action: 'createCopy', icon: FileMakeACopyIcon },
-    {
-      name: t('DG.fileMenu.menuItem.share'), icon: FileShareIcon,
-      items: [
-        { name: t('DG.fileMenu.menuItem.shareGetLink'), action: 'shareGetLink', icon: FileGetLinkToSharedViewIcon },
-        { name: t('DG.fileMenu.menuItem.shareUpdate'), action: 'shareUpdate', icon: FileUpdateSharedViewIcon },
-      ]
-    },
+    ...(hideShare
+      ? []
+      : [{
+          name: t('DG.fileMenu.menuItem.share'), icon: FileShareIcon,
+          items: [
+            { name: t('DG.fileMenu.menuItem.shareGetLink'), action: 'shareGetLink',
+              icon: FileGetLinkToSharedViewIcon },
+            { name: t('DG.fileMenu.menuItem.shareUpdate'), action: 'shareUpdate', icon: FileUpdateSharedViewIcon },
+          ]
+        }]),
     { name: t('DG.fileMenu.menuItem.renameDocument'), action: 'renameDialog', icon: FileRenameIcon }
   ]
 }
