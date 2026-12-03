@@ -163,7 +163,7 @@ describe("getMenuBar", () => {
     ])
   })
 
-  it("lists the partner's terms after the Privacy Policy item, opening them with noopener", () => {
+  it("lists the partner's terms after the Privacy Page item, opening them with noopener and noreferrer", () => {
     partnerSettings.applyConfig("QrXXPTPCttyaWzII6app" as PartnerConfigId, {
       partnerName: "Example Partner Learning", partnerTermsUrl: "https://example.org/terms"
     })
@@ -175,7 +175,7 @@ describe("getMenuBar", () => {
     expect(items[4].testId).toBe("partner-terms-of-use")
     const spyOpen = jest.spyOn(window, "open").mockImplementation(() => null)
     items[4].action!()
-    expect(spyOpen).toHaveBeenCalledWith("https://example.org/terms", "_blank", "noopener")
+    expect(spyOpen).toHaveBeenCalledWith("https://example.org/terms", "_blank", "noopener,noreferrer")
     spyOpen.mockRestore()
   })
 

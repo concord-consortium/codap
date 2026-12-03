@@ -256,7 +256,7 @@ export function getMenuBar(cfm: CloudFileManager) {
                 name: partnerTerms.label,
                 // without a testId the cloud-file-manager builds one from the label, which holds the partner's name
                 testId: "partner-terms-of-use",
-                action: () => window.open(partnerTerms.url, "_blank", "noopener")
+                action: () => window.open(partnerTerms.url, "_blank", "noopener,noreferrer")
               }]
             : []),
           { separator: true },
