@@ -102,13 +102,15 @@ module.exports = (env, argv) => {
       template: 'src/index.html',
       favicon: 'src/public/favicon.ico',
       templateParameters: indexHtmlTemplateParameters,
+      chunks: ['main'],
     }),
     ...(DEPLOY_PATH ? [new HtmlWebpackPlugin({
       filename: "index-top.html",
       template: "src/index.html",
       favicon: "src/public/favicon.ico",
       templateParameters: indexHtmlTemplateParameters,
-      publicPath: DEPLOY_PATH
+      publicPath: DEPLOY_PATH,
+      chunks: ['main'],
     })] : []),
     // Test harness for embedded mode - only included in dev builds
     ...(devMode ? [new HtmlWebpackPlugin({
@@ -205,11 +207,16 @@ module.exports = (env, argv) => {
       }
     },
     devtool: devMode ? 'eval-cheap-module-source-map' : 'source-map',
-    entry: './src/index.tsx',
+    entry: {
+      main: './src/index.tsx',
+    },
     mode: 'development',
     output: {
       path: path.resolve(__dirname, 'dist'),
-      filename: 'assets/index.[contenthash].js',
+      // the release notes' asset sizes look for CODAP's script and lazy chunks as index.<hash>.js
+      filename: ({ chunk }) =>
+        chunk?.name === 'main' ? 'assets/index.[contenthash].js' : 'assets/[name].[contenthash].js',
+      chunkFilename: 'assets/index.[contenthash].js',
     },
     snapshot: {
       // When computing the cache, use the hash if the timestamp is different
