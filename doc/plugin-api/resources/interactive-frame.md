@@ -278,7 +278,7 @@ Two other `values` properties act alongside `request`, or on their own:
 | Property | Effect |
 |---|---|
 | `dirty` | When truthy, marks the document as having unsaved changes, as an edit would, so it is saved by autosave or the next save. Use it when the plugin's own state has changed, since CODAP only asks for that state when it saves. It does not add an undo entry |
-| `image` | A base64 data URI for a PNG (`data:image/png;base64,...`) or GIF (`data:image/gif;base64,...`). CODAP opens a dialog offering the user the image to save as a file. Any other value fails with an error |
+| `image` | A base64 data URI for a PNG (`data:image/png;base64,...`) or GIF (`data:image/gif;base64,...`). Parameters before `;base64`, such as `;name=chart.png`, are allowed and ignored. CODAP opens a dialog offering the user the image to save as a file. Any other value fails with an error |
 
 When a message carries more than one of these, CODAP handles `image` first, then `dirty`, then
 `request`. If `image` is invalid, CODAP returns the error at once, and neither `dirty` nor `request`

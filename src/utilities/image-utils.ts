@@ -238,9 +238,10 @@ function isBase64(content: string) {
 }
 
 // Splits a base64 data URI into its mime type and base64 content.
+// Any ;attribute=value parameters before ;base64 (e.g. ;name=chart.png) are allowed and ignored.
 // Returns undefined if the mime type isn't supported or the content isn't valid base64.
 export function parseImageDataUri(dataUri: string) {
-  const match = /^data:([^;,]+);base64,(.+)$/.exec(dataUri)
+  const match = /^data:([^;,]+)(?:;[^;,=]+=[^;,]+)*;base64,(.+)$/.exec(dataUri)
   if (!match) return
 
   const [, mimeType, content] = match

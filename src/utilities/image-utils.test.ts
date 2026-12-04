@@ -832,6 +832,15 @@ describe("parseImageDataUri", () => {
     expect(parseImageDataUri("data:image/png;base64,AA==")?.content).toBe("AA==")
   })
 
+  it("ignores attribute=value parameters before ;base64", () => {
+    expect(parseImageDataUri("data:image/png;name=chart.png;base64,AAAA")).toEqual({
+      content: "AAAA", extension: "png", mimeType: "image/png"
+    })
+    expect(parseImageDataUri("data:image/gif;charset=utf-8;name=a.gif;base64,AAAA")).toEqual({
+      content: "AAAA", extension: "gif", mimeType: "image/gif"
+    })
+  })
+
   it.each([
     ["an unsupported mime type", "data:image/jpeg;base64,AAAA"],
     ["a data URI that isn't base64", "data:image/png,AAAA"],
@@ -847,7 +856,11 @@ describe("parseImageDataUri", () => {
     ["padding in the middle", "data:image/png;base64,AA==AAAA"],
     ["an inherited object property as the mime type", "data:constructor;base64,AAAA"],
     ["__proto__ as the mime type", "data:__proto__;base64,AAAA"],
-    ["toString as the mime type", "data:toString;base64,AAAA"]
+    ["toString as the mime type", "data:toString;base64,AAAA"],
+    ["a parameter without a value", "data:image/png;name;base64,AAAA"],
+    ["a parameter with an empty value", "data:image/png;name=;base64,AAAA"],
+    ["a parameter after ;base64", "data:image/png;base64;name=a.png,AAAA"],
+    ["a parameter instead of a mime type", "data:;name=a.png;base64,AAAA"]
   ])("returns undefined for %s", (_desc, dataUri) => {
     expect(parseImageDataUri(dataUri)).toBeUndefined()
   })
