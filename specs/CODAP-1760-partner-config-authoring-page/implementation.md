@@ -1578,20 +1578,20 @@ export function LinkActions({ location, id, settings, dirty, after }: IProps) {
       </button>
       {after}
       <div className="toolbar-notes">
-      {dirty && <p className="field-note">Save to open or copy the latest changes.</p>}
-      {pinnedTag && !isValidVersionTag(pinnedTag) &&
-        <p className="field-flag">A version starts with a letter or digit and has only letters, digits, . and -.</p>}
-      {shownWarnings && <div className="warning-box" role="alert">
-        <p className="warning-lead">{`CODAP ${pinnedTag} can't show all of this config:`}</p>
-        <ul>{shownWarnings.map((w, i) => <li key={i}>{w}</li>)}</ul>
-        <button type="button" data-testid="partner-config-copy-anyway" onClick={() => link && copy(link)}>
-          Copy anyway
-        </button>
-        <button type="button" data-testid="partner-config-copy-cancel" onClick={() => setWarnings(undefined)}>
-          Cancel
-        </button>
-                        </div>}
-      {status && <p className="status" role="status">{status}</p>}
+        {dirty && <p className="field-note">Save to open or copy the latest changes.</p>}
+        {pinnedTag && !isValidVersionTag(pinnedTag) &&
+          <p className="field-flag">A version starts with a letter or digit and has only letters, digits, . and -.</p>}
+        {shownWarnings && <div className="warning-box" role="alert">
+          <p className="warning-lead">{`CODAP ${pinnedTag} can't show all of this config:`}</p>
+          <ul>{shownWarnings.map((w, i) => <li key={i}>{w}</li>)}</ul>
+          <button type="button" data-testid="partner-config-copy-anyway" onClick={() => link && copy(link)}>
+            Copy anyway
+          </button>
+          <button type="button" data-testid="partner-config-copy-cancel" onClick={() => setWarnings(undefined)}>
+            Cancel
+          </button>
+                          </div>}
+        {status && <p className="status" role="status">{status}</p>}
       </div>
     </>
   )
