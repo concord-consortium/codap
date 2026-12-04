@@ -118,16 +118,29 @@ describe("AppState", () => {
   })
 
   it("markDocumentDirty tells the CFM the document is dirty", () => {
+    // cfm is private, and appState is shared, so read the current CFM to restore it afterwards
+    const { cfm } = appState as unknown as { cfm: CloudFileManager }
     const dirty = jest.fn()
     appState.setCFM({ client: { dirty } } as unknown as CloudFileManager)
-    appState.markDocumentDirty()
-    expect(dirty).toHaveBeenCalledWith(true)
+    try {
+      appState.markDocumentDirty()
+      expect(dirty).toHaveBeenCalledWith(true)
+    } finally {
+      appState.setCFM(cfm)
+    }
   })
 
   describe("setDocument dirty-state cleanup", () => {
+    // cfm is private, and appState is shared, so read the current CFM to restore it afterwards
+    let originalCfm: CloudFileManager
+    beforeEach(() => {
+      originalCfm = (appState as unknown as { cfm: CloudFileManager }).cfm
+    })
+
     afterEach(() => {
       jest.useRealTimers()
       appState.disableDocumentMonitoring()
+      appState.setCFM(originalCfm)
     })
 
     it("clears the dirty state on the next tick after a load, even if post-load work mutates revisionId", async () => {
