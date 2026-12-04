@@ -95,12 +95,26 @@ function itemReason(item: unknown, depth: number) {
   return "A lesson link can't open a document with this name: leave out \":\" and % codes such as %20."
 }
 
-export function getDocumentFlags(items: unknown[], depth = 1, prefix = "", flags = new Map<string, string>()) {
+// `fileNames` holds the documents CODAP kept so far, walking the list in its order: folders' contents first
+export function getDocumentFlags(
+  items: unknown[], depth = 1, prefix = "", flags = new Map<string, string>(), fileNames = new Set<string>()
+) {
   items.forEach((item, index) => {
     const path = prefix ? `${prefix}.${index}` : `${index}`
-    if (!isKeptPartnerDocumentItem(item, depth)) flags.set(path, itemReason(item, depth))
-    if (isObject(item) && item.type === "folder") {
-      if (Array.isArray(item.children)) getDocumentFlags(item.children, depth + 1, path, flags)
+    const isFolder = isObject(item) && item.type === "folder"
+    const isKept = isKeptPartnerDocumentItem(item, depth)
+    if (!isKept) {
+      flags.set(path, itemReason(item, depth))
+    }
+    else if (!isFolder && !isKeptPartnerDocumentItem(item, depth, fileNames)) {
+      flags.set(path, "CODAP keeps only the first document with this name.")
+    }
+    if (isFolder) {
+      // CODAP keeps nothing in a dropped folder, so its documents' names don't count
+      const children = item.children
+      if (Array.isArray(children)) {
+        getDocumentFlags(children, depth + 1, path, flags, isKept ? fileNames : new Set(fileNames))
+      }
     }
     else if (isObject(item) && item.description !== undefined && !isPartnerText(item.description)) {
       flags.set(`${path}.description`, typeof item.description === "string" ? kTextReason : "Not text; CODAP drops it.")

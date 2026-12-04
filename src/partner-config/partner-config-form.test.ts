@@ -127,6 +127,27 @@ describe("getDocumentFlags", () => {
       .toEqual({ "0": "A lesson link can't open a document with this name: leave out \":\" and % codes such as %20." })
   })
 
+  it("flags each later document with an earlier document's name, looking inside folders in order", () => {
+    const flags = getDocumentFlags([
+      { name: "Unit", type: "folder", children: [{ name: "Mammals", url: kDocUrl }] },
+      { name: "Mammals", url: kDocUrl },
+      { name: "Unit", type: "folder", children: [{ name: "Mammals", url: kDocUrl }, { name: "Birds", url: kDocUrl }] },
+      { name: "Birds", url: kDocUrl }
+    ])
+    const duplicate = "CODAP keeps only the first document with this name."
+    expect(Object.fromEntries(flags)).toEqual({ "1": duplicate, "2.0": duplicate, "3": duplicate })
+    expect(canSave(draft({ partnerDocuments: [{ name: "A", url: kDocUrl }, { name: "A", url: kDocUrl }] })))
+      .toBe(false)
+  })
+
+  it("doesn't count the names of documents in a folder CODAP drops", () => {
+    const flags = getDocumentFlags([
+      { name: kMarkup, type: "folder", children: [{ name: "Mammals", url: kDocUrl }] },
+      { name: "Mammals", url: kDocUrl }
+    ])
+    expect(Object.fromEntries(flags)).toEqual({ "0": "CODAP drops text containing < or >." })
+  })
+
   it("flags a valid folder's children on their own", () => {
     const flags = getDocumentFlags([{ name: "Unit 1", type: "folder", children: [
       { name: "Mammals", url: kDocUrl }, { name: "Bad", url: "http://example.org/a.json" }

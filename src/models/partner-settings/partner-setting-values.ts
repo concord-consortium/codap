@@ -180,7 +180,11 @@ export function validatePartnerSetting<N extends PartnerSettingName>(name: N, va
   return validatePartnerValue(kPartnerSettings[name].type, value) as PartnerSettingValue<N> | undefined
 }
 
-// whether CODAP keeps a document list item (not its folder's contents) at `depth`, the top-level list being 1
-export function isKeptPartnerDocumentItem(item: unknown, depth: number) {
-  return validateItem(item, depth, new Set()).length > 0
+/*
+ * Whether CODAP keeps a document list item (not its folder's contents) at `depth`, the top-level list being 1.
+ * For a document, `fileNames` holds the names of the documents CODAP kept before it, and gains its name when
+ * it is kept. A folder's check adds its contents' names too, so pass a folder none.
+ */
+export function isKeptPartnerDocumentItem(item: unknown, depth: number, fileNames = new Set<string>()) {
+  return validateItem(item, depth, fileNames).length > 0
 }

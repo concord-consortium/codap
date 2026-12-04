@@ -413,8 +413,8 @@ the link is Open's address.
 - Copying configs between environments, translating the page, and a beta or ai4vs
   copy of it.
 - Warnings for a documents or demo storage label holding `%{...}` or a leading `~`
-  (see "Where partner settings show"), and checks that document links allow
-  cross-origin reads or that document names are unique.
+  (see "Where partner settings show"), and a check that document links allow
+  cross-origin reads.
 
 The production and staging release workflows promote `partner-config-top.html`
 with `.github/scripts/release-top-page.sh`; see [deploy.md](../doc/deploy.md).
