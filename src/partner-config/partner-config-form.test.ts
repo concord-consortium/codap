@@ -1,7 +1,7 @@
 import { kMaxPartnerFolderDepth, validatePartnerSettings } from "../models/partner-settings/partner-setting-values"
 import {
   canSave, draftFromConfig, getConfigRules, getDocumentFlags, getImageFiles, getNameFlags, getSettingFlag,
-  IConfigDraft, settingsFromDraft
+  IConfigDraft, settingsFromDraft, stableStringify
 } from "./partner-config-form"
 
 const kMarkup = "<img src=x onerror=alert(1)>Partner"
@@ -25,6 +25,14 @@ describe("draftFromConfig", () => {
     expect(draftFromConfig("Partner", "A partner", { hidePlugins: true, futureSetting: { a: 1 } })).toEqual({
       name: "Partner", description: "A partner", values: { hidePlugins: true }, unknown: { futureSetting: { a: 1 } }
     })
+  })
+})
+
+describe("stableStringify", () => {
+  it("writes the same text whatever order an object's keys are in, at any depth", () => {
+    expect(stableStringify({ b: 1, a: { d: [{ y: 1, x: 2 }], c: 3 } }))
+      .toBe(stableStringify({ a: { c: 3, d: [{ x: 2, y: 1 }] }, b: 1 }))
+    expect(stableStringify({ a: 1 })).not.toBe(stableStringify({ a: 2 }))
   })
 })
 

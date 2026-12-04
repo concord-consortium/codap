@@ -276,6 +276,14 @@ describe("ConfigEditor", () => {
     expect(screen.queryByTestId("partner-config-unsaved")).toBeNull()
   })
 
+  it("doesn't count a logo whose keys were written in another order as a change", async () => {
+    await renderLoaded(makeService({ status: "ok", settings: { partnerLogo: { alt: "Logo", file: "logo.png" } } }))
+    await userEvent.type(field("partner-logo-alt"), "x")
+    expect(screen.getByTestId("partner-config-unsaved")).toBeInTheDocument()
+    await userEvent.type(field("partner-logo-alt"), "{Backspace}")
+    expect(screen.queryByTestId("partner-config-unsaved")).toBeNull()
+  })
+
   it("deletes pending uploads when the editor's changes are discarded", async () => {
     const service = makeService()
     const { props } = await renderLoaded(service)

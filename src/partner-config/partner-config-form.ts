@@ -25,6 +25,12 @@ export function draftFromConfig(name: string, description: string, settings: Rec
   return { name, description, values, unknown }
 }
 
+// JSON with every object's keys sorted, so two values compare equal whatever order their keys were written in
+export function stableStringify(value: unknown): string {
+  return JSON.stringify(value, (_key, v) => isObject(v)
+    ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))) : v)
+}
+
 // a value the author hasn't set: left out of the saved config
 export function isUnset(value: unknown) {
   return value === undefined || value === false || (typeof value === "string" && value.trim() === "") ||

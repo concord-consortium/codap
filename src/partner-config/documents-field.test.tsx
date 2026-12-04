@@ -35,13 +35,13 @@ describe("DocumentsField", () => {
     await userEvent.click(byTestId("add-folder"))
     await userEvent.type(byTestId("document-1-name"), "Unit 1")
     await userEvent.click(byTestId("document-1-add-document"))
-    await userEvent.type(byTestId("document-1.0-name"), "Birds")
-    await userEvent.type(byTestId("document-1.0-url"), kDocUrl)
+    await userEvent.type(byTestId("document-1-0-name"), "Birds")
+    await userEvent.type(byTestId("document-1-0-url"), kDocUrl)
     await userEvent.click(byTestId("document-1-add-folder"))
-    await userEvent.type(byTestId("document-1.1-name"), "Part A")
-    await userEvent.click(byTestId("document-1.1-add-document"))
-    await userEvent.type(byTestId("document-1.1.0-name"), "Fish")
-    await userEvent.type(byTestId("document-1.1.0-url"), kDocUrl)
+    await userEvent.type(byTestId("document-1-1-name"), "Part A")
+    await userEvent.click(byTestId("document-1-1-add-document"))
+    await userEvent.type(byTestId("document-1-1-0-name"), "Fish")
+    await userEvent.type(byTestId("document-1-1-0-url"), kDocUrl)
     expect(latest).toEqual([
       { name: "Mammals", url: kDocUrl, description: "Big ones" },
       { name: "Unit 1", type: "folder", children: [
@@ -162,6 +162,9 @@ describe("DocumentsField", () => {
     await userEvent.click(byTestId("document-0-add-document"))
     const ids = screen.getAllByTestId(/./).map(el => el.getAttribute("data-testid"))
     expect(ids.length).toBeGreaterThan(5)
-    ids.forEach(id => expect(id).toMatch(/^partner-config-(setting|field)-partner-documents(-|$)/))
+    ids.forEach(id => {
+      expect(id).toMatch(/^partner-config-(setting|field)-partner-documents(-|$)/)
+      expect(id).toMatch(/^[a-z][a-z0-9-]*$/)
+    })
   })
 })

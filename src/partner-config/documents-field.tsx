@@ -45,6 +45,8 @@ interface IItemProps {
 function ItemEditor(props: IItemProps) {
   const { idPrefix, testIdPrefix, item, path, parentLabel, count, flags, update, revealCount, onSettled } = props
   const key = path.join(".")
+  // test ids are kebab-case, so their path uses dashes
+  const testKey = path.join("-")
   const index = path[path.length - 1]
   const isFolder = isObject(item) && item.type === "folder"
   const text = (field: string) => isObject(item) && typeof item[field] === "string" ? item[field] : ""
@@ -88,23 +90,23 @@ function ItemEditor(props: IItemProps) {
   const addChild = (child: unknown) => update([...path, children.length], list => [...list, child])
 
   return (
-    <li className={isFolder ? "doc-folder" : "doc-document"} data-testid={`${testIdPrefix}-${key}`}>
+    <li className={isFolder ? "doc-folder" : "doc-document"} data-testid={`${testIdPrefix}-${testKey}`}>
       {isObject(item)
         ? <div className="doc-row" style={{ ["--depth" as string]: path.length - 1 }} onBlur={handleRowBlur}>
             <span className="doc-kind" aria-hidden="true">{isFolder ? "📁" : "📄"}</span>
             <input type="text" className="doc-name" placeholder="Name" aria-label={`Name of ${label}`}
               aria-describedby={flag ? flagId : undefined} value={text("name")}
-              data-testid={`${testIdPrefix}-${key}-name`}
+              data-testid={`${testIdPrefix}-${testKey}-name`}
               onChange={e => set({ name: e.target.value })} />
             {isFolder
               ? <span className="doc-folder-add">
                   <button type="button" className="small" aria-label={`Add a document to ${folderName}`}
-                    data-testid={`${testIdPrefix}-${key}-add-document`}
+                    data-testid={`${testIdPrefix}-${testKey}-add-document`}
                     onClick={() => addChild(newDocument(revealCount))}>
                     + document
                   </button>
                   <button type="button" className="small" aria-label={`Add a folder to ${folderName}`}
-                    data-testid={`${testIdPrefix}-${key}-add-folder`}
+                    data-testid={`${testIdPrefix}-${testKey}-add-folder`}
                     onClick={() => addChild(newFolder(revealCount))}>
                     + folder
                   </button>
@@ -112,30 +114,30 @@ function ItemEditor(props: IItemProps) {
               : <>
                   <input type="text" inputMode="url" placeholder="https://…" aria-label={`Link of ${label}`}
                     aria-describedby={flag ? flagId : undefined} value={text("url")}
-                    data-testid={`${testIdPrefix}-${key}-url`}
+                    data-testid={`${testIdPrefix}-${testKey}-url`}
                     onChange={e => set({ url: e.target.value })} />
                   <input type="text" placeholder="Optional" aria-label={`Description of ${label}`}
                     aria-describedby={descriptionFlag ? descriptionFlagId : undefined} value={text("description")}
-                    data-testid={`${testIdPrefix}-${key}-description`}
+                    data-testid={`${testIdPrefix}-${testKey}-description`}
                     onChange={e => set({ description: e.target.value || undefined })} />
                 </>}
             <span className="doc-buttons">
               <button type="button" aria-label={`Move ${label} up`} disabled={index === 0}
-                data-testid={`${testIdPrefix}-${key}-up`} onClick={e => move(-1, e.currentTarget)}>
+                data-testid={`${testIdPrefix}-${testKey}-up`} onClick={e => move(-1, e.currentTarget)}>
                 ↑
               </button>
               <button type="button" aria-label={`Move ${label} down`} disabled={index === count - 1}
-                data-testid={`${testIdPrefix}-${key}-down`} onClick={e => move(1, e.currentTarget)}>
+                data-testid={`${testIdPrefix}-${testKey}-down`} onClick={e => move(1, e.currentTarget)}>
                 ↓
               </button>
               <button type="button" aria-label={`Remove ${label}`}
-                data-testid={`${testIdPrefix}-${key}-remove`} onClick={remove}>
+                data-testid={`${testIdPrefix}-${testKey}-remove`} onClick={remove}>
                 ✕
               </button>
             </span>
           </div>
         : <div className="doc-row">Not a document or folder
-            <button type="button" data-testid={`${testIdPrefix}-${key}-remove`} onClick={remove}>Remove</button>
+            <button type="button" data-testid={`${testIdPrefix}-${testKey}-remove`} onClick={remove}>Remove</button>
           </div>}
       {flag && <p id={flagId} className="field-flag" role="alert">{flag}</p>}
       {descriptionFlag &&

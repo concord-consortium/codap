@@ -6,7 +6,8 @@ import {
 } from "../models/partner-settings/partner-settings-registry"
 import { LinkActions } from "./link-actions"
 import {
-  canSave, draftFromConfig, getConfigRules, getImageFiles, getNameFlags, IConfigDraft, settingsFromDraft
+  canSave, draftFromConfig, getConfigRules, getImageFiles, getNameFlags, IConfigDraft, settingsFromDraft,
+  stableStringify
 } from "./partner-config-form"
 import { errorText, LoadedConfig, PartnerConfigResource, PartnerConfigService } from "./partner-config-service"
 import { SettingField } from "./setting-field"
@@ -44,7 +45,8 @@ export function ConfigEditor(props: IProps) {
   const [error, setError] = useState("")
   const [busy, setBusy] = useState(false)
   const [revealCount, setRevealCount] = useState(0)
-  // uploads on their way; Delete waits for them, since it lists the folder's files before deleting the record
+  // uploads on their way; Delete is disabled until they finish, since it lists the folder's files before
+  // deleting the record
   const [uploading, setUploading] = useState(0)
 
   // the app keys the editor by config id, so this loads once, from the config as it was when picked
@@ -65,7 +67,7 @@ export function ConfigEditor(props: IProps) {
   // dirty when saving would write something new, so a change undone by hand isn't one; a config with no
   // config.json yet always is, so Save can write it
   const dirty = useMemo(() => !!draft && !!saved && (loaded?.status === "missing" || isRenamed(draft, saved) ||
-    JSON.stringify(settingsFromDraft(draft)) !== JSON.stringify(settingsFromDraft(saved))), [draft, saved, loaded])
+    stableStringify(settingsFromDraft(draft)) !== stableStringify(settingsFromDraft(saved))), [draft, saved, loaded])
   useEffect(() => onDirtyChange(dirty), [dirty, onDirtyChange])
   useEffect(() => {
     if (!dirty) return

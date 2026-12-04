@@ -362,8 +362,10 @@ an empty list) and keeping any settings this build doesn't know. Values CODAP
 would drop are flagged and block saving. A logo is stored under a new name,
 `<random uuid>.<ext>` (`png`, `jpg`, `jpeg`, `gif` or `webp`, never SVG), with
 `Cache-Control: public, max-age=31536000, immutable`, so a replaced logo shows at
-once; the old file is deleted only after a save that no longer names it, and an
-upload that is never saved is deleted when the author leaves the config. Delete
+once; the old file is deleted only after a save that no longer names it. An
+upload that is never saved is deleted when the author picks another config, makes
+or duplicates one, or goes Back; one abandoned by closing or reloading the tab
+stays in the config's folder until the config is deleted. Delete
 removes every file in the config's folder first, then the resource, since the
 token service deletes only the resource and refuses credentials afterward, which
 would leave the files public for good.

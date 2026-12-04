@@ -655,6 +655,12 @@ export function draftFromConfig(name: string, description: string, settings: Rec
   return { name, description, values, unknown }
 }
 
+// JSON with every object's keys sorted, so two values compare equal whatever order their keys were written in
+export function stableStringify(value: unknown): string {
+  return JSON.stringify(value, (_key, v) => isObject(v)
+    ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))) : v)
+}
+
 // a value the author hasn't set: left out of the saved config
 export function isUnset(value: unknown) {
   return value === undefined || value === false || (typeof value === "string" && value.trim() === "") ||
@@ -1172,6 +1178,8 @@ interface IItemProps {
 function ItemEditor(props: IItemProps) {
   const { idPrefix, testIdPrefix, item, path, parentLabel, count, flags, update, revealCount, onSettled } = props
   const key = path.join(".")
+  // test ids are kebab-case, so their path uses dashes
+  const testKey = path.join("-")
   const index = path[path.length - 1]
   const isFolder = isObject(item) && item.type === "folder"
   const text = (field: string) => isObject(item) && typeof item[field] === "string" ? item[field] : ""
@@ -1215,23 +1223,23 @@ function ItemEditor(props: IItemProps) {
   const addChild = (child: unknown) => update([...path, children.length], list => [...list, child])
 
   return (
-    <li className={isFolder ? "doc-folder" : "doc-document"} data-testid={`${testIdPrefix}-${key}`}>
+    <li className={isFolder ? "doc-folder" : "doc-document"} data-testid={`${testIdPrefix}-${testKey}`}>
       {isObject(item)
         ? <div className="doc-row" style={{ ["--depth" as string]: path.length - 1 }} onBlur={handleRowBlur}>
             <span className="doc-kind" aria-hidden="true">{isFolder ? "📁" : "📄"}</span>
             <input type="text" className="doc-name" placeholder="Name" aria-label={`Name of ${label}`}
               aria-describedby={flag ? flagId : undefined} value={text("name")}
-              data-testid={`${testIdPrefix}-${key}-name`}
+              data-testid={`${testIdPrefix}-${testKey}-name`}
               onChange={e => set({ name: e.target.value })} />
             {isFolder
               ? <span className="doc-folder-add">
                   <button type="button" className="small" aria-label={`Add a document to ${folderName}`}
-                    data-testid={`${testIdPrefix}-${key}-add-document`}
+                    data-testid={`${testIdPrefix}-${testKey}-add-document`}
                     onClick={() => addChild(newDocument(revealCount))}>
                     + document
                   </button>
                   <button type="button" className="small" aria-label={`Add a folder to ${folderName}`}
-                    data-testid={`${testIdPrefix}-${key}-add-folder`}
+                    data-testid={`${testIdPrefix}-${testKey}-add-folder`}
                     onClick={() => addChild(newFolder(revealCount))}>
                     + folder
                   </button>
@@ -1239,30 +1247,30 @@ function ItemEditor(props: IItemProps) {
               : <>
                   <input type="text" inputMode="url" placeholder="https://…" aria-label={`Link of ${label}`}
                     aria-describedby={flag ? flagId : undefined} value={text("url")}
-                    data-testid={`${testIdPrefix}-${key}-url`}
+                    data-testid={`${testIdPrefix}-${testKey}-url`}
                     onChange={e => set({ url: e.target.value })} />
                   <input type="text" placeholder="Optional" aria-label={`Description of ${label}`}
                     aria-describedby={descriptionFlag ? descriptionFlagId : undefined} value={text("description")}
-                    data-testid={`${testIdPrefix}-${key}-description`}
+                    data-testid={`${testIdPrefix}-${testKey}-description`}
                     onChange={e => set({ description: e.target.value || undefined })} />
                 </>}
             <span className="doc-buttons">
               <button type="button" aria-label={`Move ${label} up`} disabled={index === 0}
-                data-testid={`${testIdPrefix}-${key}-up`} onClick={e => move(-1, e.currentTarget)}>
+                data-testid={`${testIdPrefix}-${testKey}-up`} onClick={e => move(-1, e.currentTarget)}>
                 ↑
               </button>
               <button type="button" aria-label={`Move ${label} down`} disabled={index === count - 1}
-                data-testid={`${testIdPrefix}-${key}-down`} onClick={e => move(1, e.currentTarget)}>
+                data-testid={`${testIdPrefix}-${testKey}-down`} onClick={e => move(1, e.currentTarget)}>
                 ↓
               </button>
               <button type="button" aria-label={`Remove ${label}`}
-                data-testid={`${testIdPrefix}-${key}-remove`} onClick={remove}>
+                data-testid={`${testIdPrefix}-${testKey}-remove`} onClick={remove}>
                 ✕
               </button>
             </span>
           </div>
         : <div className="doc-row">Not a document or folder
-            <button type="button" data-testid={`${testIdPrefix}-${key}-remove`} onClick={remove}>Remove</button>
+            <button type="button" data-testid={`${testIdPrefix}-${testKey}-remove`} onClick={remove}>Remove</button>
           </div>}
       {flag && <p id={flagId} className="field-flag" role="alert">{flag}</p>}
       {descriptionFlag &&
@@ -1647,7 +1655,8 @@ import {
 } from "../models/partner-settings/partner-settings-registry"
 import { LinkActions } from "./link-actions"
 import {
-  canSave, draftFromConfig, getConfigRules, getImageFiles, getNameFlags, IConfigDraft, settingsFromDraft
+  canSave, draftFromConfig, getConfigRules, getImageFiles, getNameFlags, IConfigDraft, settingsFromDraft,
+  stableStringify
 } from "./partner-config-form"
 import { errorText, LoadedConfig, PartnerConfigResource, PartnerConfigService } from "./partner-config-service"
 import { SettingField } from "./setting-field"
@@ -1685,7 +1694,8 @@ export function ConfigEditor(props: IProps) {
   const [error, setError] = useState("")
   const [busy, setBusy] = useState(false)
   const [revealCount, setRevealCount] = useState(0)
-  // uploads on their way; Delete waits for them, since it lists the folder's files before deleting the record
+  // uploads on their way; Delete is disabled until they finish, since it lists the folder's files before
+  // deleting the record
   const [uploading, setUploading] = useState(0)
 
   // the app keys the editor by config id, so this loads once, from the config as it was when picked
@@ -1706,7 +1716,7 @@ export function ConfigEditor(props: IProps) {
   // dirty when saving would write something new, so a change undone by hand isn't one; a config with no
   // config.json yet always is, so Save can write it
   const dirty = useMemo(() => !!draft && !!saved && (loaded?.status === "missing" || isRenamed(draft, saved) ||
-    JSON.stringify(settingsFromDraft(draft)) !== JSON.stringify(settingsFromDraft(saved))), [draft, saved, loaded])
+    stableStringify(settingsFromDraft(draft)) !== stableStringify(settingsFromDraft(saved))), [draft, saved, loaded])
   useEffect(() => onDirtyChange(dirty), [dirty, onDirtyChange])
   useEffect(() => {
     if (!dirty) return
@@ -2141,8 +2151,11 @@ export function PartnerConfigApp({ location = window.location }: IProps) {
   const discard = useRef<() => Promise<void>>(() => Promise.resolve())
   const configsRef = useRef(configs)
   configsRef.current = configs
+  // what is shown now, for requests that finish after the author may have moved on
   const selectedRef = useRef(selected)
   selectedRef.current = selected
+  const creatingRef = useRef(creating)
+  creatingRef.current = creating
 
   // the editor's toolbar sticks just under the header, whose height changes as it wraps
   const header = useRef<HTMLElement>(null)
@@ -2269,20 +2282,23 @@ export function PartnerConfigApp({ location = window.location }: IProps) {
           <CreateConfigForm onCancel={() => setCreating(false)} onCreate={async (name, description) => {
             const created = await service.create(name, description)
             setConfigs(list => [...list ?? [], created].sort(byName))
-            pick(created)
+            if (creatingRef.current) pick(created)
           }} />
         )
       }
       else if (selected) {
+        const source = selected
+        const isStillShown = () => selectedRef.current?.id === source.id
         body = (
           <ConfigEditor key={selected.id} service={service} environment={environment} location={location}
             resource={selected} onDirtyChange={onDirtyChange} registerDiscard={registerDiscard}
             onRenamed={r => {
               setConfigs(list => list?.map(c => c.id === r.id ? r : c).sort(byName))
-              setSelected(r)
+              setSelected(s => s?.id === r.id ? r : s)
             }}
             onDuplicated={(copy, logoFailed) => {
               setConfigs(list => [...list ?? [], copy].sort(byName))
+              if (!isStillShown()) return
               dirty.current = false
               discard.current()
               pick(copy)
@@ -2290,6 +2306,7 @@ export function PartnerConfigApp({ location = window.location }: IProps) {
             }}
             onDeleted={r => {
               setConfigs(list => list?.filter(c => c.id !== r.id))
+              if (!isStillShown()) return
               pick(undefined, "replace")
               setMessage(`Deleted "${r.name}".`)
             }} />

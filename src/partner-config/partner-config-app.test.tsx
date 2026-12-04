@@ -373,6 +373,63 @@ describe("PartnerConfigApp", () => {
     expect(screen.queryByTestId("partner-config-new-name")).toBeNull()
   })
 
+  it("stays on the config the author moved to when a duplicate finishes", async () => {
+    let finish: (value: unknown) => void = () => undefined
+    mockService.duplicate.mockReturnValue(new Promise(resolve => { finish = resolve }))
+    await signedIn()
+    await userEvent.selectOptions(picker(), "Apple")
+    await userEvent.click(await screen.findByTestId("partner-config-duplicate"))
+    await userEvent.selectOptions(picker(), "Zebra")
+    await userEvent.click(await screen.findByTestId("partner-config-setting-hide-plugins"))
+    await act(async () => finish({ copy: { ...kApple, id: "CCCCCCCCCCCCCCCCCCCC", name: "Copy" }, logoFailed: false }))
+    expect(picker()).toHaveValue(kZebra.id)
+    expect(screen.getByTestId("partner-config-unsaved")).toBeInTheDocument()
+    expect(screen.getAllByRole("option").map(option => option.textContent)).toContain("Copy")
+  })
+
+  it("stays on the config the author moved to when a delete finishes", async () => {
+    let finish: () => void = () => undefined
+    mockService.remove.mockReturnValue(new Promise<void>(resolve => { finish = resolve }))
+    jest.spyOn(window, "confirm").mockReturnValue(true)
+    await signedIn()
+    await userEvent.selectOptions(picker(), "Apple")
+    await userEvent.click(await screen.findByTestId("partner-config-delete"))
+    await userEvent.selectOptions(picker(), "Zebra")
+    await act(async () => finish())
+    expect(picker()).toHaveValue(kZebra.id)
+    expect(window.location.search).toBe(`?config=${kZebra.id}`)
+    expect(screen.getAllByRole("option").map(option => option.textContent)).not.toContain("Apple")
+  })
+
+  it("stays on the config the author moved to when a rename finishes", async () => {
+    let finish: () => void = () => undefined
+    mockService.rename.mockReturnValue(new Promise<void>(resolve => { finish = resolve }))
+    mockService.saveSettings.mockResolvedValue(undefined)
+    await signedIn()
+    await userEvent.selectOptions(picker(), "Apple")
+    await userEvent.type(await screen.findByTestId("partner-config-name"), " 2")
+    await userEvent.click(screen.getByTestId("partner-config-save"))
+    jest.spyOn(window, "confirm").mockReturnValue(true)
+    await userEvent.selectOptions(picker(), "Zebra")
+    await act(async () => finish())
+    expect(picker()).toHaveValue(kZebra.id)
+    expect(screen.getAllByRole("option").map(option => option.textContent)).toContain("Apple 2")
+  })
+
+  it("stays where the author went when a create finishes after they left the form", async () => {
+    let finish: (value: unknown) => void = () => undefined
+    mockService.create.mockReturnValue(new Promise(resolve => { finish = resolve }))
+    await signedIn()
+    await userEvent.click(screen.getByTestId("partner-config-new"))
+    await userEvent.type(screen.getByTestId("partner-config-new-name"), "Banana")
+    await userEvent.type(screen.getByTestId("partner-config-new-description"), "Banana's config")
+    await userEvent.click(screen.getByTestId("partner-config-create"))
+    await userEvent.selectOptions(picker(), "Zebra")
+    await act(async () => finish({ id: "CCCCCCCCCCCCCCCCCCCC", name: "Banana", description: "Banana's config" }))
+    expect(picker()).toHaveValue(kZebra.id)
+    expect(screen.getAllByRole("option").map(option => option.textContent)).toContain("Banana")
+  })
+
   it("keeps the Duplicated message when the copy is renamed", async () => {
     const copy = { ...kApple, id: "CCCCCCCCCCCCCCCCCCCC", name: "Copy of Apple" }
     mockService.duplicate.mockResolvedValue({ copy, logoFailed: false })

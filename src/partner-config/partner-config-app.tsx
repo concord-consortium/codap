@@ -82,8 +82,11 @@ export function PartnerConfigApp({ location = window.location }: IProps) {
   const discard = useRef<() => Promise<void>>(() => Promise.resolve())
   const configsRef = useRef(configs)
   configsRef.current = configs
+  // what is shown now, for requests that finish after the author may have moved on
   const selectedRef = useRef(selected)
   selectedRef.current = selected
+  const creatingRef = useRef(creating)
+  creatingRef.current = creating
 
   // the editor's toolbar sticks just under the header, whose height changes as it wraps
   const header = useRef<HTMLElement>(null)
@@ -210,20 +213,23 @@ export function PartnerConfigApp({ location = window.location }: IProps) {
           <CreateConfigForm onCancel={() => setCreating(false)} onCreate={async (name, description) => {
             const created = await service.create(name, description)
             setConfigs(list => [...list ?? [], created].sort(byName))
-            pick(created)
+            if (creatingRef.current) pick(created)
           }} />
         )
       }
       else if (selected) {
+        const source = selected
+        const isStillShown = () => selectedRef.current?.id === source.id
         body = (
           <ConfigEditor key={selected.id} service={service} environment={environment} location={location}
             resource={selected} onDirtyChange={onDirtyChange} registerDiscard={registerDiscard}
             onRenamed={r => {
               setConfigs(list => list?.map(c => c.id === r.id ? r : c).sort(byName))
-              setSelected(r)
+              setSelected(s => s?.id === r.id ? r : s)
             }}
             onDuplicated={(copy, logoFailed) => {
               setConfigs(list => [...list ?? [], copy].sort(byName))
+              if (!isStillShown()) return
               dirty.current = false
               discard.current()
               pick(copy)
@@ -231,6 +237,7 @@ export function PartnerConfigApp({ location = window.location }: IProps) {
             }}
             onDeleted={r => {
               setConfigs(list => list?.filter(c => c.id !== r.id))
+              if (!isStillShown()) return
               pick(undefined, "replace")
               setMessage(`Deleted "${r.name}".`)
             }} />
