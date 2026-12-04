@@ -1,7 +1,7 @@
 import { DataSet } from "../../models/data/data-set"
 import { setupTestDataset } from "../../test/dataset-test-utils"
 import { convertToDate } from "../../utilities/date-utils"
-import { dataDisplayGetNumericExtent } from "./data-display-value-utils"
+import { dataDisplayGetNumericExtent, dataDisplayGetNumericValue } from "./data-display-value-utils"
 
 describe("dataDisplayGetNumericExtent", () => {
   it("returns the min and max of a numeric attribute", () => {
@@ -40,5 +40,18 @@ describe("dataDisplayGetNumericExtent", () => {
     const early = convertToDate("2020-01-01")!.valueOf() / 1000
     const late = convertToDate("2020-01-11")!.valueOf() / 1000
     expect(dataDisplayGetNumericExtent(dataset, when.id)).toEqual([early, late])
+  })
+})
+
+describe("dataDisplayGetNumericValue", () => {
+  it("reads a date attribute's values in its date order", () => {
+    const dataset = DataSet.create({ name: "dates", collections: [{ name: "Events" }] })
+    const when = dataset.addAttribute({ name: "when", userType: "date", assumedDateOrder: "dmy" })
+    dataset.addCases([{ when: "3/4/2026" }], { canonicalize: true })
+    dataset.validateCases()
+    const itemId = dataset.itemIds[0]
+    expect(dataDisplayGetNumericValue(dataset, itemId, when.id)).toBe(new Date(2026, 3, 3).valueOf() / 1000)
+    when.setAssumedDateOrder("mdy")
+    expect(dataDisplayGetNumericValue(dataset, itemId, when.id)).toBe(new Date(2026, 2, 4).valueOf() / 1000)
   })
 })

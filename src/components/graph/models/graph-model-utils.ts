@@ -124,7 +124,7 @@ export function setupAxes(graphModel: IGraphContentModel, layout: GraphLayout) {
       if (isAnyNumericAxisModel(newAxisModel)) {
         newAxisModel.setAllowRangeToShrink(true)
         const values = isDateAxisModel(newAxisModel)
-                        ? stringValuesToDateSeconds(attribute?.strValues || [])
+                        ? stringValuesToDateSeconds(attribute?.strValues || [], attribute?.dateOrder)
                         : dataConfig.numericValuesForAttrRole(graphPlaceToAttrRole[place])
         setNiceDomain(values, newAxisModel, graphModel.plot.axisDomainOptions)
       }

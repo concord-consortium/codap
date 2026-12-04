@@ -1,5 +1,6 @@
 import { isTimeOfDayString, parseTimeOfDay } from "../../utilities/date-parser"
 import { convertToDate, DatePrecision, formatDate } from "../../utilities/date-utils"
+import type { DateOrder } from "../../utilities/date-order"
 import { uniqueName } from "../../utilities/js-utils"
 import { dateFunctions } from "../formula/functions/date-functions"
 import { asFormulaIdentifier } from "../formula/utils/name-mapping-utils"
@@ -21,13 +22,13 @@ interface ITimeInfoCacheEntry extends ITimeInfo {
 }
 const timeInfoCache = new WeakMap<IAttribute, ITimeInfoCacheEntry>()
 
-function hasNonMidnightTime(value: string) {
-  const date = convertToDate(value)
+function hasNonMidnightTime(value: string, order: DateOrder) {
+  const date = convertToDate(value, order)
   return !!date && (date.getHours() !== 0 || date.getMinutes() !== 0 || date.getSeconds() !== 0)
 }
 
-function hasNonZeroSeconds(value: string) {
-  const seconds = convertToDate(value)?.getSeconds() ?? parseTimeOfDay(value)?.seconds
+function hasNonZeroSeconds(value: string, order: DateOrder) {
+  const seconds = convertToDate(value, order)?.getSeconds() ?? parseTimeOfDay(value)?.seconds
   return !!seconds
 }
 
@@ -53,8 +54,8 @@ function getTimeInfo(attr: IAttribute): ITimeInfo {
   // so its values can't supply a time even when the strings look like times
   const isTimeOnly = type !== "numeric" && isEveryValueTimeOrEmpty && count > 0
   const hasTime = isTimeOnly ||
-    (type === "date" && strValues.some(value => !!value && hasNonMidnightTime(value)))
-  const hasSeconds = strValues.some(value => !!value && hasNonZeroSeconds(value))
+    (type === "date" && strValues.some(value => !!value && hasNonMidnightTime(value, attr.dateOrder)))
+  const hasSeconds = strValues.some(value => !!value && hasNonZeroSeconds(value, attr.dateOrder))
   const entry = { changeCount, strValues, type, isTimeOnly, hasTimeOfDay: hasTime, hasSeconds }
   timeInfoCache.set(attr, entry)
   return entry
@@ -167,9 +168,12 @@ export function getCombineDateTimePreview(roles: IDateTimeRoles): ICombineDateTi
   const dateValue = dateAttr.strValues[index]
   const timeValue = timeAttr.strValues[index]
   const { date, year, month, dayOfMonth, hours, minutes, seconds } = dateFunctions
+  // the date functions accept a Date, so read each value in its attribute's order first
+  const dateParsed = convertToDate(dateValue, dateAttr.dateOrder) ?? dateValue
+  const timeParsed = convertToDate(timeValue, timeAttr.dateOrder) ?? timeValue
   const combined = date.evaluate(
-    year.evaluate(dateValue), month.evaluate(dateValue), dayOfMonth.evaluate(dateValue),
-    hours.evaluate(timeValue), minutes.evaluate(timeValue), seconds.evaluate(timeValue)
+    year.evaluate(dateParsed), month.evaluate(dateParsed), dayOfMonth.evaluate(dateParsed),
+    hours.evaluate(timeParsed), minutes.evaluate(timeParsed), seconds.evaluate(timeParsed)
   )
   if (!(combined instanceof Date)) return
 

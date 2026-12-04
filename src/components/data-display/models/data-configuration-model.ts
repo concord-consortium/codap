@@ -877,14 +877,15 @@ export const DataConfigurationModel = types
       },
 
       getLegendColorForDateValue(value: string): string {
-        const [seconds] = stringValuesToDateSeconds([value])
+        const legendAttr = self.dataset?.attrFromID(self.attributeID("legend"))
+        const [seconds] = stringValuesToDateSeconds([value], legendAttr?.dateOrder)
         // The same range check as for numbers. (A date <= 0 is just a date before 1970, so the
         // logarithmic rule for numbers does not apply.)
         // TODO: CODAP-1675. When the attribute itself is not a date (for example, a numeric attribute
         // from a V2 document whose legend is saved as a date), the legend's range uses the numbers
         // as they are, but these values are date seconds. Every value would then be out of range, so
         // skip the check there until the range also uses date seconds.
-        const legendAttrType = self.dataset?.attrFromID(self.attributeID("legend"))?.type
+        const legendAttrType = legendAttr?.type
         if (legendAttrType === "date" && self.isOutsideLegendRange(seconds)) return missingColor
         return self.legendNumericColorScale(seconds)
       },

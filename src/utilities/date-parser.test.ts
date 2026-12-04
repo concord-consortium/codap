@@ -369,6 +369,12 @@ describe('parseTimeOfDay', () => {
 })
 
 describe('inferDatePrecision', () => {
+  test('reads values in the given date order', () => {
+    expect(inferDatePrecision(['14/03/2026 10:04'])).toBeUndefined()
+    expect(inferDatePrecision(['14/03/2026 10:04'], 'dmy')).toBe('minute')
+    expect(inferDatePrecision(['14/03/2026'], 'dmy')).toBe('day')
+  })
+
   test('returns the finest unit a single format specifies', () => {
     expect(inferDatePrecision(['1990'])).toBe('year')
     expect(inferDatePrecision(['5/2024'])).toBe('month')

@@ -751,6 +751,21 @@ test("sortByAttribute keeps item lookups right before the cases are validated", 
   expect(["i1", "i2", "i3"].map(id => data.getNumeric(id, value.id))).toEqual([1, 2, 3])
 })
 
+test("sortByAttribute reads date values in the attribute's date order", () => {
+  const data = DataSet.create({ name: "data" })
+  const when = data.addAttribute({ id: "when", name: "when", assumedDateOrder: "dmy" })
+  data.addCases([
+    { __id__: "ITEM0", [when.id]: "1/5/2026" },
+    { __id__: "ITEM1", [when.id]: "3/4/2026" },
+    { __id__: "ITEM2", [when.id]: "2/4/2026" }
+  ])
+  data.sortByAttribute(when.id)
+  expect(data.itemIds).toEqual(["ITEM2", "ITEM1", "ITEM0"])
+  when.setAssumedDateOrder("mdy")
+  data.sortByAttribute(when.id)
+  expect(data.itemIds).toEqual(["ITEM0", "ITEM2", "ITEM1"])
+})
+
 test("sortByAttribute with a flat DataSet", () => {
   const data = DataSet.create({ name: "data" })
   const a = data.addAttribute({ id: "AttrA", name: "A" })

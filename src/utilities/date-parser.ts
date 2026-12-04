@@ -224,9 +224,9 @@ const kInferredUnits = ["year", "month", "day", "hour", "minute", "second", "mil
 type InferredDateUnit = typeof kInferredUnits[number]
 
 // returns the finest unit specified by a date string, e.g. "month" for "5/2024"
-function getDateStringUnit(value: string): InferredDateUnit | undefined {
+function getDateStringUnit(value: string, order: DateOrder): InferredDateUnit | undefined {
   // CODAP's own ISO format always includes every part, so it says nothing about the intended precision
-  if (isStdISODateString(value) || !parseDate(value, true)) return
+  if (isStdISODateString(value) || !parseDate(value, true, order)) return
   for (const { regex, groupMap } of formatSpecs) {
     const match = value.match(regex)
     if (match) {
@@ -242,10 +242,12 @@ function getDateStringUnit(value: string): InferredDateUnit | undefined {
  * Values whose parts can't be identified, such as "NA" or CODAP's own ISO date strings, are skipped.
  * Returns undefined if no value has identifiable parts.
  */
-export function inferDatePrecision(values: readonly string[]): InferredDateUnit | undefined {
+export function inferDatePrecision(
+  values: readonly string[], order: DateOrder = "mdy"
+): InferredDateUnit | undefined {
   let finest = -1
   for (const value of values) {
-    const unit = getDateStringUnit(value)
+    const unit = getDateStringUnit(value, order)
     if (!unit) continue
     finest = Math.max(finest, kInferredUnits.indexOf(unit))
   }

@@ -72,4 +72,20 @@ describe("Data utilities", () => {
     }
   })
 
+
+  it("reads date strings in the given date order", () => {
+    // "13/4/2026" is only a date day-first
+    expect(typeCode("13/4/2026")).toBe(kTypeString)
+    expect(typeCode("13/4/2026", "dmy")).toBe(kTypeDate)
+    const april3 = new Date(2026, 3, 3).getTime() / 1000
+    expect(sortableValue("3/4/2026", "dmy")).toEqual({ type: kTypeNumber, value: april3 })
+    expect(sortableValue("3/4/2026")).toEqual({ type: kTypeNumber, value: new Date(2026, 2, 4).getTime() / 1000 })
+    const strCompare = (a: string, b: string) => a.localeCompare(b)
+    expect(compareValues("3/4/2026", "2/4/2026", strCompare, "dmy")).toBeGreaterThan(0)
+    expect(compareValues("2/4/2026", "3/4/2026", strCompare, "dmy")).toBeLessThan(0)
+    expect(compareValues("1/5/2026", "3/4/2026", strCompare)).toBeLessThan(0)
+    expect(compareValues("1/5/2026", "3/4/2026", strCompare, "dmy")).toBeGreaterThan(0)
+    const sorted = ["1/5/2026", "3/4/2026", "2/4/2026"].sort((a, b) => compareValues(a, b, strCompare, "dmy"))
+    expect(sorted).toEqual(["2/4/2026", "3/4/2026", "1/5/2026"])
+  })
 })

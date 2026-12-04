@@ -1869,10 +1869,11 @@ export const DataSet = V2UserTitleModel.named("DataSet").props({
   sortByAttribute(attributeId: string, direction: "ascending" | "descending" = "ascending") {
     self.validateCases()
 
+    const order = self.getAttribute(attributeId)?.dateOrder
     const compareFn = (aItemId: string, bItemId: string) => {
       const aValue = self.getValue(aItemId, attributeId)
       const bValue = self.getValue(bItemId, attributeId)
-      const compareResult = compareValues(aValue, bValue, gLocale.compareStrings)
+      const compareResult = compareValues(aValue, bValue, gLocale.compareStrings, order)
       return direction === "descending" ? -compareResult : compareResult
     }
 
