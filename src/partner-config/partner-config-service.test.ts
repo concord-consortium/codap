@@ -298,14 +298,14 @@ describe("PartnerConfigService", () => {
   })
 
   describe("remove", () => {
-    it("deletes every file in the folder across pages, then the resource", async () => {
+    it("deletes config.json, then every other file in the folder across pages, then the resource", async () => {
       const order: string[] = []
       send.mockImplementation((command: unknown) => {
         if (command instanceof ListObjectsV2Command) {
           return Promise.resolve(command.input.ContinuationToken
-            ? { Contents: [{ Key: "codap-partner-config/x/b.png" }], IsTruncated: false }
+            ? { Contents: [{ Key: `codap-partner-config/${kId}/config.json` }], IsTruncated: false }
             : {
-              Contents: [{ Key: "codap-partner-config/x/config.json" }], IsTruncated: true, NextContinuationToken: "n"
+              Contents: [{ Key: `codap-partner-config/${kId}/b.png` }], IsTruncated: true, NextContinuationToken: "n"
             })
         }
         if (command instanceof DeleteObjectCommand) order.push(`file ${command.input.Key}`)
@@ -316,14 +316,14 @@ describe("PartnerConfigService", () => {
       expect(sentInputs(ListObjectsV2Command)[0]).toMatchObject(
         { Bucket: "token-service-files", Prefix: `codap-partner-config/${kId}/` })
       expect(order).toEqual([
-        "file codap-partner-config/x/config.json", "file codap-partner-config/x/b.png", "resource"
+        `file codap-partner-config/${kId}/config.json`, `file codap-partner-config/${kId}/b.png`, "resource"
       ])
       expect(client.deleteResource).toHaveBeenCalledWith(kId)
     })
 
     it("keeps the resource when deleting a file fails", async () => {
       send.mockImplementation((command: unknown) => command instanceof ListObjectsV2Command
-        ? Promise.resolve({ Contents: [{ Key: "codap-partner-config/x/config.json" }] })
+        ? Promise.resolve({ Contents: [{ Key: `codap-partner-config/${kId}/config.json` }] })
         : Promise.reject(new Error("Access Denied")))
       const failed = service.remove(resource())
       await expect(failed).rejects.toThrow("Access Denied")
@@ -331,9 +331,24 @@ describe("PartnerConfigService", () => {
       expect(client.deleteResource).not.toHaveBeenCalled()
     })
 
+    it("names the files it deleted when deleting a later one fails", async () => {
+      send.mockImplementation((command: unknown) => {
+        if (command instanceof ListObjectsV2Command) {
+          return Promise.resolve({ Contents: [{ Key: `codap-partner-config/${kId}/a.png` },
+            { Key: `codap-partner-config/${kId}/b.png` }] })
+        }
+        const key = (command as DeleteObjectCommand).input.Key
+        return key?.endsWith("b.png") ? Promise.reject(new Error("Access Denied")) : Promise.resolve({})
+      })
+      const failed = service.remove(resource())
+      await expect(failed).rejects.toBeInstanceOf(ConfigFilesDeletedError)
+      await expect(failed).rejects.toMatchObject({ files: ["config.json", "a.png"] })
+      expect(client.deleteResource).not.toHaveBeenCalled()
+    })
+
     it("says the files are gone when deleting the resource fails after deleting them", async () => {
       send.mockImplementation((command: unknown) => Promise.resolve(command instanceof ListObjectsV2Command
-        ? { Contents: [{ Key: "codap-partner-config/x/config.json" }] } : {}))
+        ? { Contents: [{ Key: `codap-partner-config/${kId}/config.json` }] } : {}))
       client.deleteResource.mockRejectedValueOnce(new Error("Service Unavailable."))
       const failed = service.remove(resource())
       await expect(failed).rejects.toBeInstanceOf(ConfigFilesDeletedError)

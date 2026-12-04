@@ -41,14 +41,16 @@ function makeService(loaded: LoadedConfig = { status: "ok", settings: {} }) {
 
 type Service = ReturnType<typeof makeService>
 
-function renderEditor(service: Service, resource = kResource, location = kStaging) {
+function renderEditor(service: Service, resource = kResource, location = kStaging, pendingWork?: Promise<unknown>) {
   const props = {
     onDirtyChange: jest.fn(), onRenamed: jest.fn(), onDuplicated: jest.fn(), onDeleted: jest.fn(),
     registerDiscard: jest.fn(), onWork: jest.fn()
   }
-  const view = render(<ConfigEditor service={service as unknown as PartnerConfigService} environment="staging"
-    location={location} resource={resource} {...props} />)
-  return { ...view, props }
+  const editor = (shown: PartnerConfigResource) =>
+    <ConfigEditor service={service as unknown as PartnerConfigService} environment="staging"
+      location={location} resource={shown} pendingWork={pendingWork} {...props} />
+  const view = render(editor(resource))
+  return { ...view, props, rerenderWith: (shown: PartnerConfigResource) => view.rerender(editor(shown)) }
 }
 
 async function renderLoaded(service: Service, resource = kResource, location = kStaging) {
@@ -83,6 +85,18 @@ describe("ConfigEditor", () => {
     expect(screen.getByTestId("partner-config-id")).toHaveTextContent(kId)
     expect(screen.getByTestId("partner-config-name")).toHaveValue("Partner")
     expect(screen.getByTestId("partner-config-description")).toHaveValue("A partner")
+  })
+
+  it("loads after a save still running from an earlier visit, with the name and description it gave", async () => {
+    const service = makeService()
+    let finish: () => void = () => undefined
+    const { rerenderWith } = renderEditor(service, kResource, kStaging, new Promise<void>(r => { finish = r }))
+    expect(service.load).not.toHaveBeenCalled()
+    rerenderWith({ ...kResource, name: "Renamed", description: "Renamed partner" })
+    await act(async () => finish())
+    expect(await screen.findByTestId("partner-config-name")).toHaveValue("Renamed")
+    expect(screen.getByTestId("partner-config-description")).toHaveValue("Renamed partner")
+    expect(screen.getByTestId("partner-config-save")).toBeDisabled()
   })
 
   it("shows the settings in their sections, in page order, with the documents list after its label", async () => {
@@ -217,6 +231,18 @@ describe("ConfigEditor", () => {
     await screen.findByText("Saved.")
     expect(service.saveSettings).toHaveBeenCalledWith(kResource, {})
     expect(service.deleteFile.mock.calls.map(([, file]) => file).sort()).toEqual(["old.png", "upload1.png"])
+  })
+
+  it("deletes an upload still on its way when the logo is removed, and keeps it removed", async () => {
+    const service = makeService({ status: "ok", settings: { partnerLogo: { file: "old.png", alt: "Partner" } } })
+    let finish: (name: string) => void = () => undefined
+    service.uploadLogo.mockImplementation(() => new Promise(resolve => { finish = resolve }))
+    await renderLoaded(service)
+    await chooseImage("partner-logo")
+    await userEvent.click(field("partner-logo-remove"))
+    await act(async () => finish("late.png"))
+    expect(service.deleteFile).toHaveBeenCalledWith(kResource, "late.png")
+    expect(screen.queryByTestId("partner-config-setting-partner-logo-preview")).toBeNull()
   })
 
   it("never deletes a loaded logo whose file name CODAP refuses when it is removed", async () => {
@@ -689,26 +715,31 @@ describe("ConfigEditor", () => {
     expect(props.onDeleted).toHaveBeenCalledWith(kResource)
   })
 
-  it("says when Delete failed after removing the config's files, and offers nothing that needs them", async () => {
-    const service = makeService({ status: "ok", settings: { partnerLogo: { file: "logo.png", alt: "Logo" } } })
-    service.remove.mockRejectedValueOnce(new ConfigFilesDeletedError("Access Denied"))
+  it("says when Delete failed after deleting the saved settings, dropping only the images it deleted", async () => {
+    const service = makeService({ status: "ok", settings: {
+      partnerLogo: { file: "logo.png", alt: "Logo" }, partnerBanner: { file: "banner.png", alt: "Banner" }
+    } })
+    service.remove.mockRejectedValueOnce(new ConfigFilesDeletedError("Access Denied", ["config.json", "logo.png"]))
     const { props } = await renderLoaded(service)
     await userEvent.click(screen.getByTestId("partner-config-delete"))
-    expect(await screen.findByText("Deleting failed partway: Access Denied. Its saved settings and images are " +
-      "already deleted, so its link no longer applies them; try Delete again.")).toBeInTheDocument()
+    expect(await screen.findByText("Deleting failed partway: Access Denied. Its saved settings are already " +
+      "deleted, so its link no longer applies them; try Delete again.")).toBeInTheDocument()
     expect(screen.getByText("This config has no saved settings yet; saving writes them.")).toBeInTheDocument()
     expect(screen.getByTestId("partner-config-copy-link")).toBeDisabled()
     expect(screen.queryByTestId("partner-config-setting-partner-logo-preview")).toBeNull()
+    expect(field("partner-banner-preview")).toHaveAttribute("src", expect.stringContaining("banner.png"))
     expect(props.onDeleted).not.toHaveBeenCalled()
   })
 
-  it("hands each save and delete to the app as it starts", async () => {
+  it("hands each save, upload and delete to the app as it starts", async () => {
     const service = makeService()
     const { props } = await renderLoaded(service)
     await userEvent.click(field("hide-plugins"))
     await save()
+    await chooseImage("partner-logo")
+    await waitFor(() => expect(field("partner-logo-preview")).toBeInTheDocument())
     await userEvent.click(screen.getByTestId("partner-config-delete"))
-    expect(props.onWork).toHaveBeenCalledTimes(2)
+    expect(props.onWork).toHaveBeenCalledTimes(3)
   })
 
   it("lets Save write a config with no saved settings", async () => {

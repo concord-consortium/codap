@@ -30,7 +30,7 @@ interface IProps {
   onDuplicated: (copy: PartnerConfigResource, logoFailed: boolean) => void
   onDeleted: (resource: PartnerConfigResource) => void
   registerDiscard: (discard: () => Promise<void>) => void
-  // a save or delete of this config still running from an earlier visit, to finish before the config loads
+  // a save, upload or delete of this config still running from an earlier visit, to finish before the config loads
   pendingWork?: Promise<unknown>
   onWork: (work: Promise<unknown>) => void
 }
@@ -58,14 +58,17 @@ export function ConfigEditor(props: IProps) {
   // the latest choice of file for each image setting, so only that choice's upload is used
   const latestUploads = useRef<Partial<Record<PartnerSettingName, number>>>({})
 
-  // the app keys the editor by config id, so this loads once, from the config as it was when picked
-  const initialResource = useRef(resource)
+  // the app keys the editor by config id, so this loads once, taking the name and description from the
+  // resource as it is once the load finishes, after any rename still running from an earlier visit
+  const latestResource = useRef(resource)
+  latestResource.current = resource
   const pendingAtOpen = useRef(props.pendingWork)
   useEffect(() => {
     let current = true
-    const { id, name, description } = initialResource.current
+    const { id } = latestResource.current
     Promise.resolve(pendingAtOpen.current).then(() => service.load(id)).then(result => {
       if (!current) return
+      const { name, description } = latestResource.current
       setLoaded(result)
       const initial = draftFromConfig(name, description, result.status === "ok" ? result.settings : {})
       setDraft(initial)
@@ -127,16 +130,29 @@ export function ConfigEditor(props: IProps) {
   if (error && !draft) return <section className="config-editor"><p role="alert">{error}</p></section>
   if (!loaded || !draft || !saved) return <section className="config-editor"><p role="status">Loading…</p></section>
 
-  const setValue = (name: PartnerSettingName, value: unknown) =>
+  // a new ticket for an image setting, so an upload started under an older one is deleted when it lands
+  const nextUploadTicket = (name: PartnerSettingName) => {
+    const ticket = (latestUploads.current[name] ?? 0) + 1
+    latestUploads.current = { ...latestUploads.current, [name]: ticket }
+    return ticket
+  }
+  const setValue = (name: PartnerSettingName, value: unknown) => {
+    if (value === undefined && kPartnerSettings[name].type === "image") nextUploadTicket(name)
     setDraft(d => d && { ...d, values: { ...d.values, [name]: value } })
+  }
   const nameFlags = getNameFlags(draft)
   const rules = getConfigRules(draft.values)
   const unknownNames = Object.keys(draft.unknown)
   const savedSettings = settingsFromDraft(saved)
 
-  const upload = async (name: PartnerSettingName, file: File) => {
-    const ticket = (latestUploads.current[name] ?? 0) + 1
-    latestUploads.current = { ...latestUploads.current, [name]: ticket }
+  const upload = (name: PartnerSettingName, file: File) => {
+    const work = uploadLogo(name, file)
+    onWork(work)
+    return work
+  }
+
+  const uploadLogo = async (name: PartnerSettingName, file: File) => {
+    const ticket = nextUploadTicket(name)
     setUploading(n => n + 1)
     let stored: string
     try {
@@ -145,7 +161,7 @@ export function ConfigEditor(props: IProps) {
     finally {
       setUploading(n => n - 1)
     }
-    // an upload the author has since closed the config on, or chosen another file over, is never used
+    // an upload the author has since closed the config on, removed, or chosen another file over, is never used
     if (closed.current || latestUploads.current[name] !== ticket) {
       await service.deleteFile(resource, stored).catch(() => undefined)
       return
@@ -238,14 +254,16 @@ export function ConfigEditor(props: IProps) {
     catch (e) {
       setStatus("")
       if (e instanceof ConfigFilesDeletedError) {
-        // the saved settings and images are gone, so nothing is left to open or link, and no image to keep
-        const withoutImages = (d: IConfigDraft) => ({ ...d, values: Object.fromEntries(Object.entries(d.values)
-          .filter(([name]) => kPartnerSettings[name as PartnerSettingName].type !== "image")) })
-        pendingUploads.current = {}
+        // the saved settings are gone, so nothing is left to open or link, nor any image file Delete reached
+        const gone = new Set(e.files)
+        const withoutDeletedImages = (d: IConfigDraft) => ({ ...d, values: Object.fromEntries(Object.entries(d.values)
+          .filter(([, value]) => !(isObject(value) && typeof value.file === "string" && gone.has(value.file)))) })
+        pendingUploads.current = Object.fromEntries(Object.entries(pendingUploads.current)
+          .filter(([, file]) => file && !gone.has(file)))
         setLoaded({ status: "missing" })
-        setDraft(d => d && withoutImages(d))
-        setSaved(s => s && withoutImages(s))
-        setError(`Deleting failed partway: ${errorText(e)}. Its saved settings and images are already deleted, ` +
+        setDraft(d => d && withoutDeletedImages(d))
+        setSaved(s => s && withoutDeletedImages(s))
+        setError(`Deleting failed partway: ${errorText(e)}. Its saved settings are already deleted, ` +
           "so its link no longer applies them; try Delete again.")
       }
       else {

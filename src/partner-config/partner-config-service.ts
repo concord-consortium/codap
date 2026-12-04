@@ -47,7 +47,12 @@ export function getLogoContentType(fileName: string) {
 }
 
 // Delete failed after removing some of the config's files, so its saved settings may be gone while it remains.
-export class ConfigFilesDeletedError extends Error {}
+// a Delete that failed after deleting `files` (names in the config's folder), config.json first among them
+export class ConfigFilesDeletedError extends Error {
+  constructor(message: string, readonly files: string[]) {
+    super(message)
+  }
+}
 
 // an error's message, without a closing period, for a sentence the page writes around it
 export function errorText(error: unknown) {
@@ -175,21 +180,25 @@ export class PartnerConfigService {
 
   /*
    * Deletes every file in the config's folder, then its record. The token service deletes only the record,
-   * and refuses credentials afterward, so files left then would stay public for good.
+   * and refuses credentials afterward, so files left then would stay public for good. config.json goes first,
+   * so once any file is gone the link no longer applies the config's settings.
    */
   async remove(resource: PartnerConfigResource) {
     const { s3, key } = await this.storage(resource)
-    let deletedAny = false
+    const deleted: string[] = []
+    const deleteObject = async (objectKey: string) => {
+      await s3.send(new DeleteObjectCommand({ Bucket: resource.bucket, Key: objectKey }))
+      deleted.push(objectKey.slice(key().length))
+    }
     try {
+      await deleteObject(key(kConfigFile))
       let token: string | undefined
       do {
         const page = await s3.send(new ListObjectsV2Command({
           Bucket: resource.bucket, Prefix: key(), ContinuationToken: token
         }))
         for (const object of page.Contents ?? []) {
-          if (!object.Key) continue
-          await s3.send(new DeleteObjectCommand({ Bucket: resource.bucket, Key: object.Key }))
-          deletedAny = true
+          if (object.Key && object.Key !== key(kConfigFile)) await deleteObject(object.Key)
         }
         token = page.IsTruncated ? page.NextContinuationToken : undefined
       } while (token)
@@ -197,7 +206,7 @@ export class PartnerConfigService {
       await client.deleteResource(resource.id)
     }
     catch (e) {
-      throw deletedAny ? new ConfigFilesDeletedError(errorText(e)) : e
+      throw deleted.length ? new ConfigFilesDeletedError(errorText(e), deleted) : e
     }
   }
 }

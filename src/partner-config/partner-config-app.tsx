@@ -90,7 +90,7 @@ export function PartnerConfigApp({ location = window.location }: IProps) {
   // counts what the author has opened (a config, or the New config form), so a request that finishes late
   // acts only if the author is still where they started it, not back again after leaving
   const visit = useRef(0)
-  // each config's saves and deletes still running, so an editor opened on it waits for them before loading
+  // each config's saves, uploads and deletes still running, so an editor opened on it waits for them before loading
   const work = useRef(new Map<string, Promise<unknown>>())
   const trackWork = useCallback((id: string, next: Promise<unknown>) => {
     const all = Promise.allSettled([work.current.get(id), next])
