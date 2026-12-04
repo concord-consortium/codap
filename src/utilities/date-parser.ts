@@ -449,7 +449,7 @@ export function isDateString(iValue: any, iLoose?: boolean, order: DateOrder = "
 
 /**
  * Returns the date order that a numeric date such as "14/03/2026" can only be read in, or undefined if
- * the value is not a numeric date or can be read either way. A value with a "." or "-" separator that
+ * the value is not a numeric date or can be read either way. A value with a "." separator that
  * can be read either way is taken to be day-first.
  */
 export function dateOrderEvidence(value: string): DateOrder | undefined {
@@ -460,7 +460,7 @@ export function dateOrderEvidence(value: string): DateOrder | undefined {
   const isValid = (month: number, day: number) => month >= 1 && month <= 12 && day >= 1 && day <= 31
   const isMdy = isValid(first, second)
   const isDmy = isValid(second, first)
-  if (isMdy && isDmy) return match[2] === "/" ? undefined : "dmy"
+  if (isMdy && isDmy) return match[2] === "." ? "dmy" : undefined
   return isMdy ? "mdy" : isDmy ? "dmy" : undefined
 }
 
