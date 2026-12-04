@@ -150,6 +150,15 @@ const kPartnerSettingValidators:
     documents: validateDocuments
   }
 
+export function isPartnerSettingType(type: string): type is PartnerSettingType {
+  return Object.prototype.hasOwnProperty.call(kPartnerSettingValidators, type)
+}
+
+// a value as CODAP would apply it to a setting of `type`, or undefined when CODAP drops it
+export function validatePartnerValue<T extends PartnerSettingType>(type: T, value: unknown) {
+  return kPartnerSettingValidators[type](value)
+}
+
 /*
  * Reduces a partner config's settings object to the values that pass their type's
  * checks. Each value stands alone: an invalid one is dropped and the rest still
@@ -168,7 +177,7 @@ export function validatePartnerSettings(settings: unknown): PartnerSettingValues
 
 // one setting's value as CODAP would apply it, or undefined when CODAP drops it
 export function validatePartnerSetting<N extends PartnerSettingName>(name: N, value: unknown) {
-  return kPartnerSettingValidators[kPartnerSettings[name].type](value) as PartnerSettingValue<N> | undefined
+  return validatePartnerValue(kPartnerSettings[name].type, value) as PartnerSettingValue<N> | undefined
 }
 
 // whether CODAP keeps a document list item (not its folder's contents) at `depth`, the top-level list being 1

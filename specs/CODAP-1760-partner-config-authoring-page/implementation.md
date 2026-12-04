@@ -567,7 +567,7 @@ export type PinnedVersionWarning =
   | { kind: "missingSetting", name: string }
   | { kind: "otherType", name: string, type: string, manifestType: string }
 
-// the manifest format CODAP-1759 defines, checked exactly
+// the manifest format buildPartnerSettingsManifest() publishes, checked exactly
 export function parseManifest(data: unknown): IManifest | undefined {
   if (!isObject(data) || data.manifestVersion !== 1) return
   const { configVersions, settings } = data
