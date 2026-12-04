@@ -376,7 +376,9 @@ stays in the config's folder until the config is deleted. Delete
 removes every file in the config's folder first, then the resource, since the
 token service deletes only the resource and refuses credentials afterward, which
 would leave the files public for good. It deletes `config.json` before the rest, so
-a Delete that fails partway has already stopped the link applying the config.
+a Delete that fails partway has already stopped the link applying the config, and
+it lists the folder again until it is empty before deleting the resource, since a
+save from another tab can write files meanwhile.
 
 ### Configs are public
 

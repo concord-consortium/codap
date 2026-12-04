@@ -298,27 +298,56 @@ describe("PartnerConfigService", () => {
   })
 
   describe("remove", () => {
-    it("deletes config.json, then every other file in the folder across pages, then the resource", async () => {
+    // a config's folder in S3, listed `pageSize` files at a time; `onDelete` runs after each delete
+    function fakeFolder(names: string[], pageSize = 2, onDelete: (files: Set<string>, key: string) => void = () => {}) {
+      const files = new Set(names.map(name => `codap-partner-config/${kId}/${name}`))
       const order: string[] = []
       send.mockImplementation((command: unknown) => {
         if (command instanceof ListObjectsV2Command) {
-          return Promise.resolve(command.input.ContinuationToken
-            ? { Contents: [{ Key: `codap-partner-config/${kId}/config.json` }], IsTruncated: false }
-            : {
-              Contents: [{ Key: `codap-partner-config/${kId}/b.png` }], IsTruncated: true, NextContinuationToken: "n"
-            })
+          const start = Number(command.input.ContinuationToken ?? 0)
+          const all = [...files].sort()
+          const next = start + pageSize
+          return Promise.resolve({ Contents: all.slice(start, next).map(Key => ({ Key })),
+            IsTruncated: next < all.length, NextContinuationToken: String(next) })
         }
-        if (command instanceof DeleteObjectCommand) order.push(`file ${command.input.Key}`)
+        if (command instanceof DeleteObjectCommand) {
+          const key = command.input.Key as string
+          order.push(`file ${key.split("/").pop()}`)
+          files.delete(key)
+          onDelete(files, key)
+        }
         return Promise.resolve({})
       })
       client.deleteResource.mockImplementation(() => { order.push("resource"); return Promise.resolve() })
+      return { files, order }
+    }
+
+    it("deletes config.json, then every other file in the folder across pages, then the resource", async () => {
+      const { order } = fakeFolder(["a.png", "b.png", "config.json"], 1)
       await service.remove(resource())
       expect(sentInputs(ListObjectsV2Command)[0]).toMatchObject(
         { Bucket: "token-service-files", Prefix: `codap-partner-config/${kId}/` })
-      expect(order).toEqual([
-        `file codap-partner-config/${kId}/config.json`, `file codap-partner-config/${kId}/b.png`, "resource"
-      ])
+      expect(order).toEqual(["file config.json", "file a.png", "file b.png", "resource"])
       expect(client.deleteResource).toHaveBeenCalledWith(kId)
+    })
+
+    it("deletes a config.json saved again while it runs before deleting the resource", async () => {
+      let saved = false
+      const { files, order } = fakeFolder(["a.png", "config.json"], 2, (folder, key) => {
+        if (key.endsWith("a.png") && !saved) { saved = true; folder.add(`codap-partner-config/${kId}/config.json`) }
+      })
+      await service.remove(resource())
+      expect(order).toEqual(["file config.json", "file a.png", "file config.json", "resource"])
+      expect(files.size).toBe(0)
+    })
+
+    it("keeps the resource while files keep appearing in the folder", async () => {
+      let count = 0
+      fakeFolder(["a.png"], 2, folder => { folder.add(`codap-partner-config/${kId}/late${++count}.png`) })
+      const failed = service.remove(resource())
+      await expect(failed).rejects.toBeInstanceOf(ConfigFilesDeletedError)
+      await expect(failed).rejects.toThrow("Files kept appearing in the config's folder")
+      expect(client.deleteResource).not.toHaveBeenCalled()
     })
 
     it("keeps the resource when deleting a file fails", async () => {
@@ -347,8 +376,7 @@ describe("PartnerConfigService", () => {
     })
 
     it("says the files are gone when deleting the resource fails after deleting them", async () => {
-      send.mockImplementation((command: unknown) => Promise.resolve(command instanceof ListObjectsV2Command
-        ? { Contents: [{ Key: `codap-partner-config/${kId}/config.json` }] } : {}))
+      fakeFolder(["config.json"])
       client.deleteResource.mockRejectedValueOnce(new Error("Service Unavailable."))
       const failed = service.remove(resource())
       await expect(failed).rejects.toBeInstanceOf(ConfigFilesDeletedError)

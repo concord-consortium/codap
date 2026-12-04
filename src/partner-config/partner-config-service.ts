@@ -11,6 +11,8 @@ import { getImageFiles } from "./partner-config-form"
 export const kPartnerConfigTool = "codap-partner-config"
 export const kSavedConfigVersion = 1
 const kConfigFile = "config.json"
+// how many times Delete empties the config's folder before giving up on files that keep appearing
+const kDeletePasses = 3
 const kConfigCacheControl = "no-cache"
 // a logo's name is never reused, so it can be cached for good
 const kLogoCacheControl = "public, max-age=31536000, immutable"
@@ -181,32 +183,41 @@ export class PartnerConfigService {
   /*
    * Deletes every file in the config's folder, then its record. The token service deletes only the record,
    * and refuses credentials afterward, so files left then would stay public for good. config.json goes first,
-   * so once any file is gone the link no longer applies the config's settings.
+   * so once any file is gone the link no longer applies the config's settings. A save from another tab can
+   * write files meanwhile, so the folder is listed again until it is empty, and the record is deleted only then.
    */
   async remove(resource: PartnerConfigResource) {
     const { s3, key } = await this.storage(resource)
-    const deleted: string[] = []
+    const deleted = new Set<string>()
     const deleteObject = async (objectKey: string) => {
       await s3.send(new DeleteObjectCommand({ Bucket: resource.bucket, Key: objectKey }))
-      deleted.push(objectKey.slice(key().length))
+      deleted.add(objectKey.slice(key().length))
     }
-    try {
-      await deleteObject(key(kConfigFile))
+    const listKeys = async () => {
+      const keys: string[] = []
       let token: string | undefined
       do {
         const page = await s3.send(new ListObjectsV2Command({
           Bucket: resource.bucket, Prefix: key(), ContinuationToken: token
         }))
-        for (const object of page.Contents ?? []) {
-          if (object.Key && object.Key !== key(kConfigFile)) await deleteObject(object.Key)
-        }
+        for (const object of page.Contents ?? []) if (object.Key) keys.push(object.Key)
         token = page.IsTruncated ? page.NextContinuationToken : undefined
       } while (token)
+      return keys
+    }
+    try {
+      await deleteObject(key(kConfigFile))
+      for (let pass = 1; ; pass++) {
+        const keys = await listKeys()
+        if (!keys.length) break
+        if (pass > kDeletePasses) throw new Error("Files kept appearing in the config's folder")
+        for (const objectKey of keys) await deleteObject(objectKey)
+      }
       const client = await this.client()
       await client.deleteResource(resource.id)
     }
     catch (e) {
-      throw deleted.length ? new ConfigFilesDeletedError(errorText(e), deleted) : e
+      throw deleted.size ? new ConfigFilesDeletedError(errorText(e), [...deleted]) : e
     }
   }
 }
