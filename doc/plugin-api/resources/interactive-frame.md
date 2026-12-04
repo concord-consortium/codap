@@ -265,8 +265,7 @@ yet. Like any unrecognized request it returns success without acting.
 ## Notifications
 
 A plugin sends `notify` to act on its own frame. `values` is required; `request` names the
-operation. A missing `request` returns `{"success": true}` without doing anything, like an
-unrecognized one.
+operation. A missing or unrecognized `request` returns `{"success": true}`; dirty and image still take effect.
 
 | `request` | Effect |
 |---|---|

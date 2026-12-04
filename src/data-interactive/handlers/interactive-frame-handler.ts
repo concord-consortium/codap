@@ -62,7 +62,7 @@ export const diInteractiveFrameHandler: DIHandler = {
     if (image != null) {
       const imageData = typeof image === "string" ? parseImageDataUri(image) : undefined
 
-      // If the image is illegal, immediately end in failure without handling other requests
+      // An invalid image fails the whole request, so neither dirty nor request takes effect.
       if (!imageData) return errorResult(t("V3.DI.Error.invalidImageDataUri", { vars: [String(image).slice(0, 20)] }))
 
       const { content, extension, mimeType } = imageData
