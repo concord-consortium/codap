@@ -113,8 +113,8 @@ export function getConfigRules(values: IConfigDraft["values"]) {
   const warnings: string[] = []
   if (values.hideGoogleDrive === true && values.hideLocalFile === true &&
       validatePartnerSetting("partnerStorageDemoLabel", values.partnerStorageDemoLabel) === undefined) {
-    errors.push("Hiding both Google Drive and local files leaves nowhere to save: set a demo storage label, " +
-      "or leave one of them on.")
+    errors.push("Hiding both Google Drive and local files leaves the file dialogs with no tabs: " +
+      "leave one of them on, or set a demo storage label for a demonstration link.")
   }
   const hasLabel = validatePartnerSetting("partnerDocumentsLabel", values.partnerDocumentsLabel) !== undefined
   const hasDocuments = validatePartnerSetting("partnerDocuments", values.partnerDocuments) !== undefined

@@ -192,8 +192,8 @@ describe("canSave with a second documents setting", () => {
 describe("getConfigRules", () => {
   it("errs when both storage options are hidden without a demo label", () => {
     expect(getConfigRules({ hideGoogleDrive: true, hideLocalFile: true }).errors).toEqual([
-      "Hiding both Google Drive and local files leaves nowhere to save: set a demo storage label, " +
-      "or leave one of them on."
+      "Hiding both Google Drive and local files leaves the file dialogs with no tabs: " +
+      "leave one of them on, or set a demo storage label for a demonstration link."
     ])
     expect(getConfigRules({ hideGoogleDrive: true, hideLocalFile: true, partnerStorageDemoLabel: "<b>" }).errors)
       .toHaveLength(1)

@@ -58,7 +58,7 @@ const kFieldComponents: Record<PartnerSettingType, (props: IFieldProps) => React
 // whether a value from a loaded config is of the JSON type its field edits; one that isn't can only be cleared
 function hasFieldShape(type: PartnerSettingType, value: unknown) {
   if (type === "documents") return Array.isArray(value)
-  if (type === "image") return isObject(value)
+  if (type === "image") return isObject(value) && typeof value.file === "string" && value.file !== ""
   return typeof value === (type === "boolean" ? "boolean" : "string")
 }
 

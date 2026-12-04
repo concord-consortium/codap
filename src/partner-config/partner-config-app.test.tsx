@@ -499,6 +499,18 @@ describe("PartnerConfigApp", () => {
     expect(mockService.load).toHaveBeenCalledWith(kApple.id)
   })
 
+  it("records a duplicate as a new history entry", async () => {
+    mockService.duplicate.mockResolvedValue({ copy: { ...kApple, id: "CCCCCCCCCCCCCCCCCCCC", name: "Copy" },
+      logoFailed: false })
+    await signedIn()
+    await userEvent.selectOptions(picker(), "Apple")
+    await userEvent.click(await screen.findByTestId("partner-config-duplicate"))
+    await screen.findByText("Duplicated.")
+    expect(window.location.search).toBe("?config=CCCCCCCCCCCCCCCCCCCC")
+    await goBack()
+    await waitFor(() => expect(picker()).toHaveValue(kApple.id))
+  })
+
   it("keeps the Duplicated message when the copy is renamed", async () => {
     const copy = { ...kApple, id: "CCCCCCCCCCCCCCCCCCCC", name: "Copy of Apple" }
     mockService.duplicate.mockResolvedValue({ copy, logoFailed: false })
@@ -508,6 +520,7 @@ describe("PartnerConfigApp", () => {
     await userEvent.selectOptions(picker(), "Apple")
     await userEvent.click(await screen.findByTestId("partner-config-duplicate"))
     expect(await screen.findByText("Duplicated.")).toBeInTheDocument()
+    expect(window.location.search).toBe(`?config=${copy.id}`)
     const name = await screen.findByTestId("partner-config-name")
     await waitFor(() => expect(name).toHaveValue("Copy of Apple"))
     await userEvent.type(name, " 2")
@@ -562,5 +575,7 @@ describe("PartnerConfigApp", () => {
     expect(window.location.search).toBe(`?config=${created.id}`)
     expect(screen.getAllByRole("option").map(option => option.textContent))
       .toEqual(["Pick a config…", "Apple", "Banana", "Zebra"])
+    await goBack()
+    expect(window.location.search).toBe("")
   })
 })

@@ -83,12 +83,13 @@ describe("SettingField", () => {
     expect(onChange).toHaveBeenCalledWith(undefined)
   })
 
-  it.each([
-    ["partnerLogo", "partner-config-clear-partner-logo"],
-    ["partnerDocuments", "partner-config-clear-partner-documents"]
-  ] as const)("offers Clear for a null %s", async (name, clear) => {
+  it.each<[PartnerSettingName, string, unknown]>([
+    ["partnerLogo", "partner-config-clear-partner-logo", null],
+    ["partnerLogo", "partner-config-clear-partner-logo", { alt: "Logo" }],
+    ["partnerDocuments", "partner-config-clear-partner-documents", null]
+  ])("offers Clear for a %s value with no usable shape: %p", async (name, clear, initial) => {
     const onChange = jest.fn()
-    render(<Harness name={name} initial={null} onChange={onChange} />)
+    render(<Harness name={name} initial={initial} onChange={onChange} />)
     await userEvent.click(screen.getByTestId(clear))
     expect(onChange).toHaveBeenCalledWith(undefined)
   })
