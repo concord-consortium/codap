@@ -519,6 +519,38 @@ describe("ConfigEditor", () => {
       .toBeInTheDocument()
   })
 
+  it("holds the message of a document added after a refused save until focus leaves its row", async () => {
+    const service = makeService()
+    await renderLoaded(service)
+    await userEvent.click(field("hide-google-drive"))
+    await userEvent.click(field("hide-local-file"))
+    await save()
+    expect(screen.getByText("Fix the flagged fields to save.")).toBeInTheDocument()
+    await userEvent.type(field("partner-storage-demo-label"), "Demo")
+    await userEvent.click(field("partner-documents-add-document"))
+    expect(screen.queryByText("A name is required.")).toBeNull()
+  })
+
+  it("keeps Delete disabled while an upload is on its way", async () => {
+    const service = makeService()
+    let finish: (name: string) => void = () => undefined
+    service.uploadLogo.mockImplementation(() => new Promise(resolve => { finish = resolve }))
+    await renderLoaded(service)
+    await chooseImage("partner-logo")
+    expect(screen.getByTestId("partner-config-delete")).toBeDisabled()
+    await act(async () => finish("upload1.png"))
+    expect(screen.getByTestId("partner-config-delete")).toBeEnabled()
+  })
+
+  it("enables Delete again when an upload fails", async () => {
+    const service = makeService()
+    service.uploadLogo.mockRejectedValue(new Error("Access Denied"))
+    await renderLoaded(service)
+    await chooseImage("partner-logo")
+    expect(await screen.findByText("The upload failed: Access Denied.")).toBeInTheDocument()
+    expect(screen.getByTestId("partner-config-delete")).toBeEnabled()
+  })
+
   it("reports a config that fails to load", async () => {
     const service = makeService()
     service.load.mockRejectedValue(new Error("Access Denied"))

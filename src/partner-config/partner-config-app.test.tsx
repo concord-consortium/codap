@@ -153,6 +153,21 @@ describe("PartnerConfigApp", () => {
     expect(sessionStorage.getItem(kReturnConfigKey)).toBeNull()
   })
 
+  it("keeps the picked config in the address when the portal answers with an error", async () => {
+    sessionStorage.setItem(kStateKey, "s1")
+    sessionStorage.setItem(kReturnConfigKey, kZebra.id)
+    goTo("/partner-config.html#error=access_denied&state=s1")
+    renderApp()
+    expect(await screen.findByRole("alert")).toHaveTextContent("The portal didn't sign you in (access_denied).")
+    expect(window.location.search).toBe(`?config=${kZebra.id}`)
+  })
+
+  it("ignores a malformed config id", async () => {
+    await signedIn([kApple], "?config=bad")
+    expect(screen.queryByText(/isn't one of your configs/)).toBeNull()
+    expect(screen.getByText("Pick a config from the list above, or make a new one.")).toBeInTheDocument()
+  })
+
   it("tells a user who isn't an admin that the page is for admins", async () => {
     userAnswer = { body: { extra: { roles: ["author"] } } }
     returnFromPortal()

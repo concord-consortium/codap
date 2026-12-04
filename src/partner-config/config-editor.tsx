@@ -43,7 +43,9 @@ export function ConfigEditor(props: IProps) {
   const [status, setStatus] = useState("")
   const [error, setError] = useState("")
   const [busy, setBusy] = useState(false)
-  const [revealAll, setRevealAll] = useState(false)
+  const [revealCount, setRevealCount] = useState(0)
+  // uploads on their way; Delete waits for them, since it lists the folder's files before deleting the record
+  const [uploading, setUploading] = useState(0)
 
   // the app keys the editor by config id, so this loads once, from the config as it was when picked
   const initialResource = useRef(resource)
@@ -114,7 +116,14 @@ export function ConfigEditor(props: IProps) {
   const savedSettings = settingsFromDraft(saved)
 
   const upload = async (name: PartnerSettingName, file: File) => {
-    const stored = await service.uploadLogo(resource, file)
+    setUploading(n => n + 1)
+    let stored: string
+    try {
+      stored = await service.uploadLogo(resource, file)
+    }
+    finally {
+      setUploading(n => n - 1)
+    }
     if (closed.current) {
       await service.deleteFile(resource, stored).catch(() => undefined)
       return
@@ -200,7 +209,7 @@ export function ConfigEditor(props: IProps) {
       <section className="config-editor" aria-label={`Editing ${resource.name}`}>
         <div className="editor-toolbar">
           <p className="config-id">Config id <code data-testid="partner-config-id">{resource.id}</code></p>
-          <button type="button" disabled={busy} onClick={remove} className="danger"
+          <button type="button" disabled={busy || uploading > 0} onClick={remove} className="danger"
             data-testid="partner-config-delete">
             Delete
           </button>
@@ -237,13 +246,13 @@ export function ConfigEditor(props: IProps) {
       <form noValidate onSubmit={e => {
         e.preventDefault()
         if (!dirty) return
-        if (canSave(draft)) { setRevealAll(false); save() }
-        else { setRevealAll(true); setStatus(""); setError("Fix the flagged fields to save.") }
+        if (canSave(draft)) { save() }
+        else { setRevealCount(n => n + 1); setStatus(""); setError("Fix the flagged fields to save.") }
       }}>
         <div ref={stickMarker} className="stick-marker" aria-hidden="true" />
         <div className={`editor-toolbar${stuck ? " stuck" : ""}`}>
           <p className="config-id">Config id <code data-testid="partner-config-id">{resource.id}</code></p>
-          <button type="button" disabled={busy} onClick={remove} className="danger"
+          <button type="button" disabled={busy || uploading > 0} onClick={remove} className="danger"
             data-testid="partner-config-delete">
             Delete
           </button>
@@ -289,7 +298,7 @@ export function ConfigEditor(props: IProps) {
               <h3 id={`partner-config-group-${group}`}>{kPartnerSettingGroups[group]}</h3>
               {names.map(name =>
                 <SettingField key={name} name={name} value={draft.values[name]} onChange={v => setValue(name, v)}
-                  environment={environment} configId={resource.id} onUpload={upload} revealAll={revealAll}
+                  environment={environment} configId={resource.id} onUpload={upload} revealCount={revealCount}
                   ruleIds={storageErrorIds} />)}
               {storageErrors.map((e, i) =>
                 <p key={e} id={storageErrorIds[i]} className="field-flag" role="alert">{e}</p>)}

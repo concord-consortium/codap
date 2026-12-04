@@ -46,10 +46,10 @@ async function startSession(environment: PartnerEnvironment, location: Location,
   if (!reply) return { kind: "signedOut" }
   const returnConfig = sessionStorage.getItem(kReturnConfigKey)
   sessionStorage.removeItem(kReturnConfigKey)
-  if ("error" in reply) return { kind: "signedOut", error: reply.error }
   if (isValidPartnerConfigId(returnConfig)) {
     window.history.replaceState(null, "", configAddress(location, returnConfig))
   }
+  if ("error" in reply) return { kind: "signedOut", error: reply.error }
   try {
     if (!await isPortalAdmin(environment, reply.accessToken)) return { kind: "notAdmin" }
   }

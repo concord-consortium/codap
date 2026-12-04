@@ -1048,8 +1048,8 @@ export interface IFieldProps {
   environment: PartnerEnvironment
   configId: PartnerConfigId
   onUpload: (name: PartnerSettingName, file: File) => Promise<void>
-  // show every message, including those held for items the author hasn't finished (set by a save attempt)
-  revealAll?: boolean
+  // how many save attempts have shown every message; items the author adds after the last one wait again
+  revealCount?: number
 }
 
 const testIdName = (name: PartnerSettingName) => name.replace(/[A-Z]/g, letter => `-${letter.toLowerCase()}`)
@@ -1112,6 +1112,7 @@ export function SettingField({ ruleIds = [], ...props }: ISettingFieldProps) {
       {wrongShape
         ? <div className="field-label">{kPartnerSettings[name].description}
             <button type="button" data-testid={`partner-config-clear-${testIdName(name)}`}
+              aria-label={`Clear ${kPartnerSettings[name].description}`} aria-describedby={describedBy}
               onClick={() => onChange(undefined)}>
               Clear
             </button>
@@ -1136,21 +1137,26 @@ import type { IFieldProps } from "./setting-field"
 type Item = Record<string, unknown>
 type Update = (path: number[], fn: (list: unknown[], index: number) => unknown[]) => void
 
-// items the author has just added and not yet left; their messages wait until focus leaves the row
-const freshItems = new WeakSet<object>()
-const fresh = <T extends object>(item: T) => { freshItems.add(item); return item }
+// items the author has just added and not yet left, each with the reveal count when it was added; their
+// messages wait until focus leaves the row, or until a later save attempt shows every message
+const freshItems = new WeakMap<object, number>()
+const keepFresh = <T extends object>(from: object, to: T) => {
+  const added = freshItems.get(from)
+  if (added !== undefined) freshItems.set(to, added)
+  return to
+}
+const fresh = <T extends object>(item: T, revealCount: number) => { freshItems.set(item, revealCount); return item }
 
 function updateAt(items: unknown[], path: number[], fn: (list: unknown[], index: number) => unknown[]): unknown[] {
   const [head, ...rest] = path
   if (!rest.length) return fn(items, head)
   return items.map((item, i) => {
     if (i !== head || !isObject(item) || !Array.isArray(item.children)) return item
-    const changed = { ...item, children: updateAt(item.children, rest, fn) }
-    return freshItems.has(item) ? fresh(changed) : changed
+    return keepFresh(item, { ...item, children: updateAt(item.children, rest, fn) })
   })
 }
-const newDocument = () => fresh({ name: "", url: "" })
-const newFolder = () => fresh({ name: "", type: "folder", children: [] })
+const newDocument = (revealCount: number) => fresh({ name: "", url: "" }, revealCount)
+const newFolder = (revealCount: number) => fresh({ name: "", type: "folder", children: [] }, revealCount)
 
 interface IItemProps {
   // start the DOM ids of the item's messages and its test ids, so each documents setting has its own
@@ -1162,12 +1168,12 @@ interface IItemProps {
   count: number
   flags: Map<string, string>
   update: Update
-  revealAll?: boolean
+  revealCount: number
   onSettled: () => void
 }
 
 function ItemEditor(props: IItemProps) {
-  const { idPrefix, testIdPrefix, item, path, parentLabel, count, flags, update, revealAll, onSettled } = props
+  const { idPrefix, testIdPrefix, item, path, parentLabel, count, flags, update, revealCount, onSettled } = props
   const key = path.join(".")
   const index = path[path.length - 1]
   const isFolder = isObject(item) && item.type === "folder"
@@ -1175,13 +1181,14 @@ function ItemEditor(props: IItemProps) {
   const label = `${isFolder ? "folder" : "document"} ${index + 1}${parentLabel}`
   const folderName = text("name") || label
   const children = isFolder && Array.isArray((item as Item).children) ? (item as Item).children as unknown[] : []
-  const held = !revealAll && isObject(item) && freshItems.has(item)
+  const added = isObject(item) ? freshItems.get(item) : undefined
+  const held = added !== undefined && added >= revealCount
   const flag = held ? undefined : flags.get(key)
   const descriptionFlag = held ? undefined : flags.get(`${key}.description`)
   const set = (changes: Item) => update(path, (list, i) => list.map((x, j) => {
     if (j !== i) return x
     const changed = { ...(x as Item), ...changes }
-    return isObject(x) && freshItems.has(x) ? fresh(changed) : changed
+    return isObject(x) ? keepFresh(x, changed) : changed
   }))
   const flagId = `${idPrefix}-${key}-flag`
   const descriptionFlagId = `${idPrefix}-${key}-description-flag`
@@ -1223,12 +1230,12 @@ function ItemEditor(props: IItemProps) {
               ? <span className="doc-folder-add">
                   <button type="button" className="small" aria-label={`Add a document to ${folderName}`}
                     data-testid={`${testIdPrefix}-${key}-add-document`}
-                    onClick={() => addChild(newDocument())}>
+                    onClick={() => addChild(newDocument(revealCount))}>
                     + document
                   </button>
                   <button type="button" className="small" aria-label={`Add a folder to ${folderName}`}
                     data-testid={`${testIdPrefix}-${key}-add-folder`}
-                    onClick={() => addChild(newFolder())}>
+                    onClick={() => addChild(newFolder(revealCount))}>
                     + folder
                   </button>
                 </span>
@@ -1265,7 +1272,7 @@ function ItemEditor(props: IItemProps) {
         <p id={descriptionFlagId} className="field-flag" role="alert">Description: {descriptionFlag}</p>}
       {isFolder && children.length > 0 &&
         <ItemList idPrefix={idPrefix} testIdPrefix={testIdPrefix} items={children} path={path}
-          parentLabel={` in ${folderName}`} flags={flags} update={update} revealAll={revealAll}
+          parentLabel={` in ${folderName}`} flags={flags} update={update} revealCount={revealCount}
           onSettled={onSettled} />}
     </li>
   )
@@ -1279,22 +1286,22 @@ interface IListProps {
   parentLabel: string
   flags: Map<string, string>
   update: Update
-  revealAll?: boolean
+  revealCount: number
   onSettled: () => void
 }
 
 function ItemList(props: IListProps) {
-  const { idPrefix, testIdPrefix, items, path, parentLabel, flags, update, revealAll, onSettled } = props
+  const { idPrefix, testIdPrefix, items, path, parentLabel, flags, update, revealCount, onSettled } = props
   return (
     <ul className="doc-list">
       {items.map((item, i) => <ItemEditor key={i} idPrefix={idPrefix} testIdPrefix={testIdPrefix} item={item}
         path={[...path, i]} parentLabel={parentLabel} count={items.length} flags={flags} update={update}
-        revealAll={revealAll} onSettled={onSettled} />)}
+        revealCount={revealCount} onSettled={onSettled} />)}
     </ul>
   )
 }
 
-export function DocumentsField({ name, value, onChange, describedBy, testId, revealAll }: IFieldProps) {
+export function DocumentsField({ name, value, onChange, describedBy, testId, revealCount = 0 }: IFieldProps) {
   const [, setSettled] = useState(0)
   const onSettled = () => setSettled(n => n + 1)
   const items = Array.isArray(value) ? value : []
@@ -1313,14 +1320,14 @@ export function DocumentsField({ name, value, onChange, describedBy, testId, rev
         <span className="doc-buttons" />
                            </div>}
       <ItemList idPrefix={`partner-config-${name}-document`} testIdPrefix={`${testId}-document`} items={items}
-        path={[]} parentLabel="" flags={flags} update={update} revealAll={revealAll} onSettled={onSettled} />
+        path={[]} parentLabel="" flags={flags} update={update} revealCount={revealCount} onSettled={onSettled} />
       <div className="doc-add">
         <button type="button" data-testid={`${testId}-add-document`}
-          onClick={() => append(newDocument())}>
+          onClick={() => append(newDocument(revealCount))}>
           Add document
         </button>
         <button type="button" data-testid={`${testId}-add-folder`}
-          onClick={() => append(newFolder())}>
+          onClick={() => append(newFolder(revealCount))}>
           Add folder
         </button>
       </div>
@@ -1396,7 +1403,7 @@ export function LogoField(
 
 Every config value reaches the DOM only as React text or an input's `value`; links are shown in inputs, never as `<a href>` (R32: React 18 still renders a `javascript:` href). Labels are the registry descriptions; setting names never appear.
 
-Tests: with a sample registry built in the test (a second `boolean` and `string` setting passed to the field list), both render with no field code; each type renders its input and calls `onChange` with the right value; a markup value shows as the literal text in its input with a flag tied by `aria-describedby`; a value of the wrong JSON type shows its flag and Clear, and Clear sets it unset; the demo storage field always shows `kDemoStorageNote`; the documents editor builds document, folder and folder-in-folder through the bottom "Add …" buttons and a folder's own "+ document" and "+ folder", and the resulting tree equals the expected object; move and remove; a newly added item's message is held until focus leaves its row, and shown at once with `revealAll`; a non-object item shows a flag and Remove; the column headings show only when the list has items; choosing `logo.svg` through the hidden file input is refused with a message and no `onUpload`; the Upload button reads "Upload logo…" without a logo and "Replace logo…" with one; the alt text input carries the field's flag in `aria-describedby`, and the logo and documents fields' DOM ids, the document rows' message ids included, contain the setting name, so a second `image` or `documents` setting gets its own; every test id in a field starts with the setting name in kebab-case (`partner-config-setting-hide-plugins`, `partner-config-setting-partner-logo-upload`, `partner-config-setting-partner-documents-document-0-name`), as the repo's testid convention asks, so a second `image` or `documents` setting gets its own; moving an item up or down puts focus on the same button in the item's new row, or on its other move button once the moved one is disabled (the test waits a tick, since focus moves after the re-render).
+Tests: with a sample registry built in the test (a second `boolean` and `string` setting passed to the field list), both render with no field code; each type renders its input and calls `onChange` with the right value; a markup value shows as the literal text in its input with a flag tied by `aria-describedby`; a value of the wrong JSON type shows its flag and Clear, and Clear sets it unset; the demo storage field always shows `kDemoStorageNote`; the documents editor builds document, folder and folder-in-folder through the bottom "Add …" buttons and a folder's own "+ document" and "+ folder", and the resulting tree equals the expected object; move and remove; a newly added item's message is held until focus leaves its row, shown once a save attempt raises `revealCount`, and items added after that are held again; a non-object item shows a flag and Remove; the column headings show only when the list has items; choosing `logo.svg` through the hidden file input is refused with a message and no `onUpload`; the Upload button reads "Upload logo…" without a logo and "Replace logo…" with one; the alt text input carries the field's flag in `aria-describedby`, and the logo and documents fields' DOM ids, the document rows' message ids included, contain the setting name, so a second `image` or `documents` setting gets its own; every test id in a field starts with the setting name in kebab-case (`partner-config-setting-hide-plugins`, `partner-config-setting-partner-logo-upload`, `partner-config-setting-partner-documents-document-0-name`), as the repo's testid convention asks, so a second `image` or `documents` setting gets its own; moving an item up or down puts focus on the same button in the item's new row, or on its other move button once the moved one is disabled (the test waits a tick, since focus moves after the re-render).
 
 ---
 
@@ -1677,7 +1684,9 @@ export function ConfigEditor(props: IProps) {
   const [status, setStatus] = useState("")
   const [error, setError] = useState("")
   const [busy, setBusy] = useState(false)
-  const [revealAll, setRevealAll] = useState(false)
+  const [revealCount, setRevealCount] = useState(0)
+  // uploads on their way; Delete waits for them, since it lists the folder's files before deleting the record
+  const [uploading, setUploading] = useState(0)
 
   // the app keys the editor by config id, so this loads once, from the config as it was when picked
   const initialResource = useRef(resource)
@@ -1748,7 +1757,14 @@ export function ConfigEditor(props: IProps) {
   const savedSettings = settingsFromDraft(saved)
 
   const upload = async (name: PartnerSettingName, file: File) => {
-    const stored = await service.uploadLogo(resource, file)
+    setUploading(n => n + 1)
+    let stored: string
+    try {
+      stored = await service.uploadLogo(resource, file)
+    }
+    finally {
+      setUploading(n => n - 1)
+    }
     if (closed.current) {
       await service.deleteFile(resource, stored).catch(() => undefined)
       return
@@ -1834,7 +1850,7 @@ export function ConfigEditor(props: IProps) {
       <section className="config-editor" aria-label={`Editing ${resource.name}`}>
         <div className="editor-toolbar">
           <p className="config-id">Config id <code data-testid="partner-config-id">{resource.id}</code></p>
-          <button type="button" disabled={busy} onClick={remove} className="danger"
+          <button type="button" disabled={busy || uploading > 0} onClick={remove} className="danger"
             data-testid="partner-config-delete">
             Delete
           </button>
@@ -1871,13 +1887,13 @@ export function ConfigEditor(props: IProps) {
       <form noValidate onSubmit={e => {
         e.preventDefault()
         if (!dirty) return
-        if (canSave(draft)) { setRevealAll(false); save() }
-        else { setRevealAll(true); setStatus(""); setError("Fix the flagged fields to save.") }
+        if (canSave(draft)) { save() }
+        else { setRevealCount(n => n + 1); setStatus(""); setError("Fix the flagged fields to save.") }
       }}>
         <div ref={stickMarker} className="stick-marker" aria-hidden="true" />
         <div className={`editor-toolbar${stuck ? " stuck" : ""}`}>
           <p className="config-id">Config id <code data-testid="partner-config-id">{resource.id}</code></p>
-          <button type="button" disabled={busy} onClick={remove} className="danger"
+          <button type="button" disabled={busy || uploading > 0} onClick={remove} className="danger"
             data-testid="partner-config-delete">
             Delete
           </button>
@@ -1923,7 +1939,7 @@ export function ConfigEditor(props: IProps) {
               <h3 id={`partner-config-group-${group}`}>{kPartnerSettingGroups[group]}</h3>
               {names.map(name =>
                 <SettingField key={name} name={name} value={draft.values[name]} onChange={v => setValue(name, v)}
-                  environment={environment} configId={resource.id} onUpload={upload} revealAll={revealAll}
+                  environment={environment} configId={resource.id} onUpload={upload} revealCount={revealCount}
                   ruleIds={storageErrorIds} />)}
               {storageErrors.map((e, i) =>
                 <p key={e} id={storageErrorIds[i]} className="field-flag" role="alert">{e}</p>)}
@@ -2095,10 +2111,10 @@ async function startSession(environment: PartnerEnvironment, location: Location,
   if (!reply) return { kind: "signedOut" }
   const returnConfig = sessionStorage.getItem(kReturnConfigKey)
   sessionStorage.removeItem(kReturnConfigKey)
-  if ("error" in reply) return { kind: "signedOut", error: reply.error }
   if (isValidPartnerConfigId(returnConfig)) {
     window.history.replaceState(null, "", configAddress(location, returnConfig))
   }
+  if ("error" in reply) return { kind: "signedOut", error: reply.error }
   try {
     if (!await isPortalAdmin(environment, reply.accessToken)) return { kind: "notAdmin" }
   }

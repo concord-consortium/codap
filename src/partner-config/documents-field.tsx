@@ -7,21 +7,26 @@ import type { IFieldProps } from "./setting-field"
 type Item = Record<string, unknown>
 type Update = (path: number[], fn: (list: unknown[], index: number) => unknown[]) => void
 
-// items the author has just added and not yet left; their messages wait until focus leaves the row
-const freshItems = new WeakSet<object>()
-const fresh = <T extends object>(item: T) => { freshItems.add(item); return item }
+// items the author has just added and not yet left, each with the reveal count when it was added; their
+// messages wait until focus leaves the row, or until a later save attempt shows every message
+const freshItems = new WeakMap<object, number>()
+const keepFresh = <T extends object>(from: object, to: T) => {
+  const added = freshItems.get(from)
+  if (added !== undefined) freshItems.set(to, added)
+  return to
+}
+const fresh = <T extends object>(item: T, revealCount: number) => { freshItems.set(item, revealCount); return item }
 
 function updateAt(items: unknown[], path: number[], fn: (list: unknown[], index: number) => unknown[]): unknown[] {
   const [head, ...rest] = path
   if (!rest.length) return fn(items, head)
   return items.map((item, i) => {
     if (i !== head || !isObject(item) || !Array.isArray(item.children)) return item
-    const changed = { ...item, children: updateAt(item.children, rest, fn) }
-    return freshItems.has(item) ? fresh(changed) : changed
+    return keepFresh(item, { ...item, children: updateAt(item.children, rest, fn) })
   })
 }
-const newDocument = () => fresh({ name: "", url: "" })
-const newFolder = () => fresh({ name: "", type: "folder", children: [] })
+const newDocument = (revealCount: number) => fresh({ name: "", url: "" }, revealCount)
+const newFolder = (revealCount: number) => fresh({ name: "", type: "folder", children: [] }, revealCount)
 
 interface IItemProps {
   // start the DOM ids of the item's messages and its test ids, so each documents setting has its own
@@ -33,12 +38,12 @@ interface IItemProps {
   count: number
   flags: Map<string, string>
   update: Update
-  revealAll?: boolean
+  revealCount: number
   onSettled: () => void
 }
 
 function ItemEditor(props: IItemProps) {
-  const { idPrefix, testIdPrefix, item, path, parentLabel, count, flags, update, revealAll, onSettled } = props
+  const { idPrefix, testIdPrefix, item, path, parentLabel, count, flags, update, revealCount, onSettled } = props
   const key = path.join(".")
   const index = path[path.length - 1]
   const isFolder = isObject(item) && item.type === "folder"
@@ -46,13 +51,14 @@ function ItemEditor(props: IItemProps) {
   const label = `${isFolder ? "folder" : "document"} ${index + 1}${parentLabel}`
   const folderName = text("name") || label
   const children = isFolder && Array.isArray((item as Item).children) ? (item as Item).children as unknown[] : []
-  const held = !revealAll && isObject(item) && freshItems.has(item)
+  const added = isObject(item) ? freshItems.get(item) : undefined
+  const held = added !== undefined && added >= revealCount
   const flag = held ? undefined : flags.get(key)
   const descriptionFlag = held ? undefined : flags.get(`${key}.description`)
   const set = (changes: Item) => update(path, (list, i) => list.map((x, j) => {
     if (j !== i) return x
     const changed = { ...(x as Item), ...changes }
-    return isObject(x) && freshItems.has(x) ? fresh(changed) : changed
+    return isObject(x) ? keepFresh(x, changed) : changed
   }))
   const flagId = `${idPrefix}-${key}-flag`
   const descriptionFlagId = `${idPrefix}-${key}-description-flag`
@@ -94,12 +100,12 @@ function ItemEditor(props: IItemProps) {
               ? <span className="doc-folder-add">
                   <button type="button" className="small" aria-label={`Add a document to ${folderName}`}
                     data-testid={`${testIdPrefix}-${key}-add-document`}
-                    onClick={() => addChild(newDocument())}>
+                    onClick={() => addChild(newDocument(revealCount))}>
                     + document
                   </button>
                   <button type="button" className="small" aria-label={`Add a folder to ${folderName}`}
                     data-testid={`${testIdPrefix}-${key}-add-folder`}
-                    onClick={() => addChild(newFolder())}>
+                    onClick={() => addChild(newFolder(revealCount))}>
                     + folder
                   </button>
                 </span>
@@ -136,7 +142,7 @@ function ItemEditor(props: IItemProps) {
         <p id={descriptionFlagId} className="field-flag" role="alert">Description: {descriptionFlag}</p>}
       {isFolder && children.length > 0 &&
         <ItemList idPrefix={idPrefix} testIdPrefix={testIdPrefix} items={children} path={path}
-          parentLabel={` in ${folderName}`} flags={flags} update={update} revealAll={revealAll}
+          parentLabel={` in ${folderName}`} flags={flags} update={update} revealCount={revealCount}
           onSettled={onSettled} />}
     </li>
   )
@@ -150,22 +156,22 @@ interface IListProps {
   parentLabel: string
   flags: Map<string, string>
   update: Update
-  revealAll?: boolean
+  revealCount: number
   onSettled: () => void
 }
 
 function ItemList(props: IListProps) {
-  const { idPrefix, testIdPrefix, items, path, parentLabel, flags, update, revealAll, onSettled } = props
+  const { idPrefix, testIdPrefix, items, path, parentLabel, flags, update, revealCount, onSettled } = props
   return (
     <ul className="doc-list">
       {items.map((item, i) => <ItemEditor key={i} idPrefix={idPrefix} testIdPrefix={testIdPrefix} item={item}
         path={[...path, i]} parentLabel={parentLabel} count={items.length} flags={flags} update={update}
-        revealAll={revealAll} onSettled={onSettled} />)}
+        revealCount={revealCount} onSettled={onSettled} />)}
     </ul>
   )
 }
 
-export function DocumentsField({ name, value, onChange, describedBy, testId, revealAll }: IFieldProps) {
+export function DocumentsField({ name, value, onChange, describedBy, testId, revealCount = 0 }: IFieldProps) {
   const [, setSettled] = useState(0)
   const onSettled = () => setSettled(n => n + 1)
   const items = Array.isArray(value) ? value : []
@@ -184,14 +190,14 @@ export function DocumentsField({ name, value, onChange, describedBy, testId, rev
         <span className="doc-buttons" />
                            </div>}
       <ItemList idPrefix={`partner-config-${name}-document`} testIdPrefix={`${testId}-document`} items={items}
-        path={[]} parentLabel="" flags={flags} update={update} revealAll={revealAll} onSettled={onSettled} />
+        path={[]} parentLabel="" flags={flags} update={update} revealCount={revealCount} onSettled={onSettled} />
       <div className="doc-add">
         <button type="button" data-testid={`${testId}-add-document`}
-          onClick={() => append(newDocument())}>
+          onClick={() => append(newDocument(revealCount))}>
           Add document
         </button>
         <button type="button" data-testid={`${testId}-add-folder`}
-          onClick={() => append(newFolder())}>
+          onClick={() => append(newFolder(revealCount))}>
           Add folder
         </button>
       </div>

@@ -18,8 +18,8 @@ export interface IFieldProps {
   environment: PartnerEnvironment
   configId: PartnerConfigId
   onUpload: (name: PartnerSettingName, file: File) => Promise<void>
-  // show every message, including those held for items the author hasn't finished (set by a save attempt)
-  revealAll?: boolean
+  // how many save attempts have shown every message; items the author adds after the last one wait again
+  revealCount?: number
 }
 
 const testIdName = (name: PartnerSettingName) => name.replace(/[A-Z]/g, letter => `-${letter.toLowerCase()}`)
@@ -82,6 +82,7 @@ export function SettingField({ ruleIds = [], ...props }: ISettingFieldProps) {
       {wrongShape
         ? <div className="field-label">{kPartnerSettings[name].description}
             <button type="button" data-testid={`partner-config-clear-${testIdName(name)}`}
+              aria-label={`Clear ${kPartnerSettings[name].description}`} aria-describedby={describedBy}
               onClick={() => onChange(undefined)}>
               Clear
             </button>

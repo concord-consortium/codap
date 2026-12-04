@@ -11,11 +11,11 @@ const kThree = [{ name: "A", url: kDocUrl }, { name: "B", url: kDocUrl }, { name
 
 let latest: unknown
 
-function Harness({ initial, revealAll }: { initial?: unknown, revealAll?: boolean }) {
+function Harness({ initial, revealCount }: { initial?: unknown, revealCount?: number }) {
   const [value, setValue] = useState(initial)
   return <>
     <SettingField name="partnerDocuments" value={value} environment="staging" configId={kId}
-      revealAll={revealAll} onUpload={() => Promise.resolve()}
+      revealCount={revealCount} onUpload={() => Promise.resolve()}
       onChange={next => { latest = next; setValue(next) }} />
     <button type="button">elsewhere</button>
          </>
@@ -117,10 +117,15 @@ describe("DocumentsField", () => {
     expect(within(byTestId("document-0")).getAllByRole("alert")[0]).toHaveTextContent("A name is required.")
   })
 
-  it("shows a new item's message at once when every message is revealed", async () => {
-    render(<Harness revealAll={true} />)
+  it("shows a new item's message once a save attempt reveals every message, and holds later ones again", async () => {
+    const { rerender } = render(<Harness revealCount={0} />)
     await userEvent.click(byTestId("add-document"))
+    expect(screen.queryByRole("alert")).toBeNull()
+    rerender(<Harness revealCount={1} />)
     expect(screen.getByRole("alert")).toHaveTextContent("A name is required.")
+    await userEvent.click(byTestId("add-document"))
+    expect(screen.getAllByRole("alert")).toHaveLength(1)
+    expect(within(byTestId("document-1")).queryByRole("alert")).toBeNull()
   })
 
   it("ties each message to its inputs, with ids that include the setting's name", () => {
