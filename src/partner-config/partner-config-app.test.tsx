@@ -203,6 +203,30 @@ describe("PartnerConfigApp", () => {
     expect(screen.getByTestId("partner-config-sign-in")).toBeInTheDocument()
   })
 
+  it("signs the author out when the portal refuses the access token while they work", async () => {
+    mockService.rename.mockResolvedValue(undefined)
+    mockService.saveSettings.mockResolvedValue(undefined)
+    await signedIn()
+    await userEvent.selectOptions(picker(), "Apple")
+    await screen.findByTestId("partner-config-name")
+    jwtAnswer = { status: 401 }
+    await userEvent.type(screen.getByTestId("partner-config-name"), " 2")
+    await userEvent.click(screen.getByTestId("partner-config-save"))
+    expect(await screen.findByTestId("partner-config-sign-in")).toBeInTheDocument()
+    expect(screen.getByRole("alert")).toHaveTextContent("Your sign-in has expired. Please sign in again.")
+    expect(screen.getByRole("status")).toBeEmptyDOMElement()
+  })
+
+  it("shows only the expiry message when the portal refuses the access token loading the configs", async () => {
+    jwtAnswer = { status: 400 }
+    mockService.list.mockResolvedValue([kApple])
+    returnFromPortal()
+    renderApp()
+    await screen.findByTestId("partner-config-sign-in")
+    await waitFor(() => expect(screen.getByRole("status")).toBeEmptyDOMElement())
+    expect(screen.queryByText(/Loading your configs failed/)).toBeNull()
+  })
+
   it("signs the author out when the portal later answers with its login page", async () => {
     jwtAnswer = { notJson: true }
     mockService.list.mockResolvedValue([kApple])

@@ -103,6 +103,21 @@ describe("LinkActions", () => {
     expect(screen.queryByRole("alert")).toBeNull()
   })
 
+  it.each([
+    ["a version without partner configs", {}, "This CODAP version doesn't support partner configs."],
+    ["a config version it doesn't accept", { ...buildPartnerSettingsManifest(), configVersions: [2] },
+      "This CODAP version doesn't accept config version 1."],
+    ["a setting it types differently",
+      { ...buildPartnerSettingsManifest(), settings: { ...manifestWithout().settings, hidePlugins: "string" } },
+      "This CODAP version reads \"Hide the Plugins button on the tool shelf\" differently, so it's ignored."]
+  ])("warns about %s", async (_case, manifest, warning) => {
+    serveManifest(manifest)
+    render(<LinkActions location={kProduction} id={kId} settings={kSettings} dirty={false} />)
+    await userEvent.type(versionField(), "3.2.5")
+    await userEvent.click(copyLink())
+    expect(await screen.findByRole("listitem")).toHaveTextContent(warning)
+  })
+
   it("warns about a setting this page doesn't know whose value the version drops", async () => {
     const manifest = buildPartnerSettingsManifest()
     serveManifest({ ...manifest, settings: { ...manifest.settings, futureSetting: "string" } })

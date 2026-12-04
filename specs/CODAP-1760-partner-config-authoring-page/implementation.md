@@ -725,7 +725,7 @@ export function getDocumentFlags(items: unknown[], depth = 1, prefix = "", flags
     if (!isKeptPartnerDocumentItem(item, depth)) flags.set(path, itemReason(item, depth))
     if (isObject(item) && Array.isArray(item.children)) {getDocumentFlags(item.children, depth + 1, path, flags)}
     else if (isObject(item) && item.description !== undefined && !isPartnerText(item.description)) {
-      flags.set(`${path}.description`, kTextReason)
+      flags.set(`${path}.description`, typeof item.description === "string" ? kTextReason : "Not text; CODAP drops it.")
     }
   })
   return flags
@@ -807,10 +807,9 @@ import {
 } from "@aws-sdk/client-s3"
 import { S3Resource, TokenServiceClient } from "@concord-consortium/token-service"
 import {
-  isValidPartnerConfigId, PartnerConfigId, partnerConfigUrl, PartnerEnvironment, partnerLogoUrl
+  IPartnerConfig, isValidPartnerConfigId, parsePartnerConfig, PartnerConfigId, partnerConfigUrl, PartnerEnvironment,
+  partnerLogoUrl
 } from "../models/partner-settings/partner-environment"
-import { isObject } from "../models/partner-settings/partner-setting-values"
-import { kPartnerConfigVersions } from "../models/partner-settings/partner-settings-manifest"
 import { getImageFiles } from "./partner-config-form"
 
 export const kPartnerConfigTool = "codap-partner-config"
@@ -912,18 +911,14 @@ export class PartnerConfigService {
   async load(id: PartnerConfigId): Promise<LoadedConfig> {
     const text = await this.loadText(id)
     if (text === undefined) return { status: "missing" }
-    let data: unknown
+    let config: IPartnerConfig | undefined
     try {
-      data = JSON.parse(text)
+      config = parsePartnerConfig(JSON.parse(text))
     }
     catch {
       return { status: "unreadable" }
     }
-    if (!isObject(data) || !isObject(data.settings) || typeof data.version !== "number" ||
-        !kPartnerConfigVersions.includes(data.version)) {
-      return { status: "unreadable" }
-    }
-    return { status: "ok", settings: data.settings }
+    return config ? { status: "ok", settings: config.settings } : { status: "unreadable" }
   }
 
   async saveSettings(resource: PartnerConfigResource, settings: Record<string, unknown>) {
@@ -2164,7 +2159,11 @@ export function PartnerConfigApp({ location = window.location }: IProps) {
   useEffect(() => {
     if (refused) return
     let current = true
-    const onExpired = () => { if (current) setState({ kind: "signedOut", error: kExpiredMessage }) }
+    const onExpired = () => {
+      if (!current) return
+      setMessage("")
+      setState({ kind: "signedOut", error: kExpiredMessage })
+    }
     startSession(environment, location, onExpired).then(next => { if (current) setState(next) })
     return () => { current = false }
   }, [environment, location, refused])
@@ -2199,7 +2198,10 @@ export function PartnerConfigApp({ location = window.location }: IProps) {
         setMessage(notYoursMessage(id))
         window.history.replaceState(null, "", configAddress(location))
       }
-    }).catch(e => setMessage(`Loading your configs failed: ${errorText(e)}.`))
+    }).catch(e => {
+      // a refused access token has already signed the author out
+      if (!(e instanceof PortalRefusedError)) setMessage(`Loading your configs failed: ${errorText(e)}.`)
+    })
   }, [state, location, pick])
 
   useEffect(() => {

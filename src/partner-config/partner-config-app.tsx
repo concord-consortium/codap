@@ -99,7 +99,11 @@ export function PartnerConfigApp({ location = window.location }: IProps) {
   useEffect(() => {
     if (refused) return
     let current = true
-    const onExpired = () => { if (current) setState({ kind: "signedOut", error: kExpiredMessage }) }
+    const onExpired = () => {
+      if (!current) return
+      setMessage("")
+      setState({ kind: "signedOut", error: kExpiredMessage })
+    }
     startSession(environment, location, onExpired).then(next => { if (current) setState(next) })
     return () => { current = false }
   }, [environment, location, refused])
@@ -134,7 +138,10 @@ export function PartnerConfigApp({ location = window.location }: IProps) {
         setMessage(notYoursMessage(id))
         window.history.replaceState(null, "", configAddress(location))
       }
-    }).catch(e => setMessage(`Loading your configs failed: ${errorText(e)}.`))
+    }).catch(e => {
+      // a refused access token has already signed the author out
+      if (!(e instanceof PortalRefusedError)) setMessage(`Loading your configs failed: ${errorText(e)}.`)
+    })
   }, [state, location, pick])
 
   useEffect(() => {

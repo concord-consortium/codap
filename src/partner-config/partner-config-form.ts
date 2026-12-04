@@ -94,7 +94,7 @@ export function getDocumentFlags(items: unknown[], depth = 1, prefix = "", flags
     if (!isKeptPartnerDocumentItem(item, depth)) flags.set(path, itemReason(item, depth))
     if (isObject(item) && Array.isArray(item.children)) {getDocumentFlags(item.children, depth + 1, path, flags)}
     else if (isObject(item) && item.description !== undefined && !isPartnerText(item.description)) {
-      flags.set(`${path}.description`, kTextReason)
+      flags.set(`${path}.description`, typeof item.description === "string" ? kTextReason : "Not text; CODAP drops it.")
     }
   })
   return flags

@@ -94,7 +94,8 @@ describe("getDocumentFlags", () => {
       { name: "Mammals", url: kDocUrl, description: kMarkup },
       { name: "", url: kDocUrl },
       { name: "No link", url: "" },
-      { name: "Unit", type: "folder", children: "x" }
+      { name: "Unit", type: "folder", children: "x" },
+      { name: "Numbered", url: kDocUrl, description: 3 }
     ])
     expect(Object.fromEntries(flags)).toEqual({
       "0": "CODAP drops text containing < or >.",
@@ -103,7 +104,8 @@ describe("getDocumentFlags", () => {
       "3.description": "CODAP drops text containing < or >.",
       "4": "A name is required.",
       "5": "A link is required.",
-      "6": "CODAP drops this folder."
+      "6": "CODAP drops this folder.",
+      "7.description": "Not text; CODAP drops it."
     })
   })
 

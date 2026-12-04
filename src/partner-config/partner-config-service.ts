@@ -3,10 +3,9 @@ import {
 } from "@aws-sdk/client-s3"
 import { S3Resource, TokenServiceClient } from "@concord-consortium/token-service"
 import {
-  isValidPartnerConfigId, PartnerConfigId, partnerConfigUrl, PartnerEnvironment, partnerLogoUrl
+  IPartnerConfig, isValidPartnerConfigId, parsePartnerConfig, PartnerConfigId, partnerConfigUrl, PartnerEnvironment,
+  partnerLogoUrl
 } from "../models/partner-settings/partner-environment"
-import { isObject } from "../models/partner-settings/partner-setting-values"
-import { kPartnerConfigVersions } from "../models/partner-settings/partner-settings-manifest"
 import { getImageFiles } from "./partner-config-form"
 
 export const kPartnerConfigTool = "codap-partner-config"
@@ -108,18 +107,14 @@ export class PartnerConfigService {
   async load(id: PartnerConfigId): Promise<LoadedConfig> {
     const text = await this.loadText(id)
     if (text === undefined) return { status: "missing" }
-    let data: unknown
+    let config: IPartnerConfig | undefined
     try {
-      data = JSON.parse(text)
+      config = parsePartnerConfig(JSON.parse(text))
     }
     catch {
       return { status: "unreadable" }
     }
-    if (!isObject(data) || !isObject(data.settings) || typeof data.version !== "number" ||
-        !kPartnerConfigVersions.includes(data.version)) {
-      return { status: "unreadable" }
-    }
-    return { status: "ok", settings: data.settings }
+    return config ? { status: "ok", settings: config.settings } : { status: "unreadable" }
   }
 
   async saveSettings(resource: PartnerConfigResource, settings: Record<string, unknown>) {
