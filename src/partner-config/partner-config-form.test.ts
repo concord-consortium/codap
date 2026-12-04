@@ -117,6 +117,16 @@ describe("getDocumentFlags", () => {
     })
   })
 
+  it.each([
+    ["a colon", "Lesson 1: Intro"],
+    ["an encoded space", "Rates in %20"],
+    ["an encoded percent sign", "50%25 sample"],
+    ["a %u code", "Caf%u00e9"]
+  ])("says a lesson link can't open a document whose name has %s", (_case, name) => {
+    expect(Object.fromEntries(getDocumentFlags([{ name, url: kDocUrl }, { name: "100% sample", url: kDocUrl }])))
+      .toEqual({ "0": "A lesson link can't open a document with this name: leave out \":\" and % codes such as %20." })
+  })
+
   it("flags a valid folder's children on their own", () => {
     const flags = getDocumentFlags([{ name: "Unit 1", type: "folder", children: [
       { name: "Mammals", url: kDocUrl }, { name: "Bad", url: "http://example.org/a.json" }

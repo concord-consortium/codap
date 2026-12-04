@@ -1,6 +1,6 @@
 import {
-  isKeptPartnerDocumentItem, isObject, isPartnerText, isValidPartnerImageFile, kMaxPartnerFolderDepth,
-  validatePartnerSetting
+  isKeptPartnerDocumentItem, isObject, isPartnerText, isValidPartnerImageFile, isValidPartnerUrl,
+  kMaxPartnerFolderDepth, validatePartnerSetting
 } from "../models/partner-settings/partner-setting-values"
 import {
   isPartnerSettingName, kPartnerSettingNames, kPartnerSettings, PartnerSettingName
@@ -91,7 +91,8 @@ function itemReason(item: unknown, depth: number) {
       ? `Folders can be at most ${kMaxPartnerFolderDepth} levels deep.` : "CODAP drops this folder."
   }
   if (typeof item.url !== "string" || !item.url) return "A link is required."
-  return urlReason(item.url)
+  if (!isValidPartnerUrl(item.url)) return urlReason(item.url)
+  return "A lesson link can't open a document with this name: leave out \":\" and % codes such as %20."
 }
 
 export function getDocumentFlags(items: unknown[], depth = 1, prefix = "", flags = new Map<string, string>()) {

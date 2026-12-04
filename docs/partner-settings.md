@@ -414,8 +414,7 @@ the link is Open's address.
   copy of it.
 - Warnings for a documents or demo storage label holding `%{...}` or a leading `~`
   (see "Where partner settings show"), and checks that document links allow
-  cross-origin reads, that document names are unique, or that a
-  `#file=partner:<name>` link can open them.
+  cross-origin reads or that document names are unique.
 
 The production and staging release workflows promote `partner-config-top.html`
 with `.github/scripts/release-top-page.sh`; see [deploy.md](../doc/deploy.md).
