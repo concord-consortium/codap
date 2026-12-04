@@ -119,7 +119,7 @@ describe("LinkActions", () => {
     expect(await screen.findByRole("listitem")).toHaveTextContent(warning)
   })
 
-  it("warns about a setting this page doesn't know whose value the version drops", async () => {
+  it("warns about a setting this build doesn't know whose value the version drops", async () => {
     const manifest = buildPartnerSettingsManifest()
     serveManifest({ ...manifest, settings: { ...manifest.settings, futureSetting: "string" } })
     render(<LinkActions location={kProduction} id={kId} settings={{ futureSetting: 1 }} dirty={false} />)

@@ -49,11 +49,10 @@ export function ConfigEditor(props: IProps) {
   const [status, setStatus] = useState("")
   const [error, setError] = useState("")
   const [busy, setBusy] = useState(false)
-  // no upload starts while Delete runs, since one that landed after Delete listed the folder would stay public
+  // no upload starts while Delete runs, since one that landed after Delete's last listing would stay public
   const [deleting, setDeleting] = useState(false)
   const [revealCount, setRevealCount] = useState(0)
-  // uploads on their way; Delete is disabled until they finish, since it lists the folder's files before
-  // deleting the record
+  // uploads on their way; Delete is disabled until they finish
   const [uploading, setUploading] = useState(0)
   // the latest choice of file for each image setting, so only that choice's upload is used
   const latestUploads = useRef<Partial<Record<PartnerSettingName, number>>>({})

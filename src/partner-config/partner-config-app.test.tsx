@@ -196,7 +196,7 @@ describe("PartnerConfigApp", () => {
     expect(window.location.hash).toBe("")
   })
 
-  it("says the sign-in expired when the portal answers the user check with its login page", async () => {
+  it("says the sign-in expired when the portal answers the user check with its sign-in page", async () => {
     userAnswer = { notJson: true }
     returnFromPortal()
     renderApp()
@@ -237,7 +237,7 @@ describe("PartnerConfigApp", () => {
     expect(screen.queryByText(/Loading your configs failed/)).toBeNull()
   })
 
-  it("signs the author out when the portal later answers with its login page", async () => {
+  it("signs the author out when the portal later answers with its sign-in page", async () => {
     jwtAnswer = { notJson: true }
     mockService.list.mockResolvedValue([kApple])
     returnFromPortal()

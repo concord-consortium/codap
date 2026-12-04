@@ -203,7 +203,7 @@ Every build writes `partner-settings.json` next to `index.html`, built from the
 registry by `buildPartnerSettingsManifest()` (`partner-settings-manifest.ts`), so
 the partner config authoring page can check a config against a specific CODAP
 version at `/app/version/<tag>/partner-settings.json`. Its format, which that
-page checks exactly:
+page validates:
 
 ```json
 {
@@ -271,9 +271,7 @@ Hiding is a convenience, not a lock. Dropping a file or a URL, plugin links
 shows the cloud-file-manager's "no provider" message. CODAP applies a config as
 it is: one that hides Google Drive and local files without a demo label gets
 Save and export dialogs with no tabs. The partner config authoring page refuses
-to save such a config: its config rules check reports hiding both Google Drive
-and local files without a demo label as an error. Nothing in CODAP itself checks
-it.
+to save such a config; nothing in CODAP itself checks it.
 
 ## Mock partner LMS page
 
@@ -322,7 +320,7 @@ controls and its own styles (no Chakra or MobX), so it bundles none of CODAP. It
 imports only `partner-environment.ts`, `partner-setting-values.ts`,
 `partner-settings-manifest.ts` and the registry, never CODAP's app modules. It uses the token service and S3 client that
 CODAP already bundles through the cloud-file-manager, so `oss-libraries.json`
-doesn't change; a library only this page used would be added to it.
+already lists them; a library only this page used would be added to it.
 
 | Page | Portal | Configs | Open |
 | --- | --- | --- | --- |
@@ -345,15 +343,21 @@ registered addresses can sign in: `/app/partner-config/` and
 sends its origin and path only, since the portal refuses a return address with a
 query it wasn't registered with; the picked config (`?config=<id>`) waits in
 `sessionStorage` across the sign-in and is put back afterward. Tokens are kept in
-memory only, so a reload signs in again, which the portal's session makes quick.
+memory only, so a reload needs another sign-in, which the portal's session makes
+quick.
 
 Only portal admins (`extra.roles` from `/auth/user` includes `admin`) see the
 editor. That is a convenience, not a lock: the token service lets any portal user
 create configs. The author is signed out, at sign-in or mid-session, only when the
-portal refuses the access token: a client error (the token-service JWT request
-answers 400 to an expired or unknown token) or a redirect to its sign-in page
-(what `/auth/user` answers). The page doesn't follow portal redirects, since the
-sign-in page sends no CORS headers. Any other failure fails just the action that
+portal refuses the access token, which it does in one of three ways:
+
+- a 400, 401 or 403 (the token-service JWT request answers 400 to an expired or
+  unknown token),
+- a redirect to its sign-in page (what `/auth/user` answers), which the page
+  doesn't follow, since the sign-in page sends no CORS headers,
+- or a page in place of JSON.
+
+Any other failure, such as a 404, a 429 or a 5xx, fails just the action that
 needed it.
 
 ### What it writes
@@ -378,7 +382,8 @@ token service deletes only the resource and refuses credentials afterward, which
 would leave the files public for good. It deletes `config.json` before the rest, so
 a Delete that fails partway has already stopped the link applying the config, and
 it lists the folder again until it is empty before deleting the resource, since a
-save from another tab can write files meanwhile.
+save from another tab can write files meanwhile. If files keep appearing it gives
+up after a few tries and says so, leaving the resource in place.
 
 ### Configs are public
 
@@ -405,8 +410,18 @@ the link is Open's address.
   `s3Folder`, access rule type `user` only, folder `codap-partner-config` in the
   bucket the environment's config location names.
 - The portal has a public client `codap-partner-config` with no scopes, whose
-  redirect URIs are the sign-in addresses above. The portal matches them exactly,
-  so signing in from a new address means adding it there first.
+  redirect URIs are the sign-in addresses above, so signing in from a new address
+  means adding it there first.
+- The bucket the config location names has a CORS rule that lets the page's origin
+  (`https://codap.concord.org`, and on staging also `http://localhost:8080` for
+  `npm start`) send `GET`, `PUT` and `DELETE` with any request header, since the S3
+  client signs its uploads, deletes and folder listings with `Authorization`,
+  `x-amz-*` and `amz-sdk-*` headers. Production's rule:
+
+  ```json
+  [{ "AllowedOrigins": ["https://codap.concord.org"], "AllowedMethods": ["GET", "PUT", "DELETE"],
+     "AllowedHeaders": ["*"], "MaxAgeSeconds": 3000 }]
+  ```
 
 ### Left out on purpose
 

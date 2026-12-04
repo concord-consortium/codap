@@ -21,7 +21,7 @@ function folderChain(depth: number): unknown[] {
 }
 
 describe("draftFromConfig", () => {
-  it("splits known settings from ones this page doesn't know", () => {
+  it("splits known settings from ones this build doesn't know", () => {
     expect(draftFromConfig("Partner", "A partner", { hidePlugins: true, futureSetting: { a: 1 } })).toEqual({
       name: "Partner", description: "A partner", values: { hidePlugins: true }, unknown: { futureSetting: { a: 1 } }
     })

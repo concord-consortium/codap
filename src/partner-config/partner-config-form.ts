@@ -7,7 +7,7 @@ import {
 } from "../models/partner-settings/partner-settings-registry"
 
 // What the form edits: the known settings' values as found or typed, unchecked, and any settings this
-// page's CODAP doesn't know, kept as they were.
+// build doesn't know, kept as they were.
 export interface IConfigDraft {
   name: string
   description: string

@@ -51,8 +51,10 @@ export function takeSignInReply(location: Pick<Location, "hash" | "pathname" | "
   return accessToken ? { accessToken } : { error: "The portal's reply had no access token." }
 }
 
-// The portal refused the access token: a client error, a redirect to its sign-in page, or a page in place of JSON.
+// The portal refused the access token; docs/partner-settings.md ("Signing in") lists the replies that count.
 export class PortalRefusedError extends Error {}
+
+const kRefusedStatuses = [400, 401, 403]
 
 async function fetchPortalJson(environment: PartnerEnvironment, path: string, accessToken: string) {
   // The portal redirects a token it doesn't accept to its sign-in page, which sends no CORS headers, so a
@@ -62,7 +64,7 @@ async function fetchPortalJson(environment: PartnerEnvironment, path: string, ac
   if (response.type === "opaqueredirect") throw new PortalRefusedError("The portal sent its sign-in page.")
   if (!response.ok) {
     const message = `The portal answered ${response.status}.`
-    throw response.status >= 400 && response.status < 500 ? new PortalRefusedError(message) : new Error(message)
+    throw kRefusedStatuses.includes(response.status) ? new PortalRefusedError(message) : new Error(message)
   }
   try {
     return await response.json()

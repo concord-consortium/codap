@@ -126,13 +126,24 @@ describe("isPortalAdmin", () => {
     await expect(isPortalAdmin("production", "t1")).resolves.toBe(false)
   })
 
-  it("rejects with PortalRefusedError for a 4xx and a plain Error for a 5xx", async () => {
-    global.fetch = respond({}, { ok: false, status: 401 })
-    await expect(isPortalAdmin("production", "t1")).rejects.toBeInstanceOf(PortalRefusedError)
+  it("rejects with PortalRefusedError for a 400, 401 or 403 and a plain Error for a 5xx", async () => {
+    for (const status of [400, 401, 403]) {
+      global.fetch = respond({}, { ok: false, status })
+      await expect(isPortalAdmin("production", "t1")).rejects.toBeInstanceOf(PortalRefusedError)
+    }
     global.fetch = respond({}, { ok: false, status: 500 })
     const failure = isPortalAdmin("production", "t1")
     await expect(failure).rejects.toThrow("The portal answered 500.")
     await expect(failure).rejects.not.toBeInstanceOf(PortalRefusedError)
+  })
+
+  it("rejects with a plain Error for a 404 or 429, which don't refuse the token", async () => {
+    for (const status of [404, 429]) {
+      global.fetch = respond({}, { ok: false, status })
+      const failure = isPortalAdmin("production", "t1")
+      await expect(failure).rejects.toThrow(`The portal answered ${status}.`)
+      await expect(failure).rejects.not.toBeInstanceOf(PortalRefusedError)
+    }
   })
 
   it("rejects with PortalRefusedError when the portal redirects to its sign-in page", async () => {
@@ -140,7 +151,7 @@ describe("isPortalAdmin", () => {
     await expect(isPortalAdmin("production", "t1")).rejects.toBeInstanceOf(PortalRefusedError)
   })
 
-  it("rejects for an HTML body, as an expired token's login page", async () => {
+  it("rejects for an HTML body, as an expired token's sign-in page", async () => {
     global.fetch = respond(undefined, { notJson: true })
     await expect(isPortalAdmin("production", "t1")).rejects.toBeInstanceOf(PortalRefusedError)
   })
@@ -192,7 +203,7 @@ describe("FirebaseJwtSource", () => {
       .rejects.toThrow("The portal gave no token-service token.")
   })
 
-  it("rejects with PortalRefusedError when the portal answers with its login page", async () => {
+  it("rejects with PortalRefusedError when the portal answers with its sign-in page", async () => {
     global.fetch = respond(undefined, { notJson: true })
     await expect(new FirebaseJwtSource("staging", "t1").get()).rejects.toBeInstanceOf(PortalRefusedError)
   })

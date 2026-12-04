@@ -16,7 +16,7 @@ export type PinnedVersionWarning =
   | { kind: "otherType", name: string, type: string, manifestType: string }
   | { kind: "droppedValue", name: string }
 
-// the manifest format buildPartnerSettingsManifest() publishes, checked exactly
+// validates the manifest format buildPartnerSettingsManifest() publishes
 export function parseManifest(data: unknown): IManifest | undefined {
   if (!isObject(data) || data.manifestVersion !== 1) return
   const { configVersions, settings } = data

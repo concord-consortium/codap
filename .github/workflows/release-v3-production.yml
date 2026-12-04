@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: The git tag for the version to use for index.html and the mock partner LMS page
+        description: The git tag for the version to use for index.html, the mock partner LMS page and the partner config authoring page
         required: true
 env:
   BUCKET: models-resources

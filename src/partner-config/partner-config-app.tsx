@@ -36,8 +36,7 @@ const notYoursMessage = (id: string) => `Config ${id} isn't one of your configs.
 
 /*
  * Reads the portal's reply to a sign-in, if the address holds one, and checks that the author is an admin.
- * `onExpired` runs when the portal later refuses the access token, while the author is working; any other
- * failure to get a token-service JWT fails only the action that needed it.
+ * `onExpired` runs when the portal later refuses the access token, while the author is working.
  */
 async function startSession(environment: PartnerEnvironment, location: Location, onExpired: () => void
 ): Promise<AppState> {

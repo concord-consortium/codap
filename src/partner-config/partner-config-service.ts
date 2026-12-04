@@ -48,7 +48,6 @@ export function getLogoContentType(fileName: string) {
   return extension ? kLogoTypes[extension] : undefined
 }
 
-// Delete failed after removing some of the config's files, so its saved settings may be gone while it remains.
 // a Delete that failed after deleting `files` (names in the config's folder), config.json first among them
 export class ConfigFilesDeletedError extends Error {
   constructor(message: string, readonly files: string[]) {
@@ -181,10 +180,11 @@ export class PartnerConfigService {
   }
 
   /*
-   * Deletes every file in the config's folder, then its record. The token service deletes only the record,
+   * Deletes every file in the config's folder, then its resource. The token service deletes only the resource,
    * and refuses credentials afterward, so files left then would stay public for good. config.json goes first,
    * so once any file is gone the link no longer applies the config's settings. A save from another tab can
-   * write files meanwhile, so the folder is listed again until it is empty, and the record is deleted only then.
+   * write files meanwhile, so the folder is listed again until it is empty, giving up after kDeletePasses
+   * passes, and the resource is deleted only then.
    */
   async remove(resource: PartnerConfigResource) {
     const { s3, key } = await this.storage(resource)

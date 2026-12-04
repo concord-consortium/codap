@@ -21,7 +21,6 @@ function manifestWithout(name: string) {
   return { ...manifest, settings }
 }
 
-// a value for every setting; the check reads only the names
 // a value CODAP keeps for each type
 const kKeptValues: Record<PartnerSettingType, unknown> = {
   boolean: true, string: "Text", url: "https://example.org/", image: { file: "logo.png", alt: "Logo" },
@@ -85,18 +84,18 @@ describe("checkPinnedVersion", () => {
       .toEqual([{ kind: "otherType", name: "partnerLogo", type: "image", manifestType: "string" }])
   })
 
-  it("warns about a setting this page doesn't know that the version lacks", () => {
+  it("warns about a setting this build doesn't know that the version lacks", () => {
     expect(checkPinnedVersion(parseManifest(buildPartnerSettingsManifest()), 1, { futureSetting: 1 }))
       .toEqual([{ kind: "missingSetting", name: "futureSetting" }])
   })
 
-  it("gives no warning for a setting this page doesn't know that the version has, with a value it keeps", () => {
+  it("gives no warning for a setting this build doesn't know that the version has, with a value it keeps", () => {
     const manifest = buildPartnerSettingsManifest()
     const withFuture = parseManifest({ ...manifest, settings: { ...manifest.settings, futureSetting: "string" } })
     expect(checkPinnedVersion(withFuture, 1, { futureSetting: "Future" })).toEqual([])
   })
 
-  it("warns about a setting this page doesn't know whose value the version's type drops", () => {
+  it("warns about a setting this build doesn't know whose value the version's type drops", () => {
     const manifest = buildPartnerSettingsManifest()
     const withFuture = parseManifest({ ...manifest, settings: { ...manifest.settings, futureSetting: "string" } })
     expect(checkPinnedVersion(withFuture, 1, { futureSetting: 1 }))
@@ -108,7 +107,7 @@ describe("checkPinnedVersion", () => {
       .toEqual([{ kind: "droppedValue", name: "partnerName" }])
   })
 
-  it("can't check a setting this page doesn't know of a type it doesn't know", () => {
+  it("can't check a setting this build doesn't know of a type it doesn't know", () => {
     const manifest = buildPartnerSettingsManifest()
     const withFuture = parseManifest({ ...manifest, settings: { ...manifest.settings, futureSetting: "color" } })
     expect(checkPinnedVersion(withFuture, 1, { futureSetting: 1 })).toEqual([])
