@@ -289,6 +289,23 @@ describe("PartnerConfigApp", () => {
     expect(screen.getByRole("heading", { name: "New config" })).toBeInTheDocument()
   })
 
+  it("opens New config with nothing picked without adding a history entry", async () => {
+    await signedIn([])
+    const entries = window.history.length
+    await userEvent.click(screen.getByTestId("partner-config-empty-new"))
+    expect(screen.getByRole("heading", { name: "New config" })).toBeInTheDocument()
+    expect(window.history.length).toBe(entries)
+  })
+
+  it("closes the New config form when Back reaches an entry with no config", async () => {
+    window.history.pushState(null, "", "/partner-config.html")
+    await signedIn([])
+    await userEvent.click(screen.getByTestId("partner-config-empty-new"))
+    await goBack()
+    await waitFor(() => expect(screen.queryByRole("heading", { name: "New config" })).toBeNull())
+    expect(screen.getByText("You don't have any partner configs yet.")).toBeInTheDocument()
+  })
+
   it("asks the author to pick when there are configs and none is picked", async () => {
     await signedIn()
     expect(screen.getByText("Pick a config from the list above, or make a new one.")).toBeInTheDocument()
@@ -428,6 +445,58 @@ describe("PartnerConfigApp", () => {
     await act(async () => finish({ id: "CCCCCCCCCCCCCCCCCCCC", name: "Banana", description: "Banana's config" }))
     expect(picker()).toHaveValue(kZebra.id)
     expect(screen.getAllByRole("option").map(option => option.textContent)).toContain("Banana")
+  })
+
+  it("keeps a new New config form when a create from an earlier one finishes", async () => {
+    let finish: (value: unknown) => void = () => undefined
+    mockService.create.mockReturnValue(new Promise(resolve => { finish = resolve }))
+    await signedIn()
+    await userEvent.click(screen.getByTestId("partner-config-new"))
+    await userEvent.type(screen.getByTestId("partner-config-new-name"), "Banana")
+    await userEvent.type(screen.getByTestId("partner-config-new-description"), "Banana's config")
+    await userEvent.click(screen.getByTestId("partner-config-create"))
+    await userEvent.click(screen.getByTestId("partner-config-create-cancel"))
+    await userEvent.click(screen.getByTestId("partner-config-new"))
+    await userEvent.type(screen.getByTestId("partner-config-new-name"), "Cherry")
+    await act(async () => finish({ id: "CCCCCCCCCCCCCCCCCCCC", name: "Banana", description: "Banana's config" }))
+    expect(screen.getByTestId("partner-config-new-name")).toHaveValue("Cherry")
+    expect(screen.getAllByRole("option").map(option => option.textContent)).toContain("Banana")
+  })
+
+  it("keeps the author's new changes when a duplicate started on an earlier visit to the config finishes",
+    async () => {
+      let finish: (value: unknown) => void = () => undefined
+      mockService.duplicate.mockReturnValue(new Promise(resolve => { finish = resolve }))
+      await signedIn()
+      await userEvent.selectOptions(picker(), "Apple")
+      await userEvent.click(await screen.findByTestId("partner-config-duplicate"))
+      await userEvent.selectOptions(picker(), "Zebra")
+      await screen.findByTestId("partner-config-id")
+      await userEvent.selectOptions(picker(), "Apple")
+      await userEvent.click(await screen.findByTestId("partner-config-setting-hide-plugins"))
+      const copy = { ...kApple, id: "CCCCCCCCCCCCCCCCCCCC", name: "Copy" }
+      await act(async () => finish({ copy, logoFailed: false }))
+      expect(picker()).toHaveValue(kApple.id)
+      expect(screen.getByTestId("partner-config-unsaved")).toBeInTheDocument()
+    })
+
+  it("loads a config only once a save from an earlier visit to it has finished", async () => {
+    let finish: () => void = () => undefined
+    mockService.saveSettings.mockReturnValueOnce(new Promise<void>(resolve => { finish = resolve }))
+    jest.spyOn(window, "confirm").mockReturnValue(true)
+    await signedIn()
+    await userEvent.selectOptions(picker(), "Apple")
+    await userEvent.click(await screen.findByTestId("partner-config-setting-hide-plugins"))
+    await userEvent.click(screen.getByTestId("partner-config-save"))
+    await userEvent.selectOptions(picker(), "Zebra")
+    await screen.findByTestId("partner-config-id")
+    mockService.load.mockClear()
+    await userEvent.selectOptions(picker(), "Apple")
+    expect(screen.getByText("Loading…")).toBeInTheDocument()
+    expect(mockService.load).not.toHaveBeenCalled()
+    await act(async () => finish())
+    expect(await screen.findByTestId("partner-config-id")).toHaveTextContent(kApple.id)
+    expect(mockService.load).toHaveBeenCalledWith(kApple.id)
   })
 
   it("keeps the Duplicated message when the copy is renamed", async () => {

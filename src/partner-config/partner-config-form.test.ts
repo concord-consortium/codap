@@ -124,6 +124,15 @@ describe("getDocumentFlags", () => {
     expect(Object.fromEntries(flags)).toEqual({ "0.1": "Links must be absolute and start with https://." })
   })
 
+  it("doesn't look inside a document's stray children, and still checks its description", () => {
+    const flags = getDocumentFlags([
+      { name: "A", url: kDocUrl, children: [{ name: "Bad", url: "http://example.org/a.json" }], description: "<b>" }
+    ])
+    expect(Object.fromEntries(flags)).toEqual({ "0.description": "CODAP drops text containing < or >." })
+    expect(canSave(draft({ partnerDocuments: [{ name: "A", url: kDocUrl, children: [{ name: "Bad", url: "x" }] }] })))
+      .toBe(true)
+  })
+
   it("flags a folder deeper than CODAP keeps", () => {
     const deepest = Array.from({ length: kMaxPartnerFolderDepth + 1 }, () => "0").join(".")
     const flags = getDocumentFlags(folderChain(kMaxPartnerFolderDepth + 1))

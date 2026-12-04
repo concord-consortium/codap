@@ -2,7 +2,8 @@ import { DeleteObjectCommand, ListObjectsV2Command, PutObjectCommand, S3Client }
 import { TokenServiceClient } from "@concord-consortium/token-service"
 import { isValidPartnerImageFile } from "../models/partner-settings/partner-setting-values"
 import {
-  errorText, getLogoContentType, kLogoAccept, kLogoTypeMessage, PartnerConfigResource, PartnerConfigService
+  ConfigFilesDeletedError, errorText, getLogoContentType, kLogoAccept, kLogoTypeMessage, PartnerConfigResource,
+  PartnerConfigService
 } from "./partner-config-service"
 
 jest.mock("@concord-consortium/token-service", () => ({ TokenServiceClient: jest.fn() }))
@@ -48,8 +49,8 @@ function sentInputs(command: unknown) {
   return send.mock.calls.filter(([sent]) => sent instanceof (command as any)).map(([sent]) => sent.input)
 }
 
-function logoFile(name: string) {
-  const file = new File([new Uint8Array([1, 2, 3])], name)
+function logoFile(name: string, type = "") {
+  const file = new File([new Uint8Array([1, 2, 3])], name, { type })
   // jsdom's File lacks arrayBuffer(), which browsers have
   Object.defineProperty(file, "arrayBuffer", { value: () => Promise.resolve(new Uint8Array([1, 2, 3]).buffer) })
   return file
@@ -157,8 +158,8 @@ describe("PartnerConfigService", () => {
   })
 
   describe("uploadLogo", () => {
-    it("stores the file under a new name with its type and a long max-age", async () => {
-      const name = await service.uploadLogo(resource(), logoFile("Logo.PNG"))
+    it("stores the file under a new name, with its extension's type rather than the browser's", async () => {
+      const name = await service.uploadLogo(resource(), logoFile("Logo.PNG", "image/svg+xml"))
       expect(name).toMatch(/^[0-9a-f-]{36}\.png$/)
       const [input] = sentInputs(PutObjectCommand)
       expect(input).toEqual({
@@ -324,8 +325,19 @@ describe("PartnerConfigService", () => {
       send.mockImplementation((command: unknown) => command instanceof ListObjectsV2Command
         ? Promise.resolve({ Contents: [{ Key: "codap-partner-config/x/config.json" }] })
         : Promise.reject(new Error("Access Denied")))
-      await expect(service.remove(resource())).rejects.toThrow("Access Denied")
+      const failed = service.remove(resource())
+      await expect(failed).rejects.toThrow("Access Denied")
+      await expect(failed).rejects.not.toBeInstanceOf(ConfigFilesDeletedError)
       expect(client.deleteResource).not.toHaveBeenCalled()
+    })
+
+    it("says the files are gone when deleting the resource fails after deleting them", async () => {
+      send.mockImplementation((command: unknown) => Promise.resolve(command instanceof ListObjectsV2Command
+        ? { Contents: [{ Key: "codap-partner-config/x/config.json" }] } : {}))
+      client.deleteResource.mockRejectedValueOnce(new Error("Service Unavailable."))
+      const failed = service.remove(resource())
+      await expect(failed).rejects.toBeInstanceOf(ConfigFilesDeletedError)
+      await expect(failed).rejects.toThrow("Service Unavailable")
     })
   })
 })

@@ -26,7 +26,6 @@ export const kLogoTypeMessage =
 
 export type PartnerConfigResource = S3Resource & { id: PartnerConfigId }
 
-// the order the page lists configs in
 export const byName = (a: PartnerConfigResource, b: PartnerConfigResource) => a.name.localeCompare(b.name)
 
 export type LoadedConfig =
@@ -46,6 +45,9 @@ export function getLogoContentType(fileName: string) {
   const extension = getLogoExtension(fileName)
   return extension ? kLogoTypes[extension] : undefined
 }
+
+// Delete failed after removing some of the config's files, so its saved settings may be gone while it remains.
+export class ConfigFilesDeletedError extends Error {}
 
 // an error's message, without a closing period, for a sentence the page writes around it
 export function errorText(error: unknown) {
@@ -125,7 +127,6 @@ export class PartnerConfigService {
     await this.put(resource, kConfigFile, text, "application/json", kConfigCacheControl)
   }
 
-  // stores the file under a new name and returns it; refuses anything but the logo types CODAP accepts
   async uploadLogo(resource: PartnerConfigResource, file: File) {
     const extension = getLogoExtension(file.name)
     if (!extension) throw new Error(kLogoTypeMessage)
@@ -178,17 +179,25 @@ export class PartnerConfigService {
    */
   async remove(resource: PartnerConfigResource) {
     const { s3, key } = await this.storage(resource)
-    let token: string | undefined
-    do {
-      const page = await s3.send(new ListObjectsV2Command({
-        Bucket: resource.bucket, Prefix: key(), ContinuationToken: token
-      }))
-      for (const object of page.Contents ?? []) {
-        if (object.Key) await s3.send(new DeleteObjectCommand({ Bucket: resource.bucket, Key: object.Key }))
-      }
-      token = page.IsTruncated ? page.NextContinuationToken : undefined
-    } while (token)
-    const client = await this.client()
-    await client.deleteResource(resource.id)
+    let deletedAny = false
+    try {
+      let token: string | undefined
+      do {
+        const page = await s3.send(new ListObjectsV2Command({
+          Bucket: resource.bucket, Prefix: key(), ContinuationToken: token
+        }))
+        for (const object of page.Contents ?? []) {
+          if (!object.Key) continue
+          await s3.send(new DeleteObjectCommand({ Bucket: resource.bucket, Key: object.Key }))
+          deletedAny = true
+        }
+        token = page.IsTruncated ? page.NextContinuationToken : undefined
+      } while (token)
+      const client = await this.client()
+      await client.deleteResource(resource.id)
+    }
+    catch (e) {
+      throw deletedAny ? new ConfigFilesDeletedError(errorText(e)) : e
+    }
   }
 }

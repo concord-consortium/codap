@@ -375,7 +375,7 @@ would leave the files public for good.
 In both environments the token service lists every config's id, name and
 description to anyone without signing in, and every `config.json` and logo can be
 read publicly. Nothing in a config, its name or its description should identify a
-prospect during sales conversations. The page itself doesn't say so.
+prospect during sales conversations.
 
 ### Copy link and pinned versions
 

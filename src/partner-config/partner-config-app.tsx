@@ -87,6 +87,16 @@ export function PartnerConfigApp({ location = window.location }: IProps) {
   selectedRef.current = selected
   const creatingRef = useRef(creating)
   creatingRef.current = creating
+  // counts what the author has opened (a config, or the New config form), so a request that finishes late
+  // acts only if the author is still where they started it, not back again after leaving
+  const visit = useRef(0)
+  // each config's saves and deletes still running, so an editor opened on it waits for them before loading
+  const work = useRef(new Map<string, Promise<unknown>>())
+  const trackWork = useCallback((id: string, next: Promise<unknown>) => {
+    const all = Promise.allSettled([work.current.get(id), next])
+    work.current.set(id, all)
+    all.then(() => { if (work.current.get(id) === all) work.current.delete(id) })
+  }, [])
 
   // the editor's toolbar sticks just under the header, whose height changes as it wraps
   const header = useRef<HTMLElement>(null)
@@ -110,8 +120,8 @@ export function PartnerConfigApp({ location = window.location }: IProps) {
     return () => { current = false }
   }, [environment, location, refused])
 
-  // shows a config (or none), recording it in the address as a new history entry unless told otherwise
   const pick = useCallback((resource?: PartnerConfigResource, history: "push" | "replace" | "none" = "push") => {
+    visit.current++
     setSelected(resource)
     setCreating(false)
     setMessage("")
@@ -150,7 +160,8 @@ export function PartnerConfigApp({ location = window.location }: IProps) {
     if (state.kind !== "ready") return
     const onPopState = async () => {
       const id = getConfigParam(location.search)
-      if (id === selectedRef.current?.id) return
+      // a bare entry closes the New config form; otherwise an entry for what is shown changes nothing
+      if (id === selectedRef.current?.id && !(id === undefined && creatingRef.current)) return
       if (!await confirmLeave()) {
         window.history.pushState(null, "", configAddress(location, selectedRef.current?.id))
         return
@@ -169,7 +180,8 @@ export function PartnerConfigApp({ location = window.location }: IProps) {
 
   const onDirtyChange = useCallback((value: boolean) => { dirty.current = value }, [])
   const registerDiscard = useCallback((fn: () => Promise<void>) => { discard.current = fn }, [])
-  const startCreating = () => { pick(undefined); setCreating(true) }
+  // the form has no address of its own, so it adds a history entry only when leaving a picked config
+  const startCreating = () => { pick(undefined, selectedRef.current ? "push" : "none"); setCreating(true) }
 
   let body: ReactNode
   let picker: ReactNode
@@ -210,26 +222,30 @@ export function PartnerConfigApp({ location = window.location }: IProps) {
       )
       if (creating) {
         body = (
-          <CreateConfigForm onCancel={() => setCreating(false)} onCreate={async (name, description) => {
-            const created = await service.create(name, description)
-            setConfigs(list => [...list ?? [], created].sort(byName))
-            if (creatingRef.current) pick(created)
-          }} />
+          <CreateConfigForm onCancel={() => { visit.current++; setCreating(false) }}
+            onCreate={async (name, description) => {
+              const started = visit.current
+              const created = await service.create(name, description)
+              setConfigs(list => [...list ?? [], created].sort(byName))
+              if (creatingRef.current && visit.current === started) pick(created)
+            }} />
         )
       }
       else if (selected) {
         const source = selected
         const isStillShown = () => selectedRef.current?.id === source.id
+        const shownVisit = visit.current
         body = (
           <ConfigEditor key={selected.id} service={service} environment={environment} location={location}
             resource={selected} onDirtyChange={onDirtyChange} registerDiscard={registerDiscard}
+            pendingWork={work.current.get(selected.id)} onWork={next => trackWork(source.id, next)}
             onRenamed={r => {
               setConfigs(list => list?.map(c => c.id === r.id ? r : c).sort(byName))
               setSelected(s => s?.id === r.id ? r : s)
             }}
             onDuplicated={(copy, logoFailed) => {
               setConfigs(list => [...list ?? [], copy].sort(byName))
-              if (!isStillShown()) return
+              if (visit.current !== shownVisit) return
               dirty.current = false
               discard.current()
               pick(copy)

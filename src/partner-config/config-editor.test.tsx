@@ -2,7 +2,9 @@ import { act, render, screen, waitFor, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { PartnerConfigId } from "../models/partner-settings/partner-environment"
 import { ConfigEditor } from "./config-editor"
-import { LoadedConfig, PartnerConfigResource, PartnerConfigService } from "./partner-config-service"
+import {
+  ConfigFilesDeletedError, LoadedConfig, PartnerConfigResource, PartnerConfigService
+} from "./partner-config-service"
 
 // a second image setting only this test knows, to check that image handling isn't the logo's alone
 jest.mock("../models/partner-settings/partner-settings-registry", () =>
@@ -42,7 +44,7 @@ type Service = ReturnType<typeof makeService>
 function renderEditor(service: Service, resource = kResource, location = kStaging) {
   const props = {
     onDirtyChange: jest.fn(), onRenamed: jest.fn(), onDuplicated: jest.fn(), onDeleted: jest.fn(),
-    registerDiscard: jest.fn()
+    registerDiscard: jest.fn(), onWork: jest.fn()
   }
   const view = render(<ConfigEditor service={service as unknown as PartnerConfigService} environment="staging"
     location={location} resource={resource} {...props} />)
@@ -685,6 +687,28 @@ describe("ConfigEditor", () => {
     expect(props.onDeleted).not.toHaveBeenCalled()
     await userEvent.click(screen.getByTestId("partner-config-delete"))
     expect(props.onDeleted).toHaveBeenCalledWith(kResource)
+  })
+
+  it("says when Delete failed after removing the config's files, and offers nothing that needs them", async () => {
+    const service = makeService({ status: "ok", settings: { partnerLogo: { file: "logo.png", alt: "Logo" } } })
+    service.remove.mockRejectedValueOnce(new ConfigFilesDeletedError("Access Denied"))
+    const { props } = await renderLoaded(service)
+    await userEvent.click(screen.getByTestId("partner-config-delete"))
+    expect(await screen.findByText("Deleting failed partway: Access Denied. Its saved settings and images are " +
+      "already deleted, so its link no longer applies them; try Delete again.")).toBeInTheDocument()
+    expect(screen.getByText("This config has no saved settings yet; saving writes them.")).toBeInTheDocument()
+    expect(screen.getByTestId("partner-config-copy-link")).toBeDisabled()
+    expect(screen.queryByTestId("partner-config-setting-partner-logo-preview")).toBeNull()
+    expect(props.onDeleted).not.toHaveBeenCalled()
+  })
+
+  it("hands each save and delete to the app as it starts", async () => {
+    const service = makeService()
+    const { props } = await renderLoaded(service)
+    await userEvent.click(field("hide-plugins"))
+    await save()
+    await userEvent.click(screen.getByTestId("partner-config-delete"))
+    expect(props.onWork).toHaveBeenCalledTimes(2)
   })
 
   it("lets Save write a config with no saved settings", async () => {

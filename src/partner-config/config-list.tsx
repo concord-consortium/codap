@@ -1,4 +1,5 @@
 import React, { useState } from "react"
+import { getNameFlags } from "./partner-config-form"
 import { errorText, PartnerConfigResource } from "./partner-config-service"
 
 interface IProps {
@@ -40,7 +41,7 @@ export function CreateConfigForm({ onCreate, onCancel }: ICreateProps) {
   const submit = async (e: React.FormEvent) => {
     e.preventDefault()
     setTried(true)
-    if (!name.trim() || !description.trim()) return
+    if (required.name || required.description) return
     setBusy(true); setError("")
     try {
       await onCreate(name.trim(), description.trim())
@@ -54,24 +55,24 @@ export function CreateConfigForm({ onCreate, onCancel }: ICreateProps) {
     }
   }
 
+  const required = getNameFlags({ name, description, values: {}, unknown: {} })
+  const flags = tried ? required : { name: undefined, description: undefined }
+
   return (
     <section className="config-editor">
       <h2>New config</h2>
       <form className="create-form" noValidate onSubmit={submit}>
         <label htmlFor="partner-config-new-name">Name</label>
         <input id="partner-config-new-name" value={name} data-testid="partner-config-new-name" autoFocus
-          aria-describedby={tried && !name.trim() ? "partner-config-new-name-flag" : undefined}
+          aria-describedby={flags.name ? "partner-config-new-name-flag" : undefined}
           onChange={e => setName(e.target.value)} />
-        {tried && !name.trim() &&
-          <p id="partner-config-new-name-flag" className="field-flag" role="alert">A name is required.</p>}
+        {flags.name && <p id="partner-config-new-name-flag" className="field-flag" role="alert">{flags.name}</p>}
         <label htmlFor="partner-config-new-description">Description</label>
         <input id="partner-config-new-description" value={description}
-          aria-describedby={tried && !description.trim() ? "partner-config-new-description-flag" : undefined}
+          aria-describedby={flags.description ? "partner-config-new-description-flag" : undefined}
           data-testid="partner-config-new-description" onChange={e => setDescription(e.target.value)} />
-        {tried && !description.trim() &&
-          <p id="partner-config-new-description-flag" className="field-flag" role="alert">
-            A description is required.
-          </p>}
+        {flags.description &&
+          <p id="partner-config-new-description-flag" className="field-flag" role="alert">{flags.description}</p>}
         <div className="actions">
           <button type="submit" disabled={busy} data-testid="partner-config-create">Create</button>
           <button type="button" data-testid="partner-config-create-cancel" onClick={onCancel}>Cancel</button>

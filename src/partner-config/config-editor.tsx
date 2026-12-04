@@ -9,7 +9,9 @@ import {
   canSave, draftFromConfig, getConfigRules, getImageFiles, getNameFlags, IConfigDraft, settingsFromDraft,
   stableStringify
 } from "./partner-config-form"
-import { errorText, LoadedConfig, PartnerConfigResource, PartnerConfigService } from "./partner-config-service"
+import {
+  ConfigFilesDeletedError, errorText, LoadedConfig, PartnerConfigResource, PartnerConfigService
+} from "./partner-config-service"
 import { SettingField } from "./setting-field"
 
 type PageLocation = Pick<Location, "href" | "hostname" | "pathname">
@@ -28,11 +30,14 @@ interface IProps {
   onDuplicated: (copy: PartnerConfigResource, logoFailed: boolean) => void
   onDeleted: (resource: PartnerConfigResource) => void
   registerDiscard: (discard: () => Promise<void>) => void
+  // a save or delete of this config still running from an earlier visit, to finish before the config loads
+  pendingWork?: Promise<unknown>
+  onWork: (work: Promise<unknown>) => void
 }
 
 export function ConfigEditor(props: IProps) {
   const { service, environment, location, resource, onDirtyChange, onRenamed, onDuplicated, onDeleted,
-    registerDiscard } = props
+    registerDiscard, onWork } = props
   const [loaded, setLoaded] = useState<LoadedConfig>()
   const [saved, setSaved] = useState<IConfigDraft>()
   const [draft, setDraft] = useState<IConfigDraft>()
@@ -55,10 +60,11 @@ export function ConfigEditor(props: IProps) {
 
   // the app keys the editor by config id, so this loads once, from the config as it was when picked
   const initialResource = useRef(resource)
+  const pendingAtOpen = useRef(props.pendingWork)
   useEffect(() => {
     let current = true
     const { id, name, description } = initialResource.current
-    service.load(id).then(result => {
+    Promise.resolve(pendingAtOpen.current).then(() => service.load(id)).then(result => {
       if (!current) return
       setLoaded(result)
       const initial = draftFromConfig(name, description, result.status === "ok" ? result.settings : {})
@@ -156,7 +162,13 @@ export function ConfigEditor(props: IProps) {
     else if (replaced) await service.deleteFile(resource, replaced).catch(() => undefined)
   }
 
-  const save = async () => {
+  const save = () => {
+    const work = writeConfig()
+    onWork(work)
+    return work
+  }
+
+  const writeConfig = async () => {
     setBusy(true); setStatus("Saving…"); setError("")
     const handled = pendingUploads.current
     saving.current = { files: getImageFiles(draft.values), replaced: [] }
@@ -210,15 +222,35 @@ export function ConfigEditor(props: IProps) {
     }
   }
 
-  const remove = async () => {
+  const remove = () => {
     if (!window.confirm(`Delete "${resource.name}"? Its link will stop applying partner settings.`)) return
+    const work = deleteConfig()
+    onWork(work)
+    return work
+  }
+
+  const deleteConfig = async () => {
     setBusy(true); setDeleting(true); setStatus("Deleting…"); setError("")
     try {
       await service.remove(resource)
       onDeleted(resource)
     }
     catch (e) {
-      setStatus(""); setError(`Deleting failed: ${errorText(e)}. The config is still here; try again.`)
+      setStatus("")
+      if (e instanceof ConfigFilesDeletedError) {
+        // the saved settings and images are gone, so nothing is left to open or link, and no image to keep
+        const withoutImages = (d: IConfigDraft) => ({ ...d, values: Object.fromEntries(Object.entries(d.values)
+          .filter(([name]) => kPartnerSettings[name as PartnerSettingName].type !== "image")) })
+        pendingUploads.current = {}
+        setLoaded({ status: "missing" })
+        setDraft(d => d && withoutImages(d))
+        setSaved(s => s && withoutImages(s))
+        setError(`Deleting failed partway: ${errorText(e)}. Its saved settings and images are already deleted, ` +
+          "so its link no longer applies them; try Delete again.")
+      }
+      else {
+        setError(`Deleting failed: ${errorText(e)}. The config is still here; try again.`)
+      }
       setBusy(false); setDeleting(false)
     }
   }

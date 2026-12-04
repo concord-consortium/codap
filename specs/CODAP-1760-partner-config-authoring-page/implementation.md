@@ -728,7 +728,9 @@ export function getDocumentFlags(items: unknown[], depth = 1, prefix = "", flags
   items.forEach((item, index) => {
     const path = prefix ? `${prefix}.${index}` : `${index}`
     if (!isKeptPartnerDocumentItem(item, depth)) flags.set(path, itemReason(item, depth))
-    if (isObject(item) && Array.isArray(item.children)) {getDocumentFlags(item.children, depth + 1, path, flags)}
+    if (isObject(item) && item.type === "folder") {
+      if (Array.isArray(item.children)) getDocumentFlags(item.children, depth + 1, path, flags)
+    }
     else if (isObject(item) && item.description !== undefined && !isPartnerText(item.description)) {
       flags.set(`${path}.description`, typeof item.description === "string" ? kTextReason : "Not text; CODAP drops it.")
     }
@@ -835,7 +837,6 @@ export const kLogoTypeMessage =
 
 export type PartnerConfigResource = S3Resource & { id: PartnerConfigId }
 
-// the order the page lists configs in
 export const byName = (a: PartnerConfigResource, b: PartnerConfigResource) => a.name.localeCompare(b.name)
 
 export type LoadedConfig =
@@ -934,7 +935,6 @@ export class PartnerConfigService {
     await this.put(resource, kConfigFile, text, "application/json", kConfigCacheControl)
   }
 
-  // stores the file under a new name and returns it; refuses anything but the logo types CODAP accepts
   async uploadLogo(resource: PartnerConfigResource, file: File) {
     const extension = getLogoExtension(file.name)
     if (!extension) throw new Error(kLogoTypeMessage)
@@ -1430,6 +1430,7 @@ Tests: with a sample registry built in the test (a second `boolean` and `string`
 
 ```tsx
 import React, { useState } from "react"
+import { getNameFlags } from "./partner-config-form"
 import { errorText, PartnerConfigResource } from "./partner-config-service"
 
 interface IProps {
@@ -1471,7 +1472,7 @@ export function CreateConfigForm({ onCreate, onCancel }: ICreateProps) {
   const submit = async (e: React.FormEvent) => {
     e.preventDefault()
     setTried(true)
-    if (!name.trim() || !description.trim()) return
+    if (required.name || required.description) return
     setBusy(true); setError("")
     try {
       await onCreate(name.trim(), description.trim())
@@ -1485,24 +1486,24 @@ export function CreateConfigForm({ onCreate, onCancel }: ICreateProps) {
     }
   }
 
+  const required = getNameFlags({ name, description, values: {}, unknown: {} })
+  const flags = tried ? required : { name: undefined, description: undefined }
+
   return (
     <section className="config-editor">
       <h2>New config</h2>
       <form className="create-form" noValidate onSubmit={submit}>
         <label htmlFor="partner-config-new-name">Name</label>
         <input id="partner-config-new-name" value={name} data-testid="partner-config-new-name" autoFocus
-          aria-describedby={tried && !name.trim() ? "partner-config-new-name-flag" : undefined}
+          aria-describedby={flags.name ? "partner-config-new-name-flag" : undefined}
           onChange={e => setName(e.target.value)} />
-        {tried && !name.trim() &&
-          <p id="partner-config-new-name-flag" className="field-flag" role="alert">A name is required.</p>}
+        {flags.name && <p id="partner-config-new-name-flag" className="field-flag" role="alert">{flags.name}</p>}
         <label htmlFor="partner-config-new-description">Description</label>
         <input id="partner-config-new-description" value={description}
-          aria-describedby={tried && !description.trim() ? "partner-config-new-description-flag" : undefined}
+          aria-describedby={flags.description ? "partner-config-new-description-flag" : undefined}
           data-testid="partner-config-new-description" onChange={e => setDescription(e.target.value)} />
-        {tried && !description.trim() &&
-          <p id="partner-config-new-description-flag" className="field-flag" role="alert">
-            A description is required.
-          </p>}
+        {flags.description &&
+          <p id="partner-config-new-description-flag" className="field-flag" role="alert">{flags.description}</p>}
         <div className="actions">
           <button type="submit" disabled={busy} data-testid="partner-config-create">Create</button>
           <button type="button" data-testid="partner-config-create-cancel" onClick={onCancel}>Cancel</button>
@@ -2189,7 +2190,6 @@ export function PartnerConfigApp({ location = window.location }: IProps) {
     return () => { current = false }
   }, [environment, location, refused])
 
-  // shows a config (or none), recording it in the address as a new history entry unless told otherwise
   const pick = useCallback((resource?: PartnerConfigResource, history: "push" | "replace" | "none" = "push") => {
     setSelected(resource)
     setCreating(false)
@@ -2229,7 +2229,8 @@ export function PartnerConfigApp({ location = window.location }: IProps) {
     if (state.kind !== "ready") return
     const onPopState = async () => {
       const id = getConfigParam(location.search)
-      if (id === selectedRef.current?.id) return
+      // a bare entry closes the New config form; otherwise an entry for what is shown changes nothing
+      if (id === selectedRef.current?.id && !(id === undefined && creatingRef.current)) return
       if (!await confirmLeave()) {
         window.history.pushState(null, "", configAddress(location, selectedRef.current?.id))
         return
@@ -2248,7 +2249,8 @@ export function PartnerConfigApp({ location = window.location }: IProps) {
 
   const onDirtyChange = useCallback((value: boolean) => { dirty.current = value }, [])
   const registerDiscard = useCallback((fn: () => Promise<void>) => { discard.current = fn }, [])
-  const startCreating = () => { pick(undefined); setCreating(true) }
+  // the form has no address of its own, so it adds a history entry only when leaving a picked config
+  const startCreating = () => { pick(undefined, selectedRef.current ? "push" : "none"); setCreating(true) }
 
   let body: ReactNode
   let picker: ReactNode
@@ -2429,7 +2431,7 @@ button.small { padding: 2px 8px; font-size: 12px; }
 
 `PartnerConfigApp` takes an optional `location` prop (default `window.location`) and passes it to `startSignIn`, `takeSignInReply` and the link functions: jsdom's `window.location.assign` can't be spied or replaced ("Cannot assign to read only property"), so tests pass a fake.
 
-Tests (RTL, `fetch` mocked, real `sessionStorage`, a fake `location`, `ResizeObserver` stubbed): the refusal shows no button; the button stores a state, keeps `?config=` in `sessionStorage`, and goes to the portal for the environment; a matching reply with an admin user reaches the picker and restores `?config=`; a non-admin shows the admins-only message; a mismatched state shows the error and the button; an `/auth/user` that answers HTML shows "Your sign-in has expired"; a later JWT refusal (a 400 from the portal, which is what it answers for an unknown or expired token) returns to that message, while a JWT request that fails with a network error or a 500 leaves the author signed in and the action that needed it reports its failure; the address loses its hash; picking pushes `?config=<id>`, Back picks the previous config, and a cancelled confirm pushes the current one back; an id that isn't one of the author's shows "Config <id> isn't one of your configs." and is removed, both on load and when Back reaches the entry of a config deleted since; while the list loads the page shows "Loading your configs…" and no picker, and a failed list shows only its error, never the empty state; the empty list shows "You don't have any partner configs yet." and its New config; Duplicate and Delete messages clear on the next pick; a rename re-sorts the dropdown; duplicating a dirty config with an unsaved upload deletes that upload.
+Tests (RTL, `fetch` mocked, real `sessionStorage`, a fake `location`, `ResizeObserver` stubbed): the refusal shows no button; the button stores a state, keeps `?config=` in `sessionStorage`, and goes to the portal for the environment; a matching reply with an admin user reaches the picker and restores `?config=`; a non-admin shows the admins-only message; a mismatched state shows the error and the button; an `/auth/user` that answers HTML shows "Your sign-in has expired"; a later JWT refusal (a 400 from the portal, which is what it answers for an unknown or expired token) returns to that message, while a JWT request that fails with a network error or a 500 leaves the author signed in and the action that needed it reports its failure; the address loses its hash; picking pushes `?config=<id>`, Back picks the previous config, and a canceled confirm pushes the current one back; an id that isn't one of the author's shows "Config <id> isn't one of your configs." and is removed, both on load and when Back reaches the entry of a config deleted since; while the list loads the page shows "Loading your configs…" and no picker, and a failed list shows only its error, never the empty state; the empty list shows "You don't have any partner configs yet." and its New config; Duplicate and Delete messages clear on the next pick; a rename re-sorts the dropdown; duplicating a dirty config with an unsaved upload deletes that upload.
 
 Checks for this step: `npm run build:webpack` gives `dist/partner-config.html` loading only `assets/partner-config.<hash>.js` and its CSS, CODAP's and the mock page's HTML and script names unchanged; a `DEPLOY_PATH=version/zz/` build gives `partner-config-top.html` loading from `../version/zz/`; `oss-libraries.json` is identical to the same build without the entry (R5; a throwaway build for this spec found it so); CODAP's `index.<hash>.js` contains no `partner-config` module (grep the bundle for "Sign in with the Learn Portal"). `npm start` serves `http://localhost:8080/partner-config.html`.
 
