@@ -104,7 +104,8 @@ describe("LinkActions", () => {
   })
 
   it.each([
-    ["a version without partner configs", {}, "This CODAP version doesn't support partner configs."],
+    ["a version without partner configs", {},
+      "Couldn't check this CODAP version's partner config support; it may predate partner configs."],
     ["a config version it doesn't accept", { ...buildPartnerSettingsManifest(), configVersions: [2] },
       "This CODAP version doesn't accept config version 1."],
     ["a setting it types differently",

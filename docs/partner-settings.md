@@ -390,8 +390,9 @@ prospect during sales conversations.
 Open and Copy link act on the saved config, so both are disabled while there are
 unsaved changes. On the production page, Copy link can pin a CODAP version: the
 link becomes `/app/version/<tag>/?partner=<id>`, and before copying it the page
-reads that version's settings manifest and warns, offering Copy anyway, when the
-version predates partner configs, doesn't accept the config's version, or lacks a
+reads that version's settings manifest and warns, offering Copy anyway, when it
+can't read the manifest (as for a version that predates partner configs), or the
+version doesn't accept the config's version, or lacks a
 setting the config uses, reads it as another type, or would drop its value. On
 other pages, and for a config the page can't read, there is no version field and
 the link is Open's address.

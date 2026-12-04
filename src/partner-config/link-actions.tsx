@@ -12,7 +12,8 @@ type PageLocation = Pick<Location, "href" | "hostname" | "pathname">
 
 function describe(warning: PinnedVersionWarning) {
   switch (warning.kind) {
-    case "unsupported": return "This CODAP version doesn't support partner configs."
+    case "unsupported":
+      return "Couldn't check this CODAP version's partner config support; it may predate partner configs."
     case "configVersion": return `This CODAP version doesn't accept config version ${warning.version}.`
     case "missingSetting": return `This CODAP version doesn't support ${settingLabel(warning.name)}, so it's ignored.`
     case "otherType":
