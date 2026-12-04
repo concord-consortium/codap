@@ -1,0 +1,162 @@
+import { act, render, screen, within } from "@testing-library/react"
+import userEvent from "@testing-library/user-event"
+import { useState } from "react"
+import { PartnerConfigId } from "../models/partner-settings/partner-environment"
+import { SettingField } from "./setting-field"
+
+const kId = "QrXXPTPCttyaWzII6app" as PartnerConfigId
+const kDocUrl = "https://example.org/mammals.json"
+const kPrefix = "partner-config-setting-partner-documents"
+const kThree = [{ name: "A", url: kDocUrl }, { name: "B", url: kDocUrl }, { name: "C", url: kDocUrl }]
+
+let latest: unknown
+
+function Harness({ initial, revealAll }: { initial?: unknown, revealAll?: boolean }) {
+  const [value, setValue] = useState(initial)
+  return <>
+    <SettingField name="partnerDocuments" value={value} environment="staging" configId={kId}
+      revealAll={revealAll} onUpload={() => Promise.resolve()}
+      onChange={next => { latest = next; setValue(next) }} />
+    <button type="button">elsewhere</button>
+         </>
+}
+
+const byTestId = (suffix: string) => screen.getByTestId(`${kPrefix}-${suffix}`)
+
+beforeEach(() => { latest = undefined })
+
+describe("DocumentsField", () => {
+  it("builds documents, folders and folders in folders", async () => {
+    render(<Harness />)
+    await userEvent.click(byTestId("add-document"))
+    await userEvent.type(byTestId("document-0-name"), "Mammals")
+    await userEvent.type(byTestId("document-0-url"), kDocUrl)
+    await userEvent.type(byTestId("document-0-description"), "Big ones")
+    await userEvent.click(byTestId("add-folder"))
+    await userEvent.type(byTestId("document-1-name"), "Unit 1")
+    await userEvent.click(byTestId("document-1-add-document"))
+    await userEvent.type(byTestId("document-1.0-name"), "Birds")
+    await userEvent.type(byTestId("document-1.0-url"), kDocUrl)
+    await userEvent.click(byTestId("document-1-add-folder"))
+    await userEvent.type(byTestId("document-1.1-name"), "Part A")
+    await userEvent.click(byTestId("document-1.1-add-document"))
+    await userEvent.type(byTestId("document-1.1.0-name"), "Fish")
+    await userEvent.type(byTestId("document-1.1.0-url"), kDocUrl)
+    expect(latest).toEqual([
+      { name: "Mammals", url: kDocUrl, description: "Big ones" },
+      { name: "Unit 1", type: "folder", children: [
+        { name: "Birds", url: kDocUrl },
+        { name: "Part A", type: "folder", children: [{ name: "Fish", url: kDocUrl }] }
+      ] }
+    ])
+  })
+
+  it("moves and removes items", async () => {
+    render(<Harness initial={kThree} />)
+    await userEvent.click(byTestId("document-0-down"))
+    expect(latest).toEqual([{ name: "B", url: kDocUrl }, { name: "A", url: kDocUrl }, { name: "C", url: kDocUrl }])
+    await userEvent.click(byTestId("document-2-up"))
+    expect(latest).toEqual([{ name: "B", url: kDocUrl }, { name: "C", url: kDocUrl }, { name: "A", url: kDocUrl }])
+    await userEvent.click(byTestId("document-1-remove"))
+    expect(latest).toEqual([{ name: "B", url: kDocUrl }, { name: "A", url: kDocUrl }])
+    expect(byTestId("document-0-up")).toBeDisabled()
+    expect(byTestId("document-1-down")).toBeDisabled()
+  })
+
+  it("puts focus on the same button in the moved item's new row, or its other move button at the end", async () => {
+    jest.useFakeTimers()
+    try {
+      const user = userEvent.setup({ advanceTimers: jest.advanceTimersByTime })
+      render(<Harness initial={kThree} />)
+      await user.click(byTestId("document-0-down"))
+      act(() => { jest.runAllTimers() })
+      expect(byTestId("document-1-down")).toHaveFocus()
+      await user.click(byTestId("document-1-down"))
+      act(() => { jest.runAllTimers() })
+      expect(byTestId("document-2-up")).toHaveFocus()
+      await user.click(byTestId("document-2-up"))
+      act(() => { jest.runAllTimers() })
+      expect(byTestId("document-1-up")).toHaveFocus()
+      await user.click(byTestId("document-1-up"))
+      act(() => { jest.runAllTimers() })
+      expect(byTestId("document-0-down")).toHaveFocus()
+    }
+    finally {
+      jest.useRealTimers()
+    }
+  })
+
+  it("leaves out a description that is cleared", async () => {
+    render(<Harness initial={[{ name: "A", url: kDocUrl, description: "x" }]} />)
+    await userEvent.clear(byTestId("document-0-description"))
+    expect((latest as Record<string, unknown>[])[0]).not.toHaveProperty("description", "")
+    expect((latest as Record<string, unknown>[])[0].description).toBeUndefined()
+  })
+
+  it("holds a new item's message until focus leaves its row", async () => {
+    render(<Harness />)
+    await userEvent.click(byTestId("add-document"))
+    await userEvent.click(byTestId("document-0-name"))
+    expect(screen.queryByRole("alert")).toBeNull()
+    await userEvent.type(byTestId("document-0-url"), "h")
+    expect(screen.queryByRole("alert")).toBeNull()
+    await userEvent.click(byTestId("document-0-description"))
+    expect(screen.queryByRole("alert")).toBeNull()
+    await userEvent.click(screen.getByRole("button", { name: "elsewhere" }))
+    expect(screen.getByRole("alert")).toHaveTextContent("A name is required.")
+  })
+
+  it("holds a new folder's message while the author adds to it", async () => {
+    render(<Harness />)
+    await userEvent.click(byTestId("add-folder"))
+    await userEvent.click(byTestId("document-0-add-document"))
+    await userEvent.click(byTestId("document-0-add-folder"))
+    expect(screen.queryByRole("alert")).toBeNull()
+    await userEvent.click(byTestId("document-0-name"))
+    await userEvent.click(screen.getByRole("button", { name: "elsewhere" }))
+    expect(within(byTestId("document-0")).getAllByRole("alert")[0]).toHaveTextContent("A name is required.")
+  })
+
+  it("shows a new item's message at once when every message is revealed", async () => {
+    render(<Harness revealAll={true} />)
+    await userEvent.click(byTestId("add-document"))
+    expect(screen.getByRole("alert")).toHaveTextContent("A name is required.")
+  })
+
+  it("ties each message to its inputs, with ids that include the setting's name", () => {
+    render(<Harness initial={[{ name: "Mammals", url: "http://example.org/a.json", description: "<b>" }]} />)
+    const [linkFlag, descriptionFlag] = screen.getAllByRole("alert")
+    expect(linkFlag).toHaveTextContent("Links must be absolute and start with https://.")
+    expect(descriptionFlag).toHaveTextContent("Description: CODAP drops text containing < or >.")
+    expect(linkFlag.id).toContain("partnerDocuments")
+    expect(descriptionFlag.id).toContain("partnerDocuments")
+    expect(byTestId("document-0-url")).toHaveAttribute("aria-describedby", linkFlag.id)
+    expect(byTestId("document-0-name")).toHaveAttribute("aria-describedby", linkFlag.id)
+    expect(byTestId("document-0-description")).toHaveAttribute("aria-describedby", descriptionFlag.id)
+    expect(screen.getByRole("group").getAttribute("aria-labelledby")).toContain("partnerDocuments")
+  })
+
+  it("offers only Remove for an item that isn't a document or folder", async () => {
+    render(<Harness initial={["not an item", { name: "Mammals", url: kDocUrl }]} />)
+    const row = byTestId("document-0")
+    expect(within(row).getByRole("alert")).toHaveTextContent("Not a document or folder; CODAP drops it.")
+    expect(within(row).queryByRole("textbox")).toBeNull()
+    await userEvent.click(byTestId("document-0-remove"))
+    expect(latest).toEqual([{ name: "Mammals", url: kDocUrl }])
+  })
+
+  it("shows the column headings only when the list has items", async () => {
+    render(<Harness />)
+    expect(screen.queryByText("Link")).toBeNull()
+    await userEvent.click(byTestId("add-document"))
+    expect(screen.getByText("Link")).toBeInTheDocument()
+  })
+
+  it("starts every test id with the setting's name", async () => {
+    render(<Harness initial={[{ name: "Unit", type: "folder", children: [] }]} />)
+    await userEvent.click(byTestId("document-0-add-document"))
+    const ids = screen.getAllByTestId(/./).map(el => el.getAttribute("data-testid"))
+    expect(ids.length).toBeGreaterThan(5)
+    ids.forEach(id => expect(id).toMatch(/^partner-config-(setting|field)-partner-documents(-|$)/))
+  })
+})

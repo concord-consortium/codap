@@ -1034,7 +1034,7 @@ export interface IFieldProps {
   value: unknown
   onChange: (value: unknown) => void
   describedBy?: string
-  // starts every test id in the field, so each setting's are its own
+  // prefix of every test id in the field, unique to each setting
   testId: string
   environment: PartnerEnvironment
   configId: PartnerConfigId
@@ -1043,7 +1043,6 @@ export interface IFieldProps {
   revealAll?: boolean
 }
 
-// a setting's name as it appears in test ids, which are kebab-case
 const testIdName = (name: PartnerSettingName) => name.replace(/[A-Z]/g, letter => `-${letter.toLowerCase()}`)
 
 function BooleanField({ name, value, onChange, describedBy, testId }: IFieldProps) {
@@ -1122,16 +1121,19 @@ import type { IFieldProps } from "./setting-field"
 type Item = Record<string, unknown>
 type Update = (path: number[], fn: (list: unknown[], index: number) => unknown[]) => void
 
-function updateAt(items: unknown[], path: number[], fn: (list: unknown[], index: number) => unknown[]): unknown[] {
-  const [head, ...rest] = path
-  if (!rest.length) return fn(items, head)
-  return items.map((item, i) => i === head && isObject(item) && Array.isArray(item.children)
-    ? { ...item, children: updateAt(item.children, rest, fn) } : item)
-}
-
 // items the author has just added and not yet left; their messages wait until focus leaves the row
 const freshItems = new WeakSet<object>()
 const fresh = <T extends object>(item: T) => { freshItems.add(item); return item }
+
+function updateAt(items: unknown[], path: number[], fn: (list: unknown[], index: number) => unknown[]): unknown[] {
+  const [head, ...rest] = path
+  if (!rest.length) return fn(items, head)
+  return items.map((item, i) => {
+    if (i !== head || !isObject(item) || !Array.isArray(item.children)) return item
+    const changed = { ...item, children: updateAt(item.children, rest, fn) }
+    return freshItems.has(item) ? fresh(changed) : changed
+  })
+}
 const newDocument = () => fresh({ name: "", url: "" })
 const newFolder = () => fresh({ name: "", type: "folder", children: [] })
 

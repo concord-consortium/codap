@@ -1,0 +1,87 @@
+import { ReactElement } from "react"
+import { PartnerEnvironment, PartnerConfigId } from "../models/partner-settings/partner-environment"
+import {
+  kPartnerSettings, PartnerSettingName, PartnerSettingType
+} from "../models/partner-settings/partner-settings-registry"
+import { DocumentsField } from "./documents-field"
+import { getSettingFlag, kDemoStorageNote } from "./partner-config-form"
+import { LogoField } from "./logo-field"
+
+export interface IFieldProps {
+  name: PartnerSettingName
+  value: unknown
+  onChange: (value: unknown) => void
+  describedBy?: string
+  // prefix of every test id in the field, unique to each setting
+  testId: string
+  environment: PartnerEnvironment
+  configId: PartnerConfigId
+  onUpload: (name: PartnerSettingName, file: File) => Promise<void>
+  // show every message, including those held for items the author hasn't finished (set by a save attempt)
+  revealAll?: boolean
+}
+
+const testIdName = (name: PartnerSettingName) => name.replace(/[A-Z]/g, letter => `-${letter.toLowerCase()}`)
+
+function BooleanField({ name, value, onChange, describedBy, testId }: IFieldProps) {
+  return (
+    <label className="field-checkbox">
+      <input type="checkbox" checked={value === true} aria-describedby={describedBy}
+        data-testid={testId} onChange={e => onChange(e.target.checked)} />
+      {kPartnerSettings[name].description}
+    </label>
+  )
+}
+
+function TextField({ name, value, onChange, describedBy, testId }: IFieldProps) {
+  const id = `partner-config-setting-${name}`
+  return (
+    <>
+      <label htmlFor={id}>{kPartnerSettings[name].description}</label>
+      <input id={id} type="text" inputMode={kPartnerSettings[name].type === "url" ? "url" : undefined}
+        value={typeof value === "string" ? value : ""} aria-describedby={describedBy}
+        data-testid={testId} onChange={e => onChange(e.target.value)} />
+    </>
+  )
+}
+
+const kFieldComponents: Record<PartnerSettingType, (props: IFieldProps) => ReactElement> = {
+  boolean: BooleanField,
+  string: TextField,
+  url: TextField,
+  image: LogoField,
+  documents: DocumentsField
+}
+
+// whether a value from a loaded config is of the JSON type its field edits; one that isn't can only be cleared
+function hasFieldShape(type: PartnerSettingType, value: unknown) {
+  if (type === "documents" || type === "image") return typeof value === "object"
+  return typeof value === (type === "boolean" ? "boolean" : "string")
+}
+
+export function SettingField(props: Omit<IFieldProps, "describedBy" | "testId">) {
+  const { name, value, onChange } = props
+  const { type } = kPartnerSettings[name]
+  const flag = getSettingFlag(name, value)
+  const note = name === "partnerStorageDemoLabel" ? kDemoStorageNote : undefined
+  const flagId = `partner-config-flag-${name}`
+  const noteId = `partner-config-note-${name}`
+  const describedBy = [flag && flagId, note && noteId].filter(Boolean).join(" ") || undefined
+  const wrongShape = !!flag && !hasFieldShape(type, value)
+  const Field = kFieldComponents[type]
+  const testId = `partner-config-setting-${testIdName(name)}`
+  return (
+    <div className={`setting-field setting-${type}`} data-testid={`partner-config-field-${testIdName(name)}`}>
+      {wrongShape
+        ? <div className="field-label">{kPartnerSettings[name].description}
+            <button type="button" data-testid={`partner-config-clear-${testIdName(name)}`}
+              onClick={() => onChange(undefined)}>
+              Clear
+            </button>
+          </div>
+        : <Field {...props} describedBy={describedBy} testId={testId} />}
+      {note && <p id={noteId} className="field-note">{note}</p>}
+      {flag && <p id={flagId} className="field-flag" role="alert">{flag}</p>}
+    </div>
+  )
+}

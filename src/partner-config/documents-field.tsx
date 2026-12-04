@@ -1,0 +1,200 @@
+import React, { useState } from "react"
+import { isObject } from "../models/partner-settings/partner-setting-values"
+import { kPartnerSettings } from "../models/partner-settings/partner-settings-registry"
+import { getDocumentFlags } from "./partner-config-form"
+import type { IFieldProps } from "./setting-field"
+
+type Item = Record<string, unknown>
+type Update = (path: number[], fn: (list: unknown[], index: number) => unknown[]) => void
+
+// items the author has just added and not yet left; their messages wait until focus leaves the row
+const freshItems = new WeakSet<object>()
+const fresh = <T extends object>(item: T) => { freshItems.add(item); return item }
+
+function updateAt(items: unknown[], path: number[], fn: (list: unknown[], index: number) => unknown[]): unknown[] {
+  const [head, ...rest] = path
+  if (!rest.length) return fn(items, head)
+  return items.map((item, i) => {
+    if (i !== head || !isObject(item) || !Array.isArray(item.children)) return item
+    const changed = { ...item, children: updateAt(item.children, rest, fn) }
+    return freshItems.has(item) ? fresh(changed) : changed
+  })
+}
+const newDocument = () => fresh({ name: "", url: "" })
+const newFolder = () => fresh({ name: "", type: "folder", children: [] })
+
+interface IItemProps {
+  // start the DOM ids of the item's messages and its test ids, so each documents setting has its own
+  idPrefix: string
+  testIdPrefix: string
+  item: unknown
+  path: number[]
+  parentLabel: string
+  count: number
+  flags: Map<string, string>
+  update: Update
+  revealAll?: boolean
+  onSettled: () => void
+}
+
+function ItemEditor(props: IItemProps) {
+  const { idPrefix, testIdPrefix, item, path, parentLabel, count, flags, update, revealAll, onSettled } = props
+  const key = path.join(".")
+  const index = path[path.length - 1]
+  const isFolder = isObject(item) && item.type === "folder"
+  const text = (field: string) => isObject(item) && typeof item[field] === "string" ? item[field] : ""
+  const label = `${isFolder ? "folder" : "document"} ${index + 1}${parentLabel}`
+  const folderName = text("name") || label
+  const children = isFolder && Array.isArray((item as Item).children) ? (item as Item).children as unknown[] : []
+  const held = !revealAll && isObject(item) && freshItems.has(item)
+  const flag = held ? undefined : flags.get(key)
+  const descriptionFlag = held ? undefined : flags.get(`${key}.description`)
+  const set = (changes: Item) => update(path, (list, i) => list.map((x, j) => {
+    if (j !== i) return x
+    const changed = { ...(x as Item), ...changes }
+    return isObject(x) && freshItems.has(x) ? fresh(changed) : changed
+  }))
+  const flagId = `${idPrefix}-${key}-flag`
+  const descriptionFlagId = `${idPrefix}-${key}-description-flag`
+  const handleRowBlur = (e: React.FocusEvent<HTMLDivElement>) => {
+    if (e.currentTarget.contains(e.relatedTarget) || !isObject(item) || !freshItems.has(item)) return
+    freshItems.delete(item)
+    onSettled()
+  }
+  const move = (by: number, button: HTMLButtonElement) => {
+    // rows are keyed by position, so focus follows the item by hand: to the button pressed in its new row, or
+    // to the other one once the item reaches the end of its list
+    const target = by < 0 ? button.closest("li")?.previousElementSibling : button.closest("li")?.nextElementSibling
+    update(path, (list, i) => {
+      const copy = [...list]
+      const [moved] = copy.splice(i, 1)
+      copy.splice(i + by, 0, moved)
+      return copy
+    })
+    setTimeout(() => {
+      const [up, down] = Array.from(target?.querySelector(".doc-buttons")?.children ?? []) as HTMLButtonElement[]
+      const [pressed, other] = by < 0 ? [up, down] : [down, up]
+      const focusTarget = pressed && !pressed.disabled ? pressed : other
+      focusTarget?.focus()
+    })
+  }
+  const remove = () => update(path, (list, i) => list.filter((_, j) => j !== i))
+  const addChild = (child: unknown) => update([...path, children.length], list => [...list, child])
+
+  return (
+    <li className={isFolder ? "doc-folder" : "doc-document"} data-testid={`${testIdPrefix}-${key}`}>
+      {isObject(item)
+        ? <div className="doc-row" style={{ ["--depth" as string]: path.length - 1 }} onBlur={handleRowBlur}>
+            <span className="doc-kind" aria-hidden="true">{isFolder ? "📁" : "📄"}</span>
+            <input type="text" className="doc-name" placeholder="Name" aria-label={`Name of ${label}`}
+              aria-describedby={flag ? flagId : undefined} value={text("name")}
+              data-testid={`${testIdPrefix}-${key}-name`}
+              onChange={e => set({ name: e.target.value })} />
+            {isFolder
+              ? <span className="doc-folder-add">
+                  <button type="button" className="small" aria-label={`Add a document to ${folderName}`}
+                    data-testid={`${testIdPrefix}-${key}-add-document`}
+                    onClick={() => addChild(newDocument())}>
+                    + document
+                  </button>
+                  <button type="button" className="small" aria-label={`Add a folder to ${folderName}`}
+                    data-testid={`${testIdPrefix}-${key}-add-folder`}
+                    onClick={() => addChild(newFolder())}>
+                    + folder
+                  </button>
+                </span>
+              : <>
+                  <input type="text" inputMode="url" placeholder="https://…" aria-label={`Link of ${label}`}
+                    aria-describedby={flag ? flagId : undefined} value={text("url")}
+                    data-testid={`${testIdPrefix}-${key}-url`}
+                    onChange={e => set({ url: e.target.value })} />
+                  <input type="text" placeholder="Optional" aria-label={`Description of ${label}`}
+                    aria-describedby={descriptionFlag ? descriptionFlagId : undefined} value={text("description")}
+                    data-testid={`${testIdPrefix}-${key}-description`}
+                    onChange={e => set({ description: e.target.value || undefined })} />
+                </>}
+            <span className="doc-buttons">
+              <button type="button" aria-label={`Move ${label} up`} disabled={index === 0}
+                data-testid={`${testIdPrefix}-${key}-up`} onClick={e => move(-1, e.currentTarget)}>
+                ↑
+              </button>
+              <button type="button" aria-label={`Move ${label} down`} disabled={index === count - 1}
+                data-testid={`${testIdPrefix}-${key}-down`} onClick={e => move(1, e.currentTarget)}>
+                ↓
+              </button>
+              <button type="button" aria-label={`Remove ${label}`}
+                data-testid={`${testIdPrefix}-${key}-remove`} onClick={remove}>
+                ✕
+              </button>
+            </span>
+          </div>
+        : <div className="doc-row">Not a document or folder
+            <button type="button" data-testid={`${testIdPrefix}-${key}-remove`} onClick={remove}>Remove</button>
+          </div>}
+      {flag && <p id={flagId} className="field-flag" role="alert">{flag}</p>}
+      {descriptionFlag &&
+        <p id={descriptionFlagId} className="field-flag" role="alert">Description: {descriptionFlag}</p>}
+      {isFolder && children.length > 0 &&
+        <ItemList idPrefix={idPrefix} testIdPrefix={testIdPrefix} items={children} path={path}
+          parentLabel={` in ${folderName}`} flags={flags} update={update} revealAll={revealAll}
+          onSettled={onSettled} />}
+    </li>
+  )
+}
+
+interface IListProps {
+  idPrefix: string
+  testIdPrefix: string
+  items: unknown[]
+  path: number[]
+  parentLabel: string
+  flags: Map<string, string>
+  update: Update
+  revealAll?: boolean
+  onSettled: () => void
+}
+
+function ItemList(props: IListProps) {
+  const { idPrefix, testIdPrefix, items, path, parentLabel, flags, update, revealAll, onSettled } = props
+  return (
+    <ul className="doc-list">
+      {items.map((item, i) => <ItemEditor key={i} idPrefix={idPrefix} testIdPrefix={testIdPrefix} item={item}
+        path={[...path, i]} parentLabel={parentLabel} count={items.length} flags={flags} update={update}
+        revealAll={revealAll} onSettled={onSettled} />)}
+    </ul>
+  )
+}
+
+export function DocumentsField({ name, value, onChange, describedBy, testId, revealAll }: IFieldProps) {
+  const [, setSettled] = useState(0)
+  const onSettled = () => setSettled(n => n + 1)
+  const items = Array.isArray(value) ? value : []
+  const flags = getDocumentFlags(items)
+  const update: Update = (path, fn) => onChange(updateAt(items, path, fn))
+  const append = (child: unknown) => update([items.length], list => [...list, child])
+  const labelId = `partner-config-${name}-label`
+  return (
+    <div className="documents-field" role="group" aria-labelledby={labelId} aria-describedby={describedBy}>
+      <p id={labelId} className="field-label">{kPartnerSettings[name].description}</p>
+      {items.length > 0 && <div className="doc-row doc-header" aria-hidden="true">
+        <span className="doc-kind" />
+        <span className="doc-name">Name</span>
+        <span>Link</span>
+        <span>Description</span>
+        <span className="doc-buttons" />
+                           </div>}
+      <ItemList idPrefix={`partner-config-${name}-document`} testIdPrefix={`${testId}-document`} items={items}
+        path={[]} parentLabel="" flags={flags} update={update} revealAll={revealAll} onSettled={onSettled} />
+      <div className="doc-add">
+        <button type="button" data-testid={`${testId}-add-document`}
+          onClick={() => append(newDocument())}>
+          Add document
+        </button>
+        <button type="button" data-testid={`${testId}-add-folder`}
+          onClick={() => append(newFolder())}>
+          Add folder
+        </button>
+      </div>
+    </div>
+  )
+}
