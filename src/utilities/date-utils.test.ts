@@ -1,6 +1,6 @@
 import {
-  convertToDate, createDate, dateUnits, durationUnits, durationUnitSeconds, getDateUnitLabel, offsetDateSeconds,
-  unitsStringToMilliseconds
+  checkDate, convertToDate, createDate, dateUnits, durationUnits, durationUnitSeconds, getDateUnitLabel, offsetDateSeconds,
+  stringValuesToDateSeconds, unitsStringToMilliseconds
 } from "./date-utils"
 
 describe('createDate', () => {
@@ -75,6 +75,27 @@ describe('convertToDate', () => {
     expect(convertToDate('invalid')).toBeNull()
     expect(convertToDate(Infinity)).toBeNull()
     expect(convertToDate(null)).toBeNull()
+  })
+
+  it("reads numeric date strings in the given order", () => {
+    expect(convertToDate("3/4/2026")).toEqual(new Date(2026, 2, 4))
+    expect(convertToDate("3/4/2026", "dmy")).toEqual(new Date(2026, 3, 3))
+  })
+})
+
+describe("checkDate", () => {
+  it("reads numeric date strings in the given order", () => {
+    expect(checkDate("3/4/2026")).toEqual([true, new Date(2026, 2, 4)])
+    expect(checkDate("3/4/2026", "dmy")).toEqual([true, new Date(2026, 3, 3)])
+    expect(checkDate("14/3/2026")).toEqual([false])
+    expect(checkDate("14/3/2026", "dmy")).toEqual([true, new Date(2026, 2, 14)])
+  })
+})
+
+describe("stringValuesToDateSeconds", () => {
+  it("reads numeric date strings in the given order", () => {
+    expect(stringValuesToDateSeconds(["3/4/2026"])).toEqual([new Date(2026, 2, 4).getTime() / 1000])
+    expect(stringValuesToDateSeconds(["3/4/2026"], "dmy")).toEqual([new Date(2026, 3, 3).getTime() / 1000])
   })
 })
 

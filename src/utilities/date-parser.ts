@@ -1,3 +1,4 @@
+import { DateOrder } from "./date-order"
 import { isStdISODateString, parseStdISODateString } from "./date-iso-utils"
 import { isFiniteNumber, isValueEmpty } from "./math-utils"
 import { t } from "./translation/translate"
@@ -116,10 +117,40 @@ const isoDateTimeRE =
   /^(\d{4})-([01]\d)(?:-([0-3]\d)(?:[T ]([0-2]\d)(?::([0-5]\d)(?::([0-5]\d)(?:[.,](\d+))?)?)?(Z|(?:[+-]\d\d:?\d\d?)| ?[a-zA-Z]{1,4}T)?)?)?$/
 const isoDateTimeGroupMap = { year: 1, month: 2, day: 3, hour: 4, min: 5, sec: 6, subsec: 7, timezone: 8 }
 
-// MM/dd/yyyy hh:mm:ss.SSS PM
+// MM/dd/yyyy hh:mm:ss.SSS PM, dd/MM/yyyy hh:mm:ss.SSS PM, and the same with "." or "-" separators.
+// The separator is captured and back-referenced so all three parts use the same one. Only "/" allows a
+// two-digit year (checked by matchNumericFormat). Which of the first two parts is the month depends on the date order.
 // eslint-disable-next-line @stylistic/max-len
-const localDateTimeRE = /^([01]?\d)\/([0-3]?\d)\/(\d{4}|\d{2})(?:,? (\d\d?)(?::(\d\d?)(?::(\d\d)(?:\.(\d+))?)?)?(?: ?(am|pm|AM|PM))?)?$/
-const localDateTimeGroupMap = { year: 3, month: 1, day: 2, hour: 4, min: 5, sec: 6, subsec: 7, ampm: 8, timezone: 9 }
+const localDateTimeRE = /^(\d{1,2})([/.-])(\d{1,2})\2(\d{4}|\d{2})(?:,? (\d\d?)(?::(\d\d?)(?::(\d\d)(?:\.(\d+))?)?)?(?: ?(am|pm|AM|PM))?)?$/
+const localDateTimeGroupMaps: Record<DateOrder, GroupMap> = {
+  mdy: { year: 4, month: 1, day: 3, hour: 5, min: 6, sec: 7, subsec: 8, ampm: 9 },
+  dmy: { year: 4, month: 3, day: 1, hour: 5, min: 6, sec: 7, subsec: 8, ampm: 9 }
+}
+const localDateTimeGroupMap = localDateTimeGroupMaps.mdy
+
+// the leading shape of a numeric date such as "1.2.10", whether or not it is a valid one
+const numericDateShapeRE = /^\d{1,2}([/.-])\d{1,2}\1(?:\d{2}|\d{4})(?!\d)/
+
+// returns the match for a value in a numeric date format, or null if it isn't one
+function matchNumericFormat(value: string) {
+  const match = value.match(localDateTimeRE)
+  return match && (match[2] === "/" || match[4].length === 4) ? match : null
+}
+
+// returns the match for a numeric date of the specified order, or null if the value is not one or has a month
+// outside 1-12 or a day outside 1-31
+function matchNumericDate(value: string, order: DateOrder) {
+  const match = matchNumericFormat(value)
+  if (!match) return null
+  const month = Number(match[localDateTimeGroupMaps[order].month])
+  const day = Number(match[localDateTimeGroupMaps[order].day])
+  return month >= 1 && month <= 12 && day >= 1 && day <= 31 ? match : null
+}
+
+// whether the value looks like a numeric date that the specified order rejects
+function isRejectedNumericDate(value: unknown, order: DateOrder) {
+  return typeof value === "string" && numericDateShapeRE.test(value) && !matchNumericDate(value, order)
+}
 
 // dd MMM, yyyy or MMM, yyyy
 // eslint-disable-next-line @stylistic/max-len
@@ -323,7 +354,7 @@ export function isValidDateSpec(dateSpec: DateSpec) {
   return isValid ? dateSpec : false
 }
 
-export function parseDateV2Compatible(iValue: any, iLoose?: boolean) {
+export function parseDateV2Compatible(iValue: any, iLoose?: boolean, order: DateOrder = "mdy") {
   if (isValueEmpty(iValue)) return null
   if (iValue instanceof Date) return iValue
 
@@ -342,7 +373,7 @@ export function parseDateV2Compatible(iValue: any, iLoose?: boolean) {
       m = iValue.match(_spec.regex)
       if (m) {
         match = m
-        groupMap = _spec.groupMap
+        groupMap = _spec.regex === localDateTimeRE ? localDateTimeGroupMaps[order] : _spec.groupMap
         parsed = true
       }
     }
@@ -350,6 +381,8 @@ export function parseDateV2Compatible(iValue: any, iLoose?: boolean) {
   })
 
   if (spec && match && groupMap) {
+    // out-of-range months and days are not dates in a numeric format
+    if (groupMap === localDateTimeGroupMaps[order] && !matchNumericDate(iValue, order)) return null
     dateSpec = isValidDateSpec(extractDateProps(match, groupMap))
     if (dateSpec) {
       const { year, month, day, hour, min, sec, subsec, tzOffsetMinutes } = dateSpec
@@ -382,17 +415,18 @@ export function parseDateV3(value: any) {
   return isNaN(date.valueOf()) ? null : date
 }
 
-export function parseDate(value: any, loose?: boolean) {
+export function parseDate(value: any, loose?: boolean, order: DateOrder = "mdy") {
   if (isValueEmpty(value)) return null
 
-  const v2CompatibleParserResult = parseDateV2Compatible(value, loose)
+  const v2CompatibleParserResult = parseDateV2Compatible(value, loose, order)
   // If the v2 compatible parser found a valid date, always return it for backward compatibility
   if (v2CompatibleParserResult != null) {
     return v2CompatibleParserResult
   }
   // However, if the v2-compatible parser does not find a valid date and loose mode is enabled, we might try
   // to parse the date using other parsers that support more formats.
-  if (loose === true) {
+  // A numeric date the order rejects is not handed to the built-in parser, which would read it as month-first.
+  if (loose === true && !isRejectedNumericDate(String(value), order)) {
     return parseDateV3(value)
   }
   return null
@@ -404,11 +438,43 @@ export function parseDate(value: any, loose?: boolean) {
  * If iLoose is true, applies a looser definition of date. For example, a four
  * digit number is interpreted as a year.
  */
-export function isDateString(iValue: any, iLoose?: boolean) {
-  return (typeof iValue === 'string') && !!formatSpecs.find(function (spec) {
-    if (!(spec.strict || iLoose)) {
-      return false
-    }
-    return spec.regex.test(iValue)
-  }) || (!!iLoose && parseDateV3(iValue) != null)
+export function isDateString(iValue: any, iLoose?: boolean, order: DateOrder = "mdy") {
+  if (typeof iValue === 'string') {
+    if (isRejectedNumericDate(iValue, order)) return false
+    if (matchNumericFormat(iValue)) return matchNumericDate(iValue, order) != null
+    if (formatSpecs.some(spec => (spec.strict || iLoose) && spec.regex.test(iValue))) return true
+  }
+  return !!iLoose && parseDateV3(iValue) != null
+}
+
+/**
+ * Returns the date order that a numeric date such as "14/03/2026" can only be read in, or undefined if
+ * the value is not a numeric date or can be read either way. A value with a "." or "-" separator that
+ * can be read either way is taken to be day-first.
+ */
+export function dateOrderEvidence(value: string): DateOrder | undefined {
+  const match = typeof value === "string" ? matchNumericFormat(value.trim()) : null
+  if (!match) return
+  const first = Number(match[1])
+  const second = Number(match[3])
+  const isValid = (month: number, day: number) => month >= 1 && month <= 12 && day >= 1 && day <= 31
+  const isMdy = isValid(first, second)
+  const isDmy = isValid(second, first)
+  if (isMdy && isDmy) return match[2] === "/" ? undefined : "dmy"
+  return isMdy ? "mdy" : isDmy ? "dmy" : undefined
+}
+
+/**
+ * Returns the date order supported by a strict majority of the values that give evidence of one, or
+ * undefined if there is no evidence or the evidence is tied.
+ */
+export function inferDateOrder(values: readonly string[]): DateOrder | undefined {
+  let mdy = 0
+  let dmy = 0
+  for (const value of values) {
+    const evidence = dateOrderEvidence(value)
+    if (evidence === "mdy") ++mdy
+    else if (evidence === "dmy") ++dmy
+  }
+  return mdy === dmy ? undefined : mdy > dmy ? "mdy" : "dmy"
 }

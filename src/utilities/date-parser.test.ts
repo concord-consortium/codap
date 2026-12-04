@@ -1,5 +1,5 @@
 import {
-  fixYear, inferDatePrecision, isDateString, isTimeOfDayString, isValidDateSpec, parseDate, parseTimeOfDay,
+  dateOrderEvidence, fixYear, inferDateOrder, inferDatePrecision, isDateString, isTimeOfDayString, isValidDateSpec, parseDate, parseTimeOfDay,
   parseTimeZoneOffset
 } from './date-parser'
 
@@ -398,5 +398,65 @@ describe('inferDatePrecision', () => {
     expect(inferDatePrecision(['abc', 'NA'])).toBeUndefined()
     expect(inferDatePrecision(['13/2024'])).toBeUndefined()
     expect(inferDatePrecision(['2024-05-01T00:00:00.000Z'])).toBeUndefined()
+  })
+})
+
+describe("date order", () => {
+  it("parses numeric dates in the given order", () => {
+    expect(parseDate("3/4/2026")).toEqual(new Date(2026, 2, 4))
+    expect(parseDate("3/4/2026", false, "dmy")).toEqual(new Date(2026, 3, 3))
+    expect(parseDate("14.03.2026", false, "dmy")).toEqual(new Date(2026, 2, 14))
+    expect(parseDate("14-03-2026", false, "dmy")).toEqual(new Date(2026, 2, 14))
+    expect(parseDate("14.03.2026 10:04", false, "dmy")).toEqual(new Date(2026, 2, 14, 10, 4))
+    expect(parseDate("14/03/2026 1:05 PM", false, "dmy")).toEqual(new Date(2026, 2, 14, 13, 5))
+    expect(parseDate("14/3/26", false, "dmy")).toEqual(new Date(2026, 2, 14))
+  })
+
+  it("rejects out-of-range months and days in numeric dates", () => {
+    expect(parseDate("14/03/2026")).toBeNull()
+    expect(parseDate("2/15/2026", false, "dmy")).toBeNull()
+    expect(parseDate("13/32/2026")).toBeNull()
+    expect(parseDate("0/5/2026")).toBeNull()
+  })
+
+  it("requires a four-digit year with '.' and '-' separators", () => {
+    expect(parseDate("1.2.10", true, "dmy")).toBeNull()
+    expect(parseDate("1.2.10", true)).toBeNull()
+    expect(parseDate("1-2-10", false)).toBeNull()
+    expect(parseDate("2/15/2026", true, "dmy")).toBeNull()
+  })
+
+  it("leaves other formats alone", () => {
+    expect(parseDate("2026-03-14", false, "dmy")).toEqual(parseDate("2026-03-14"))
+    expect(parseDate("2026.03.14", true, "dmy")).toEqual(new Date(2026, 2, 14))
+    expect(parseDate("14 Mar 2026", true, "dmy")).toEqual(new Date(2026, 2, 14))
+  })
+
+  it("makes isDateString agree with parseDate", () => {
+    expect(isDateString("3.14")).toBe(false)
+    expect(isDateString("14.03", true, "dmy")).toBe(false)
+    expect(isDateString("14.03.2026", false, "dmy")).toBe(true)
+    expect(isDateString("2/15/2026", false, "dmy")).toBe(false)
+    expect(isDateString("2/15/2026", true, "dmy")).toBe(false)
+    expect(isDateString("2/15/2026")).toBe(true)
+    expect(isDateString("1.2.10", true)).toBe(false)
+  })
+
+  it("finds evidence of the order of a numeric date", () => {
+    expect(dateOrderEvidence("14/03/2026")).toBe("dmy")
+    expect(dateOrderEvidence("3/14/2026")).toBe("mdy")
+    expect(dateOrderEvidence("3.4.2026")).toBe("dmy")
+    expect(dateOrderEvidence("3/4/2026")).toBeUndefined()
+    expect(dateOrderEvidence("2026-03-04")).toBeUndefined()
+    expect(dateOrderEvidence("14/14/2026")).toBeUndefined()
+    expect(dateOrderEvidence("hello")).toBeUndefined()
+  })
+
+  it("infers the order from the majority of the evidence", () => {
+    expect(inferDateOrder(["1/2/2003", "15/2/2003", "16/2/2003", "2/13/2003"])).toBe("dmy")
+    expect(inferDateOrder(["15/2/2003", "16/2/2003", "2/16/2003", "2/13/2003"])).toBeUndefined()
+    expect(inferDateOrder(["15/2/2003", "2/13/2003"])).toBeUndefined()
+    expect(inferDateOrder(["1/2/2003", "3/4/2003"])).toBeUndefined()
+    expect(inferDateOrder(["2/13/2003", "2/14/2003", "15/2/2003"])).toBe("mdy")
   })
 })
