@@ -111,7 +111,7 @@ describe("isPortalAdmin", () => {
     global.fetch = respond({ extra: { roles: ["admin"] } })
     await isPortalAdmin("staging", "t1")
     expect(global.fetch).toHaveBeenCalledWith("https://learn.portal.staging.concord.org/auth/user",
-      { headers: { Authorization: "Bearer t1" } })
+      { headers: { Authorization: "Bearer t1" }, redirect: "manual" })
   })
 
   it("is true for an admin", async () => {
@@ -135,6 +135,11 @@ describe("isPortalAdmin", () => {
     await expect(failure).rejects.not.toBeInstanceOf(PortalRefusedError)
   })
 
+  it("rejects with PortalRefusedError when the portal redirects to its sign-in page", async () => {
+    global.fetch = jest.fn(() => Promise.resolve({ type: "opaqueredirect", ok: false, status: 0 })) as jest.Mock
+    await expect(isPortalAdmin("production", "t1")).rejects.toBeInstanceOf(PortalRefusedError)
+  })
+
   it("rejects for an HTML body, as an expired token's login page", async () => {
     global.fetch = respond(undefined, { notJson: true })
     await expect(isPortalAdmin("production", "t1")).rejects.toBeInstanceOf(PortalRefusedError)
@@ -151,7 +156,7 @@ describe("FirebaseJwtSource", () => {
     await expect(new FirebaseJwtSource("production", "t1", () => kNow).get()).resolves.toBe(jwt)
     expect(global.fetch).toHaveBeenCalledWith(
       "https://learn.concord.org/api/v1/jwt/firebase?firebase_app=token-service",
-      { headers: { Authorization: "Bearer t1" } })
+      { headers: { Authorization: "Bearer t1" }, redirect: "manual" })
   })
 
   it("reuses a JWT while it is fresh and gets another a minute before it expires", async () => {

@@ -350,9 +350,11 @@ memory only, so a reload signs in again, which the portal's session makes quick.
 Only portal admins (`extra.roles` from `/auth/user` includes `admin`) see the
 editor. That is a convenience, not a lock: the token service lets any portal user
 create configs. The author is signed out, at sign-in or mid-session, only when the
-portal refuses the access token: a client error (it answers 400 to an expired or
-unknown token) or its login page in place of JSON. Any other failure fails just
-the action that needed it.
+portal refuses the access token: a client error (the token-service JWT request
+answers 400 to an expired or unknown token) or a redirect to its sign-in page
+(what `/auth/user` answers). The page doesn't follow portal redirects, since the
+sign-in page sends no CORS headers. Any other failure fails just the action that
+needed it.
 
 ### What it writes
 
