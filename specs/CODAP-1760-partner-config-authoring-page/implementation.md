@@ -1610,8 +1610,10 @@ Tests (jsdom has no `navigator.clipboard`, so the tests define one): the picker 
 
 **Files affected**:
 - `v3/src/partner-config/config-editor.tsx`, `config-editor.test.tsx`
+- `v3/src/test/mock-partner-settings-registry.ts`: `mockRegistryWith`, the registry with sample settings added, which this test and the form, service and setting-field tests use for their sample settings.
+- `v3/src/partner-config/partner-config-form.test.ts`, `partner-config-service.test.ts`, `setting-field.test.tsx`: their sample settings move onto `mockRegistryWith`.
 
-**Estimated diff size**: ~520 lines (~280 code, ~240 tests)
+**Estimated diff size**: about 900 lines: the editor, its tests and the registry mock, plus the three tests moved onto the mock
 
 `config-editor.tsx` (new):
 
@@ -1631,6 +1633,10 @@ import { SettingField } from "./setting-field"
 
 type PageLocation = Pick<Location, "href" | "hostname" | "pathname">
 
+// a save writes the name and description trimmed
+const isRenamed = (draft: IConfigDraft, saved: IConfigDraft) =>
+  draft.name.trim() !== saved.name.trim() || draft.description.trim() !== saved.description.trim()
+
 interface IProps {
   service: PartnerConfigService
   environment: PartnerEnvironment
@@ -1649,8 +1655,11 @@ export function ConfigEditor(props: IProps) {
   const [loaded, setLoaded] = useState<LoadedConfig>()
   const [saved, setSaved] = useState<IConfigDraft>()
   const [draft, setDraft] = useState<IConfigDraft>()
-  // uploads the saved config doesn't name yet, by the image setting each was chosen for
-  const [pendingUploads, setPendingUploads] = useState<Partial<Record<PartnerSettingName, string>>>({})
+  // uploads the saved config doesn't name yet, by the image setting each was chosen for; a ref, since uploads
+  // and saves finish after renders that didn't see each other
+  const pendingUploads = useRef<Partial<Record<PartnerSettingName, string>>>({})
+  // while a save runs: the image files it writes, and uploads replaced or discarded meanwhile that it may be writing
+  const saving = useRef<{ files: Set<string>, replaced: string[] }>()
   const [status, setStatus] = useState("")
   const [error, setError] = useState("")
   const [busy, setBusy] = useState(false)
@@ -1671,9 +1680,8 @@ export function ConfigEditor(props: IProps) {
     return () => { current = false }
   }, [service])
 
-  // changed when saving would write something new, so a change undone by hand isn't one
-  const dirty = useMemo(() => !!draft && !!saved && (draft.name !== saved.name ||
-    draft.description !== saved.description ||
+  // dirty only when saving would write something new, so a change undone by hand isn't one
+  const dirty = useMemo(() => !!draft && !!saved && (isRenamed(draft, saved) ||
     JSON.stringify(settingsFromDraft(draft)) !== JSON.stringify(settingsFromDraft(saved))), [draft, saved])
   useEffect(() => onDirtyChange(dirty), [dirty, onDirtyChange])
   useEffect(() => {
@@ -1684,10 +1692,12 @@ export function ConfigEditor(props: IProps) {
   }, [dirty])
 
   const discard = useCallback(async () => {
-    for (const file of Object.values(pendingUploads)) {
-      if (file) await service.deleteFile(resource, file).catch(() => undefined)
+    for (const file of Object.values(pendingUploads.current)) {
+      if (!file) continue
+      if (saving.current?.files.has(file)) saving.current.replaced.push(file)
+      else await service.deleteFile(resource, file).catch(() => undefined)
     }
-  }, [pendingUploads, resource, service])
+  }, [resource, service])
   useEffect(() => registerDiscard(discard), [discard, registerDiscard])
   // once the editor closes it has nothing left to confirm or discard, and an upload still on its way is deleted
   const closed = useRef(false)
@@ -1728,43 +1738,56 @@ export function ConfigEditor(props: IProps) {
       await service.deleteFile(resource, stored).catch(() => undefined)
       return
     }
-    const replaced = pendingUploads[name]
-    if (replaced) await service.deleteFile(resource, replaced).catch(() => undefined)
-    setPendingUploads(uploads => ({ ...uploads, [name]: stored }))
-    const image = draft.values[name]
-    const alt = isObject(image) && typeof image.alt === "string" ? image.alt : ""
-    setValue(name, { file: stored, alt })
+    const replaced = pendingUploads.current[name]
+    pendingUploads.current = { ...pendingUploads.current, [name]: stored }
+    setDraft(d => {
+      if (!d) return d
+      const image = d.values[name]
+      const alt = isObject(image) && typeof image.alt === "string" ? image.alt : ""
+      return { ...d, values: { ...d.values, [name]: { file: stored, alt } } }
+    })
+    if (replaced && saving.current?.files.has(replaced)) saving.current.replaced.push(replaced)
+    else if (replaced) await service.deleteFile(resource, replaced).catch(() => undefined)
   }
 
   const save = async () => {
     setBusy(true); setStatus("Saving…"); setError("")
+    const handled = pendingUploads.current
+    saving.current = { files: getImageFiles(draft.values), replaced: [] }
     try {
-      if (draft.name !== saved.name || draft.description !== saved.description) {
+      if (isRenamed(draft, saved)) {
         await service.rename(resource, draft.name.trim(), draft.description.trim())
         onRenamed({ ...resource, name: draft.name.trim(), description: draft.description.trim() })
       }
       await service.saveSettings(resource, settingsFromDraft(draft))
       // once the saved config no longer names them: the images it replaced and any uploads it dropped
       const kept = getImageFiles(draft.values)
-      for (const file of new Set([...getImageFiles(saved.values), ...Object.values(pendingUploads)])) {
+      for (const file of new Set([...getImageFiles(saved.values), ...Object.values(handled)])) {
         if (file && !kept.has(file)) await service.deleteFile(resource, file).catch(() => undefined)
       }
+      // an upload that finished during the save is still pending
+      pendingUploads.current = Object.fromEntries(Object.entries(pendingUploads.current)
+        .filter(([name, file]) => handled[name as PartnerSettingName] !== file))
       setSaved(draft)
-      setPendingUploads({})
       setLoaded({ status: "ok", settings: settingsFromDraft(draft) })
       setStatus("Saved.")
     }
     catch (e) {
       setStatus(""); setError(`Saving failed: ${errorText(e)}. Your changes are still here.`)
+      // nothing names an upload replaced during a failed save
+      for (const file of saving.current?.replaced ?? []) {
+        await service.deleteFile(resource, file).catch(() => undefined)
+      }
     }
     finally {
+      saving.current = undefined
       setBusy(false)
     }
   }
 
   const duplicate = async () => {
     if (dirty && !window.confirm("You have unsaved changes. Duplicate the saved config anyway?")) return
-    setBusy(true); setStatus("Duplicating…")
+    setBusy(true); setStatus("Duplicating…"); setError("")
     try {
       const { copy, logoFailed } = await service.duplicate(resource)
       onDuplicated(copy, logoFailed)
@@ -1779,7 +1802,7 @@ export function ConfigEditor(props: IProps) {
 
   const remove = async () => {
     if (!window.confirm(`Delete "${resource.name}"? Its link will stop applying partner settings.`)) return
-    setBusy(true); setStatus("Deleting…")
+    setBusy(true); setStatus("Deleting…"); setError("")
     try {
       await service.remove(resource)
       onDeleted(resource)
@@ -1819,6 +1842,14 @@ export function ConfigEditor(props: IProps) {
     )
   }
 
+  const saveControls = (
+    <>
+      <span className="toolbar-gap" aria-hidden="true" />
+      {dirty && <span className="unsaved-tag" data-testid="partner-config-unsaved">Unsaved changes</span>}
+      <button type="submit" disabled={busy || !dirty} data-testid="partner-config-save">Save</button>
+    </>
+  )
+
   return (
     <section className="config-editor" aria-label={`Editing ${resource.name}`}>
       <form noValidate onSubmit={e => {
@@ -1838,11 +1869,8 @@ export function ConfigEditor(props: IProps) {
           <button type="button" disabled={busy} onClick={duplicate} data-testid="partner-config-duplicate">
             Duplicate
           </button>
-          <LinkActions location={location} id={resource.id} settings={savedSettings} dirty={dirty} after={<>
-            <span className="toolbar-gap" aria-hidden="true" />
-            {dirty && <span className="unsaved-tag" data-testid="partner-config-unsaved">Unsaved changes</span>}
-            <button type="submit" disabled={busy || !dirty} data-testid="partner-config-save">Save</button>
-                                                                                                          </>} />
+          <LinkActions location={location} id={resource.id} settings={savedSettings} dirty={dirty}
+            after={saveControls} />
           <div className="toolbar-notes">
             {status && <p className="status" role="status">{status}</p>}
             {error && <p className="field-flag" role="alert">{error}</p>}
@@ -1900,7 +1928,7 @@ export function ConfigEditor(props: IProps) {
 
 The app keys the editor by config id, so the load effect runs once per config, reading the config as it was when picked through a ref.
 
-Tests (service replaced by a jest mock object; `window.confirm` spied; `IntersectionObserver` stubbed, since jsdom has none): picking loads with the service and shows id, name and description; sections render in `kPartnerSettingGroups` order with the documents list after the label; a flagged value leaves Save enabled while dirty, and pressing it reveals held messages and "Fix the flagged fields to save." without calling the service; both hides without a label shows the error in File storage, and adding a label lets Save save; the documents warnings show in Documents and don't block; Save calls `rename` only when the name or description changed, then `saveSettings` with exactly the omitted-unset settings, unknown ones included; a logo replace calls `uploadLogo`, then `saveSettings`, then `deleteFile(old)` in that order, and a failed save leaves the old file and keeps the new upload in the draft; an upload that is removed before a save is deleted by that save, along with the saved logo; a loaded logo whose file name fails CODAP's rule (`config.json`) is never deleted, by Remove or Replace; with a sample second `image` setting added in the test, an upload to it sets that setting and leaves the logo alone, a second upload to it deletes the first, and Save writes both and then deletes only that setting's replaced file; the "Unsaved changes" tag shows while dirty, and goes away when a change is undone by hand (a box checked and unchecked, a name typed and erased), since dirty compares what a save would write; closing the editor reports it clean and registers a no-op discard, so after deleting a dirty config, picking another asks nothing; an upload that finishes after the editor closed is deleted; a failed save reads "Saving failed: The portal answered 500. Your changes are still here."; Duplicate confirms when dirty; Delete calls `remove` only after confirm and keeps the config on failure; the `missing` note; the `unreadable` view with the toolbar first, the config's name and description, its message, and a failed Delete's error; the markup copy's name shows literally; the unknown-settings note counts settings without naming them.
+Tests (service replaced by a jest mock object; `window.confirm` spied; `IntersectionObserver` stubbed, since jsdom has none): picking loads with the service and shows id, name and description; sections render in `kPartnerSettingGroups` order with the documents list after the label; a flagged value leaves Save enabled while dirty, and pressing it reveals held messages and "Fix the flagged fields to save." without calling the service; both hides without a label shows the error in File storage, and adding a label lets Save save; the documents warnings show in Documents and don't block; Save calls `rename` only when the name or description changed, then `saveSettings` with exactly the omitted-unset settings, unknown ones included; a logo replace calls `uploadLogo`, then `saveSettings`, then `deleteFile(old)` in that order, and a failed save leaves the old file and keeps the new upload in the draft; an upload that is removed before a save is deleted by that save, along with the saved logo; a loaded logo whose file name fails CODAP's rule (`config.json`) is never deleted, by Remove or Replace; with a sample second `image` setting added in the test, an upload to it sets that setting and leaves the logo alone, a second upload to it deletes the first, and Save writes both and then deletes only that setting's replaced file; the "Unsaved changes" tag shows while dirty, and goes away when a change is undone by hand (a box checked and unchecked, a name typed and erased), since dirty compares what a save would write; closing the editor reports it clean and registers a no-op discard, so after deleting a dirty config, picking another asks nothing; an upload that finishes after the editor closed is deleted; of two overlapping uploads to one setting the earlier is deleted; alt text typed while an upload runs is kept; an upload that finishes during a save stays pending, and one a running save is writing, if replaced meanwhile, is kept as the saved file when the save succeeds and deleted when it fails; a saved upload is no longer pending; an upload discarded while a save writing it runs is kept if the save succeeds and deleted if it fails; the page asks the browser to confirm leaving only while dirty; Save pressed while an older upload is still being deleted writes the newer one; Duplicate and Delete clear an earlier error; a failed save reads "Saving failed: The portal answered 500. Your changes are still here."; Duplicate confirms when dirty; Delete calls `remove` only after confirm and keeps the config on failure; the `missing` note; the `unreadable` view with the toolbar first, the config's name and description, its message, and a failed Delete's error; the markup copy's name shows literally; the unknown-settings note counts settings without naming them.
 
 ---
 

@@ -7,18 +7,11 @@ import { kDemoStorageNote } from "./partner-config-form"
 import { SettingField } from "./setting-field"
 
 // two settings only this test knows, each of a type the form already edits
-jest.mock("../models/partner-settings/partner-settings-registry", () => {
-  const actual = jest.requireActual("../models/partner-settings/partner-settings-registry")
-  return {
-    ...actual,
-    kPartnerSettingNames: [...actual.kPartnerSettingNames, "hideBanner", "partnerMotto"],
-    kPartnerSettings: {
-      ...actual.kPartnerSettings,
-      hideBanner: { description: "Hide the banner", type: "boolean", group: "hidden" },
-      partnerMotto: { description: "Partner motto", type: "string", group: "branding" }
-    }
-  }
-})
+jest.mock("../models/partner-settings/partner-settings-registry", () =>
+  require("../test/mock-partner-settings-registry").mockRegistryWith({
+    hideBanner: { description: "Hide the banner", type: "boolean", group: "hidden" },
+    partnerMotto: { description: "Partner motto", type: "string", group: "branding" }
+  }))
 
 const kId = "QrXXPTPCttyaWzII6app" as PartnerConfigId
 const kMarkup = "<img src=x onerror=alert(1)>Partner"

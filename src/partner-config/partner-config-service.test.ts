@@ -235,17 +235,10 @@ describe("PartnerConfigService", () => {
       })
       let written: string[] = []
       await jest.isolateModulesAsync(async () => {
-        jest.doMock("../models/partner-settings/partner-settings-registry", () => {
-          const actual = jest.requireActual("../models/partner-settings/partner-settings-registry")
-          return {
-            ...actual,
-            kPartnerSettingNames: [...actual.kPartnerSettingNames, "partnerBanner"],
-            kPartnerSettings: {
-              ...actual.kPartnerSettings,
-              partnerBanner: { description: "Partner banner", type: "image", group: "branding" }
-            }
-          }
-        })
+        jest.doMock("../models/partner-settings/partner-settings-registry", () =>
+          require("../test/mock-partner-settings-registry").mockRegistryWith({
+            partnerBanner: { description: "Partner banner", type: "image", group: "branding" }
+          }))
         const s3 = await import("@aws-sdk/client-s3")
         const tokenService = await import("@concord-consortium/token-service")
         ;(tokenService.TokenServiceClient as unknown as jest.Mock).mockImplementation(() => client)

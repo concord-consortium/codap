@@ -205,17 +205,10 @@ describe("getImageFiles", () => {
 
   it("names the file of every image setting", () => {
     jest.isolateModules(() => {
-      jest.doMock("../models/partner-settings/partner-settings-registry", () => {
-        const actual = jest.requireActual("../models/partner-settings/partner-settings-registry")
-        return {
-          ...actual,
-          kPartnerSettingNames: [...actual.kPartnerSettingNames, "partnerBanner"],
-          kPartnerSettings: {
-            ...actual.kPartnerSettings,
-            partnerBanner: { description: "Partner banner", type: "image", group: "branding" }
-          }
-        }
-      })
+      jest.doMock("../models/partner-settings/partner-settings-registry", () =>
+        require("../test/mock-partner-settings-registry").mockRegistryWith({
+          partnerBanner: { description: "Partner banner", type: "image", group: "branding" }
+        }))
       const form = require("./partner-config-form") as typeof import("./partner-config-form")
       const files = form.getImageFiles({ partnerLogo: kLogo, partnerBanner: { file: "banner.webp", alt: "x" } })
       expect([...files].sort()).toEqual(["banner.webp", "logo.png"])
