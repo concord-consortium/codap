@@ -281,6 +281,7 @@ export function ConfigEditor(props: IProps) {
             .sort((a, b) => isList(a) - isList(b))
           if (!names.length) return null
           const storageErrors = group === "storage" ? rules.errors : []
+          const storageErrorIds = storageErrors.map((_, i) => `partner-config-storage-error-${i}`)
           const documentWarnings = group === "documents" ? rules.warnings : []
           return (
             <section key={group} className="settings-group" aria-labelledby={`partner-config-group-${group}`}
@@ -288,8 +289,10 @@ export function ConfigEditor(props: IProps) {
               <h3 id={`partner-config-group-${group}`}>{kPartnerSettingGroups[group]}</h3>
               {names.map(name =>
                 <SettingField key={name} name={name} value={draft.values[name]} onChange={v => setValue(name, v)}
-                  environment={environment} configId={resource.id} onUpload={upload} revealAll={revealAll} />)}
-              {storageErrors.map(e => <p key={e} className="field-flag" role="alert">{e}</p>)}
+                  environment={environment} configId={resource.id} onUpload={upload} revealAll={revealAll}
+                  ruleIds={storageErrorIds} />)}
+              {storageErrors.map((e, i) =>
+                <p key={e} id={storageErrorIds[i]} className="field-flag" role="alert">{e}</p>)}
               {documentWarnings.map(w => <p key={w} className="field-warning">{w}</p>)}
             </section>
           )

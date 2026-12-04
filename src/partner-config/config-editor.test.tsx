@@ -124,7 +124,11 @@ describe("ConfigEditor", () => {
     await userEvent.click(field("hide-google-drive"))
     await userEvent.click(field("hide-local-file"))
     const storage = screen.getByTestId("partner-config-group-storage")
-    expect(within(storage).getByRole("alert")).toHaveTextContent("Hiding both Google Drive and local files")
+    const error = within(storage).getByRole("alert")
+    expect(error).toHaveTextContent("Hiding both Google Drive and local files")
+    for (const setting of ["hide-google-drive", "hide-local-file", "partner-storage-demo-label"]) {
+      expect(field(setting).getAttribute("aria-describedby")?.split(" ")).toContain(error.id)
+    }
     await save()
     expect(service.saveSettings).not.toHaveBeenCalled()
     await userEvent.type(field("partner-storage-demo-label"), "Demo")

@@ -499,7 +499,7 @@ export function takeSignInReply(location: Pick<Location, "hash" | "pathname" | "
   return accessToken ? { accessToken } : { error: "The portal's reply had no access token." }
 }
 
-// The portal answered a request with a client error; for these fixed requests, it refused the access token.
+// The portal refused the access token: a client error, or its login page in place of JSON.
 export class PortalRefusedError extends Error {}
 
 async function fetchPortalJson(environment: PartnerEnvironment, path: string, accessToken: string) {
@@ -1091,14 +1091,19 @@ function hasFieldShape(type: PartnerSettingType, value: unknown) {
   return typeof value === (type === "boolean" ? "boolean" : "string")
 }
 
-export function SettingField(props: Omit<IFieldProps, "describedBy" | "testId">) {
+interface ISettingFieldProps extends Omit<IFieldProps, "describedBy" | "testId"> {
+  // ids of config-wide rule messages that involve this setting
+  ruleIds?: string[]
+}
+
+export function SettingField({ ruleIds = [], ...props }: ISettingFieldProps) {
   const { name, value, onChange } = props
   const { type } = kPartnerSettings[name]
   const flag = getSettingFlag(name, value)
   const note = name === "partnerStorageDemoLabel" ? kDemoStorageNote : undefined
   const flagId = `partner-config-flag-${name}`
   const noteId = `partner-config-note-${name}`
-  const describedBy = [flag && flagId, note && noteId].filter(Boolean).join(" ") || undefined
+  const describedBy = [flag && flagId, note && noteId, ...ruleIds].filter(Boolean).join(" ") || undefined
   const wrongShape = !!flag && !hasFieldShape(type, value)
   const Field = kFieldComponents[type]
   const testId = `partner-config-setting-${testIdName(name)}`
@@ -1910,6 +1915,7 @@ export function ConfigEditor(props: IProps) {
             .sort((a, b) => isList(a) - isList(b))
           if (!names.length) return null
           const storageErrors = group === "storage" ? rules.errors : []
+          const storageErrorIds = storageErrors.map((_, i) => `partner-config-storage-error-${i}`)
           const documentWarnings = group === "documents" ? rules.warnings : []
           return (
             <section key={group} className="settings-group" aria-labelledby={`partner-config-group-${group}`}
@@ -1917,8 +1923,10 @@ export function ConfigEditor(props: IProps) {
               <h3 id={`partner-config-group-${group}`}>{kPartnerSettingGroups[group]}</h3>
               {names.map(name =>
                 <SettingField key={name} name={name} value={draft.values[name]} onChange={v => setValue(name, v)}
-                  environment={environment} configId={resource.id} onUpload={upload} revealAll={revealAll} />)}
-              {storageErrors.map(e => <p key={e} className="field-flag" role="alert">{e}</p>)}
+                  environment={environment} configId={resource.id} onUpload={upload} revealAll={revealAll}
+                  ruleIds={storageErrorIds} />)}
+              {storageErrors.map((e, i) =>
+                <p key={e} id={storageErrorIds[i]} className="field-flag" role="alert">{e}</p>)}
               {documentWarnings.map(w => <p key={w} className="field-warning">{w}</p>)}
             </section>
           )
@@ -2370,8 +2378,9 @@ button.small { padding: 2px 8px; font-size: 12px; }
   button + button { margin-left: 8px; } }
 .stick-marker { height: 1px; margin-top: -1px; }
 .editor-toolbar.stuck { border-bottom: 1px solid #d0d7de; box-shadow: 0 2px 4px rgba(31, 35, 40, .08); border-radius: 0; }
-// status regions stay in the page so screen readers announce their changes; empty, they take no space
-.status:empty, .field-note[role="status"]:empty { display: none; }
+// status regions stay rendered while empty so screen readers announce their changes; with no margin they
+// take no space
+.status:empty, .field-note[role="status"]:empty { margin: 0; }
 ```
 
 `PartnerConfigApp` takes an optional `location` prop (default `window.location`) and passes it to `startSignIn`, `takeSignInReply` and the link functions: jsdom's `window.location.assign` can't be spied or replaced ("Cannot assign to read only property"), so tests pass a fake.

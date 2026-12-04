@@ -61,14 +61,19 @@ function hasFieldShape(type: PartnerSettingType, value: unknown) {
   return typeof value === (type === "boolean" ? "boolean" : "string")
 }
 
-export function SettingField(props: Omit<IFieldProps, "describedBy" | "testId">) {
+interface ISettingFieldProps extends Omit<IFieldProps, "describedBy" | "testId"> {
+  // ids of config-wide rule messages that involve this setting
+  ruleIds?: string[]
+}
+
+export function SettingField({ ruleIds = [], ...props }: ISettingFieldProps) {
   const { name, value, onChange } = props
   const { type } = kPartnerSettings[name]
   const flag = getSettingFlag(name, value)
   const note = name === "partnerStorageDemoLabel" ? kDemoStorageNote : undefined
   const flagId = `partner-config-flag-${name}`
   const noteId = `partner-config-note-${name}`
-  const describedBy = [flag && flagId, note && noteId].filter(Boolean).join(" ") || undefined
+  const describedBy = [flag && flagId, note && noteId, ...ruleIds].filter(Boolean).join(" ") || undefined
   const wrongShape = !!flag && !hasFieldShape(type, value)
   const Field = kFieldComponents[type]
   const testId = `partner-config-setting-${testIdName(name)}`

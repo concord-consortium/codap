@@ -51,7 +51,7 @@ export function takeSignInReply(location: Pick<Location, "hash" | "pathname" | "
   return accessToken ? { accessToken } : { error: "The portal's reply had no access token." }
 }
 
-// The portal answered a request with a client error; for these fixed requests, it refused the access token.
+// The portal refused the access token: a client error, or its login page in place of JSON.
 export class PortalRefusedError extends Error {}
 
 async function fetchPortalJson(environment: PartnerEnvironment, path: string, accessToken: string) {

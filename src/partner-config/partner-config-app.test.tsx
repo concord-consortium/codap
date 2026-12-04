@@ -307,6 +307,27 @@ describe("PartnerConfigApp", () => {
       .toEqual(["Pick a config…", "Zebra", "Zulu"]))
   })
 
+  it("stays on a config with unsaved changes when the author cancels picking another", async () => {
+    await signedIn()
+    await userEvent.selectOptions(picker(), "Apple")
+    await userEvent.click(await screen.findByTestId("partner-config-setting-hide-plugins"))
+    jest.spyOn(window, "confirm").mockReturnValue(false)
+    await userEvent.selectOptions(picker(), "Zebra")
+    expect(window.confirm).toHaveBeenCalled()
+    expect(picker()).toHaveValue(kApple.id)
+    expect(window.location.search).toBe(`?config=${kApple.id}`)
+  })
+
+  it("stays on a config with unsaved changes when the author cancels New config", async () => {
+    await signedIn()
+    await userEvent.selectOptions(picker(), "Apple")
+    await userEvent.click(await screen.findByTestId("partner-config-setting-hide-plugins"))
+    jest.spyOn(window, "confirm").mockReturnValue(false)
+    await userEvent.click(screen.getByTestId("partner-config-new"))
+    expect(window.confirm).toHaveBeenCalled()
+    expect(screen.queryByTestId("partner-config-new-name")).toBeNull()
+  })
+
   it("keeps the Duplicated message when the copy is renamed", async () => {
     const copy = { ...kApple, id: "CCCCCCCCCCCCCCCCCCCC", name: "Copy of Apple" }
     mockService.duplicate.mockResolvedValue({ copy, logoFailed: false })
