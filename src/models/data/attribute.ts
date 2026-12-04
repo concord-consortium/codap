@@ -30,7 +30,7 @@ import { addDisposer, Instance, SnapshotIn, types } from "mobx-state-tree"
 import { kAttrIdPrefix, typeV3Id } from "../../utilities/codap-utils"
 import { parseColor } from "../../utilities/color-utils"
 import { formatStdISODateString } from "../../utilities/date-iso-utils"
-import { inferDateOrder, isDateString, parseDate } from "../../utilities/date-parser"
+import { inferDateOrder, isDateString, isNumericDateString, parseDate } from "../../utilities/date-parser"
 import type { DateOrder } from "../../utilities/date-order"
 import { DatePrecision, datePrecisions } from "../../utilities/date-utils"
 import { hashString } from "../../utilities/js-utils"
@@ -250,11 +250,13 @@ export const Attribute = V2Model.named("Attribute").props({
       })
       return colorCount > 0 && isEveryValueColorOrEmpty
     }),
+    // A numeric date that reads as a date in either order counts, so a value that doesn't fit the column's
+    // order leaves it a date column (where that value is shown in quotes). The type doesn't depend on the order.
     isInferredDateType: cachedFnFactory<boolean>(() => {
       let dateCount = 0
       const isEveryValueDateOrEmpty = self.strValues.every((strValue, index) => {
         if (strValue == null || strValue === "") return true
-        if (isDateString(strValue, false, self.dateOrder)) {
+        if (isNumericDateString(strValue) || isDateString(strValue)) {
           ++dateCount
           return true
         }
@@ -467,7 +469,6 @@ export const Attribute = V2Model.named("Attribute").props({
     },
     setAssumedDateOrder(order?: DateOrder) {
       self.assumedDateOrder = order
-      self.isInferredDateType.invalidate()
       self.formulaDateCache.clear()
     },
     setUserType(type?: AttributeType) {

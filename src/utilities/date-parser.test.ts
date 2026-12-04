@@ -453,6 +453,7 @@ describe("date order", () => {
   })
 
   it("leaves other formats alone", () => {
+    expect(parseDate("2026-03-14", false, "dmy")).toEqual(new Date(2026, 2, 14))
     expect(parseDate("2026-03-14", false, "dmy")).toEqual(parseDate("2026-03-14"))
     expect(parseDate("2026.03.14", true, "dmy")).toEqual(new Date(2026, 2, 14))
     expect(parseDate("14 Mar 2026", true, "dmy")).toEqual(new Date(2026, 2, 14))

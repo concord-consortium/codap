@@ -787,10 +787,38 @@ describe("Attribute", () => {
       expect(attr.dateOrder).toBe("dmy")
     })
 
-    it("infers day-first columns as dates and rejects conflicting minorities", () => {
+    it("infers day-first columns as dates and keeps conflicting minorities in date columns", () => {
       expect(Attribute.create({ name: "d", values: ["14.03.2026", "15.03.2026"] }).type).toBe("date")
-      expect(Attribute.create({ name: "d", values: ["14/3/2026", "15/3/2026", "3/16/2026"] }).type)
-        .not.toBe("date")
+      const dayFirst = Attribute.create({ name: "d", values: ["14/3/2026", "15/3/2026", "3/16/2026"] })
+      expect(dayFirst.type).toBe("date")
+      expect(dayFirst.dateOrder).toBe("dmy")
+      const monthFirst = Attribute.create({ name: "d", values: ["3/14/2026", "3/15/2026", "13/1/2026"] })
+      expect(monthFirst.type).toBe("date")
+      expect(monthFirst.dateOrder).toBe("mdy")
+    })
+
+    it("doesn't infer a date type from values that aren't dates in either order", () => {
+      expect(Attribute.create({ name: "d", values: ["3/14/2026", "13/14/2026"] }).type).toBe("categorical")
+      expect(Attribute.create({ name: "d", values: ["3/14/2026", "1.2.10"] }).type).toBe("categorical")
+    })
+
+    it("follows a change to the assumption that decides the order without changing the type", () => {
+      // tied evidence, so the assumption decides the order
+      const attr = Attribute.create({ name: "d", values: ["3/14/2026", "13/1/2026"], assumedDateOrder: "mdy" })
+      const types: Array<string | undefined> = []
+      const orders: string[] = []
+      const disposeType = reaction(() => attr.type, type => types.push(type))
+      const disposeOrder = reaction(() => attr.dateOrder, order => orders.push(order))
+      expect(attr.type).toBe("date")
+      expect(attr.formulaDateValue("3/14/2026")).toMatch(/^2026-03-14/)
+      attr.setAssumedDateOrder("dmy")
+      expect(orders).toEqual(["dmy"])
+      expect(types).toEqual([])
+      expect(attr.type).toBe("date")
+      expect(attr.formulaDateValue("13/1/2026")).toMatch(/^2026-01-13/)
+      expect(attr.formulaDateValue("3/14/2026")).toBe("3/14/2026")
+      disposeType()
+      disposeOrder()
     })
 
     it("updates the inferred order when values change", () => {

@@ -217,18 +217,20 @@ export function applyCaseValueChanges(
   data.applyModelChange(() => {
     if (cases.length > 0) {
       const allCaseIDs = new Set<string>(data.caseInfoMap.keys())
-      // The first numeric date typed into an attribute with no recorded order assumes the default order.
+      // The first numeric date typed into an attribute with no recorded order assumes the default order,
+      // unless the attribute already holds numeric dates, which have been read month-first and keep that order.
       // This is recorded before the values are written so formulas recalculated by the write read them that way.
       cases.forEach(aCase => {
         const attrIds = affectedAttributes?.length
           ? affectedAttributes
           : Object.keys(aCase).filter(k => k !== "__id__")
         attrIds.forEach(attrId => {
-          const attr = data.getAttribute(attrId)
           const newValue = aCase[attrId]
-          if (attr && !attr.assumedDateOrder && typeof newValue === "string" && isNumericDateString(newValue)) {
-            attr.setAssumedDateOrder(getDefaultDateOrder())
-          }
+          if (typeof newValue !== "string" || !isNumericDateString(newValue)) return
+          const attr = data.getAttribute(attrId)
+          if (!attr || attr.assumedDateOrder) return
+          const hasNumericDates = attr.strValues.some(value => isNumericDateString(value))
+          attr.setAssumedDateOrder(hasNumericDates ? "mdy" : getDefaultDateOrder())
         })
       })
 

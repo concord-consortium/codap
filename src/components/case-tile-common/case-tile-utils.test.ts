@@ -186,6 +186,18 @@ describe("applyCaseValueChanges date order", () => {
     expect(orderSeenAfterWrite.every(order => order === "dmy")).toBe(true)
   })
 
+  it("keeps month-first when the attribute already holds numeric dates that were read that way", () => {
+    mockDefaultDateOrder = "dmy"
+    const { dataset, a3 } = setupTestDataset()
+    const [id0, id1, id2] = [0, 1, 2].map(index => dataset.getItemAtIndex(index)!.__id__)
+    dataset.setCaseValues([{ __id__: id0, [a3.id]: "3/4/2026" }, { __id__: id1, [a3.id]: "5/6/2026" }])
+    expect(a3.assumedDateOrder).toBeUndefined()
+    expect(a3.formulaDateValue("3/4/2026")).toMatch(/^2026-03-04/)
+    applyCaseValueChanges(dataset, [{ __id__: id2, [a3.id]: "7/8/2026" }], undefined, [a3.id])
+    expect(a3.dateOrder).toBe("mdy")
+    expect(a3.formulaDateValue(a3.strValue(0))).toMatch(/^2026-03-04/)
+  })
+
   it("keeps an existing assumption", () => {
     mockDefaultDateOrder = "dmy"
     const { dataset, a3 } = setupTestDataset()
