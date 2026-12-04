@@ -1,9 +1,17 @@
-import { render, screen } from "@testing-library/react"
+import { fireEvent, render, screen, waitFor } from "@testing-library/react"
+import { DateOrder } from "../../utilities/date-order"
 import { MultiScale } from "../axis/models/multi-scale"
 import { isDateAxisModel } from "../axis/models/numeric-axis-models"
+import { EditableSliderValue } from "./editable-slider-value"
 import { ISliderModel } from "./slider-model"
 import { SliderRangeValues } from "./slider-range-values"
 import { addDates, setupSliderAndData } from "./slider-test-utils"
+
+let mockDisplayOrder: DateOrder = "mdy"
+jest.mock("../../utilities/date-order", () => ({
+  ...jest.requireActual("../../utilities/date-order"),
+  getDisplayDateOrder: () => mockDisplayOrder
+}))
 
 // the range's ends as shown, e.g. ["5/1/2005", "6/14/2005"] from "visible value(s) = 5/1/2005 - 6/14/2005"
 function renderRangeEnds(slider: ISliderModel) {
@@ -40,5 +48,23 @@ describe("a range slider bound to a date attribute", () => {
     const dates = addDates(content, [first, last])
     slider.configureFromAttribute(dates, dates.attrFromName("when")!.id)
     expect(renderRangeEnds(slider)).toEqual(ends)
+  })
+})
+
+describe("a date slider's current-value field", () => {
+  it("reads typed text in the displayed date order", async () => {
+    mockDisplayOrder = "dmy"
+    const { content, slider } = await setupSliderAndData()
+    const dates = addDates(content, ["2020-01-01", "2026-12-31"])
+    slider.configureFromAttribute(dates, dates.attrFromName("when")!.id)
+    const multiScale = new MultiScale({ scaleType: "linear", orientation: "horizontal" })
+    multiScale.setLength(300)
+    multiScale.setNumericDomain(slider.axis.domain)
+    render(<EditableSliderValue sliderModel={slider} multiScale={multiScale}/>)
+    const input = screen.getByTestId("slider-variable-value-text-input")
+    fireEvent.change(input, { target: { value: "14/3/2026" } })
+    fireEvent.blur(input)
+    await waitFor(() => expect(slider.value).toBe(new Date(2026, 2, 14).valueOf() / 1000))
+    mockDisplayOrder = "mdy"
   })
 })

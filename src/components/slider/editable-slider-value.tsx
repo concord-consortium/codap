@@ -3,6 +3,7 @@ import { observer } from "mobx-react-lite"
 import { isAlive } from "mobx-state-tree"
 import React, { useState, useEffect } from "react"
 import { useTileModelContext } from "../../hooks/use-tile-model-context"
+import { getDisplayDateOrder } from "../../utilities/date-order"
 import { convertToDate } from "../../utilities/date-utils"
 import { logMessageWithReplacement } from "../../lib/log-message"
 import { t } from "../../utilities/translation/translate"
@@ -40,7 +41,7 @@ export const EditableSliderValue = observer(function EditableSliderValue({slider
     if (sliderModel.scaleType === 'numeric') {
       return parseFloat(value)
     }
-    const dateValue = convertToDate(value)
+    const dateValue = convertToDate(value, getDisplayDateOrder())
     return (dateValue?.valueOf() ?? 0) / 1000
   }
 
