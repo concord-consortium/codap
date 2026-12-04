@@ -13,6 +13,8 @@ export interface IFieldProps {
   value: unknown
   onChange: (value: unknown) => void
   describedBy?: string
+  // whether the field's value is flagged
+  invalid?: boolean
   // prefix of every test id in the field, unique to each setting
   testId: string
   environment: PartnerEnvironment
@@ -35,13 +37,13 @@ function BooleanField({ name, value, onChange, describedBy, testId }: IFieldProp
   )
 }
 
-function TextField({ name, value, onChange, describedBy, testId }: IFieldProps) {
+function TextField({ name, value, onChange, describedBy, invalid, testId }: IFieldProps) {
   const id = `partner-config-setting-${name}`
   return (
     <>
       <label htmlFor={id}>{kPartnerSettings[name].description}</label>
       <input id={id} type="text" inputMode={kPartnerSettings[name].type === "url" ? "url" : undefined}
-        value={typeof value === "string" ? value : ""} aria-describedby={describedBy}
+        value={typeof value === "string" ? value : ""} aria-describedby={describedBy} aria-invalid={invalid}
         data-testid={testId} onChange={e => onChange(e.target.value)} />
     </>
   )
@@ -62,7 +64,7 @@ function hasFieldShape(type: PartnerSettingType, value: unknown) {
   return typeof value === (type === "boolean" ? "boolean" : "string")
 }
 
-interface ISettingFieldProps extends Omit<IFieldProps, "describedBy" | "testId"> {
+interface ISettingFieldProps extends Omit<IFieldProps, "describedBy" | "invalid" | "testId"> {
   // ids of config-wide rule messages that involve this setting
   ruleIds?: string[]
 }
@@ -88,7 +90,7 @@ export function SettingField({ ruleIds = [], ...props }: ISettingFieldProps) {
               Clear
             </button>
           </div>
-        : <Field {...props} describedBy={describedBy} testId={testId} />}
+        : <Field {...props} describedBy={describedBy} invalid={!!flag} testId={testId} />}
       {note && <p id={noteId} className="field-note">{note}</p>}
       {flag && <p id={flagId} className="field-flag" role="alert">{flag}</p>}
     </div>

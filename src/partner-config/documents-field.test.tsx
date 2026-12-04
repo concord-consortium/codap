@@ -171,7 +171,17 @@ describe("DocumentsField", () => {
     expect(byTestId("document-0-url")).toHaveAttribute("aria-describedby", linkFlag.id)
     expect(byTestId("document-0-name")).toHaveAttribute("aria-describedby", linkFlag.id)
     expect(byTestId("document-0-description")).toHaveAttribute("aria-describedby", descriptionFlag.id)
+    for (const input of ["url", "name", "description"]) {
+      expect(byTestId(`document-0-${input}`)).toHaveAttribute("aria-invalid", "true")
+    }
     expect(screen.getByRole("group").getAttribute("aria-labelledby")).toContain("partnerDocuments")
+  })
+
+  it("marks a document's inputs valid when nothing in it is flagged", () => {
+    render(<Harness initial={[{ name: "Mammals", url: kDocUrl, description: "Big ones" }]} />)
+    for (const input of ["url", "name", "description"]) {
+      expect(byTestId(`document-0-${input}`)).toHaveAttribute("aria-invalid", "false")
+    }
   })
 
   it("offers only Remove for an item that isn't a document or folder", async () => {

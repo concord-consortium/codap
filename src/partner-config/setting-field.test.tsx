@@ -60,6 +60,12 @@ describe("SettingField", () => {
     const flag = screen.getByRole("alert")
     expect(flag).toHaveTextContent("CODAP drops text containing < or >.")
     expect(input.getAttribute("aria-describedby")).toBe(flag.id)
+    expect(input).toHaveAttribute("aria-invalid", "true")
+  })
+
+  it("marks a text input invalid only while its value is flagged", () => {
+    render(<Harness name="partnerName" initial="Partner" />)
+    expect(screen.getByRole("textbox")).toHaveAttribute("aria-invalid", "false")
   })
 
   it("offers only Clear for a value of the wrong JSON type, and Clear unsets it", async () => {

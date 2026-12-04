@@ -1,12 +1,12 @@
 import React, { useRef, useState } from "react"
 import { partnerLogoUrl } from "../models/partner-settings/partner-environment"
-import { isObject } from "../models/partner-settings/partner-setting-values"
+import { isObject, isValidPartnerImageFile } from "../models/partner-settings/partner-setting-values"
 import { kPartnerSettings } from "../models/partner-settings/partner-settings-registry"
 import { errorText, getLogoExtension, kLogoAccept, kLogoTypeMessage } from "./partner-config-service"
 import type { IFieldProps } from "./setting-field"
 
 export function LogoField(
-  { name, value, onChange, describedBy, testId, environment, configId, onUpload, uploadsDisabled }: IFieldProps
+  { name, value, onChange, describedBy, invalid, testId, environment, configId, onUpload, uploadsDisabled }: IFieldProps
 ) {
   const [message, setMessage] = useState("")
   const fileInput = useRef<HTMLInputElement>(null)
@@ -55,7 +55,8 @@ export function LogoField(
       </div>
       {file && <>
         <label htmlFor={altId}>Alt text (required)</label>
-        <input id={altId} type="text" value={alt} aria-describedby={describedBy} data-testid={`${testId}-alt`}
+        <input id={altId} type="text" value={alt} aria-describedby={describedBy}
+          aria-invalid={invalid && isValidPartnerImageFile(file)} data-testid={`${testId}-alt`}
           onChange={e => onChange({ file, alt: e.target.value })} />
                </>}
       <p className="field-note" role="status">{message}</p>

@@ -109,7 +109,7 @@ function ItemEditor(props: IItemProps) {
         ? <div className="doc-row" style={{ ["--depth" as string]: path.length - 1 }} onBlur={handleRowBlur}>
             <span className="doc-kind" aria-hidden="true">{isFolder ? "📁" : "📄"}</span>
             <input type="text" className="doc-name" placeholder="Name" aria-label={`Name of ${label}`}
-              aria-describedby={flag ? flagId : undefined} value={text("name")}
+              aria-describedby={flag ? flagId : undefined} aria-invalid={!!flag} value={text("name")}
               data-testid={`${testIdPrefix}-${testKey}-name`}
               onChange={e => set({ name: e.target.value })} />
             {isFolder
@@ -127,11 +127,12 @@ function ItemEditor(props: IItemProps) {
                 </span>
               : <>
                   <input type="text" inputMode="url" placeholder="https://…" aria-label={`Link of ${label}`}
-                    aria-describedby={flag ? flagId : undefined} value={text("url")}
+                    aria-describedby={flag ? flagId : undefined} aria-invalid={!!flag} value={text("url")}
                     data-testid={`${testIdPrefix}-${testKey}-url`}
                     onChange={e => set({ url: e.target.value })} />
                   <input type="text" placeholder="Optional" aria-label={`Description of ${label}`}
-                    aria-describedby={descriptionFlag ? descriptionFlagId : undefined} value={text("description")}
+                    aria-describedby={descriptionFlag ? descriptionFlagId : undefined}
+                    aria-invalid={!!descriptionFlag} value={text("description")}
                     data-testid={`${testIdPrefix}-${testKey}-description`}
                     onChange={e => set({ description: e.target.value || undefined })} />
                 </>}

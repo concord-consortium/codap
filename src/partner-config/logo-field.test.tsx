@@ -82,7 +82,17 @@ describe("LogoField", () => {
     const flag = screen.getByRole("alert")
     expect(flag).toHaveTextContent("The logo needs alt text.")
     expect(byTestId("alt")).toHaveAttribute("aria-describedby", flag.id)
+    expect(byTestId("alt")).toHaveAttribute("aria-invalid", "true")
     expect(byTestId("alt").id).toContain("partnerLogo")
     expect(screen.getByRole("group").getAttribute("aria-labelledby")).toContain("partnerLogo")
+  })
+
+  it("marks the alt text valid when it is set, and when the flag is the file name's", () => {
+    const { unmount } = render(<Harness initial={{ file: "a.png", alt: "Logo" }} />)
+    expect(byTestId("alt")).not.toHaveAttribute("aria-invalid", "true")
+    unmount()
+    render(<Harness initial={{ file: "a.svg", alt: "Logo" }} />)
+    expect(screen.getByRole("alert")).toHaveTextContent("CODAP drops this logo's file name.")
+    expect(byTestId("alt")).not.toHaveAttribute("aria-invalid", "true")
   })
 })
