@@ -1,6 +1,5 @@
 import { pickRandom } from "mathjs/number"
 import { Random } from "random"
-import { getDisplayDateOrder } from "../../../utilities/date-order"
 import { isDateString, parseDate } from "../../../utilities/date-parser"
 import { isDate } from "../../../utilities/date-utils"
 import { greatCircleDistance } from "../../../utilities/geo-utils"
@@ -81,8 +80,8 @@ export const otherFunctions: Record<string, IFormulaMathjsFunction> = {
       if (isDate(arg)) {
         return arg.getTime() / 1000 // Convert to seconds
       }
-      if (isDateString(arg, false, getDisplayDateOrder())) {
-        const time = parseDate(arg, false, getDisplayDateOrder())?.getTime()
+      if (isDateString(arg)) {
+        const time = parseDate(arg)?.getTime()
         return time != null ? time / 1000 : UNDEF_RESULT // Convert to seconds
       }
       return extractNumeric(arg) ?? UNDEF_RESULT

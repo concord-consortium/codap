@@ -1,9 +1,9 @@
 import { CsvParseResult, convertParsedCsvToDataSet, importCsvContent } from "./csv-import"
 
-let mockDefaultDateOrder: "mdy" | "dmy" = "mdy"
+let mockDisplayDateOrder: "mdy" | "dmy" = "mdy"
 jest.mock("./date-order", () => ({
   ...jest.requireActual("./date-order"),
-  getDefaultDateOrder: () => mockDefaultDateOrder
+  getDisplayDateOrder: () => mockDisplayDateOrder
 }))
 
 describe("CSV import", () => {
@@ -117,21 +117,21 @@ describe("CSV import date order", () => {
     ({ data, errors: [], meta: { delimiter: ",", linebreak: "\n", aborted: false, truncated: false, cursor: 0 } })
 
   afterEach(() => {
-    mockDefaultDateOrder = "mdy"
+    mockDisplayDateOrder = "mdy"
   })
 
-  it("uses evidence anywhere in the dataset to decide ambiguous columns", () => {
+  it("decides each column's order from its own values", () => {
     const ds = convertParsedCsvToDataSet(csvResult([
       { a: "14/03/2026", b: "1/2/2026", name: "x" },
       { a: "15/03/2026", b: "3/4/2026", name: "y" }
     ]), "t.csv")
-    expect(ds.getAttributeByName("b")!.assumedDateOrder).toBe("dmy")
-    expect(ds.getAttributeByName("b")!.dateOrder).toBe("dmy")
-    expect(ds.getAttributeByName("a")!.assumedDateOrder).toBe("dmy")
+    expect(ds.getAttributeByName("a")!.dateOrder).toBe("dmy")
+    expect(ds.getAttributeByName("b")!.assumedDateOrder).toBe("mdy")
+    expect(ds.getAttributeByName("b")!.dateOrder).toBe("mdy")
   })
 
-  it("assumes the default order when there is no evidence", () => {
-    mockDefaultDateOrder = "dmy"
+  it("assumes the display order when there is no evidence", () => {
+    mockDisplayDateOrder = "dmy"
     const ds = convertParsedCsvToDataSet(csvResult([
       { b: "1/2/2026", name: "x" }, { b: "3/4/2026", name: "y" }
     ]), "t.csv")

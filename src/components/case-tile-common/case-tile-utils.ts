@@ -17,8 +17,6 @@ import { getTileComponentInfo } from "../../models/tiles/tile-component-info"
 import { ITileContentModel } from "../../models/tiles/tile-content"
 import { getSharedModelManager, getTileEnvironment } from "../../models/tiles/tile-environment"
 import { uiState } from "../../models/ui-state"
-import { getDefaultDateOrder } from "../../utilities/date-order"
-import { isNumericDateString } from "../../utilities/date-parser"
 import { getPositionOfNewComponent } from "../../utilities/view-utils"
 import { kCaseTableTileType } from "../case-table/case-table-defs"
 import { isCaseTableModel } from "../case-table/case-table-model"
@@ -217,23 +215,6 @@ export function applyCaseValueChanges(
   data.applyModelChange(() => {
     if (cases.length > 0) {
       const allCaseIDs = new Set<string>(data.caseInfoMap.keys())
-      // The first numeric date typed into an attribute with no recorded order assumes the default order,
-      // unless the attribute already holds numeric dates, which have been read month-first and keep that order.
-      // This is recorded before the values are written so formulas recalculated by the write read them that way.
-      cases.forEach(aCase => {
-        const attrIds = affectedAttributes?.length
-          ? affectedAttributes
-          : Object.keys(aCase).filter(k => k !== "__id__")
-        attrIds.forEach(attrId => {
-          const newValue = aCase[attrId]
-          if (typeof newValue !== "string" || !isNumericDateString(newValue)) return
-          const attr = data.getAttribute(attrId)
-          if (!attr || attr.assumedDateOrder) return
-          const hasNumericDates = attr.strValues.some(value => isNumericDateString(value))
-          attr.setAssumedDateOrder(hasNumericDates ? "mdy" : getDefaultDateOrder())
-        })
-      })
-
       setCaseValuesWithCustomUndoRedo(data, cases, affectedAttributes)
 
       // Changing values can result in new cases if grouping changes occur

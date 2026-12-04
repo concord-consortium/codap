@@ -5,8 +5,8 @@ import { TreeManager } from "../history/tree-manager"
 import { getSharedModelManager } from "../tiles/tile-environment"
 import { SharedDataSet } from "../shared/shared-data-set"
 import {
-  removeCasesWithCustomUndoRedo, setAttributeFormulaWithCustomUndoRedo, setCaseValuesWithCustomUndoRedo,
-  sortItemsWithCustomUndoRedo
+  assumeDateOrdersFor, removeCasesWithCustomUndoRedo, setAttributeFormulaWithCustomUndoRedo,
+  setCaseValuesWithCustomUndoRedo, sortItemsWithCustomUndoRedo
 } from "./data-set-undo"
 import { addSetAsideCases, restoreSetAsideCases } from "./data-set-utils"
 
@@ -90,6 +90,44 @@ describe("DataSet undo/redo", () => {
     expect(data.getItem("ITEM0")).toEqual({ __id__: "ITEM0", aId: 2, bId: 3 })
     expect(undoManager?.undoEntry?.clientData).toBeDefined()
     expect(undoManager?.redoEntry?.clientData).toBeUndefined()
+  })
+
+  it("undoes and redoes the date order assumed for the first numeric date", async () => {
+    const { data, whenTreeManagerIsReady, undoManager } = setupDocument()
+    const attr = data.attrFromID("aId")!
+
+    data.applyModelChange(
+      () => setCaseValuesWithCustomUndoRedo(data, [{ __id__: "ITEM0", aId: "3/4/2026" }]),
+      { undoStringKey: "Undo edit value", redoStringKey: "Redo edit value" })
+    const assumed = attr.assumedDateOrder
+    expect(assumed).toBeDefined()
+    await whenTreeManagerIsReady()
+
+    undoManager?.undo()
+    await whenTreeManagerIsReady()
+    expect(attr.assumedDateOrder).toBeUndefined()
+    expect(data.getItem("ITEM0")).toEqual({ __id__: "ITEM0", aId: 1, bId: 2 })
+
+    undoManager?.redo()
+    await whenTreeManagerIsReady()
+    expect(attr.assumedDateOrder).toBe(assumed)
+  })
+
+  it("undoes the date order assumed for numeric dates in new cases", async () => {
+    const { data, whenTreeManagerIsReady, undoManager } = setupDocument()
+    const attr = data.attrFromID("bId")!
+    const newCases = [{ __id__: "ITEM1", bId: "3/4/2026" }]
+
+    data.applyModelChange(() => {
+      assumeDateOrdersFor(data, newCases)
+      data.addCases(newCases)
+    }, { undoStringKey: "Undo add case", redoStringKey: "Redo add case" })
+    expect(attr.assumedDateOrder).toBeDefined()
+    await whenTreeManagerIsReady()
+
+    undoManager?.undo()
+    await whenTreeManagerIsReady()
+    expect(attr.assumedDateOrder).toBeUndefined()
   })
 
   // The forward setCaseValuesWithCustomUndoRedo edit can pass affectedAttributes to engage the

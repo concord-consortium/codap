@@ -31,7 +31,7 @@ import { kAttrIdPrefix, typeV3Id } from "../../utilities/codap-utils"
 import { parseColor } from "../../utilities/color-utils"
 import { formatStdISODateString } from "../../utilities/date-iso-utils"
 import { inferDateOrder, isDateString, isNumericDateString, parseDate } from "../../utilities/date-parser"
-import type { DateOrder } from "../../utilities/date-order"
+import { DateOrder, getDisplayDateOrder } from "../../utilities/date-order"
 import { DatePrecision, datePrecisions } from "../../utilities/date-utils"
 import { hashString } from "../../utilities/js-utils"
 import { extractNumeric } from "../../utilities/math-utils"
@@ -159,17 +159,19 @@ export const Attribute = V2Model.named("Attribute").props({
     }
   }))
   .volatile(() => ({
-    // memoized results of formulaDateValue; cleared whenever values or the date order may have changed
-    formulaDateCache: new Map<string, string>()
+    // memoized results of formulaDateValue for each date order; cleared whenever the values change
+    formulaDateCaches: { mdy: new Map<string, string>(), dmy: new Map<string, string>() }
   }))
   .views(self => ({
     // The ISO form of a value that reads as a date in this attribute's order, otherwise the value unchanged.
     formulaDateValue(value: string): string {
-      const cached = self.formulaDateCache.get(value)
+      const order = self.dateOrder
+      const cache = self.formulaDateCaches[order]
+      const cached = cache.get(value)
       if (cached != null) return cached
-      const date = isDateString(value, false, self.dateOrder) ? parseDate(value, false, self.dateOrder) : null
+      const date = isDateString(value, false, order) ? parseDate(value, false, order) : null
       const result = date ? formatStdISODateString(date) : value
-      self.formulaDateCache.set(value, result)
+      cache.set(value, result)
       return result
     }
   }))
@@ -297,7 +299,8 @@ export const Attribute = V2Model.named("Attribute").props({
       self.isInferredBoundaryType.invalidate()
       self.inferredDateOrder.invalidate()
       self.isInferredDateType.invalidate()
-      self.formulaDateCache.clear()
+      self.formulaDateCaches.mdy.clear()
+      self.formulaDateCaches.dmy.clear()
       ++self.changeCount
     },
     setCid(cid?: string) {
@@ -469,7 +472,18 @@ export const Attribute = V2Model.named("Attribute").props({
     },
     setAssumedDateOrder(order?: DateOrder) {
       self.assumedDateOrder = order
-      self.formulaDateCache.clear()
+    },
+    /**
+     * Records the order assumed for numeric dates about to be added, if the attribute has no assumption yet:
+     * the order the attribute already reads in if it holds numeric dates, otherwise the display order.
+     * Returns the recorded order, or undefined if nothing was recorded.
+     */
+    assumeDateOrderFor(newValues: readonly unknown[]): DateOrder | undefined {
+      if (self.assumedDateOrder) return
+      if (!newValues.some(value => typeof value === "string" && isNumericDateString(value))) return
+      const order = self.strValues.some(value => isNumericDateString(value)) ? self.dateOrder : getDisplayDateOrder()
+      self.assumedDateOrder = order
+      return order
     },
     setUserType(type?: AttributeType) {
       self.userType = type

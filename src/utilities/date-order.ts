@@ -33,15 +33,8 @@ function computeDateOrderForLocale(locale: string): DateOrder {
 }
 
 /**
- * Returns the date order of the user's preferred browser language, defaulting to en-US.
- */
-export function getDefaultDateOrder(): DateOrder {
-  const language = typeof navigator !== "undefined" ? navigator.languages?.[0] : undefined
-  return dateOrderForLocale(language || "en-US")
-}
-
-/**
- * Returns the date order of the locale in which dates are currently displayed.
+ * Returns the date order of the locale in which dates are currently displayed. It is also the order assumed for
+ * new ambiguous numeric dates, so they are read the way they are shown.
  */
 export function getDisplayDateOrder(): DateOrder {
   return dateOrderForLocale(gLocale.current)

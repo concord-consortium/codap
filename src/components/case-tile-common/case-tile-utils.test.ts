@@ -12,10 +12,10 @@ import "../case-table/case-table-registration"
 import { onAnyAction } from "../../utilities/mst-utils"
 import { applyCaseValueChanges, createOrShowTableOrCardForDataset, toggleCardTable } from "./case-tile-utils"
 
-let mockDefaultDateOrder: "mdy" | "dmy" = "mdy"
+let mockDisplayDateOrder: "mdy" | "dmy" = "mdy"
 jest.mock("../../utilities/date-order", () => ({
   ...jest.requireActual("../../utilities/date-order"),
-  getDefaultDateOrder: () => mockDefaultDateOrder
+  getDisplayDateOrder: () => mockDisplayDateOrder
 }))
 
 describe("createOrShowTableOrCardForDataset", () => {
@@ -162,11 +162,11 @@ describe("applyCaseValueChanges", () => {
 
 describe("applyCaseValueChanges date order", () => {
   afterEach(() => {
-    mockDefaultDateOrder = "mdy"
+    mockDisplayDateOrder = "mdy"
   })
 
-  it("records the default order when the first numeric date is entered", () => {
-    mockDefaultDateOrder = "dmy"
+  it("records the display order when the first numeric date is entered", () => {
+    mockDisplayDateOrder = "dmy"
     const { dataset, a3 } = setupTestDataset()
     const itemId = dataset.getItemAtIndex(0)!.__id__
     expect(a3.assumedDateOrder).toBeUndefined()
@@ -175,7 +175,7 @@ describe("applyCaseValueChanges date order", () => {
   })
 
   it("records the order before the values are written, so formulas recalculated by the write see it", () => {
-    mockDefaultDateOrder = "dmy"
+    mockDisplayDateOrder = "dmy"
     const { dataset, a3 } = setupTestDataset()
     const itemId = dataset.getItemAtIndex(0)!.__id__
     const orderSeenAfterWrite: Array<string | undefined> = []
@@ -187,7 +187,7 @@ describe("applyCaseValueChanges date order", () => {
   })
 
   it("keeps month-first when the attribute already holds numeric dates that were read that way", () => {
-    mockDefaultDateOrder = "dmy"
+    mockDisplayDateOrder = "dmy"
     const { dataset, a3 } = setupTestDataset()
     const [id0, id1, id2] = [0, 1, 2].map(index => dataset.getItemAtIndex(index)!.__id__)
     dataset.setCaseValues([{ __id__: id0, [a3.id]: "3/4/2026" }, { __id__: id1, [a3.id]: "5/6/2026" }])
@@ -199,7 +199,7 @@ describe("applyCaseValueChanges date order", () => {
   })
 
   it("keeps an existing assumption", () => {
-    mockDefaultDateOrder = "dmy"
+    mockDisplayDateOrder = "dmy"
     const { dataset, a3 } = setupTestDataset()
     const itemId = dataset.getItemAtIndex(0)!.__id__
     a3.setAssumedDateOrder("mdy")
@@ -208,7 +208,7 @@ describe("applyCaseValueChanges date order", () => {
   })
 
   it("records nothing for values that are not numeric dates", () => {
-    mockDefaultDateOrder = "dmy"
+    mockDisplayDateOrder = "dmy"
     const { dataset, a3 } = setupTestDataset()
     const itemId = dataset.getItemAtIndex(0)!.__id__
     applyCaseValueChanges(dataset, [{ __id__: itemId, [a3.id]: "hello" }], undefined, [a3.id])

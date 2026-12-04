@@ -1,6 +1,7 @@
 import { IAnyStateTreeNode, resolveIdentifier } from "mobx-state-tree"
 import { logMessageWithReplacement, logStringifiedObjectMessage } from "../../lib/log-message"
 import { kItemIdPrefix, v3Id } from "../../utilities/codap-utils"
+import type { DateOrder } from "../../utilities/date-order"
 import { ICustomUndoRedoPatcher } from "../history/custom-undo-redo-registry"
 import { HistoryEntryType } from "../history/history"
 import { ICustomPatch } from "../history/tree-types"
@@ -25,6 +26,8 @@ export interface ISetCaseValuesCustomPatch extends ICustomPatch {
     // inverse operation (omitted for backward compatibility with patches created before this
     // field was added — undefined falls through to defensive regrouping).
     affectedAttributes?: string[]
+    // date orders assumed for attributes by this change, keyed by attribute id
+    assumedDateOrders?: Record<string, DateOrder>
   }
 }
 function isSetCaseValuesCustomPatch(patch: ICustomPatch): patch is ISetCaseValuesCustomPatch {
@@ -35,15 +38,38 @@ const setCaseValuesCustomUndoRedoPatcher: ICustomUndoRedoPatcher = {
   undo: (node: IAnyStateTreeNode, patch: ICustomPatch, entry: HistoryEntryType) => {
     if (isSetCaseValuesCustomPatch(patch)) {
       const data = resolveIdentifier<typeof DataSet>(DataSet, node, patch.data.dataId)
+      Object.keys(patch.data.assumedDateOrders ?? {}).forEach(attrId => {
+        data?.getAttribute(attrId)?.setAssumedDateOrder(undefined)
+      })
       data?.setCaseValues(patch.data.before, patch.data.affectedAttributes)
     }
   },
   redo: (node: IAnyStateTreeNode, patch: ICustomPatch, entry: HistoryEntryType) => {
     if (isSetCaseValuesCustomPatch(patch)) {
       const data = resolveIdentifier<typeof DataSet>(DataSet, node, patch.data.dataId)
+      Object.entries(patch.data.assumedDateOrders ?? {}).forEach(([attrId, order]) => {
+        data?.getAttribute(attrId)?.setAssumedDateOrder(order)
+      })
       data?.setCaseValues(patch.data.after, patch.data.affectedAttributes)
     }
   }
+}
+
+/**
+ * Records the date order assumed for each attribute that is about to receive its first numeric dates (see
+ * `Attribute.assumeDateOrderFor`). Call it before the values are written, so formulas recalculated by the write
+ * read them in that order. Returns the recorded orders, keyed by attribute id.
+ */
+export function assumeDateOrdersFor(data: IDataSet, cases: ICaseCreation[], affectedAttributes?: string[]) {
+  const assumed: Record<string, DateOrder> = {}
+  const attrIds = affectedAttributes?.length
+    ? affectedAttributes
+    : Array.from(new Set(cases.flatMap(aCase => Object.keys(aCase).filter(key => key !== "__id__"))))
+  attrIds.forEach(attrId => {
+    const order = data.getAttribute(attrId)?.assumeDateOrderFor(cases.map(aCase => aCase[attrId]))
+    if (order) assumed[attrId] = order
+  })
+  return assumed
 }
 
 export function setCaseValuesWithCustomUndoRedo(data: IDataSet, cases: ICase[], affectedAttributes?: string[]) {
@@ -51,13 +77,17 @@ export function setCaseValuesWithCustomUndoRedo(data: IDataSet, cases: ICase[], 
   const itemIds = items.map(({ __id__ }) => __id__)
   const before = data.getItems(itemIds)
 
+  const assumedDateOrders = assumeDateOrdersFor(data, cases, affectedAttributes)
   data.setCaseValues(cases, affectedAttributes)
 
   // custom undo/redo since values aren't observed all the way down
   const after = data.getItems(itemIds)
   withCustomUndoRedo<ISetCaseValuesCustomPatch>({
     type: "DataSet.setCaseValues",
-    data: { dataId: data.id, before, after, affectedAttributes }
+    data: {
+      dataId: data.id, before, after, affectedAttributes,
+      ...(Object.keys(assumedDateOrders).length ? { assumedDateOrders } : {})
+    }
   }, setCaseValuesCustomUndoRedoPatcher)
 }
 

@@ -10,6 +10,7 @@ import { appState } from "../../models/app-state"
 import { isAddCasesAction, isCaseValueChangeAction, isRemoveCasesAction } from "../../models/data/data-set-actions"
 import { createCasesNotification } from "../../models/data/data-set-notifications"
 import { IAddCasesOptions, ICase, ICaseCreation, symParent } from "../../models/data/data-set-types"
+import { assumeDateOrdersFor } from "../../models/data/data-set-undo"
 import { mstReaction } from "../../utilities/mst-reaction"
 import { onAnyAction } from "../../utilities/mst-utils"
 import { prf } from "../../utilities/profiler"
@@ -292,6 +293,7 @@ export const useRows = (gridElement: HTMLDivElement | null) => {
           options.before = collection?.caseIds[collectionTableModel.inputRowIndex]
           collectionTableModel.setInputRowIndex(collectionTableModel.inputRowIndex + 1)
         }
+        assumeDateOrdersFor(data, casesToCreate)
         data.addCases(casesToCreate, options)
         // Make sure things are updated since adding cases invalidates grouping
         // TODO Would it be better to make collection.caseIds a getter that automatically validates the cases?

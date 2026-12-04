@@ -1,5 +1,5 @@
 import { gLocale } from "./translation/locale"
-import { dateOrderForLocale, getDefaultDateOrder, getDisplayDateOrder } from "./date-order"
+import { dateOrderForLocale, getDisplayDateOrder } from "./date-order"
 
 describe("date order", () => {
   it("determines the order from a locale", () => {
@@ -14,15 +14,6 @@ describe("date order", () => {
     expect(dateOrderForLocale("not a locale!")).toBe("mdy")
   })
 
-  it("gets the default order from the browser language", () => {
-    const spy = jest.spyOn(navigator, "languages", "get")
-    spy.mockReturnValue(["de-DE", "en-US"])
-    expect(getDefaultDateOrder()).toBe("dmy")
-    spy.mockReturnValue([])
-    expect(getDefaultDateOrder()).toBe("mdy")
-    spy.mockRestore()
-  })
-
   it("gets the display order from the current locale", () => {
     const original = gLocale.current
     try {
@@ -34,6 +25,7 @@ describe("date order", () => {
       gLocale.current = original
     }
   })
+
   it("follows the display locale as it changes", () => {
     const original = gLocale.current
     try {
@@ -59,5 +51,4 @@ describe("date order", () => {
       spy.mockRestore()
     }
   })
-
 })

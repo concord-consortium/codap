@@ -1,6 +1,5 @@
 import { Colord } from "colord"
 import { isStrictColorString } from "../../../utilities/color-utils"
-import { getDisplayDateOrder } from "../../../utilities/date-order"
 import { isDateString } from "../../../utilities/date-parser"
 import { isDate } from "../../../utilities/date-utils"
 import { hasOwnProperty } from "../../../utilities/js-utils"
@@ -44,7 +43,7 @@ export const logicFunctions: Record<string, IFormulaMathjsFunction> = {
   isDate: {
     numOfRequiredArguments: 1,
     evaluate: (arg: FValue) => {
-      return isDate(arg) || isDateString(arg, false, getDisplayDateOrder())
+      return isDate(arg) || isDateString(arg)
     }
   },
 

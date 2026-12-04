@@ -1,4 +1,3 @@
-import { getDisplayDateOrder } from "../../../utilities/date-order"
 import { checkDate, formatDate } from '../../../utilities/date-utils'
 import { checkNumber, isValueEmpty } from '../../../utilities/math-utils'
 import { equal, toBoolean, UNDEF_RESULT } from './function-utils'
@@ -33,8 +32,8 @@ function compareValues(a: any, b: any, compare: (x: number | string, y: number |
   if (isAEmpty && isBEmpty) return ""
   // Fast path: both arguments are already numbers — skip expensive date parsing
   if (typeof a === "number" && typeof b === "number") return compare(a, b)
-  const [isADate, aDate] = checkDate(a, getDisplayDateOrder())
-  const [isBDate, bDate] = checkDate(b, getDisplayDateOrder())
+  const [isADate, aDate] = checkDate(a)
+  const [isBDate, bDate] = checkDate(b)
   if (isADate) a = aDate.valueOf() / 1000
   if (isBDate) b = bDate.valueOf() / 1000
   // compare numerically if possible
@@ -101,8 +100,8 @@ export const operators = {
         return a + b
       }
 
-      const [isADate, aDate] = checkDate(a, getDisplayDateOrder())
-      const [isBDate, bDate] = checkDate(b, getDisplayDateOrder())
+      const [isADate, aDate] = checkDate(a)
+      const [isBDate, bDate] = checkDate(b)
       const [isANumber, aNumber] = checkNumber(a)
       const [isBNumber, bNumber] = checkNumber(b)
 
@@ -156,8 +155,8 @@ export const operators = {
         return a - b
       }
 
-      const [isADate, aDate] = checkDate(a, getDisplayDateOrder())
-      const [isBDate, bDate] = checkDate(b, getDisplayDateOrder())
+      const [isADate, aDate] = checkDate(a)
+      const [isBDate, bDate] = checkDate(b)
       const [isANumber, aNumber] = checkNumber(a)
       const [isBNumber, bNumber] = checkNumber(b)
 

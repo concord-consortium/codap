@@ -1,4 +1,3 @@
-import { getDisplayDateOrder } from "../../../utilities/date-order"
 import { FValue } from "../formula-types"
 import { UNDEF_RESULT } from "./function-utils"
 import { convertToDate, createDate } from "../../../utilities/date-utils"
@@ -39,7 +38,7 @@ export const dateFunctions = {
   year: {
     numOfRequiredArguments: 1,
     evaluate: (date: FValue) => {
-      const dateObject = convertToDate(date, getDisplayDateOrder())
+      const dateObject = convertToDate(date)
       return dateObject ? dateObject.getFullYear() : UNDEF_RESULT
     }
   },
@@ -47,7 +46,7 @@ export const dateFunctions = {
   month: {
     numOfRequiredArguments: 1,
     evaluate: (date: FValue) => {
-      const dateObject = convertToDate(date, getDisplayDateOrder())
+      const dateObject = convertToDate(date)
       // + 1 to make January 1, February 2, etc. and be backwards compatible with the V2 implementation
       return dateObject ? dateObject.getMonth() + 1 : UNDEF_RESULT
     }
@@ -56,7 +55,7 @@ export const dateFunctions = {
   monthName: {
     numOfRequiredArguments: 1,
     evaluate: (date: FValue) => {
-      const dateObject = convertToDate(date, getDisplayDateOrder())
+      const dateObject = convertToDate(date)
       const monthNames = [
         'DG.Formula.DateLongMonthJanuary',
         'DG.Formula.DateLongMonthFebruary',
@@ -77,13 +76,13 @@ export const dateFunctions = {
 
   dayOfMonth: {
     numOfRequiredArguments: 1,
-    evaluate: (date: FValue) => convertToDate(date, getDisplayDateOrder())?.getDate() ?? UNDEF_RESULT
+    evaluate: (date: FValue) => convertToDate(date)?.getDate() ?? UNDEF_RESULT
   },
 
   dayOfWeek: {
     numOfRequiredArguments: 1,
     evaluate: (date: FValue) => {
-      const dateObject = convertToDate(date, getDisplayDateOrder())
+      const dateObject = convertToDate(date)
       // + 1 to make Sunday 1, Monday 2, etc. and be backwards compatible with the V2 implementation
       return dateObject ? dateObject.getDay() + 1 : UNDEF_RESULT
     }
@@ -92,7 +91,7 @@ export const dateFunctions = {
   dayOfWeekName: {
     numOfRequiredArguments: 1,
     evaluate: (date: FValue) => {
-      const dateObject = convertToDate(date, getDisplayDateOrder())
+      const dateObject = convertToDate(date)
       const dayNames = [
         'DG.Formula.DateLongDaySunday',
         'DG.Formula.DateLongDayMonday',
@@ -108,20 +107,17 @@ export const dateFunctions = {
 
   hours: {
     numOfRequiredArguments: 1,
-    evaluate: (date: FValue) =>
-      convertToDate(date, getDisplayDateOrder())?.getHours() ?? parseTimeOfDay(date)?.hours ?? UNDEF_RESULT
+    evaluate: (date: FValue) => convertToDate(date)?.getHours() ?? parseTimeOfDay(date)?.hours ?? UNDEF_RESULT
   },
 
   minutes: {
     numOfRequiredArguments: 1,
-    evaluate: (date: FValue) =>
-      convertToDate(date, getDisplayDateOrder())?.getMinutes() ?? parseTimeOfDay(date)?.minutes ?? UNDEF_RESULT
+    evaluate: (date: FValue) => convertToDate(date)?.getMinutes() ?? parseTimeOfDay(date)?.minutes ?? UNDEF_RESULT
   },
 
   seconds: {
     numOfRequiredArguments: 1,
-    evaluate: (date: FValue) =>
-      convertToDate(date, getDisplayDateOrder())?.getSeconds() ?? parseTimeOfDay(date)?.seconds ?? UNDEF_RESULT
+    evaluate: (date: FValue) => convertToDate(date)?.getSeconds() ?? parseTimeOfDay(date)?.seconds ?? UNDEF_RESULT
   },
 
   today: {
@@ -155,7 +151,7 @@ export const dateFunctions = {
           return finiteOrUndef(multiplier === 1000 ? seconds : seconds * 1000 * divisor / multiplier)
         }
       }
-      const dateObject = convertToDate(date, getDisplayDateOrder())
+      const dateObject = convertToDate(date)
       return dateObject ? finiteOrUndef(dateObject.getTime() * divisor / multiplier) : UNDEF_RESULT
     }
   },

@@ -39,11 +39,10 @@ describe("formulas and date attributes", () => {
     expect(evaluate("month(Order)", 1)).toEqual([3])
   })
 
-  it("read date literals in the displayed order", () => {
+  it("read date literals month first whatever the displayed order", () => {
     mockDisplayOrder = "dmy"
-    expect(evaluate("month(\"3/4/2026\")", 1)).toEqual([4])
-    mockDisplayOrder = "mdy"
     expect(evaluate("month(\"3/4/2026\")", 1)).toEqual([3])
+    expect(evaluate("Mammal < \"3/20/2026\"")).toEqual([true, false])
   })
 
   describe("lookups in another data set", () => {

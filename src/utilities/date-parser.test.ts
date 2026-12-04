@@ -423,6 +423,12 @@ describe("date order", () => {
     expect(parseDate("2/15/2026", false, "dmy")).toBeNull()
     expect(parseDate("13/32/2026")).toBeNull()
     expect(parseDate("0/5/2026")).toBeNull()
+    expect(parseDate("1/0/2026")).toBeNull()
+    expect(parseDate("1/32/2026")).toBeNull()
+    expect(parseDate("13/1/2026")).toBeNull()
+    expect(parseDate("31/12/2026", false, "dmy")).toEqual(new Date(2026, 11, 31))
+    expect(parseDate("12/31/2026")).toEqual(new Date(2026, 11, 31))
+    expect(parseDate("1/1/2026")).toEqual(new Date(2026, 0, 1))
   })
 
   it("requires a four-digit year with '-', and with '.' unless the day and month are zero-padded", () => {

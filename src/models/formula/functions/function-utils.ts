@@ -1,5 +1,4 @@
 import type { MathNode } from "mathjs"
-import { getDisplayDateOrder } from "../../../utilities/date-order"
 import { checkDate } from "../../../utilities/date-utils"
 import { isValueEmpty, isValueNonEmpty } from "../../../utilities/math-utils"
 import { FormulaMathJsScope } from "../formula-mathjs-scope"
@@ -40,8 +39,8 @@ export const passesFilter = (value: any) => toBoolean(value) ?? false
 export const
 equal = (a: any, b: any): boolean => {
   // Date objects are compared numerically as seconds
-    const [isADate, aDate] = checkDate(a, getDisplayDateOrder())
-    const [isBDate, bDate] = checkDate(b, getDisplayDateOrder())
+    const [isADate, aDate] = checkDate(a)
+    const [isBDate, bDate] = checkDate(b)
     if (isADate) a = aDate.valueOf() / 1000
     if (isBDate) b = bDate.valueOf() / 1000
   // Checks below might seem redundant once the data set cases start using typed values, but they are not.
