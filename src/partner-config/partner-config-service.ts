@@ -26,6 +26,9 @@ export const kLogoTypeMessage =
 
 export type PartnerConfigResource = S3Resource & { id: PartnerConfigId }
 
+// the order the page lists configs in
+export const byName = (a: PartnerConfigResource, b: PartnerConfigResource) => a.name.localeCompare(b.name)
+
 export type LoadedConfig =
   | { status: "ok", settings: Record<string, unknown> }
   // no config.json, as when a create's first write failed: edit it as the empty config
@@ -77,7 +80,7 @@ export class PartnerConfigService {
     const resources = await client.listResources({ type: "s3Folder", tool: kPartnerConfigTool, amOwner: "true" })
     return (resources as PartnerConfigResource[])
       .filter(resource => isValidPartnerConfigId(resource.id))
-      .sort((a, b) => a.name.localeCompare(b.name))
+      .sort(byName)
   }
 
   async create(name: string, description: string) {

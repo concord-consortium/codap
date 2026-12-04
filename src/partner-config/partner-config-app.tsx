@@ -7,7 +7,7 @@ import {
   FirebaseJwtSource, isPortalAdmin, PortalRefusedError, startSignIn, takeSignInReply
 } from "./partner-config-auth"
 import { getPageEnvironment, hasTokenServiceUrlParam } from "./partner-config-environment"
-import { errorText, PartnerConfigResource, PartnerConfigService } from "./partner-config-service"
+import { byName, errorText, PartnerConfigResource, PartnerConfigService } from "./partner-config-service"
 
 type AppState =
   | { kind: "refused" }
@@ -30,7 +30,6 @@ function configAddress(location: Pick<Location, "pathname">, id?: string) {
   return id ? `${location.pathname}?${kConfigParam}=${id}` : location.pathname
 }
 
-const byName = (a: PartnerConfigResource, b: PartnerConfigResource) => a.name.localeCompare(b.name)
 
 const kExpiredMessage = "Your sign-in has expired. Please sign in again."
 const notYoursMessage = (id: string) => `Config ${id} isn't one of your configs.`
@@ -184,6 +183,7 @@ export function PartnerConfigApp({ location = window.location }: IProps) {
             onClick={() => {
               const id = getConfigParam(location.search)
               if (id) sessionStorage.setItem(kReturnConfigKey, id)
+              else sessionStorage.removeItem(kReturnConfigKey)
               startSignIn(environment, location)
             }}>
             Sign in with the Learn Portal

@@ -18,7 +18,6 @@ export function hasTokenServiceUrlParam(search: string) {
   return new URLSearchParams(search).has("token-service-url")
 }
 
-// the CODAP deployed with this page, with the config applied
 export function getOpenUrl(location: Pick<Location, "href" | "pathname">, id: PartnerConfigId) {
   const url = getCodapBesidePage(location)
   url.searchParams.set("partner", id)

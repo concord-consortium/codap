@@ -84,6 +84,7 @@ export function LinkActions({ location, id, settings, dirty, after }: IProps) {
       {pinnable &&
         <label className="version-field">CODAP version
           <input type="text" value={tag} placeholder="latest" data-testid="partner-config-version"
+            aria-describedby={pinnedTag && !isValidVersionTag(pinnedTag) ? "partner-config-version-flag" : undefined}
             onKeyDown={e => { if (e.key === "Enter") e.preventDefault() }}
             onChange={e => setTag(e.target.value)} />
         </label>}
@@ -94,7 +95,9 @@ export function LinkActions({ location, id, settings, dirty, after }: IProps) {
       <div className="toolbar-notes">
         {dirty && <p className="field-note">Save to open or copy the latest changes.</p>}
         {pinnedTag && !isValidVersionTag(pinnedTag) &&
-          <p className="field-flag">A version starts with a letter or digit and has only letters, digits, . and -.</p>}
+          <p id="partner-config-version-flag" className="field-flag" role="alert">
+            A version starts with a letter or digit and has only letters, digits, . and -.
+          </p>}
         {shownWarnings && <div className="warning-box" role="alert">
           <p className="warning-lead">{`CODAP ${pinnedTag} can't show all of this config:`}</p>
           <ul>{shownWarnings.map((w, i) => <li key={i}>{w}</li>)}</ul>

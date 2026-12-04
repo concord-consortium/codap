@@ -100,7 +100,6 @@ beforeEach(() => {
   mockService.load.mockResolvedValue({ status: "ok", settings: {} })
   mockService.deleteFile.mockResolvedValue(undefined)
   window.ResizeObserver = jest.fn(() => ({ observe: jest.fn(), disconnect: jest.fn() })) as any
-  window.IntersectionObserver = jest.fn(() => ({ observe: jest.fn(), disconnect: jest.fn() })) as any
 })
 
 afterEach(() => {
@@ -141,6 +140,13 @@ describe("PartnerConfigApp", () => {
     expect(state).toBeTruthy()
     expect(url.searchParams.get("state")).toBe(state)
     expect(sessionStorage.getItem(kReturnConfigKey)).toBe(kZebra.id)
+  })
+
+  it("forgets a config kept from an earlier sign-in when signing in without one", async () => {
+    sessionStorage.setItem(kReturnConfigKey, kZebra.id)
+    renderApp()
+    await userEvent.click(await screen.findByTestId("partner-config-sign-in"))
+    expect(sessionStorage.getItem(kReturnConfigKey)).toBeNull()
   })
 
   it("reaches the picker for an admin, restores the picked config and clears the reply from the address", async () => {

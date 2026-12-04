@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react"
+import { ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { PartnerEnvironment } from "../models/partner-settings/partner-environment"
 import { isObject } from "../models/partner-settings/partner-setting-values"
 import {
@@ -91,18 +91,23 @@ export function ConfigEditor(props: IProps) {
   }, [onDirtyChange, registerDiscard])
 
   // the toolbar gets a bottom border once it is stuck under the header, which is when this marker scrolls past
+  // the toolbar's sticky top; that top follows the header's height, so it is read on every check
   const stickMarker = useRef<HTMLDivElement>(null)
+  const toolbarRef = useRef<HTMLDivElement>(null)
   const [stuck, setStuck] = useState(false)
   const ready = !!loaded && !!draft
   useEffect(() => {
     const marker = stickMarker.current
-    if (!marker) return
-    const headerHeight = parseFloat(getComputedStyle(document.documentElement)
-      .getPropertyValue("--partner-config-header-height")) || 52
-    const observer = new IntersectionObserver(([entry]) => setStuck(!entry.isIntersecting),
-      { rootMargin: `-${Math.ceil(headerHeight) + 1}px 0px 0px 0px` })
-    observer.observe(marker)
-    return () => observer.disconnect()
+    const toolbar = toolbarRef.current
+    if (!marker || !toolbar) return
+    const check = () => setStuck(marker.getBoundingClientRect().top < parseFloat(getComputedStyle(toolbar).top))
+    check()
+    window.addEventListener("scroll", check, { passive: true })
+    window.addEventListener("resize", check)
+    return () => {
+      window.removeEventListener("scroll", check)
+      window.removeEventListener("resize", check)
+    }
   }, [ready])
 
   if (error && !draft) return <section className="config-editor"><p role="alert">{error}</p></section>
@@ -204,30 +209,34 @@ export function ConfigEditor(props: IProps) {
     }
   }
 
+  const renderToolbar = (linkActions: ReactNode) => (
+    <div ref={toolbarRef} className={`editor-toolbar${stuck ? " stuck" : ""}`} data-testid="partner-config-toolbar">
+      <p className="config-id">Config id <code data-testid="partner-config-id">{resource.id}</code></p>
+      <button type="button" disabled={busy || uploading > 0} onClick={remove} className="danger"
+        data-testid="partner-config-delete">
+        Delete
+      </button>
+      <span className="toolbar-gap" aria-hidden="true" />
+      <button type="button" disabled={busy} onClick={duplicate} data-testid="partner-config-duplicate">
+        Duplicate
+      </button>
+      {linkActions}
+      <div className="toolbar-notes">
+        <p className="status" role="status">{status}</p>
+        {error && <p className="field-flag" role="alert">{error}</p>}
+      </div>
+    </div>
+  )
+
   if (loaded.status === "unreadable") {
     return (
       <section className="config-editor" aria-label={`Editing ${resource.name}`}>
-        <div className="editor-toolbar">
-          <p className="config-id">Config id <code data-testid="partner-config-id">{resource.id}</code></p>
-          <button type="button" disabled={busy || uploading > 0} onClick={remove} className="danger"
-            data-testid="partner-config-delete">
-            Delete
-          </button>
-          <span className="toolbar-gap" aria-hidden="true" />
-          <button type="button" disabled={busy} onClick={duplicate} data-testid="partner-config-duplicate">
-            Duplicate
-          </button>
-          <LinkActions location={location} id={resource.id} dirty={false} />
-          <div className="toolbar-notes">
-            <p className="status" role="status">{status}</p>
-            {error && <p className="field-flag" role="alert">{error}</p>}
-          </div>
-        </div>
+        {renderToolbar(<LinkActions location={location} id={resource.id} dirty={false} />)}
         <h2>{resource.name}</h2>
         <p>{resource.description}</p>
         <p role="alert">
-          {"This config's file isn't one this page can edit (it isn't JSON, or it is a newer version). " +
-            "You can still open, duplicate or delete it."}
+          {"This config's file isn't one this page can edit (it isn't JSON, or isn't a config version this " +
+            "CODAP accepts). You can still open, duplicate or delete it."}
         </p>
       </section>
     )
@@ -249,24 +258,9 @@ export function ConfigEditor(props: IProps) {
         if (canSave(draft)) { save() }
         else { setRevealCount(n => n + 1); setStatus(""); setError("Fix the flagged fields to save.") }
       }}>
-        <div ref={stickMarker} className="stick-marker" aria-hidden="true" />
-        <div className={`editor-toolbar${stuck ? " stuck" : ""}`}>
-          <p className="config-id">Config id <code data-testid="partner-config-id">{resource.id}</code></p>
-          <button type="button" disabled={busy || uploading > 0} onClick={remove} className="danger"
-            data-testid="partner-config-delete">
-            Delete
-          </button>
-          <span className="toolbar-gap" aria-hidden="true" />
-          <button type="button" disabled={busy} onClick={duplicate} data-testid="partner-config-duplicate">
-            Duplicate
-          </button>
-          <LinkActions location={location} id={resource.id} settings={savedSettings} dirty={dirty}
-            after={saveControls} />
-          <div className="toolbar-notes">
-            <p className="status" role="status">{status}</p>
-            {error && <p className="field-flag" role="alert">{error}</p>}
-          </div>
-        </div>
+        <div ref={stickMarker} className="stick-marker" aria-hidden="true" data-testid="partner-config-stick-marker" />
+        {renderToolbar(<LinkActions location={location} id={resource.id} settings={savedSettings} dirty={dirty}
+          after={saveControls} />)}
         <div className="editor-header">
           <label htmlFor="partner-config-name">Name</label>
           <input id="partner-config-name" value={draft.name} data-testid="partner-config-name"

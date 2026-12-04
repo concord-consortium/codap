@@ -409,7 +409,6 @@ export function hasTokenServiceUrlParam(search: string) {
   return new URLSearchParams(search).has("token-service-url")
 }
 
-// the CODAP deployed with this page, with the config applied
 export function getOpenUrl(location: Pick<Location, "href" | "pathname">, id: PartnerConfigId) {
   const url = getCodapBesidePage(location)
   url.searchParams.set("partner", id)
@@ -830,6 +829,9 @@ export const kLogoTypeMessage =
 
 export type PartnerConfigResource = S3Resource & { id: PartnerConfigId }
 
+// the order the page lists configs in
+export const byName = (a: PartnerConfigResource, b: PartnerConfigResource) => a.name.localeCompare(b.name)
+
 export type LoadedConfig =
   | { status: "ok", settings: Record<string, unknown> }
   // no config.json, as when a create's first write failed: edit it as the empty config
@@ -881,7 +883,7 @@ export class PartnerConfigService {
     const resources = await client.listResources({ type: "s3Folder", tool: kPartnerConfigTool, amOwner: "true" })
     return (resources as PartnerConfigResource[])
       .filter(resource => isValidPartnerConfigId(resource.id))
-      .sort((a, b) => a.name.localeCompare(b.name))
+      .sort(byName)
   }
 
   async create(name: string, description: string) {
@@ -1586,6 +1588,7 @@ export function LinkActions({ location, id, settings, dirty, after }: IProps) {
       {pinnable &&
         <label className="version-field">CODAP version
           <input type="text" value={tag} placeholder="latest" data-testid="partner-config-version"
+            aria-describedby={pinnedTag && !isValidVersionTag(pinnedTag) ? "partner-config-version-flag" : undefined}
             onKeyDown={e => { if (e.key === "Enter") e.preventDefault() }}
             onChange={e => setTag(e.target.value)} />
         </label>}
@@ -1596,7 +1599,9 @@ export function LinkActions({ location, id, settings, dirty, after }: IProps) {
       <div className="toolbar-notes">
         {dirty && <p className="field-note">Save to open or copy the latest changes.</p>}
         {pinnedTag && !isValidVersionTag(pinnedTag) &&
-          <p className="field-flag">A version starts with a letter or digit and has only letters, digits, . and -.</p>}
+          <p id="partner-config-version-flag" className="field-flag" role="alert">
+            A version starts with a letter or digit and has only letters, digits, . and -.
+          </p>}
         {shownWarnings && <div className="warning-box" role="alert">
           <p className="warning-lead">{`CODAP ${pinnedTag} can't show all of this config:`}</p>
           <ul>{shownWarnings.map((w, i) => <li key={i}>{w}</li>)}</ul>
@@ -1634,7 +1639,7 @@ Tests (jsdom has no `navigator.clipboard`, so the tests define one): the picker 
 `config-editor.tsx` (new):
 
 ```tsx
-import { useCallback, useEffect, useMemo, useRef, useState } from "react"
+import { ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { PartnerEnvironment } from "../models/partner-settings/partner-environment"
 import { isObject } from "../models/partner-settings/partner-setting-values"
 import {
@@ -1727,18 +1732,23 @@ export function ConfigEditor(props: IProps) {
   }, [onDirtyChange, registerDiscard])
 
   // the toolbar gets a bottom border once it is stuck under the header, which is when this marker scrolls past
+  // the toolbar's sticky top; that top follows the header's height, so it is read on every check
   const stickMarker = useRef<HTMLDivElement>(null)
+  const toolbarRef = useRef<HTMLDivElement>(null)
   const [stuck, setStuck] = useState(false)
   const ready = !!loaded && !!draft
   useEffect(() => {
     const marker = stickMarker.current
-    if (!marker) return
-    const headerHeight = parseFloat(getComputedStyle(document.documentElement)
-      .getPropertyValue("--partner-config-header-height")) || 52
-    const observer = new IntersectionObserver(([entry]) => setStuck(!entry.isIntersecting),
-      { rootMargin: `-${Math.ceil(headerHeight) + 1}px 0px 0px 0px` })
-    observer.observe(marker)
-    return () => observer.disconnect()
+    const toolbar = toolbarRef.current
+    if (!marker || !toolbar) return
+    const check = () => setStuck(marker.getBoundingClientRect().top < parseFloat(getComputedStyle(toolbar).top))
+    check()
+    window.addEventListener("scroll", check, { passive: true })
+    window.addEventListener("resize", check)
+    return () => {
+      window.removeEventListener("scroll", check)
+      window.removeEventListener("resize", check)
+    }
   }, [ready])
 
   if (error && !draft) return <section className="config-editor"><p role="alert">{error}</p></section>
@@ -1840,30 +1850,34 @@ export function ConfigEditor(props: IProps) {
     }
   }
 
+  const renderToolbar = (linkActions: ReactNode) => (
+    <div ref={toolbarRef} className={`editor-toolbar${stuck ? " stuck" : ""}`} data-testid="partner-config-toolbar">
+      <p className="config-id">Config id <code data-testid="partner-config-id">{resource.id}</code></p>
+      <button type="button" disabled={busy || uploading > 0} onClick={remove} className="danger"
+        data-testid="partner-config-delete">
+        Delete
+      </button>
+      <span className="toolbar-gap" aria-hidden="true" />
+      <button type="button" disabled={busy} onClick={duplicate} data-testid="partner-config-duplicate">
+        Duplicate
+      </button>
+      {linkActions}
+      <div className="toolbar-notes">
+        <p className="status" role="status">{status}</p>
+        {error && <p className="field-flag" role="alert">{error}</p>}
+      </div>
+    </div>
+  )
+
   if (loaded.status === "unreadable") {
     return (
       <section className="config-editor" aria-label={`Editing ${resource.name}`}>
-        <div className="editor-toolbar">
-          <p className="config-id">Config id <code data-testid="partner-config-id">{resource.id}</code></p>
-          <button type="button" disabled={busy || uploading > 0} onClick={remove} className="danger"
-            data-testid="partner-config-delete">
-            Delete
-          </button>
-          <span className="toolbar-gap" aria-hidden="true" />
-          <button type="button" disabled={busy} onClick={duplicate} data-testid="partner-config-duplicate">
-            Duplicate
-          </button>
-          <LinkActions location={location} id={resource.id} dirty={false} />
-          <div className="toolbar-notes">
-            <p className="status" role="status">{status}</p>
-            {error && <p className="field-flag" role="alert">{error}</p>}
-          </div>
-        </div>
+        {renderToolbar(<LinkActions location={location} id={resource.id} dirty={false} />)}
         <h2>{resource.name}</h2>
         <p>{resource.description}</p>
         <p role="alert">
-          {"This config's file isn't one this page can edit (it isn't JSON, or it is a newer version). " +
-            "You can still open, duplicate or delete it."}
+          {"This config's file isn't one this page can edit (it isn't JSON, or isn't a config version this " +
+            "CODAP accepts). You can still open, duplicate or delete it."}
         </p>
       </section>
     )
@@ -1885,24 +1899,9 @@ export function ConfigEditor(props: IProps) {
         if (canSave(draft)) { save() }
         else { setRevealCount(n => n + 1); setStatus(""); setError("Fix the flagged fields to save.") }
       }}>
-        <div ref={stickMarker} className="stick-marker" aria-hidden="true" />
-        <div className={`editor-toolbar${stuck ? " stuck" : ""}`}>
-          <p className="config-id">Config id <code data-testid="partner-config-id">{resource.id}</code></p>
-          <button type="button" disabled={busy || uploading > 0} onClick={remove} className="danger"
-            data-testid="partner-config-delete">
-            Delete
-          </button>
-          <span className="toolbar-gap" aria-hidden="true" />
-          <button type="button" disabled={busy} onClick={duplicate} data-testid="partner-config-duplicate">
-            Duplicate
-          </button>
-          <LinkActions location={location} id={resource.id} settings={savedSettings} dirty={dirty}
-            after={saveControls} />
-          <div className="toolbar-notes">
-            <p className="status" role="status">{status}</p>
-            {error && <p className="field-flag" role="alert">{error}</p>}
-          </div>
-        </div>
+        <div ref={stickMarker} className="stick-marker" aria-hidden="true" data-testid="partner-config-stick-marker" />
+        {renderToolbar(<LinkActions location={location} id={resource.id} settings={savedSettings} dirty={dirty}
+          after={saveControls} />)}
         <div className="editor-header">
           <label htmlFor="partner-config-name">Name</label>
           <input id="partner-config-name" value={draft.name} data-testid="partner-config-name"
@@ -1958,7 +1957,7 @@ export function ConfigEditor(props: IProps) {
 
 The app keys the editor by config id, so the load effect runs once per config, reading the config as it was when picked through a ref.
 
-Tests (service replaced by a jest mock object; `window.confirm` spied; `IntersectionObserver` stubbed, since jsdom has none): picking loads with the service and shows id, name and description; sections render in `kPartnerSettingGroups` order with the documents list after the label; a flagged value leaves Save enabled while dirty, and pressing it reveals held messages and "Fix the flagged fields to save." without calling the service; both hides without a label shows the error in File storage, and adding a label lets Save save; the documents warnings show in Documents and don't block; Save calls `rename` only when the name or description changed, then `saveSettings` with exactly the omitted-unset settings, unknown ones included; a logo replace calls `uploadLogo`, then `saveSettings`, then `deleteFile(old)` in that order, and a failed save leaves the old file and keeps the new upload in the draft; an upload that is removed before a save is deleted by that save, along with the saved logo; a loaded logo whose file name fails CODAP's rule (`config.json`) is never deleted, by Remove or Replace; with a sample second `image` setting added in the test, an upload to it sets that setting and leaves the logo alone, a second upload to it deletes the first, and Save writes both and then deletes only that setting's replaced file; the "Unsaved changes" tag shows while dirty, and goes away when a change is undone by hand (a box checked and unchecked, a name typed and erased), since dirty compares what a save would write; closing the editor reports it clean and registers a no-op discard, so after deleting a dirty config, picking another asks nothing; an upload that finishes after the editor closed is deleted; of two overlapping uploads to one setting the earlier is deleted; alt text typed while an upload runs is kept; an upload that finishes during a save stays pending, and one a running save is writing, if replaced meanwhile, is kept as the saved file when the save succeeds and deleted when it fails; a saved upload is no longer pending; an upload discarded while a save writing it runs is kept if the save succeeds and deleted if it fails; the page asks the browser to confirm leaving only while dirty; Save pressed while an older upload is still being deleted writes the newer one; Duplicate and Delete clear an earlier error; a failed save reads "Saving failed: The portal answered 500. Your changes are still here."; Duplicate confirms when dirty; Delete calls `remove` only after confirm and keeps the config on failure; the `missing` note; the `unreadable` view with the toolbar first, the config's name and description, its message, and a failed Delete's error; the markup copy's name shows literally; the unknown-settings note counts settings without naming them.
+Tests (service replaced by a jest mock object; `window.confirm` spied): the toolbar is marked stuck once the marker above it scrolls past the toolbar's sticky top, rechecked on scroll and resize; picking loads with the service and shows id, name and description; sections render in `kPartnerSettingGroups` order with the documents list after the label; a flagged value leaves Save enabled while dirty, and pressing it reveals held messages and "Fix the flagged fields to save." without calling the service; both hides without a label shows the error in File storage, and adding a label lets Save save; the documents warnings show in Documents and don't block; Save calls `rename` only when the name or description changed, then `saveSettings` with exactly the omitted-unset settings, unknown ones included; a logo replace calls `uploadLogo`, then `saveSettings`, then `deleteFile(old)` in that order, and a failed save leaves the old file and keeps the new upload in the draft; an upload that is removed before a save is deleted by that save, along with the saved logo; a loaded logo whose file name fails CODAP's rule (`config.json`) is never deleted, by Remove or Replace; with a sample second `image` setting added in the test, an upload to it sets that setting and leaves the logo alone, a second upload to it deletes the first, and Save writes both and then deletes only that setting's replaced file; the "Unsaved changes" tag shows while dirty, and goes away when a change is undone by hand (a box checked and unchecked, a name typed and erased), since dirty compares what a save would write; closing the editor reports it clean and registers a no-op discard, so after deleting a dirty config, picking another asks nothing; an upload that finishes after the editor closed is deleted; of two overlapping uploads to one setting the earlier is deleted; alt text typed while an upload runs is kept; an upload that finishes during a save stays pending, and one a running save is writing, if replaced meanwhile, is kept as the saved file when the save succeeds and deleted when it fails; a saved upload is no longer pending; an upload discarded while a save writing it runs is kept if the save succeeds and deleted if it fails; the page asks the browser to confirm leaving only while dirty; Save pressed while an older upload is still being deleted writes the newer one; Duplicate and Delete clear an earlier error; a failed save reads "Saving failed: The portal answered 500. Your changes are still here."; Duplicate confirms when dirty; Delete calls `remove` only after confirm and keeps the config on failure; the `missing` note; the `unreadable` view with the toolbar first, the config's name and description, its message, and a failed Delete's error; the markup copy's name shows literally; the unknown-settings note counts settings without naming them.
 
 ---
 
@@ -2067,7 +2066,7 @@ import {
   FirebaseJwtSource, isPortalAdmin, PortalRefusedError, startSignIn, takeSignInReply
 } from "./partner-config-auth"
 import { getPageEnvironment, hasTokenServiceUrlParam } from "./partner-config-environment"
-import { errorText, PartnerConfigResource, PartnerConfigService } from "./partner-config-service"
+import { byName, errorText, PartnerConfigResource, PartnerConfigService } from "./partner-config-service"
 
 type AppState =
   | { kind: "refused" }
@@ -2090,7 +2089,6 @@ function configAddress(location: Pick<Location, "pathname">, id?: string) {
   return id ? `${location.pathname}?${kConfigParam}=${id}` : location.pathname
 }
 
-const byName = (a: PartnerConfigResource, b: PartnerConfigResource) => a.name.localeCompare(b.name)
 
 const kExpiredMessage = "Your sign-in has expired. Please sign in again."
 const notYoursMessage = (id: string) => `Config ${id} isn't one of your configs.`
@@ -2244,6 +2242,7 @@ export function PartnerConfigApp({ location = window.location }: IProps) {
             onClick={() => {
               const id = getConfigParam(location.search)
               if (id) sessionStorage.setItem(kReturnConfigKey, id)
+              else sessionStorage.removeItem(kReturnConfigKey)
               startSignIn(environment, location)
             }}>
             Sign in with the Learn Portal

@@ -157,8 +157,8 @@ describe("LinkActions", () => {
     render(<LinkActions location={kProduction} id={kId} settings={kSettings} dirty={false} />)
     await userEvent.type(versionField(), "../x")
     expect(copyLink()).toBeDisabled()
-    expect(screen.getByText("A version starts with a letter or digit and has only letters, digits, . and -."))
-      .toBeInTheDocument()
+    const flag = screen.getByText("A version starts with a letter or digit and has only letters, digits, . and -.")
+    expect(versionField()).toHaveAttribute("aria-describedby", flag.id)
   })
 
   it("disables Open and Copy link while there are unsaved changes", () => {

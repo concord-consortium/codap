@@ -67,8 +67,6 @@ let confirm: jest.SpyInstance
 
 beforeEach(() => {
   confirm = jest.spyOn(window, "confirm").mockReturnValue(true)
-  // jsdom has no IntersectionObserver
-  window.IntersectionObserver = jest.fn(() => ({ observe: jest.fn(), disconnect: jest.fn() })) as any
 })
 
 afterEach(() => {
@@ -549,6 +547,23 @@ describe("ConfigEditor", () => {
     await chooseImage("partner-logo")
     expect(await screen.findByText("The upload failed: Access Denied.")).toBeInTheDocument()
     expect(screen.getByTestId("partner-config-delete")).toBeEnabled()
+  })
+
+  it("marks the toolbar stuck once the content above it scrolls under the header", async () => {
+    await renderLoaded(makeService())
+    const toolbar = screen.getByTestId("partner-config-toolbar")
+    const marker = screen.getByTestId("partner-config-stick-marker")
+    toolbar.style.top = "60px"
+    const markerAt = (top: number) => jest.spyOn(marker, "getBoundingClientRect").mockReturnValue({ top } as DOMRect)
+    markerAt(100)
+    act(() => { window.dispatchEvent(new Event("scroll")) })
+    expect(toolbar).not.toHaveClass("stuck")
+    markerAt(40)
+    act(() => { window.dispatchEvent(new Event("scroll")) })
+    expect(toolbar).toHaveClass("stuck")
+    toolbar.style.top = "30px"
+    act(() => { window.dispatchEvent(new Event("resize")) })
+    expect(toolbar).not.toHaveClass("stuck")
   })
 
   it("reports a config that fails to load", async () => {

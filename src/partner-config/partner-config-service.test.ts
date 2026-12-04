@@ -278,6 +278,15 @@ describe("PartnerConfigService", () => {
       ])
     })
 
+    it("copies a config file it can't read unchanged, with no images", async () => {
+      serve({ [`${kFolder}${kId}/config.json`]: { text: "not json" } })
+      const { copy, logoFailed } = await service.duplicate(resource())
+      expect(copy.id).toBe(kCopyId)
+      expect(logoFailed).toBe(false)
+      expect(global.fetch).toHaveBeenCalledTimes(1)
+      expect(sentInputs(PutObjectCommand).at(-1)?.Body).toBe("not json")
+    })
+
     it("keeps the copy and reports a logo that couldn't be copied", async () => {
       serve({ [`${kFolder}${kId}/config.json`]: { text: sourceText } })
       const { copy, logoFailed } = await service.duplicate(resource())
