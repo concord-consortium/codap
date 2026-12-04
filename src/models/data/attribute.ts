@@ -29,7 +29,8 @@ import { reaction } from "mobx"
 import { addDisposer, Instance, SnapshotIn, types } from "mobx-state-tree"
 import { kAttrIdPrefix, typeV3Id } from "../../utilities/codap-utils"
 import { parseColor } from "../../utilities/color-utils"
-import { isDateString } from "../../utilities/date-parser"
+import { inferDateOrder, isDateString } from "../../utilities/date-parser"
+import type { DateOrder } from "../../utilities/date-order"
 import { DatePrecision, datePrecisions } from "../../utilities/date-utils"
 import { hashString } from "../../utilities/js-utils"
 import { extractNumeric } from "../../utilities/math-utils"
@@ -75,6 +76,8 @@ export const Attribute = V2Model.named("Attribute").props({
   // Clients should generally use `numPrecision`, `datePrecision`, or `effectivePrecision` instead,
   // which apply defaults (e.g. numeric attributes default to kDefaultNumPrecision).
   precision: types.maybe(types.union(types.number, types.enumeration(datePrecisions))),
+  // the day/month order assumed for ambiguous numeric dates when the values give no evidence
+  assumedDateOrder: types.maybe(types.enumeration<DateOrder>(["mdy", "dmy"])),
   formula: types.maybe(Formula),
   // simple array -- _not_ MST all the way down to the array elements
   // due to its frozen nature, clients should _not_ use `values` directly
@@ -142,6 +145,16 @@ export const Attribute = V2Model.named("Attribute").props({
       }
     }
   })
+  .views(self => ({
+    // the order implied by the values themselves (undefined if there is no clear evidence)
+    inferredDateOrder: cachedFnFactory<DateOrder | undefined>(() => inferDateOrder(self.strValues))
+  }))
+  .views(self => ({
+    // evidence from the values beats the stored assumption; legacy documents without either read as "mdy"
+    get dateOrder(): DateOrder {
+      return self.inferredDateOrder() ?? self.assumedDateOrder ?? "mdy"
+    }
+  }))
   .views(self => ({
     importValue(value: IValueType) {
       // may eventually want to do something more sophisticated here, like convert
@@ -223,7 +236,7 @@ export const Attribute = V2Model.named("Attribute").props({
       let dateCount = 0
       const isEveryValueDateOrEmpty = self.strValues.every((strValue, index) => {
         if (strValue == null || strValue === "") return true
-        if (isDateString(strValue)) {
+        if (isDateString(strValue, false, self.dateOrder)) {
           ++dateCount
           return true
         }
@@ -262,6 +275,7 @@ export const Attribute = V2Model.named("Attribute").props({
       self.isInferredYearType.invalidate()
       self.isInferredColorType.invalidate()
       self.isInferredBoundaryType.invalidate()
+      self.inferredDateOrder.invalidate()
       self.isInferredDateType.invalidate()
       ++self.changeCount
     },
@@ -431,6 +445,10 @@ export const Attribute = V2Model.named("Attribute").props({
     },
     setDescription(description?: string) {
       self.description = description
+    },
+    setAssumedDateOrder(order?: DateOrder) {
+      self.assumedDateOrder = order
+      self.isInferredDateType.invalidate()
     },
     setUserType(type?: AttributeType) {
       self.userType = type

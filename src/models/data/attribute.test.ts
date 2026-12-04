@@ -767,4 +767,38 @@ describe("Attribute", () => {
                 "% diff:", `${(100 * (elapsed0 - elapsed1) / elapsed0).toFixed(1)}%`)
   })
 
+  describe("date order", () => {
+    it("defaults to mdy without evidence or assumption", () => {
+      const attr = Attribute.create({ name: "d", values: ["3/4/2026", "5/6/2026"] })
+      expect(attr.dateOrder).toBe("mdy")
+    })
+
+    it("uses a persisted assumption when there is no evidence", () => {
+      const attr = Attribute.create({ name: "d", values: ["3/4/2026", "5/6/2026"] })
+      attr.setAssumedDateOrder("dmy")
+      expect(attr.dateOrder).toBe("dmy")
+      expect(Attribute.create(getSnapshot(attr)).dateOrder).toBe("dmy")
+      attr.setAssumedDateOrder(undefined)
+      expect(attr.dateOrder).toBe("mdy")
+    })
+
+    it("lets evidence beat the assumption", () => {
+      const attr = Attribute.create({ name: "d", values: ["3/4/2026", "13/4/2026"], assumedDateOrder: "mdy" })
+      expect(attr.dateOrder).toBe("dmy")
+    })
+
+    it("infers day-first columns as dates and rejects conflicting minorities", () => {
+      expect(Attribute.create({ name: "d", values: ["14.03.2026", "15.03.2026"] }).type).toBe("date")
+      expect(Attribute.create({ name: "d", values: ["14/3/2026", "15/3/2026", "3/16/2026"] }).type)
+        .not.toBe("date")
+    })
+
+    it("updates the inferred order when values change", () => {
+      const attr = Attribute.create({ name: "d", values: ["1/2/2003", ""] })
+      expect(attr.dateOrder).toBe("mdy")
+      attr.setValue(1, "15/2/2003")
+      expect(attr.dateOrder).toBe("dmy")
+    })
+  })
+
 })
