@@ -198,9 +198,14 @@ export class FormulaMathJsScope {
       }
       return undefined as any
     }
-    return attrId === CASE_INDEX_FAKE_ATTR_ID
-      ? this.getCaseIndex(caseId)
-      : this.context.localDataSet.getValue(caseId, attrId)
+    if (attrId === CASE_INDEX_FAKE_ATTR_ID) return this.getCaseIndex(caseId)
+    const rawValue = this.context.localDataSet.getValue(caseId, attrId)
+    if (typeof rawValue === "string") {
+      // formulas see date attribute values in ISO form, independent of how they were typed
+      const attr = this.context.localDataSet.getAttribute(attrId)
+      if (attr?.type === "date") return attr.formulaDateValue(rawValue)
+    }
+    return rawValue
   }
 
   // Note that case index is what user sees in the table: 1-based index that respects grouping.

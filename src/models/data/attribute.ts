@@ -29,7 +29,8 @@ import { reaction } from "mobx"
 import { addDisposer, Instance, SnapshotIn, types } from "mobx-state-tree"
 import { kAttrIdPrefix, typeV3Id } from "../../utilities/codap-utils"
 import { parseColor } from "../../utilities/color-utils"
-import { inferDateOrder, isDateString } from "../../utilities/date-parser"
+import { formatStdISODateString } from "../../utilities/date-iso-utils"
+import { inferDateOrder, isDateString, parseDate } from "../../utilities/date-parser"
 import type { DateOrder } from "../../utilities/date-order"
 import { DatePrecision, datePrecisions } from "../../utilities/date-utils"
 import { hashString } from "../../utilities/js-utils"
@@ -155,6 +156,21 @@ export const Attribute = V2Model.named("Attribute").props({
       return self.inferredDateOrder() ?? self.assumedDateOrder ?? "mdy"
     }
   }))
+  .volatile(() => ({
+    // memoized results of formulaDateValue; cleared whenever values or the date order may have changed
+    formulaDateCache: new Map<string, string>()
+  }))
+  .views(self => ({
+    // The ISO form of a value that reads as a date in this attribute's order, otherwise the value unchanged.
+    formulaDateValue(value: string): string {
+      const cached = self.formulaDateCache.get(value)
+      if (cached != null) return cached
+      const date = isDateString(value, false, self.dateOrder) ? parseDate(value, false, self.dateOrder) : null
+      const result = date ? formatStdISODateString(date) : value
+      self.formulaDateCache.set(value, result)
+      return result
+    }
+  }))
   .views(self => ({
     importValue(value: IValueType) {
       // may eventually want to do something more sophisticated here, like convert
@@ -277,6 +293,7 @@ export const Attribute = V2Model.named("Attribute").props({
       self.isInferredBoundaryType.invalidate()
       self.inferredDateOrder.invalidate()
       self.isInferredDateType.invalidate()
+      self.formulaDateCache.clear()
       ++self.changeCount
     },
     setCid(cid?: string) {
@@ -449,6 +466,7 @@ export const Attribute = V2Model.named("Attribute").props({
     setAssumedDateOrder(order?: DateOrder) {
       self.assumedDateOrder = order
       self.isInferredDateType.invalidate()
+      self.formulaDateCache.clear()
     },
     setUserType(type?: AttributeType) {
       self.userType = type

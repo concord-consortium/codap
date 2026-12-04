@@ -801,4 +801,28 @@ describe("Attribute", () => {
     })
   })
 
+  describe("formulaDateValue", () => {
+    it("returns the ISO form of dates in the attribute's order and other values unchanged", () => {
+      const attr = Attribute.create({ name: "d", values: ["14/03/2026", "3/4/2026", "abc"] })
+      expect(attr.formulaDateValue("14/03/2026")).toBe("2026-03-14T00:00:00.000Z")
+      expect(attr.formulaDateValue("3/4/2026").startsWith("2026-04-03")).toBe(true)
+      expect(attr.formulaDateValue("abc")).toBe("abc")
+    })
+
+    it("clears its memo when values change and when the assumed order changes", () => {
+      const attr = Attribute.create({ name: "d", values: ["3/4/2026"] })
+      expect(attr.formulaDateValue("3/4/2026").startsWith("2026-03-04")).toBe(true)
+      attr.setAssumedDateOrder("dmy")
+      expect(attr.formulaDateValue("3/4/2026").startsWith("2026-04-03")).toBe(true)
+    })
+
+    it("clears its memo when new values change the inferred order", () => {
+      const attr = Attribute.create({ name: "d", values: ["3/4/2026"] })
+      expect(attr.formulaDateValue("3/4/2026").startsWith("2026-03-04")).toBe(true)
+      attr.addValue("14/3/2026")
+      expect(attr.dateOrder).toBe("dmy")
+      expect(attr.formulaDateValue("3/4/2026").startsWith("2026-04-03")).toBe(true)
+    })
+  })
+
 })
