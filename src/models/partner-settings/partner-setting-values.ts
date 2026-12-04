@@ -61,8 +61,12 @@ export function isPartnerText(value: unknown): value is string {
  * The cloud-file-manager looks labels up in its plain-object string tables and calls `replace` on what it
  * finds, so a label naming a built-in object property ("constructor", "__proto__") crashes its dialogs.
  */
+export function isBuiltInPropertyName(value: string) {
+  return value in Object.prototype
+}
+
 function isNonBlankPartnerText(value: unknown): value is string {
-  return isPartnerText(value) && value.trim() !== "" && !(value in Object.prototype)
+  return isPartnerText(value) && value.trim() !== "" && !isBuiltInPropertyName(value)
 }
 
 export function isObject(value: unknown): value is Record<string, unknown> {

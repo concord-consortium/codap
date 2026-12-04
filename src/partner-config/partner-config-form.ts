@@ -1,5 +1,5 @@
 import {
-  isKeptPartnerDocumentItem, isObject, isPartnerText, isValidPartnerImageFile, isValidPartnerUrl,
+  isBuiltInPropertyName, isKeptPartnerDocumentItem, isObject, isPartnerText, isValidPartnerImageFile, isValidPartnerUrl,
   kMaxPartnerFolderDepth, validatePartnerSetting
 } from "../models/partner-settings/partner-setting-values"
 import {
@@ -47,6 +47,12 @@ export function settingsFromDraft(draft: IConfigDraft): Record<string, unknown> 
 }
 
 const kTextReason = "CODAP drops text containing < or >."
+const kBuiltInNameReason = "CODAP can't use this word as a label."
+
+// why CODAP drops text that isn't blank
+function textReason(value: string) {
+  return isPartnerText(value) ? kBuiltInNameReason : kTextReason
+}
 
 function urlReason(value: string) {
   if (!/^https:\/\//i.test(value)) return "Links must be absolute and start with https://."
@@ -65,13 +71,14 @@ export function getSettingFlag(name: PartnerSettingName, value: unknown): string
   const { type } = kPartnerSettings[name]
   switch (type) {
     case "string":
-      return typeof value === "string" ? kTextReason : "Not text; CODAP drops it."
+      return typeof value === "string" ? textReason(value) : "Not text; CODAP drops it."
     case "url":
       return typeof value === "string" ? urlReason(value) : "Not a link; CODAP drops it."
     case "image": {
       if (!isObject(value)) return "Not a logo; CODAP drops it."
       if (!isValidPartnerImageFile(value.file)) return "CODAP drops this logo's file name."
-      return typeof value.alt === "string" && value.alt.trim() !== "" ? kTextReason : "The logo needs alt text."
+      const { alt } = value
+      return typeof alt === "string" && alt.trim() !== "" ? textReason(alt) : "The logo needs alt text."
     }
     case "documents":
       return Array.isArray(value) ? undefined : "Not a document list; CODAP drops it."
@@ -86,6 +93,7 @@ function itemReason(item: unknown, depth: number) {
   if (!isObject(item)) return "Not a document or folder; CODAP drops it."
   if (typeof item.name !== "string" || !item.name.trim()) return "A name is required."
   if (!isPartnerText(item.name)) return kTextReason
+  if (isBuiltInPropertyName(item.name)) return kBuiltInNameReason
   if (item.type === "folder") {
     return depth > kMaxPartnerFolderDepth
       ? `Folders can be at most ${kMaxPartnerFolderDepth} levels deep.` : "CODAP drops this folder."

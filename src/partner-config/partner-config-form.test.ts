@@ -86,6 +86,9 @@ describe("getSettingFlag", () => {
     ["partnerLogo", { file: "logo.svg", alt: "Partner" }, "CODAP drops this logo's file name."],
     ["partnerLogo", { file: "logo.png", alt: " " }, "The logo needs alt text."],
     ["partnerLogo", { file: "logo.png", alt: kMarkup }, "CODAP drops text containing < or >."],
+    ["partnerName", "constructor", "CODAP can't use this word as a label."],
+    ["partnerStorageDemoLabel", "__proto__", "CODAP can't use this word as a label."],
+    ["partnerLogo", { file: "logo.png", alt: "toString" }, "CODAP can't use this word as a label."],
     ["partnerDocuments", { Mammals: "{}" }, "Not a document list; CODAP drops it."],
     ["hidePlugins", "yes", "Not on or off; CODAP drops it."]
   ] as const)("flags %s = %p", (name, value, flag) => {
@@ -146,6 +149,18 @@ describe("getDocumentFlags", () => {
       { name: "Mammals", url: kDocUrl }
     ])
     expect(Object.fromEntries(flags)).toEqual({ "0": "CODAP drops text containing < or >." })
+  })
+
+  it("says CODAP can't use a built-in word as a document or folder name, but takes it as a description", () => {
+    const flags = getDocumentFlags([
+      { name: "constructor", url: kDocUrl },
+      { name: "__proto__", type: "folder", children: [] },
+      { name: "Mammals", url: kDocUrl, description: "constructor" }
+    ])
+    expect(Object.fromEntries(flags)).toEqual({
+      "0": "CODAP can't use this word as a label.",
+      "1": "CODAP can't use this word as a label."
+    })
   })
 
   it("flags a valid folder's children on their own", () => {
