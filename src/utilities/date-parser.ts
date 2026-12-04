@@ -118,9 +118,8 @@ const isoDateTimeRE =
 const isoDateTimeGroupMap = { year: 1, month: 2, day: 3, hour: 4, min: 5, sec: 6, subsec: 7, timezone: 8 }
 
 // MM/dd/yyyy hh:mm:ss.SSS PM, dd/MM/yyyy hh:mm:ss.SSS PM, and the same with "." or "-" separators.
-// The separator is captured and back-referenced so all three parts use the same one. Only "/" allows a
-// two-digit year (checked by matchNumericFormat). Which of the first two parts is the month depends on the
-// date order.
+// The separator is captured and back-referenced so all three parts use the same one. Two-digit years are
+// limited by isAllowedNumericForm. Which of the first two parts is the month depends on the date order.
 // eslint-disable-next-line @stylistic/max-len
 const localDateTimeRE = /^(\d{1,2})([/.-])(\d{1,2})\2(\d{4}|\d{2})(?:,? (\d\d?)(?::(\d\d?)(?::(\d\d)(?:\.(\d+))?)?)?(?: ?(am|pm|AM|PM))?)?$/
 const localDateTimeGroupMaps: Record<DateOrder, GroupMap> = {
@@ -132,10 +131,17 @@ const localDateTimeGroupMap = localDateTimeGroupMaps.mdy
 // a numeric date such as "1.2.10" at the start of a value, whether or not it is a valid one
 const numericDatePrefixRE = /^(\d{1,2})([/.-])(\d{1,2})\2(\d{2}|\d{4})(?!\d)([^]*)$/
 
+// A two-digit year is allowed with "/", and with "." when the day and month are zero-padded ("01.10.24", the
+// short date format of German, Czech and Ukrainian), which three-part numbers such as "1.2.10" rarely are.
+function isAllowedNumericForm(first: string, separator: string, second: string, year: string) {
+  if (separator === "/" || year.length === 4) return true
+  return separator === "." && first.length === 2 && second.length === 2
+}
+
 // returns the match for a value in a numeric date format, or null if it isn't one
 function matchNumericFormat(value: string) {
   const match = value.match(localDateTimeRE)
-  return match && (match[2] === "/" || match[4].length === 4) ? match : null
+  return match && isAllowedNumericForm(match[1], match[2], match[3], match[4]) ? match : null
 }
 
 // returns the match for a numeric date of the specified order, or null if the value is not one or has a month
@@ -150,12 +156,12 @@ function matchNumericDate(value: string, order: DateOrder) {
 
 // Returns the value to hand to the built-in parser, which reads numeric dates month-first, or null if the value
 // starts with a numeric date that the order rejects (a month outside 1-12, a day outside 1-31, or a two-digit
-// year with a "." or "-" separator). A day-first date is rewritten month-first. Other values are unchanged.
+// year that isAllowedNumericForm rejects). A day-first date is rewritten month-first. Other values are unchanged.
 function prepareLooseValue(value: string, order: DateOrder) {
   const match = value.match(numericDatePrefixRE)
   if (!match) return value
   const [, first, separator, second, year, rest] = match
-  if (separator !== "/" && year.length !== 4) return null
+  if (!isAllowedNumericForm(first, separator, second, year)) return null
   const [month, day] = order === "dmy" ? [second, first] : [first, second]
   if (Number(month) < 1 || Number(month) > 12 || Number(day) < 1 || Number(day) > 31) return null
   return order === "dmy" ? `${month}/${day}/${year}${rest}` : value
