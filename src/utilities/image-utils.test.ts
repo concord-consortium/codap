@@ -832,6 +832,11 @@ describe("parseImageDataUri", () => {
     expect(parseImageDataUri("data:image/png;base64,AA==")?.content).toBe("AA==")
   })
 
+  it("accepts URL-safe base64 characters", () => {
+    expect(parseImageDataUri("data:image/png;base64,AA-_")?.content).toBe("AA-_")
+    expect(parseImageDataUri("data:image/png;base64,+/-_")?.content).toBe("+/-_")
+  })
+
   it("ignores attribute=value parameters before ;base64", () => {
     expect(parseImageDataUri("data:image/png;name=chart.png;base64,AAAA")).toEqual({
       content: "AAAA", extension: "png", mimeType: "image/png"
@@ -848,7 +853,6 @@ describe("parseImageDataUri", () => {
     ["no data URI prefix", "AAAA"],
     ["a character that isn't base64", "data:image/png;base64,AA!A"],
     ["whitespace", "data:image/png;base64,AA AA"],
-    ["a URL-safe base64 character", "data:image/png;base64,AA-_"],
     ["a length that isn't a multiple of 4", "data:image/png;base64,AAAAA"],
     ["missing padding", "data:image/png;base64,AAA"],
     ["too much padding", "data:image/png;base64,A==="],

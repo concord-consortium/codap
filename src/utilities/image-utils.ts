@@ -234,7 +234,7 @@ const kImageExtensions = new Map<string, string>([
 // True if content is valid, padded base64: only base64 characters, at most two "=" at the end,
 // and a length that is a multiple of 4
 function isBase64(content: string) {
-  return content.length % 4 === 0 && /^[A-Za-z0-9+/]+={0,2}$/.test(content)
+  return content.length % 4 === 0 && /^[A-Za-z0-9+/_-]+={0,2}$/.test(content)
 }
 
 // Splits a base64 data URI into its mime type and base64 content.
