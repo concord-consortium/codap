@@ -60,9 +60,10 @@ export function ConfigEditor(props: IProps) {
     return () => { current = false }
   }, [service])
 
-  // dirty only when saving would write something new, so a change undone by hand isn't one
-  const dirty = useMemo(() => !!draft && !!saved && (isRenamed(draft, saved) ||
-    JSON.stringify(settingsFromDraft(draft)) !== JSON.stringify(settingsFromDraft(saved))), [draft, saved])
+  // dirty when saving would write something new, so a change undone by hand isn't one; a config with no
+  // config.json yet always is, so Save can write it
+  const dirty = useMemo(() => !!draft && !!saved && (loaded?.status === "missing" || isRenamed(draft, saved) ||
+    JSON.stringify(settingsFromDraft(draft)) !== JSON.stringify(settingsFromDraft(saved))), [draft, saved, loaded])
   useEffect(() => onDirtyChange(dirty), [dirty, onDirtyChange])
   useEffect(() => {
     if (!dirty) return
@@ -208,7 +209,7 @@ export function ConfigEditor(props: IProps) {
           </button>
           <LinkActions location={location} id={resource.id} dirty={false} />
           <div className="toolbar-notes">
-            {status && <p className="status" role="status">{status}</p>}
+            <p className="status" role="status">{status}</p>
             {error && <p className="field-flag" role="alert">{error}</p>}
           </div>
         </div>
@@ -252,7 +253,7 @@ export function ConfigEditor(props: IProps) {
           <LinkActions location={location} id={resource.id} settings={savedSettings} dirty={dirty}
             after={saveControls} />
           <div className="toolbar-notes">
-            {status && <p className="status" role="status">{status}</p>}
+            <p className="status" role="status">{status}</p>
             {error && <p className="field-flag" role="alert">{error}</p>}
           </div>
         </div>

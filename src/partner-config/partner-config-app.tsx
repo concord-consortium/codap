@@ -53,8 +53,10 @@ async function startSession(environment: PartnerEnvironment, location: Location,
   try {
     if (!await isPortalAdmin(environment, reply.accessToken)) return { kind: "notAdmin" }
   }
-  catch {
-    return { kind: "signedOut", error: kExpiredMessage }
+  catch (e) {
+    const error = e instanceof PortalRefusedError
+      ? kExpiredMessage : `Checking your portal account failed: ${errorText(e)}.`
+    return { kind: "signedOut", error }
   }
   const jwt = new FirebaseJwtSource(environment, reply.accessToken)
   const getJwt = () => jwt.get().catch(error => {
@@ -259,7 +261,7 @@ export function PartnerConfigApp({ location = window.location }: IProps) {
         <span className={`environment ${environment}`}>{environment}</span>
         {picker}
       </header>
-      {message && <p className="status" role="status">{message}</p>}
+      <p className="status" role="status">{message}</p>
       {body}
     </main>
   )

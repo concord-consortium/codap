@@ -45,7 +45,7 @@ button.danger { color: #b3261e; border-color: #b3261e; }
 .unsaved-tag { color: #8a5a00; background: #fff3c4; border-radius: 10px; padding: 2px 8px; font-size: 12px; }
 button.small { padding: 2px 8px; font-size: 12px; }
 .doc-list { list-style: none; padding: 0; margin: 0; }
-.doc-row { display: grid; grid-template-columns: calc(var(--depth, 0) * 18px + 22px) 1fr 1fr 1fr 112px; gap: 4px;
+.doc-row { display: grid; grid-template-columns: calc(var(--depth, 0) * 18px + 22px) minmax(0, 1fr) 28% 28% 112px; gap: 4px;
   align-items: center; margin: 4px 0;
   input { min-width: 0; width: 100%; } }
 .doc-kind { text-align: right; padding-right: 2px; }
@@ -57,3 +57,5 @@ button.small { padding: 2px 8px; font-size: 12px; }
   button + button { margin-left: 8px; } }
 .stick-marker { height: 1px; margin-top: -1px; }
 .editor-toolbar.stuck { border-bottom: 1px solid #d0d7de; box-shadow: 0 2px 4px rgba(31, 35, 40, .08); border-radius: 0; }
+// status regions stay in the page so screen readers announce their changes; empty, they take no space
+.status:empty, .field-note[role="status"]:empty { display: none; }

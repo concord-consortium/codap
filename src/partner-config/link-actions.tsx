@@ -105,7 +105,7 @@ export function LinkActions({ location, id, settings, dirty, after }: IProps) {
             Cancel
           </button>
                           </div>}
-        {status && <p className="status" role="status">{status}</p>}
+        <p className="status" role="status">{status}</p>
       </div>
     </>
   )

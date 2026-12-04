@@ -80,6 +80,16 @@ describe("SettingField", () => {
     expect(onChange).toHaveBeenCalledWith(undefined)
   })
 
+  it.each([
+    ["partnerLogo", "partner-config-clear-partner-logo"],
+    ["partnerDocuments", "partner-config-clear-partner-documents"]
+  ] as const)("offers Clear for a null %s", async (name, clear) => {
+    const onChange = jest.fn()
+    render(<Harness name={name} initial={null} onChange={onChange} />)
+    await userEvent.click(screen.getByTestId(clear))
+    expect(onChange).toHaveBeenCalledWith(undefined)
+  })
+
   it("always shows the demo storage note, tied to its input", () => {
     render(<Harness name="partnerStorageDemoLabel" initial={undefined} />)
     const note = screen.getByText(kDemoStorageNote)

@@ -1,5 +1,6 @@
 import { ReactElement } from "react"
 import { PartnerEnvironment, PartnerConfigId } from "../models/partner-settings/partner-environment"
+import { isObject } from "../models/partner-settings/partner-setting-values"
 import {
   kPartnerSettings, PartnerSettingName, PartnerSettingType
 } from "../models/partner-settings/partner-settings-registry"
@@ -55,7 +56,8 @@ const kFieldComponents: Record<PartnerSettingType, (props: IFieldProps) => React
 
 // whether a value from a loaded config is of the JSON type its field edits; one that isn't can only be cleared
 function hasFieldShape(type: PartnerSettingType, value: unknown) {
-  if (type === "documents" || type === "image") return typeof value === "object"
+  if (type === "documents") return Array.isArray(value)
+  if (type === "image") return isObject(value)
   return typeof value === (type === "boolean" ? "boolean" : "string")
 }
 

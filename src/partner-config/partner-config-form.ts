@@ -139,8 +139,10 @@ export function canSave(draft: IConfigDraft) {
   const nameFlags = getNameFlags(draft)
   if (nameFlags.name || nameFlags.description) return false
   if (kPartnerSettingNames.some(name => getSettingFlag(name, draft.values[name]))) return false
-  const documents = draft.values.partnerDocuments
-  if (Array.isArray(documents) && getDocumentFlags(documents).size) return false
+  if (kPartnerSettingNames.some(name => {
+    const value = draft.values[name]
+    return kPartnerSettings[name].type === "documents" && Array.isArray(value) && getDocumentFlags(value).size > 0
+  })) return false
   return !getConfigRules(draft.values).errors.length
 }
 

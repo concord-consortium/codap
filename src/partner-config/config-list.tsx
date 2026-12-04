@@ -8,7 +8,6 @@ interface IProps {
   onStartCreate: () => void
 }
 
-// the header's config picker: a dropdown of the author's configs and a New config button
 export function ConfigPicker({ configs, selectedId, onSelect, onStartCreate }: IProps) {
   return (
     <div className="config-picker">

@@ -38,7 +38,7 @@ describe("LogoField", () => {
     const file = new File(["x"], "logo.png", { type: "image/png" })
     await userEvent.upload(byTestId("file"), file)
     expect(onUpload).toHaveBeenCalledWith("partnerLogo", file)
-    expect(screen.queryByRole("status")).toBeNull()
+    expect(screen.getByRole("status")).toBeEmptyDOMElement()
   })
 
   it("refuses a file type CODAP can't show, without uploading", async () => {

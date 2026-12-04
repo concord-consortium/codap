@@ -137,7 +137,7 @@ describe("isPortalAdmin", () => {
 
   it("rejects for an HTML body, as an expired token's login page", async () => {
     global.fetch = respond(undefined, { notJson: true })
-    await expect(isPortalAdmin("production", "t1")).rejects.toThrow()
+    await expect(isPortalAdmin("production", "t1")).rejects.toBeInstanceOf(PortalRefusedError)
   })
 })
 
@@ -176,6 +176,11 @@ describe("FirebaseJwtSource", () => {
     global.fetch = respond({})
     await expect(new FirebaseJwtSource("staging", "t1").get())
       .rejects.toThrow("The portal gave no token-service token.")
+  })
+
+  it("rejects with PortalRefusedError when the portal answers with its login page", async () => {
+    global.fetch = respond(undefined, { notJson: true })
+    await expect(new FirebaseJwtSource("staging", "t1").get()).rejects.toBeInstanceOf(PortalRefusedError)
   })
 
   it("rejects with PortalRefusedError when the portal refuses the access token", async () => {

@@ -61,8 +61,13 @@ async function fetchPortalJson(environment: PartnerEnvironment, path: string, ac
     const message = `The portal answered ${response.status}.`
     throw response.status >= 400 && response.status < 500 ? new PortalRefusedError(message) : new Error(message)
   }
-  // an expired token is redirected to the portal's login page, which isn't JSON
-  return response.json()
+  try {
+    return await response.json()
+  }
+  catch {
+    // an expired token can get the portal's login page, which isn't JSON
+    throw new PortalRefusedError("The portal didn't answer with JSON.")
+  }
 }
 
 // A convenience, not a lock: the token service lets any portal user create configs.

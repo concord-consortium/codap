@@ -154,6 +154,22 @@ describe("canSave", () => {
   })
 })
 
+describe("canSave with a second documents setting", () => {
+  it("refuses flagged items in any documents setting", () => {
+    jest.isolateModules(() => {
+      jest.doMock("../models/partner-settings/partner-settings-registry", () =>
+        require("../test/mock-partner-settings-registry").mockRegistryWith({
+          partnerReadings: { description: "Partner readings", type: "documents", group: "documents" }
+        }))
+      const form = require("./partner-config-form") as typeof import("./partner-config-form")
+      const bad = [{ name: "Bad", url: "http://example.org/a.json" }]
+      expect(form.canSave(draft({ partnerReadings: bad } as IConfigDraft["values"]))).toBe(false)
+      expect(form.canSave(draft({ partnerReadings: [{ name: "Good", url: kDocUrl }] } as IConfigDraft["values"])))
+        .toBe(true)
+    })
+  })
+})
+
 describe("getConfigRules", () => {
   it("errs when both storage options are hidden without a demo label", () => {
     expect(getConfigRules({ hideGoogleDrive: true, hideLocalFile: true }).errors).toEqual([

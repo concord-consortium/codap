@@ -569,6 +569,16 @@ describe("ConfigEditor", () => {
     expect(props.onDeleted).toHaveBeenCalledWith(kResource)
   })
 
+  it("lets Save write a config with no saved settings", async () => {
+    const service = makeService({ status: "missing" })
+    await renderLoaded(service)
+    expect(screen.getByTestId("partner-config-save")).toBeEnabled()
+    await save()
+    expect(service.saveSettings).toHaveBeenCalledWith(kResource, {})
+    await screen.findByText("Saved.")
+    expect(screen.getByTestId("partner-config-save")).toBeDisabled()
+  })
+
   it("notes a config with no saved settings", async () => {
     await renderLoaded(makeService({ status: "missing" }))
     expect(screen.getByText("This config has no saved settings yet; saving writes them.")).toBeInTheDocument()

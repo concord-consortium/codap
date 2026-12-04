@@ -55,6 +55,15 @@ describe("LinkActions", () => {
       .toHaveTextContent(`Link copied: https://codap.concord.org/app/staging?partner=${kId}`)
   })
 
+  it("keeps its status region in the page so screen readers announce what it says", async () => {
+    render(<LinkActions location={kStaging} id={kId} settings={kSettings} dirty={false} />)
+    const region = screen.getByRole("status")
+    expect(region).toBeEmptyDOMElement()
+    await userEvent.click(copyLink())
+    expect(screen.getByRole("status")).toBe(region)
+    expect(region).toHaveTextContent("Link copied:")
+  })
+
   it("shows the link when the clipboard refuses it", async () => {
     writeText.mockRejectedValueOnce(new Error("denied"))
     render(<LinkActions location={kStaging} id={kId} settings={kSettings} dirty={false} />)
@@ -182,7 +191,7 @@ describe("LinkActions", () => {
     })
     expect(writeText).not.toHaveBeenCalled()
     expect(screen.queryByRole("alert")).toBeNull()
-    expect(screen.queryByRole("status")).toBeNull()
+    expect(screen.getByRole("status")).toBeEmptyDOMElement()
   })
 
   it("without the saved settings offers no version and copies Open's address", async () => {

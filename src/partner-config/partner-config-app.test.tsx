@@ -188,6 +188,23 @@ describe("PartnerConfigApp", () => {
     expect(screen.getByTestId("partner-config-sign-in")).toBeInTheDocument()
   })
 
+  it("signs the author out when the portal later answers with its login page", async () => {
+    jwtAnswer = { notJson: true }
+    mockService.list.mockResolvedValue([kApple])
+    returnFromPortal()
+    renderApp()
+    expect(await screen.findByRole("alert")).toHaveTextContent("Your sign-in has expired. Please sign in again.")
+  })
+
+  it("says the account check failed, not that the sign-in expired, when the portal answers 500", async () => {
+    userAnswer = { status: 500 }
+    returnFromPortal()
+    renderApp()
+    expect(await screen.findByRole("alert"))
+      .toHaveTextContent("Checking your portal account failed: The portal answered 500.")
+    expect(screen.getByTestId("partner-config-sign-in")).toBeInTheDocument()
+  })
+
   it.each([
     ["a network error", { fail: true }, "Failed to fetch"],
     ["a 500", { status: 500 }, "The portal answered 500"]

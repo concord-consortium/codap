@@ -509,8 +509,13 @@ async function fetchPortalJson(environment: PartnerEnvironment, path: string, ac
     const message = `The portal answered ${response.status}.`
     throw response.status >= 400 && response.status < 500 ? new PortalRefusedError(message) : new Error(message)
   }
-  // an expired token is redirected to the portal's login page, which isn't JSON
-  return response.json()
+  try {
+    return await response.json()
+  }
+  catch {
+    // an expired token can get the portal's login page, which isn't JSON
+    throw new PortalRefusedError("The portal didn't answer with JSON.")
+  }
 }
 
 // A convenience, not a lock: the token service lets any portal user create configs.
@@ -765,8 +770,10 @@ export function canSave(draft: IConfigDraft) {
   const nameFlags = getNameFlags(draft)
   if (nameFlags.name || nameFlags.description) return false
   if (kPartnerSettingNames.some(name => getSettingFlag(name, draft.values[name]))) return false
-  const documents = draft.values.partnerDocuments
-  if (Array.isArray(documents) && getDocumentFlags(documents).size) return false
+  if (kPartnerSettingNames.some(name => {
+    const value = draft.values[name]
+    return kPartnerSettings[name].type === "documents" && Array.isArray(value) && getDocumentFlags(value).size > 0
+  })) return false
   return !getConfigRules(draft.values).errors.length
 }
 
@@ -1022,6 +1029,7 @@ Tests mock `@aws-sdk/client-s3`'s `S3Client.prototype.send` with `jest.spyOn` (i
 ```tsx
 import { ReactElement } from "react"
 import { PartnerEnvironment, PartnerConfigId } from "../models/partner-settings/partner-environment"
+import { isObject } from "../models/partner-settings/partner-setting-values"
 import {
   kPartnerSettings, PartnerSettingName, PartnerSettingType
 } from "../models/partner-settings/partner-settings-registry"
@@ -1077,7 +1085,8 @@ const kFieldComponents: Record<PartnerSettingType, (props: IFieldProps) => React
 
 // whether a value from a loaded config is of the JSON type its field edits; one that isn't can only be cleared
 function hasFieldShape(type: PartnerSettingType, value: unknown) {
-  if (type === "documents" || type === "image") return typeof value === "object"
+  if (type === "documents") return Array.isArray(value)
+  if (type === "image") return isObject(value)
   return typeof value === (type === "boolean" ? "boolean" : "string")
 }
 
@@ -1373,7 +1382,7 @@ export function LogoField(
         <input id={altId} type="text" value={alt} aria-describedby={describedBy} data-testid={`${testId}-alt`}
           onChange={e => onChange({ file, alt: e.target.value })} />
                </>}
-      {message && <p className="field-note" role="status">{message}</p>}
+      <p className="field-note" role="status">{message}</p>
     </div>
   )
 }
@@ -1407,7 +1416,6 @@ interface IProps {
   onStartCreate: () => void
 }
 
-// the header's config picker: a dropdown of the author's configs and a New config button
 export function ConfigPicker({ configs, selectedId, onSelect, onStartCreate }: IProps) {
   return (
     <div className="config-picker">
@@ -1591,7 +1599,7 @@ export function LinkActions({ location, id, settings, dirty, after }: IProps) {
             Cancel
           </button>
                           </div>}
-        {status && <p className="status" role="status">{status}</p>}
+        <p className="status" role="status">{status}</p>
       </div>
     </>
   )
@@ -1680,9 +1688,10 @@ export function ConfigEditor(props: IProps) {
     return () => { current = false }
   }, [service])
 
-  // dirty only when saving would write something new, so a change undone by hand isn't one
-  const dirty = useMemo(() => !!draft && !!saved && (isRenamed(draft, saved) ||
-    JSON.stringify(settingsFromDraft(draft)) !== JSON.stringify(settingsFromDraft(saved))), [draft, saved])
+  // dirty when saving would write something new, so a change undone by hand isn't one; a config with no
+  // config.json yet always is, so Save can write it
+  const dirty = useMemo(() => !!draft && !!saved && (loaded?.status === "missing" || isRenamed(draft, saved) ||
+    JSON.stringify(settingsFromDraft(draft)) !== JSON.stringify(settingsFromDraft(saved))), [draft, saved, loaded])
   useEffect(() => onDirtyChange(dirty), [dirty, onDirtyChange])
   useEffect(() => {
     if (!dirty) return
@@ -1828,7 +1837,7 @@ export function ConfigEditor(props: IProps) {
           </button>
           <LinkActions location={location} id={resource.id} dirty={false} />
           <div className="toolbar-notes">
-            {status && <p className="status" role="status">{status}</p>}
+            <p className="status" role="status">{status}</p>
             {error && <p className="field-flag" role="alert">{error}</p>}
           </div>
         </div>
@@ -1872,7 +1881,7 @@ export function ConfigEditor(props: IProps) {
           <LinkActions location={location} id={resource.id} settings={savedSettings} dirty={dirty}
             after={saveControls} />
           <div className="toolbar-notes">
-            {status && <p className="status" role="status">{status}</p>}
+            <p className="status" role="status">{status}</p>
             {error && <p className="field-flag" role="alert">{error}</p>}
           </div>
         </div>
@@ -2083,8 +2092,10 @@ async function startSession(environment: PartnerEnvironment, location: Location,
   try {
     if (!await isPortalAdmin(environment, reply.accessToken)) return { kind: "notAdmin" }
   }
-  catch {
-    return { kind: "signedOut", error: kExpiredMessage }
+  catch (e) {
+    const error = e instanceof PortalRefusedError
+      ? kExpiredMessage : `Checking your portal account failed: ${errorText(e)}.`
+    return { kind: "signedOut", error }
   }
   const jwt = new FirebaseJwtSource(environment, reply.accessToken)
   const getJwt = () => jwt.get().catch(error => {
@@ -2289,7 +2300,7 @@ export function PartnerConfigApp({ location = window.location }: IProps) {
         <span className={`environment ${environment}`}>{environment}</span>
         {picker}
       </header>
-      {message && <p className="status" role="status">{message}</p>}
+      <p className="status" role="status">{message}</p>
       {body}
     </main>
   )
@@ -2346,7 +2357,7 @@ button.danger { color: #b3261e; border-color: #b3261e; }
 .unsaved-tag { color: #8a5a00; background: #fff3c4; border-radius: 10px; padding: 2px 8px; font-size: 12px; }
 button.small { padding: 2px 8px; font-size: 12px; }
 .doc-list { list-style: none; padding: 0; margin: 0; }
-.doc-row { display: grid; grid-template-columns: calc(var(--depth, 0) * 18px + 22px) 1fr 1fr 1fr 112px; gap: 4px;
+.doc-row { display: grid; grid-template-columns: calc(var(--depth, 0) * 18px + 22px) minmax(0, 1fr) 28% 28% 112px; gap: 4px;
   align-items: center; margin: 4px 0;
   input { min-width: 0; width: 100%; } }
 .doc-kind { text-align: right; padding-right: 2px; }
@@ -2358,6 +2369,8 @@ button.small { padding: 2px 8px; font-size: 12px; }
   button + button { margin-left: 8px; } }
 .stick-marker { height: 1px; margin-top: -1px; }
 .editor-toolbar.stuck { border-bottom: 1px solid #d0d7de; box-shadow: 0 2px 4px rgba(31, 35, 40, .08); border-radius: 0; }
+// status regions stay in the page so screen readers announce their changes; empty, they take no space
+.status:empty, .field-note[role="status"]:empty { display: none; }
 ```
 
 `PartnerConfigApp` takes an optional `location` prop (default `window.location`) and passes it to `startSignIn`, `takeSignInReply` and the link functions: jsdom's `window.location.assign` can't be spied or replaced ("Cannot assign to read only property"), so tests pass a fake.

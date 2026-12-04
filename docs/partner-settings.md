@@ -347,9 +347,10 @@ memory only, so a reload signs in again, which the portal's session makes quick.
 
 Only portal admins (`extra.roles` from `/auth/user` includes `admin`) see the
 editor. That is a convenience, not a lock: the token service lets any portal user
-create configs. Only a client error from the portal (it answers 400 to an expired
-or unknown token) signs the author out mid-session; any other failure to get a
-token-service JWT fails just the action that needed it.
+create configs. The author is signed out, at sign-in or mid-session, only when the
+portal refuses the access token: a client error (it answers 400 to an expired or
+unknown token) or its login page in place of JSON. Any other failure fails just
+the action that needed it.
 
 ### What it writes
 

@@ -54,7 +54,7 @@ export function LogoField(
         <input id={altId} type="text" value={alt} aria-describedby={describedBy} data-testid={`${testId}-alt`}
           onChange={e => onChange({ file, alt: e.target.value })} />
                </>}
-      {message && <p className="field-note" role="status">{message}</p>}
+      <p className="field-note" role="status">{message}</p>
     </div>
   )
 }
