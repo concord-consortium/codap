@@ -1,3 +1,4 @@
+import { gLocale } from "./translation/locale"
 import { dateOrderForLocale, getDefaultDateOrder, getDisplayDateOrder } from "./date-order"
 
 describe("date order", () => {
@@ -23,6 +24,14 @@ describe("date order", () => {
   })
 
   it("gets the display order from the current locale", () => {
-    expect(getDisplayDateOrder()).toBe(dateOrderForLocale("en-US"))
+    const original = gLocale.current
+    try {
+      gLocale.current = "de"
+      expect(getDisplayDateOrder()).toBe("dmy")
+      gLocale.current = "en-US"
+      expect(getDisplayDateOrder()).toBe("mdy")
+    } finally {
+      gLocale.current = original
+    }
   })
 })

@@ -1,6 +1,6 @@
 import {
-  checkDate, convertToDate, createDate, dateUnits, durationUnits, durationUnitSeconds, getDateUnitLabel, offsetDateSeconds,
-  stringValuesToDateSeconds, unitsStringToMilliseconds
+  checkDate, convertToDate, createDate, dateUnits, durationUnits, durationUnitSeconds, getDateUnitLabel,
+  offsetDateSeconds, stringValuesToDateSeconds, unitsStringToMilliseconds
 } from "./date-utils"
 
 describe('createDate', () => {

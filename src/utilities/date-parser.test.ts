@@ -1,6 +1,6 @@
 import {
-  dateOrderEvidence, fixYear, inferDateOrder, inferDatePrecision, isDateString, isTimeOfDayString, isValidDateSpec, parseDate, parseTimeOfDay,
-  parseTimeZoneOffset
+  dateOrderEvidence, fixYear, inferDateOrder, inferDatePrecision, isDateString, isTimeOfDayString, isValidDateSpec,
+  parseDate, parseTimeOfDay, parseTimeZoneOffset
 } from './date-parser'
 
 describe('Date Parser tests - V2 compatibility', () => {
@@ -424,6 +424,26 @@ describe("date order", () => {
     expect(parseDate("1.2.10", true)).toBeNull()
     expect(parseDate("1-2-10", false)).toBeNull()
     expect(parseDate("2/15/2026", true, "dmy")).toBeNull()
+  })
+
+  it("keeps parsing in-range numeric dates with a suffix the pattern doesn't handle", () => {
+    for (const value of [
+      "3/14/2026 10:00 GMT", "3/14/2026 14:30:00 UTC", "3/14/2026 10:04:05 GMT+0100",
+      "3/14/2026 10:00:00 AM EST", "12/31/2025 23:59:59 Z", "3/4/2026  10:00"
+    ]) {
+      expect(parseDate(value, true)).toEqual(new Date(value))
+      expect(isDateString(value, true)).toBe(true)
+    }
+    expect(parseDate("3/14/2026 10:00 GMT", true)).not.toBeNull()
+  })
+
+  it("reads numeric dates with a suffix day-first and rejects them when out of range", () => {
+    expect(parseDate("14/03/2026 10:00 GMT", true, "dmy")).toEqual(new Date("3/14/2026 10:00 GMT"))
+    expect(isDateString("14/03/2026 10:00 GMT", true, "dmy")).toBe(true)
+    expect(parseDate("2/15/2026 10:00 GMT", true, "dmy")).toBeNull()
+    expect(isDateString("2/15/2026 10:00 GMT", true, "dmy")).toBe(false)
+    expect(parseDate("14/03/2026 10:00 GMT", true)).toBeNull()
+    expect(parseDate("1.2.10 10:00 GMT", true)).toBeNull()
   })
 
   it("leaves other formats alone", () => {

@@ -119,7 +119,8 @@ const isoDateTimeGroupMap = { year: 1, month: 2, day: 3, hour: 4, min: 5, sec: 6
 
 // MM/dd/yyyy hh:mm:ss.SSS PM, dd/MM/yyyy hh:mm:ss.SSS PM, and the same with "." or "-" separators.
 // The separator is captured and back-referenced so all three parts use the same one. Only "/" allows a
-// two-digit year (checked by matchNumericFormat). Which of the first two parts is the month depends on the date order.
+// two-digit year (checked by matchNumericFormat). Which of the first two parts is the month depends on the
+// date order.
 // eslint-disable-next-line @stylistic/max-len
 const localDateTimeRE = /^(\d{1,2})([/.-])(\d{1,2})\2(\d{4}|\d{2})(?:,? (\d\d?)(?::(\d\d?)(?::(\d\d)(?:\.(\d+))?)?)?(?: ?(am|pm|AM|PM))?)?$/
 const localDateTimeGroupMaps: Record<DateOrder, GroupMap> = {
@@ -128,8 +129,8 @@ const localDateTimeGroupMaps: Record<DateOrder, GroupMap> = {
 }
 const localDateTimeGroupMap = localDateTimeGroupMaps.mdy
 
-// the leading shape of a numeric date such as "1.2.10", whether or not it is a valid one
-const numericDateShapeRE = /^\d{1,2}([/.-])\d{1,2}\1(?:\d{2}|\d{4})(?!\d)/
+// a numeric date such as "1.2.10" at the start of a value, whether or not it is a valid one
+const numericDatePrefixRE = /^(\d{1,2})([/.-])(\d{1,2})\2(\d{2}|\d{4})(?!\d)([^]*)$/
 
 // returns the match for a value in a numeric date format, or null if it isn't one
 function matchNumericFormat(value: string) {
@@ -147,9 +148,17 @@ function matchNumericDate(value: string, order: DateOrder) {
   return month >= 1 && month <= 12 && day >= 1 && day <= 31 ? match : null
 }
 
-// whether the value looks like a numeric date that the specified order rejects
-function isRejectedNumericDate(value: unknown, order: DateOrder) {
-  return typeof value === "string" && numericDateShapeRE.test(value) && !matchNumericDate(value, order)
+// Returns the value to hand to the built-in parser, which reads numeric dates month-first, or null if the value
+// starts with a numeric date that the order rejects (a month outside 1-12, a day outside 1-31, or a two-digit
+// year with a "." or "-" separator). A day-first date is rewritten month-first. Other values are unchanged.
+function prepareLooseValue(value: string, order: DateOrder) {
+  const match = value.match(numericDatePrefixRE)
+  if (!match) return value
+  const [, first, separator, second, year, rest] = match
+  if (separator !== "/" && year.length !== 4) return null
+  const [month, day] = order === "dmy" ? [second, first] : [first, second]
+  if (Number(month) < 1 || Number(month) > 12 || Number(day) < 1 || Number(day) > 31) return null
+  return order === "dmy" ? `${month}/${day}/${year}${rest}` : value
 }
 
 // dd MMM, yyyy or MMM, yyyy
@@ -426,8 +435,9 @@ export function parseDate(value: any, loose?: boolean, order: DateOrder = "mdy")
   // However, if the v2-compatible parser does not find a valid date and loose mode is enabled, we might try
   // to parse the date using other parsers that support more formats.
   // A numeric date the order rejects is not handed to the built-in parser, which would read it as month-first.
-  if (loose === true && !isRejectedNumericDate(String(value), order)) {
-    return parseDateV3(value)
+  if (loose === true) {
+    const prepared = prepareLooseValue(String(value), order)
+    return prepared != null ? parseDateV3(prepared) : null
   }
   return null
 }
@@ -440,11 +450,12 @@ export function parseDate(value: any, loose?: boolean, order: DateOrder = "mdy")
  */
 export function isDateString(iValue: any, iLoose?: boolean, order: DateOrder = "mdy") {
   if (typeof iValue === 'string') {
-    if (isRejectedNumericDate(iValue, order)) return false
-    if (matchNumericFormat(iValue)) return matchNumericDate(iValue, order) != null
+    if (localDateTimeRE.test(iValue)) return matchNumericDate(iValue, order) != null
     if (formatSpecs.some(spec => (spec.strict || iLoose) && spec.regex.test(iValue))) return true
   }
-  return !!iLoose && parseDateV3(iValue) != null
+  if (!iLoose) return false
+  const prepared = typeof iValue === "string" ? prepareLooseValue(iValue, order) : iValue
+  return prepared != null && parseDateV3(prepared) != null
 }
 
 /**
