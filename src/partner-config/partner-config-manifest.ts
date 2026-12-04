@@ -37,11 +37,10 @@ export function checkPinnedVersion(
     if (manifestType === undefined) {
       warnings.push({ kind: "missingSetting", name })
     }
-    else if (isPartnerSettingName(name)) {
-      const { type } = kPartnerSettings[name]
-      if (type !== manifestType) warnings.push({ kind: "otherType", name, type, manifestType })
+    else if (isPartnerSettingName(name) && kPartnerSettings[name].type !== manifestType) {
+      warnings.push({ kind: "otherType", name, type: kPartnerSettings[name].type, manifestType })
     }
-    // a setting this page doesn't know, of a type it does: checked by this build's rule for that type
+    // a value of a type this page knows: checked by this build's rule for that type
     else if (isPartnerSettingType(manifestType) && validatePartnerValue(manifestType, settings[name]) === undefined) {
       warnings.push({ kind: "droppedValue", name })
     }

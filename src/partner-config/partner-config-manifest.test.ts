@@ -1,5 +1,7 @@
 import { buildPartnerSettingsManifest } from "../models/partner-settings/partner-settings-manifest"
-import { kPartnerSettingNames } from "../models/partner-settings/partner-settings-registry"
+import {
+  kPartnerSettingNames, kPartnerSettings, PartnerSettingType
+} from "../models/partner-settings/partner-settings-registry"
 import { checkPinnedVersion, getPinnedVersionWarnings, parseManifest } from "./partner-config-manifest"
 
 const originalFetch = global.fetch
@@ -20,7 +22,13 @@ function manifestWithout(name: string) {
 }
 
 // a value for every setting; the check reads only the names
-const kEverySetting = Object.fromEntries(kPartnerSettingNames.map(name => [name, true]))
+// a value CODAP keeps for each type
+const kKeptValues: Record<PartnerSettingType, unknown> = {
+  boolean: true, string: "Text", url: "https://example.org/", image: { file: "logo.png", alt: "Logo" },
+  documents: [{ name: "Mammals", url: "https://example.org/mammals.json" }]
+}
+const kEverySetting =
+  Object.fromEntries(kPartnerSettingNames.map(name => [name, kKeptValues[kPartnerSettings[name].type]]))
 
 afterEach(() => {
   global.fetch = originalFetch
@@ -93,6 +101,11 @@ describe("checkPinnedVersion", () => {
     const withFuture = parseManifest({ ...manifest, settings: { ...manifest.settings, futureSetting: "string" } })
     expect(checkPinnedVersion(withFuture, 1, { futureSetting: 1 }))
       .toEqual([{ kind: "droppedValue", name: "futureSetting" }])
+  })
+
+  it("warns about a setting the version types the same whose value CODAP drops", () => {
+    expect(checkPinnedVersion(parseManifest(buildPartnerSettingsManifest()), 1, { partnerName: 3 }))
+      .toEqual([{ kind: "droppedValue", name: "partnerName" }])
   })
 
   it("can't check a setting this page doesn't know of a type it doesn't know", () => {
