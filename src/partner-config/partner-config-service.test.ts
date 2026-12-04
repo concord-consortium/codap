@@ -323,10 +323,17 @@ describe("PartnerConfigService", () => {
 
 describe("logo types", () => {
   it("makes names CODAP's image rule accepts for every accepted extension", () => {
+    expect(kLogoAccept.split(",")).toHaveLength(5)
     kLogoAccept.split(",").forEach(suffix => {
       expect(isValidPartnerImageFile(`0f8fad5b-d9cb-469f-a165-70867728950e${suffix}`)).toBe(true)
-      expect(getLogoContentType(`logo${suffix}`)).toMatch(/^image\//)
     })
+  })
+
+  it.each([
+    ["png", "image/png"], ["jpg", "image/jpeg"], ["jpeg", "image/jpeg"], ["gif", "image/gif"], ["webp", "image/webp"]
+  ])("stores a .%s logo as %s", (extension, type) => {
+    expect(getLogoContentType(`logo.${extension}`)).toBe(type)
+    expect(getLogoContentType(`LOGO.${extension.toUpperCase()}`)).toBe(type)
   })
 
   it("reads as a sentence", () => {

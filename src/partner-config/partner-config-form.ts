@@ -69,6 +69,8 @@ export function getSettingFlag(name: PartnerSettingName, value: unknown): string
     }
     case "documents":
       return Array.isArray(value) ? undefined : "Not a document list; CODAP drops it."
+    case "boolean":
+      return "Not on or off; CODAP drops it."
     default:
       return `Not a ${type}; CODAP drops it.`
   }

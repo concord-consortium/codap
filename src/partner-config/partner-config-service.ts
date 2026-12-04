@@ -10,7 +10,6 @@ import { kPartnerConfigVersions } from "../models/partner-settings/partner-setti
 import { getImageFiles } from "./partner-config-form"
 
 export const kPartnerConfigTool = "codap-partner-config"
-// the config format this page writes
 export const kSavedConfigVersion = 1
 const kConfigFile = "config.json"
 const kConfigCacheControl = "no-cache"

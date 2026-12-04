@@ -700,6 +700,8 @@ export function getSettingFlag(name: PartnerSettingName, value: unknown): string
     }
     case "documents":
       return Array.isArray(value) ? undefined : "Not a document list; CODAP drops it."
+    case "boolean":
+      return "Not on or off; CODAP drops it."
     default:
       return `Not a ${type}; CODAP drops it.`
   }
@@ -812,7 +814,6 @@ import { kPartnerConfigVersions } from "../models/partner-settings/partner-setti
 import { getImageFiles } from "./partner-config-form"
 
 export const kPartnerConfigTool = "codap-partner-config"
-// the config format this page writes
 export const kSavedConfigVersion = 1
 const kConfigFile = "config.json"
 const kConfigCacheControl = "no-cache"
@@ -1802,7 +1803,8 @@ export function ConfigEditor(props: IProps) {
       onDuplicated(copy, logoFailed)
     }
     catch (e) {
-      setStatus(""); setError(`Duplicating failed: ${errorText(e)}.`)
+      setStatus("")
+      setError(`Duplicating failed: ${errorText(e)}. Reload the page before trying again, in case the copy was made.`)
     }
     finally {
       setBusy(false)
@@ -2176,7 +2178,6 @@ export function PartnerConfigApp({ location = window.location }: IProps) {
     }).catch(e => setMessage(`Loading your configs failed: ${errorText(e)}.`))
   }, [state, location, pick])
 
-  // Back and Forward move between picked configs
   useEffect(() => {
     if (state.kind !== "ready") return
     const onPopState = async () => {
@@ -2253,7 +2254,7 @@ export function PartnerConfigApp({ location = window.location }: IProps) {
             resource={selected} onDirtyChange={onDirtyChange} registerDiscard={registerDiscard}
             onRenamed={r => {
               setConfigs(list => list?.map(c => c.id === r.id ? r : c).sort(byName))
-              pick(r, "none")
+              setSelected(r)
             }}
             onDuplicated={(copy, logoFailed) => {
               setConfigs(list => [...list ?? [], copy].sort(byName))

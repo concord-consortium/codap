@@ -503,10 +503,10 @@ describe("ConfigEditor", () => {
     service.remove.mockReturnValue(new Promise(() => undefined))
     await renderLoaded(service)
     await userEvent.click(screen.getByTestId("partner-config-duplicate"))
-    expect(await screen.findByText("Duplicating failed: Access Denied.")).toBeInTheDocument()
+    expect(await screen.findByText(/^Duplicating failed: Access Denied\./)).toBeInTheDocument()
     await userEvent.click(screen.getByTestId("partner-config-delete"))
     expect(screen.getByText("Deleting…")).toBeInTheDocument()
-    expect(screen.queryByText("Duplicating failed: Access Denied.")).toBeNull()
+    expect(screen.queryByText(/^Duplicating failed/)).toBeNull()
   })
 
   it("names one unknown setting in the singular", async () => {
@@ -528,7 +528,9 @@ describe("ConfigEditor", () => {
     service.duplicate.mockRejectedValue(new Error("Access Denied"))
     const { props } = await renderLoaded(service)
     await userEvent.click(screen.getByTestId("partner-config-duplicate"))
-    expect(await screen.findByText("Duplicating failed: Access Denied.")).toBeInTheDocument()
+    expect(await screen.findByText(
+      "Duplicating failed: Access Denied. Reload the page before trying again, in case the copy was made."))
+      .toBeInTheDocument()
     expect(props.onDuplicated).not.toHaveBeenCalled()
   })
 

@@ -79,7 +79,7 @@ describe("getSettingFlag", () => {
     ["partnerLogo", { file: "logo.png", alt: " " }, "The logo needs alt text."],
     ["partnerLogo", { file: "logo.png", alt: kMarkup }, "CODAP drops text containing < or >."],
     ["partnerDocuments", { Mammals: "{}" }, "Not a document list; CODAP drops it."],
-    ["hidePlugins", "yes", "Not a boolean; CODAP drops it."]
+    ["hidePlugins", "yes", "Not on or off; CODAP drops it."]
   ] as const)("flags %s = %p", (name, value, flag) => {
     expect(getSettingFlag(name, value)).toBe(flag)
   })

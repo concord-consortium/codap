@@ -174,7 +174,8 @@ export function ConfigEditor(props: IProps) {
       onDuplicated(copy, logoFailed)
     }
     catch (e) {
-      setStatus(""); setError(`Duplicating failed: ${errorText(e)}.`)
+      setStatus("")
+      setError(`Duplicating failed: ${errorText(e)}. Reload the page before trying again, in case the copy was made.`)
     }
     finally {
       setBusy(false)

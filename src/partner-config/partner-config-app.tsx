@@ -137,7 +137,6 @@ export function PartnerConfigApp({ location = window.location }: IProps) {
     }).catch(e => setMessage(`Loading your configs failed: ${errorText(e)}.`))
   }, [state, location, pick])
 
-  // Back and Forward move between picked configs
   useEffect(() => {
     if (state.kind !== "ready") return
     const onPopState = async () => {
@@ -214,7 +213,7 @@ export function PartnerConfigApp({ location = window.location }: IProps) {
             resource={selected} onDirtyChange={onDirtyChange} registerDiscard={registerDiscard}
             onRenamed={r => {
               setConfigs(list => list?.map(c => c.id === r.id ? r : c).sort(byName))
-              pick(r, "none")
+              setSelected(r)
             }}
             onDuplicated={(copy, logoFailed) => {
               setConfigs(list => [...list ?? [], copy].sort(byName))

@@ -307,6 +307,24 @@ describe("PartnerConfigApp", () => {
       .toEqual(["Pick a config…", "Zebra", "Zulu"]))
   })
 
+  it("keeps the Duplicated message when the copy is renamed", async () => {
+    const copy = { ...kApple, id: "CCCCCCCCCCCCCCCCCCCC", name: "Copy of Apple" }
+    mockService.duplicate.mockResolvedValue({ copy, logoFailed: false })
+    mockService.rename.mockResolvedValue(undefined)
+    mockService.saveSettings.mockResolvedValue(undefined)
+    await signedIn()
+    await userEvent.selectOptions(picker(), "Apple")
+    await userEvent.click(await screen.findByTestId("partner-config-duplicate"))
+    expect(await screen.findByText("Duplicated.")).toBeInTheDocument()
+    const name = await screen.findByTestId("partner-config-name")
+    await waitFor(() => expect(name).toHaveValue("Copy of Apple"))
+    await userEvent.type(name, " 2")
+    await userEvent.click(screen.getByTestId("partner-config-save"))
+    await waitFor(() => expect(screen.getAllByRole("option").map(option => option.textContent))
+      .toContain("Copy of Apple 2"))
+    expect(screen.getByText("Duplicated.")).toBeInTheDocument()
+  })
+
   it("clears the Duplicate and Delete messages on the next pick", async () => {
     mockService.duplicate.mockResolvedValue({ copy: { ...kApple, id: "CCCCCCCCCCCCCCCCCCCC", name: "Copy" },
       logoFailed: true })
