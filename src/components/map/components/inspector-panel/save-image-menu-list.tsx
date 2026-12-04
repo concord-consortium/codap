@@ -3,6 +3,7 @@ import { MenuItem } from "react-aria-components"
 
 import { useCfmContext } from "../../../../hooks/use-cfm-context"
 import { useProgress } from "../../../../hooks/use-progress"
+import { appState } from '../../../../models/app-state'
 import { ITileModel } from "../../../../models/tiles/tile-model"
 import { parseImageDataUri } from "../../../../utilities/image-utils"
 import { t } from "../../../../utilities/translation/translate"
@@ -118,7 +119,7 @@ export const SaveImageMenuList = ({tile}: IProps) => {
     const dataUri = await getImageDataUri("png")
     const imageString = parseImageDataUri(dataUri ?? "")?.content
     if (imageString) {
-      cfm?.client.saveSecondaryFileAsDialog(imageString, "png", "image/png", () => null)
+      appState.saveSecondaryFile(imageString, "png", "image/png")
     } else {
       // TODO: determine final message and translate it
       const message = "Unable to export PNG image."
