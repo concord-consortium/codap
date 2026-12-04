@@ -34,4 +34,30 @@ describe("date order", () => {
       gLocale.current = original
     }
   })
+  it("follows the display locale as it changes", () => {
+    const original = gLocale.current
+    try {
+      gLocale.current = "en-GB"
+      expect(getDisplayDateOrder()).toBe("dmy")
+      gLocale.current = "en-US"
+      expect(getDisplayDateOrder()).toBe("mdy")
+      gLocale.current = "en-GB"
+      expect(getDisplayDateOrder()).toBe("dmy")
+    } finally {
+      gLocale.current = original
+    }
+  })
+
+  it("builds the formatter once per locale", () => {
+    const spy = jest.spyOn(Intl, "DateTimeFormat")
+    try {
+      dateOrderForLocale("fr-CA-x-cache-test")
+      const callsAfterFirst = spy.mock.calls.length
+      dateOrderForLocale("fr-CA-x-cache-test")
+      expect(spy.mock.calls.length).toBe(callsAfterFirst)
+    } finally {
+      spy.mockRestore()
+    }
+  })
+
 })

@@ -1,6 +1,6 @@
-import { getDisplayDateOrder } from "../../../utilities/date-order"
 import { Colord } from "colord"
 import { isStrictColorString } from "../../../utilities/color-utils"
+import { getDisplayDateOrder } from "../../../utilities/date-order"
 import { isDateString } from "../../../utilities/date-parser"
 import { isDate } from "../../../utilities/date-utils"
 import { hasOwnProperty } from "../../../utilities/js-utils"

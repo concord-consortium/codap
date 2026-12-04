@@ -10,6 +10,17 @@ export type DateOrder = "mdy" | "dmy"
  * Returns the order in which the specified locale writes the month and day of a numeric date.
  */
 export function dateOrderForLocale(locale: string): DateOrder {
+  const cached = kLocaleOrderCache.get(locale)
+  if (cached) return cached
+  const order = computeDateOrderForLocale(locale)
+  kLocaleOrderCache.set(locale, order)
+  return order
+}
+
+// building an Intl.DateTimeFormat is expensive and formulas ask for the order on hot paths
+const kLocaleOrderCache = new Map<string, DateOrder>()
+
+function computeDateOrderForLocale(locale: string): DateOrder {
   let parts: Intl.DateTimeFormatPart[] = []
   try {
     parts = new Intl.DateTimeFormat(locale).formatToParts(new Date(2000, 0, 2))

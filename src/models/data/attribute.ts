@@ -153,6 +153,8 @@ export const Attribute = V2Model.named("Attribute").props({
   .views(self => ({
     // evidence from the values beats the stored assumption; legacy documents without either read as "mdy"
     get dateOrder(): DateOrder {
+      // this is a MobX computed value, so like `type` it depends on changeCount to know when the values changed
+      void self.changeCount
       return self.inferredDateOrder() ?? self.assumedDateOrder ?? "mdy"
     }
   }))

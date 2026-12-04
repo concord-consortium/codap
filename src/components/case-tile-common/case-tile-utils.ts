@@ -217,9 +217,8 @@ export function applyCaseValueChanges(
   data.applyModelChange(() => {
     if (cases.length > 0) {
       const allCaseIDs = new Set<string>(data.caseInfoMap.keys())
-      setCaseValuesWithCustomUndoRedo(data, cases, affectedAttributes)
-
-      // The first numeric date typed into an attribute with no recorded order assumes the default order
+      // The first numeric date typed into an attribute with no recorded order assumes the default order.
+      // This is recorded before the values are written so formulas recalculated by the write read them that way.
       cases.forEach(aCase => {
         const attrIds = affectedAttributes?.length
           ? affectedAttributes
@@ -232,6 +231,8 @@ export function applyCaseValueChanges(
           }
         })
       })
+
+      setCaseValuesWithCustomUndoRedo(data, cases, affectedAttributes)
 
       // Changing values can result in new cases if grouping changes occur
       Array.from(data.caseInfoMap.keys()).forEach(caseId => {

@@ -825,4 +825,15 @@ describe("Attribute", () => {
     })
   })
 
+  describe("dateOrder reactivity", () => {
+    it("notifies observers when new values change the inferred order", () => {
+      const attr = Attribute.create({ name: "d", values: ["3/4/2026", "5/6/2026"] })
+      const orders: string[] = []
+      const dispose = reaction(() => attr.dateOrder, order => orders.push(order))
+      attr.addValue("14/3/2026")
+      expect(orders).toEqual(["dmy"])
+      dispose()
+    })
+  })
+
 })

@@ -101,6 +101,34 @@ export const observeLookupDependencies = (formulaDependencies: IFormulaDependenc
   return () => [...disposeItemsObservers, ...disposeActionsObservers].forEach(dispose => dispose?.())
 }
 
+// Formulas read date attribute values in the attribute's date order, which can change when values are edited or when
+// the assumed order is recorded. Recalculate everything when the order of a referenced date attribute changes.
+export const observeDateOrders = (formulaDependencies: IFormulaDependency[], dataSets: Map<string, IDataSet>,
+  localDataSet: IDataSet, recalculateCallback: (casesToRecalculate: CaseList) => void) => {
+  const refs = new Map<string, { dataSet: IDataSet, attrId: string }>()
+  formulaDependencies.forEach(dependency => {
+    if (dependency.type === "localAttribute") {
+      refs.set(`${localDataSet.id}:${dependency.attrId}`, { dataSet: localDataSet, attrId: dependency.attrId })
+    } else if (dependency.type === "lookup") {
+      const dataSet = dataSets.get(dependency.dataSetId)
+      const attrIds = [dependency.attrId, dependency.otherAttrId]
+      dataSet && attrIds.forEach(attrId => attrId && refs.set(`${dataSet.id}:${attrId}`, { dataSet, attrId }))
+    }
+  })
+  const disposers = Array.from(refs.values()).map(({ dataSet, attrId }) =>
+    reaction(
+      () => {
+        const attr = dataSet.getAttribute(attrId)
+        // changeCount makes this recompute when the values change
+        return attr && attr.changeCount >= 0 && attr.type === "date" ? attr.dateOrder : undefined
+      },
+      () => recalculateCallback("ALL_CASES"),
+      { name: "FormulaObservers.dateOrderReaction" }
+    )
+  )
+  return () => disposers.forEach(dispose => dispose())
+}
+
 export const observeBoundaries = (formulaDependencies: IFormulaDependency[],
   boundaryManager: BoundaryManager | undefined, recalculateCallback: (casesToRecalculate: CaseList) => void) => {
   const boundaryDependencies = formulaDependencies.filter(d => d.type === "boundary")

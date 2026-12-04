@@ -9,6 +9,7 @@ import { kCaseCardTileType } from "../case-card/case-card-defs"
 import "../case-card/case-card-registration"
 import { kCaseTableTileType } from "../case-table/case-table-defs"
 import "../case-table/case-table-registration"
+import { onAnyAction } from "../../utilities/mst-utils"
 import { applyCaseValueChanges, createOrShowTableOrCardForDataset, toggleCardTable } from "./case-tile-utils"
 
 let mockDefaultDateOrder: "mdy" | "dmy" = "mdy"
@@ -171,6 +172,18 @@ describe("applyCaseValueChanges date order", () => {
     expect(a3.assumedDateOrder).toBeUndefined()
     applyCaseValueChanges(dataset, [{ __id__: itemId, [a3.id]: "1/2/2003" }], undefined, [a3.id])
     expect(a3.assumedDateOrder).toBe("dmy")
+  })
+
+  it("records the order before the values are written, so formulas recalculated by the write see it", () => {
+    mockDefaultDateOrder = "dmy"
+    const { dataset, a3 } = setupTestDataset()
+    const itemId = dataset.getItemAtIndex(0)!.__id__
+    const orderSeenAfterWrite: Array<string | undefined> = []
+    const dispose = onAnyAction(dataset, () => { orderSeenAfterWrite.push(a3.assumedDateOrder) })
+    applyCaseValueChanges(dataset, [{ __id__: itemId, [a3.id]: "1/2/2003" }], undefined, [a3.id])
+    dispose()
+    expect(orderSeenAfterWrite.length).toBeGreaterThan(0)
+    expect(orderSeenAfterWrite.every(order => order === "dmy")).toBe(true)
   })
 
   it("keeps an existing assumption", () => {
