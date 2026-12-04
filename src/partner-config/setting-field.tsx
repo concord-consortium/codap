@@ -92,7 +92,7 @@ export function SettingField({ ruleIds = [], ...props }: ISettingFieldProps) {
           </div>
         : <Field {...props} describedBy={describedBy} invalid={!!flag} testId={testId} />}
       {note && <p id={noteId} className="field-note">{note}</p>}
-      {flag && <p id={flagId} className="field-flag" role="alert">{flag}</p>}
+      {flag && <p id={flagId} className="field-flag">{flag}</p>}
     </div>
   )
 }

@@ -96,7 +96,7 @@ export function LinkActions({ location, id, settings, dirty, after }: IProps) {
       <div className="toolbar-notes">
         {dirty && <p className="field-note">Save to open or copy the latest changes.</p>}
         {pinnedTag && !isValidVersionTag(pinnedTag) &&
-          <p id="partner-config-version-flag" className="field-flag" role="alert">
+          <p id="partner-config-version-flag" className="field-flag">
             A version starts with a letter or digit and has only letters, digits, . and -.
           </p>}
         {shownWarnings && <div className="warning-box" role="alert">

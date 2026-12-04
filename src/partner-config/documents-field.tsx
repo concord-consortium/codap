@@ -158,9 +158,9 @@ function ItemEditor(props: IItemProps) {
               Remove
             </button>
           </div>}
-      {flag && <p id={flagId} className="field-flag" role="alert">{flag}</p>}
+      {flag && <p id={flagId} className="field-flag">{flag}</p>}
       {descriptionFlag &&
-        <p id={descriptionFlagId} className="field-flag" role="alert">Description: {descriptionFlag}</p>}
+        <p id={descriptionFlagId} className="field-flag">Description: {descriptionFlag}</p>}
       {isFolder && children.length > 0 &&
         <ItemList idPrefix={idPrefix} testIdPrefix={testIdPrefix} items={children} path={path}
           parentLabel={` in ${folderName}`} flags={flags} update={update} revealCount={revealCount}

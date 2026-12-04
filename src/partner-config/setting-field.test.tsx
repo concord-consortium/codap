@@ -5,6 +5,7 @@ import { PartnerConfigId } from "../models/partner-settings/partner-environment"
 import { PartnerSettingName } from "../models/partner-settings/partner-settings-registry"
 import { kDemoStorageNote } from "./partner-config-form"
 import { SettingField } from "./setting-field"
+import { getFlag, queryFlag } from "../test/partner-config-flags"
 
 // two settings only this test knows, each of a type the form already edits
 jest.mock("../models/partner-settings/partner-settings-registry", () =>
@@ -57,7 +58,7 @@ describe("SettingField", () => {
     const input = screen.getByRole("textbox")
     expect(input).toHaveValue(kMarkup)
     expect(screen.queryByRole("img")).toBeNull()
-    const flag = screen.getByRole("alert")
+    const flag = getFlag()
     expect(flag).toHaveTextContent("CODAP drops text containing < or >.")
     expect(input.getAttribute("aria-describedby")).toBe(flag.id)
     expect(input).toHaveAttribute("aria-invalid", "true")
@@ -72,13 +73,13 @@ describe("SettingField", () => {
     const onChange = jest.fn()
     render(<Harness name="partnerName" initial={3} onChange={onChange} />)
     expect(screen.queryByRole("textbox")).toBeNull()
-    const flag = screen.getByRole("alert")
+    const flag = getFlag()
     expect(flag).toHaveTextContent("Not text; CODAP drops it.")
     const clear = screen.getByRole("button", { name: "Clear Partner name, shown in the About dialog" })
     expect(clear).toHaveAttribute("aria-describedby", flag.id)
     await userEvent.click(screen.getByTestId("partner-config-clear-partner-name"))
     expect(onChange).toHaveBeenCalledWith(undefined)
-    expect(screen.queryByRole("alert")).toBeNull()
+    expect(queryFlag()).toBeNull()
   })
 
   it("offers only Clear for a document list that isn't a list", async () => {

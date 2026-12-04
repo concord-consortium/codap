@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event"
 import { PartnerConfigId } from "../models/partner-settings/partner-environment"
 import { buildPartnerSettingsManifest } from "../models/partner-settings/partner-settings-manifest"
 import { LinkActions } from "./link-actions"
+import { getFlag } from "../test/partner-config-flags"
 
 const kId = "QrXXPTPCttyaWzII6app" as PartnerConfigId
 const originalFetch = global.fetch
@@ -159,6 +160,7 @@ describe("LinkActions", () => {
     await userEvent.type(versionField(), "../x")
     expect(copyLink()).toBeDisabled()
     const flag = screen.getByText("A version starts with a letter or digit and has only letters, digits, . and -.")
+    expect(getFlag()).toBe(flag)
     expect(versionField()).toHaveAttribute("aria-describedby", flag.id)
   })
 

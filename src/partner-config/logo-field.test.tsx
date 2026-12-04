@@ -4,6 +4,7 @@ import { useState } from "react"
 import { PartnerConfigId } from "../models/partner-settings/partner-environment"
 import { kLogoTypeMessage } from "./partner-config-service"
 import { SettingField } from "./setting-field"
+import { getFlag } from "../test/partner-config-flags"
 
 const kId = "QrXXPTPCttyaWzII6app" as PartnerConfigId
 const kPrefix = "partner-config-setting-partner-logo"
@@ -79,7 +80,7 @@ describe("LogoField", () => {
 
   it("ties the alt text input to the field's flag, with ids that include the setting's name", () => {
     render(<Harness initial={{ file: "a.png", alt: "" }} />)
-    const flag = screen.getByRole("alert")
+    const flag = getFlag()
     expect(flag).toHaveTextContent("The logo needs alt text.")
     expect(byTestId("alt")).toHaveAttribute("aria-describedby", flag.id)
     expect(byTestId("alt")).toHaveAttribute("aria-invalid", "true")
@@ -92,7 +93,7 @@ describe("LogoField", () => {
     expect(byTestId("alt")).not.toHaveAttribute("aria-invalid", "true")
     unmount()
     render(<Harness initial={{ file: "a.svg", alt: "Logo" }} />)
-    expect(screen.getByRole("alert")).toHaveTextContent("CODAP drops this logo's file name.")
+    expect(getFlag()).toHaveTextContent("CODAP drops this logo's file name.")
     expect(byTestId("alt")).not.toHaveAttribute("aria-invalid", "true")
   })
 })

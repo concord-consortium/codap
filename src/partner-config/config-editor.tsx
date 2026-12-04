@@ -329,13 +329,13 @@ export function ConfigEditor(props: IProps) {
           <input id="partner-config-name" value={draft.name} data-testid="partner-config-name"
             aria-describedby={nameFlags.name ? "partner-config-name-flag" : undefined}
             onChange={e => setDraft({ ...draft, name: e.target.value })} />
-          {nameFlags.name && <p id="partner-config-name-flag" className="field-flag" role="alert">{nameFlags.name}</p>}
+          {nameFlags.name && <p id="partner-config-name-flag" className="field-flag">{nameFlags.name}</p>}
           <label htmlFor="partner-config-description">Description</label>
           <input id="partner-config-description" value={draft.description} data-testid="partner-config-description"
             aria-describedby={nameFlags.description ? "partner-config-description-flag" : undefined}
             onChange={e => setDraft({ ...draft, description: e.target.value })} />
           {nameFlags.description &&
-            <p id="partner-config-description-flag" className="field-flag" role="alert">{nameFlags.description}</p>}
+            <p id="partner-config-description-flag" className="field-flag">{nameFlags.description}</p>}
           {loaded.status === "missing" &&
             <p className="field-note">This config has no saved settings yet; saving writes them.</p>}
         </div>
@@ -358,7 +358,7 @@ export function ConfigEditor(props: IProps) {
                   environment={environment} configId={resource.id} onUpload={upload} uploadsDisabled={deleting}
                   revealCount={revealCount} ruleIds={storageErrorIds} />)}
               {storageErrors.map((e, i) =>
-                <p key={e} id={storageErrorIds[i]} className="field-flag" role="alert">{e}</p>)}
+                <p key={e} id={storageErrorIds[i]} className="field-flag">{e}</p>)}
               {documentWarnings.map(w => <p key={w} className="field-warning">{w}</p>)}
             </section>
           )

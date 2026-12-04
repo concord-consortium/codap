@@ -66,13 +66,13 @@ export function CreateConfigForm({ onCreate, onCancel }: ICreateProps) {
         <input id="partner-config-new-name" value={name} data-testid="partner-config-new-name" autoFocus
           aria-describedby={flags.name ? "partner-config-new-name-flag" : undefined}
           onChange={e => setName(e.target.value)} />
-        {flags.name && <p id="partner-config-new-name-flag" className="field-flag" role="alert">{flags.name}</p>}
+        {flags.name && <p id="partner-config-new-name-flag" className="field-flag">{flags.name}</p>}
         <label htmlFor="partner-config-new-description">Description</label>
         <input id="partner-config-new-description" value={description}
           aria-describedby={flags.description ? "partner-config-new-description-flag" : undefined}
           data-testid="partner-config-new-description" onChange={e => setDescription(e.target.value)} />
         {flags.description &&
-          <p id="partner-config-new-description-flag" className="field-flag" role="alert">{flags.description}</p>}
+          <p id="partner-config-new-description-flag" className="field-flag">{flags.description}</p>}
         <div className="actions">
           <button type="submit" disabled={busy} data-testid="partner-config-create">Create</button>
           <button type="button" data-testid="partner-config-create-cancel" onClick={onCancel}>Cancel</button>

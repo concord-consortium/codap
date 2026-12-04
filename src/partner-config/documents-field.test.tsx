@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event"
 import { useState } from "react"
 import { PartnerConfigId } from "../models/partner-settings/partner-environment"
 import { SettingField } from "./setting-field"
+import { getFlag, getFlags, queryFlag } from "../test/partner-config-flags"
 
 const kId = "QrXXPTPCttyaWzII6app" as PartnerConfigId
 const kDocUrl = "https://example.org/mammals.json"
@@ -130,13 +131,13 @@ describe("DocumentsField", () => {
     render(<Harness />)
     await userEvent.click(byTestId("add-document"))
     await userEvent.click(byTestId("document-0-name"))
-    expect(screen.queryByRole("alert")).toBeNull()
+    expect(queryFlag()).toBeNull()
     await userEvent.type(byTestId("document-0-url"), "h")
-    expect(screen.queryByRole("alert")).toBeNull()
+    expect(queryFlag()).toBeNull()
     await userEvent.click(byTestId("document-0-description"))
-    expect(screen.queryByRole("alert")).toBeNull()
+    expect(queryFlag()).toBeNull()
     await userEvent.click(screen.getByRole("button", { name: "elsewhere" }))
-    expect(screen.getByRole("alert")).toHaveTextContent("A name is required.")
+    expect(getFlag()).toHaveTextContent("A name is required.")
   })
 
   it("holds a new folder's message while the author adds to it", async () => {
@@ -144,26 +145,26 @@ describe("DocumentsField", () => {
     await userEvent.click(byTestId("add-folder"))
     await userEvent.click(byTestId("document-0-add-document"))
     await userEvent.click(byTestId("document-0-add-folder"))
-    expect(screen.queryByRole("alert")).toBeNull()
+    expect(queryFlag()).toBeNull()
     await userEvent.click(byTestId("document-0-name"))
     await userEvent.click(screen.getByRole("button", { name: "elsewhere" }))
-    expect(within(byTestId("document-0")).getAllByRole("alert")[0]).toHaveTextContent("A name is required.")
+    expect(getFlags(byTestId("document-0"))[0]).toHaveTextContent("A name is required.")
   })
 
   it("shows a new item's message once a save attempt reveals every message, and holds later ones again", async () => {
     const { rerender } = render(<Harness revealCount={0} />)
     await userEvent.click(byTestId("add-document"))
-    expect(screen.queryByRole("alert")).toBeNull()
+    expect(queryFlag()).toBeNull()
     rerender(<Harness revealCount={1} />)
-    expect(screen.getByRole("alert")).toHaveTextContent("A name is required.")
+    expect(getFlag()).toHaveTextContent("A name is required.")
     await userEvent.click(byTestId("add-document"))
-    expect(screen.getAllByRole("alert")).toHaveLength(1)
-    expect(within(byTestId("document-1")).queryByRole("alert")).toBeNull()
+    expect(getFlags()).toHaveLength(1)
+    expect(queryFlag(byTestId("document-1"))).toBeNull()
   })
 
   it("ties each message to its inputs, with ids that include the setting's name", () => {
     render(<Harness initial={[{ name: "Mammals", url: "http://example.org/a.json", description: "<b>" }]} />)
-    const [linkFlag, descriptionFlag] = screen.getAllByRole("alert")
+    const [linkFlag, descriptionFlag] = getFlags()
     expect(linkFlag).toHaveTextContent("Links must be absolute and start with https://.")
     expect(descriptionFlag).toHaveTextContent("Description: CODAP drops text containing < or >.")
     expect(linkFlag.id).toContain("partnerDocuments")
@@ -195,7 +196,7 @@ describe("DocumentsField", () => {
   it("offers only Remove for an item that isn't a document or folder", async () => {
     render(<Harness initial={["not an item", { name: "Mammals", url: kDocUrl }]} />)
     const row = byTestId("document-0")
-    expect(within(row).getByRole("alert")).toHaveTextContent("Not a document or folder; CODAP drops it.")
+    expect(getFlag(row)).toHaveTextContent("Not a document or folder; CODAP drops it.")
     expect(within(row).queryByRole("textbox")).toBeNull()
     await userEvent.click(byTestId("document-0-remove"))
     expect(latest).toEqual([{ name: "Mammals", url: kDocUrl }])

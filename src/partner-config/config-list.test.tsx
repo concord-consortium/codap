@@ -2,6 +2,7 @@ import { act, render, screen } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { ConfigPicker, CreateConfigForm } from "./config-list"
 import { PartnerConfigResource } from "./partner-config-service"
+import { getFlags } from "../test/partner-config-flags"
 
 function resource(id: string, name: string) {
   return { id, name, description: `${name} description` } as unknown as PartnerConfigResource
@@ -52,7 +53,7 @@ describe("CreateConfigForm", () => {
     await userEvent.type(screen.getByRole("textbox", { name: "Description" }), "   ")
     await userEvent.click(screen.getByRole("button", { name: "Create" }))
     expect(onCreate).not.toHaveBeenCalled()
-    const [nameFlag, descriptionFlag] = screen.getAllByRole("alert")
+    const [nameFlag, descriptionFlag] = getFlags()
     expect(nameFlag).toHaveTextContent("A name is required.")
     expect(descriptionFlag).toHaveTextContent("A description is required.")
     expect(screen.getByRole("textbox", { name: "Name" })).toHaveAttribute("aria-describedby", nameFlag.id)

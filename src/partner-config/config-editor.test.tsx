@@ -5,6 +5,7 @@ import { ConfigEditor } from "./config-editor"
 import {
   ConfigFilesDeletedError, LoadedConfig, PartnerConfigResource, PartnerConfigService
 } from "./partner-config-service"
+import { getFlag } from "../test/partner-config-flags"
 
 // a second image setting only this test knows, to check that image handling isn't the logo's alone
 jest.mock("../models/partner-settings/partner-settings-registry", () =>
@@ -138,7 +139,7 @@ describe("ConfigEditor", () => {
     await userEvent.click(field("hide-google-drive"))
     await userEvent.click(field("hide-local-file"))
     const storage = screen.getByTestId("partner-config-group-storage")
-    const error = within(storage).getByRole("alert")
+    const error = getFlag(storage)
     expect(error).toHaveTextContent("Hiding both Google Drive and local files")
     for (const setting of ["hide-google-drive", "hide-local-file", "partner-storage-demo-label"]) {
       expect(field(setting).getAttribute("aria-describedby")?.split(" ")).toContain(error.id)
@@ -541,6 +542,7 @@ describe("ConfigEditor", () => {
     expect(screen.getByTestId("partner-config-description"))
       .toHaveAttribute("aria-describedby", "partner-config-description-flag")
     expect(screen.getByText("A description is required.")).toBeInTheDocument()
+    expect(getFlags().map(flag => flag.textContent)).toEqual(["A name is required.", "A description is required."])
     await save()
     expect(service.rename).not.toHaveBeenCalled()
     expect(service.saveSettings).not.toHaveBeenCalled()
