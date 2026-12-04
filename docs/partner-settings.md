@@ -102,8 +102,16 @@ doesn't know is dropped silently, so renaming or retyping a setting has to be
 deliberate. A new `type` also needs a value type
 and a validator in `partner-setting-values.ts`; the validator map is typed so
 that a type without one doesn't compile. The type names (`boolean`, `string`,
-`url`, `image`, `documents`) are part of what partner config authors see, so
-treat them like setting names.
+`url`, `image`, `documents`) are part of what partner config authors depend on,
+so treat them like setting names: each build's settings manifest publishes
+them, and the authoring page's pinned-version check compares them, though the
+page shows authors neither setting names nor types.
+
+Every setting also needs a `group`, the section of the authoring page it shows
+in (`kPartnerSettingGroups` in the registry), and its `description` is its label
+on that page: "Hide …" for an on/off setting, a noun phrase otherwise. A new
+setting of an existing type then shows up in the page's form with no form code;
+a new `type` also needs a field component in `src/partner-config/setting-field.tsx`.
 
 ## Partner configs
 
@@ -133,10 +141,9 @@ against a real partner's config. The locations are:
 A partner's logo address (`partnerLogoUrl`) is in the same folder as its config,
 built from the logo's validated file name. The environment rule, the locations,
 the id check, the config and logo addresses and the config check all live in
-`partner-environment.ts`, which the mock partner LMS page shares and the partner
-config authoring page is to share; its header says what it may import. Don't
-swap in another host rule
-already in the repo: `rollbar-settings.js` treats `codap3.concord.org` like
+`partner-environment.ts`, which the mock partner LMS page and the partner config
+authoring page share; its header says what it may import. Don't swap in another
+host rule already in the repo: `rollbar-settings.js` treats another release host like
 `codap.concord.org` and gives `/version/<tag>/` no environment, and
 `isProductionLogHost` in `logger.ts` reads only the first path segment, so it
 takes `/app/branch/<name>/` for production.
@@ -196,7 +203,7 @@ Every build writes `partner-settings.json` next to `index.html`, built from the
 registry by `buildPartnerSettingsManifest()` (`partner-settings-manifest.ts`), so
 the partner config authoring page can check a config against a specific CODAP
 version at `/app/version/<tag>/partner-settings.json`. Its format, which that
-page is to check exactly:
+page checks exactly:
 
 ```json
 {
@@ -263,10 +270,10 @@ Hiding is a convenience, not a lock. Dropping a file or a URL, plugin links
 `?partner=` gives regular CODAP. A `#file=` link naming a hidden storage option
 shows the cloud-file-manager's "no provider" message. CODAP applies a config as
 it is: one that hides Google Drive and local files without a demo label gets
-Save and export dialogs with no tabs. The partner config authoring page must
-refuse to save such a config: its config rules check reports hiding both Google
-Drive and local files without a demo label as an error. Nothing in CODAP itself
-checks it.
+Save and export dialogs with no tabs. The partner config authoring page refuses
+to save such a config: its config rules check reports hiding both Google Drive
+and local files without a demo label as an error. Nothing in CODAP itself checks
+it.
 
 ## Mock partner LMS page
 
@@ -304,6 +311,82 @@ cross-origin iframe changes, such as storage partitioning or sign-in pop-ups.
 
 The production and staging release workflows promote `partner-lms-demo-top.html` with
 `.github/scripts/release-top-page.sh`; see [deploy.md](../doc/deploy.md).
+
+## Partner config authoring page
+
+`partner-config.html` is where Concord staff make and edit partner configs: sign in
+with the Learn Portal, pick one of your configs, edit it in a form built from the
+registry, open it in CODAP and copy a partner link. The code is in
+`src/partner-config/`, built as its own webpack entry with plain React and its own
+styles, so it bundles none of CODAP. It uses the token service and S3 client that
+CODAP already bundles through the cloud-file-manager, so `oss-libraries.json`
+doesn't change; a library only this page used would be added to it.
+
+| Page | Portal | Configs | Open |
+| --- | --- | --- | --- |
+| `/app/partner-config/` | `learn.concord.org` | production | `/app/?partner=<id>` |
+| `/app/partner-config-staging/` | `learn.portal.staging.concord.org` | staging | `/app/staging?partner=<id>` |
+| `/app/branch/<name>/partner-config.html`, the dev server | `learn.portal.staging.concord.org` | staging | that build's `index.html?partner=<id>` |
+
+The environment comes from `getPartnerEnvironment` on the page's own address, with
+no override. The page won't run with a `token-service-url` parameter, since the
+token-service client would send its JWT to any server that names.
+
+### Signing in
+
+The page signs in with the portal's implicit flow as client
+`codap-partner-config`. The portal matches the return address exactly, so only
+registered addresses can sign in: `/app/partner-config/` and
+`/app/partner-config-staging/` (each with and without `index.html`),
+`/app/branch/main/partner-config.html`, and `http://localhost:8080/partner-config.html`
+(`npm start`). Other branch builds and versioned copies can't sign in. The page
+sends its origin and path only, since the portal refuses a return address with a
+query it wasn't registered with; the picked config (`?config=<id>`) waits in
+`sessionStorage` across the sign-in and is put back afterward. Tokens are kept in
+memory only, so a reload signs in again, which the portal's session makes quick.
+
+Only portal admins (`extra.roles` from `/auth/user` includes `admin`) see the
+editor. That is a convenience, not a lock: the token service lets any portal user
+create configs. Only a client error from the portal (it answers 400 to an expired
+or unknown token) signs the author out mid-session; any other failure to get a
+token-service JWT fails just the action that needed it.
+
+### What it writes
+
+Each config is a token-service `s3Folder` resource with tool
+`codap-partner-config`, owned by the author who made it. Saving writes
+`config.json` as `{ "version": 1, "settings": { ... } }` with
+`Cache-Control: no-cache`, leaving out unset values (an off checkbox, empty text,
+an empty list) and keeping any settings this build doesn't know. Values CODAP
+would drop are flagged and block saving. A logo is stored under a new name,
+`<random uuid>.<ext>` (`png`, `jpg`, `jpeg`, `gif` or `webp`, never SVG), with
+`Cache-Control: public, max-age=31536000, immutable`, so a replaced logo shows at
+once; the old file is deleted only after a save that no longer names it, and an
+upload that is never saved is deleted when the author leaves the config. Delete
+removes every file in the config's folder first, then the resource, since the
+token service deletes only the resource and refuses credentials afterward, which
+would leave the files public for good.
+
+### Configs are public
+
+In both environments the token service lists every config's id, name and
+description to anyone without signing in, and every `config.json` and logo can be
+read publicly. Nothing in a config, its name or its description should identify a
+prospect during sales conversations. The page itself doesn't say so.
+
+### Copy link and pinned versions
+
+Open and Copy link act on the saved config, so both are disabled while there are
+unsaved changes. On the production page, Copy link can pin a CODAP version: the
+link becomes `/app/version/<tag>/?partner=<id>`, and before copying it the page
+reads that version's settings manifest and warns, offering Copy anyway, when the
+version predates partner configs, doesn't accept the config's version, or lacks a
+setting the config uses, reads it as another type, or would drop its value. On
+other pages, and for a config the page can't read, there is no version field and
+the link is Open's address.
+
+The production and staging release workflows promote `partner-config-top.html`
+with `.github/scripts/release-top-page.sh`; see [deploy.md](../doc/deploy.md).
 
 ## Not built yet
 
