@@ -147,11 +147,11 @@ export async function handleCFMEvent(cfmClient: CloudFileManagerClient, event: C
     case "savedFile": {
       // TODO: We might want to enable autoSave if we had disabled it previously.
       const { content } = event.data
-      // Compare the revisionId and pluginRevisionId of the saved content with those
-      // of the current content. If they are different, tell the CFM the document
+      // Compare the revisionId of the saved content with the revisionId of
+      // the current content. If they are different, tell the CFM the document
       // is dirty again. This can happen if the save takes a while and the user
-      // changes the document, or a plugin reports a change to its state, during the save.
-      if (!appState.isCurrentSnapshot(content)) {
+      // changes the document (or a plugin reports a change) during the save.
+      if (!appState.isCurrentRevision(content.revisionId)) {
         cfmClient.dirty(true)
       }
 

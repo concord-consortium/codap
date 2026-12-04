@@ -96,6 +96,18 @@ describe("handleCFMEvent", () => {
   })
 
   describe("savedFile", () => {
+    // An unedited document's revisionId is "", which snapshots leave out, so give it one
+    let treeManager: TreeManagerType
+    let originalRevisionId: string
+    beforeEach(() => {
+      treeManager = appState.document.treeManagerAPI as TreeManagerType
+      originalRevisionId = treeManager.revisionId
+      treeManager.setRevisionId("saved-revision")
+    })
+    afterEach(() => {
+      treeManager.setRevisionId(originalRevisionId)
+    })
+
     // Runs getContent, then savedFile with the content getContent produced, as the CFM does when it saves.
     // duringSave runs while the save is in progress, between the two.
     async function save(duringSave?: () => void) {
@@ -117,13 +129,7 @@ describe("handleCFMEvent", () => {
     })
 
     it("marks the document dirty again when the document changed during the save", async () => {
-      const treeManager = appState.document.treeManagerAPI as TreeManagerType
-      const revisionId = treeManager.revisionId
-      try {
-        expect(await save(() => treeManager.setRevisionId("changed-during-save"))).toHaveBeenCalledWith(true)
-      } finally {
-        treeManager.setRevisionId(revisionId)
-      }
+      expect(await save(() => treeManager.setRevisionId("changed-during-save"))).toHaveBeenCalledWith(true)
     })
 
     it("marks the document dirty again when a plugin sends dirty: true during the save", async () => {
