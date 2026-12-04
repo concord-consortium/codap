@@ -317,8 +317,10 @@ The production and staging release workflows promote `partner-lms-demo-top.html`
 `partner-config.html` is where Concord staff make and edit partner configs: sign in
 with the Learn Portal, pick one of your configs, edit it in a form built from the
 registry, open it in CODAP and copy a partner link. The code is in
-`src/partner-config/`, built as its own webpack entry with plain React and its own
-styles, so it bundles none of CODAP. It uses the token service and S3 client that
+`src/partner-config/`, built as its own webpack entry with plain React, native
+controls and its own styles (no Chakra or MobX), so it bundles none of CODAP. It
+imports only `partner-environment.ts`, `partner-setting-values.ts`,
+`partner-settings-manifest.ts` and the registry, never CODAP's app modules. It uses the token service and S3 client that
 CODAP already bundles through the cloud-file-manager, so `oss-libraries.json`
 doesn't change; a library only this page used would be added to it.
 
@@ -359,7 +361,10 @@ Each config is a token-service `s3Folder` resource with tool
 `config.json` as `{ "version": 1, "settings": { ... } }` with
 `Cache-Control: no-cache`, leaving out unset values (an off checkbox, empty text,
 an empty list) and keeping any settings this build doesn't know. Values CODAP
-would drop are flagged and block saving. A logo is stored under a new name,
+would drop are flagged and block saving. Every write sets only `Cache-Control`
+and `Content-Type` (unlike the cloud-file-manager's share writes, no
+`Content-Encoding`), the type of a logo coming from its extension, not the browser.
+A logo is stored under a new name,
 `<random uuid>.<ext>` (`png`, `jpg`, `jpeg`, `gif` or `webp`, never SVG), with
 `Cache-Control: public, max-age=31536000, immutable`, so a replaced logo shows at
 once; the old file is deleted only after a save that no longer names it. An
@@ -387,6 +392,28 @@ version predates partner configs, doesn't accept the config's version, or lacks 
 setting the config uses, reads it as another type, or would drop its value. On
 other pages, and for a config the page can't read, there is no version field and
 the link is Open's address.
+
+### Setup in each environment
+
+- The token service has a resource setting for tool `codap-partner-config`: type
+  `s3Folder`, access rule type `user` only, folder `codap-partner-config` in the
+  bucket the environment's config location names.
+- The portal has a public client `codap-partner-config` with no scopes, whose
+  redirect URIs are the sign-in addresses above. The portal matches them exactly,
+  so signing in from a new address means adding it there first.
+
+### Left out on purpose
+
+- Two tabs editing the same config: the last save wins.
+- Shared editing: each config belongs to the author who made it, and sharing would
+  need a token-service change.
+- Checking "latest" links: only pinned links are checked against a manifest.
+- Copying configs between environments, translating the page, and a beta or ai4vs
+  copy of it.
+- Warnings for a documents or demo storage label holding `%{...}` or a leading `~`
+  (see "Where partner settings show"), and checks that document links allow
+  cross-origin reads, that document names are unique, or that a
+  `#file=partner:<name>` link can open them.
 
 The production and staging release workflows promote `partner-config-top.html`
 with `.github/scripts/release-top-page.sh`; see [deploy.md](../doc/deploy.md).
