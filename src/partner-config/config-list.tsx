@@ -59,7 +59,7 @@ export function CreateConfigForm({ onCreate, onCancel }: ICreateProps) {
   const flags = tried ? required : { name: undefined, description: undefined }
 
   return (
-    <section className="config-editor">
+    <section className="config-editor" data-testid="partner-config-new-panel">
       <h2>New config</h2>
       <form className="create-form" noValidate onSubmit={submit}>
         <label htmlFor="partner-config-new-name">Name</label>

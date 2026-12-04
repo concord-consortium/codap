@@ -2,7 +2,8 @@ import { act, render, screen, waitFor } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { PartnerConfigApp } from "./partner-config-app"
 
-// the service as the page sees it, with every call first getting a token-service JWT as the real one does
+// the service as the page sees it, with every call but the public load first getting a token-service JWT, as the
+// real one does
 const mockService = {
   list: jest.fn(),
   load: jest.fn(),
@@ -21,7 +22,8 @@ jest.mock("./partner-config-service", () => {
     ...actual,
     PartnerConfigService: jest.fn((_environment: string, getJwt: () => Promise<string>) => {
       const withJwt = (fn: jest.Mock) => async (...args: unknown[]) => { await getJwt(); return fn(...args) }
-      return Object.fromEntries(Object.entries(mockService).map(([name, fn]) => [name, withJwt(fn)]))
+      return Object.fromEntries(Object.entries(mockService)
+        .map(([name, fn]) => [name, name === "load" ? fn : withJwt(fn)]))
     })
   }
 })
@@ -81,13 +83,15 @@ async function signedIn(list: unknown[] = [kApple, kZebra], query = "") {
 
 const picker = () => screen.getByTestId("partner-config-picker")
 
-async function goBack() {
+async function travel(step: () => void) {
   await act(async () => {
     const popped = new Promise(resolve => window.addEventListener("popstate", resolve, { once: true }))
-    window.history.back()
+    step()
     await popped
   })
 }
+const goBack = () => travel(() => window.history.back())
+const goForward = () => travel(() => window.history.forward())
 
 beforeEach(() => {
   jest.clearAllMocks()
@@ -337,6 +341,36 @@ describe("PartnerConfigApp", () => {
     await waitFor(() => expect(window.location.search).toBe(`?config=${kZebra.id}`))
     expect(window.confirm).toHaveBeenCalled()
     expect(picker()).toHaveValue(kZebra.id)
+  })
+
+  it("shows the config the address names when Forward comes while Back waits to discard an upload", async () => {
+    let finishDelete: () => void = () => undefined
+    mockService.uploadLogo.mockResolvedValue("pending.png")
+    mockService.deleteFile.mockImplementation(() => new Promise<void>(resolve => { finishDelete = resolve }))
+    jest.spyOn(window, "confirm").mockReturnValue(true)
+    await signedIn()
+    await userEvent.selectOptions(picker(), "Apple")
+    await userEvent.selectOptions(picker(), "Zebra")
+    await userEvent.upload(await screen.findByTestId("partner-config-setting-partner-logo-file"),
+      new File(["x"], "logo.png", { type: "image/png" }))
+    await screen.findByTestId("partner-config-setting-partner-logo-preview")
+    await goBack()
+    await goForward()
+    expect(window.location.search).toBe(`?config=${kZebra.id}`)
+    await act(async () => finishDelete())
+    await waitFor(() => expect(picker()).toHaveValue(kApple.id))
+    expect(window.location.search).toBe(`?config=${kApple.id}`)
+  })
+
+  it("offers to load the configs again after a failure", async () => {
+    mockService.list.mockRejectedValueOnce(new Error("Service Unavailable")).mockResolvedValue([kApple])
+    returnFromPortal()
+    renderApp()
+    expect(await screen.findByText("Loading your configs failed: Service Unavailable.")).toBeInTheDocument()
+    await userEvent.click(screen.getByTestId("partner-config-retry-list"))
+    expect(await screen.findByTestId("partner-config-picker")).toBeInTheDocument()
+    expect(screen.getByTestId("partner-config-message")).toBeEmptyDOMElement()
+    expect(screen.queryByTestId("partner-config-retry-list")).toBeNull()
   })
 
   it("says so when Back reaches a config deleted since", async () => {

@@ -136,6 +136,9 @@ export function PartnerConfigApp({ location = window.location }: IProps) {
     return true
   }, [])
 
+  // a failed load of the configs list, and how many times the author has asked to try again
+  const [listFailed, setListFailed] = useState(false)
+  const [listTries, setListTries] = useState(0)
   useEffect(() => {
     if (state.kind !== "ready") return
     state.service.list().then(list => {
@@ -152,9 +155,11 @@ export function PartnerConfigApp({ location = window.location }: IProps) {
       }
     }).catch(e => {
       // a refused access token has already signed the author out
-      if (!(e instanceof PortalRefusedError)) setMessage(`Loading your configs failed: ${errorText(e)}.`)
+      if (e instanceof PortalRefusedError) return
+      setMessage(`Loading your configs failed: ${errorText(e)}.`)
+      setListFailed(true)
     })
-  }, [state, location, pick])
+  }, [state, location, pick, listTries])
 
   useEffect(() => {
     if (state.kind !== "ready") return
@@ -167,7 +172,8 @@ export function PartnerConfigApp({ location = window.location }: IProps) {
         return
       }
       const found = configsRef.current?.find(c => c.id === id)
-      pick(found, "none")
+      // the address is set again, since a Back or Forward made while this one waited may have moved it
+      pick(found, "replace")
       // an entry for a config since deleted
       if (id && configsRef.current && !found) {
         setMessage(notYoursMessage(id))
@@ -261,7 +267,12 @@ export function PartnerConfigApp({ location = window.location }: IProps) {
       }
       else if (!configs) {
         // a failed load says so in the message line
-        if (!message) body = <p role="status">Loading your configs…</p>
+        body = listFailed
+          ? <button type="button" data-testid="partner-config-retry-list"
+              onClick={() => { setMessage(""); setListFailed(false); setListTries(n => n + 1) }}>
+              Try again
+            </button>
+          : <p role="status">Loading your configs…</p>
       }
       else {
         body = (
@@ -290,7 +301,7 @@ export function PartnerConfigApp({ location = window.location }: IProps) {
         <span className={`environment ${environment}`}>{environment}</span>
         {picker}
       </header>
-      <p className="status" role="status">{message}</p>
+      <p className="status" role="status" data-testid="partner-config-message">{message}</p>
       {body}
     </main>
   )
