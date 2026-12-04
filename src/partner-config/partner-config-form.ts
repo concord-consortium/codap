@@ -89,18 +89,33 @@ export function getSettingFlag(name: PartnerSettingName, value: unknown): string
   }
 }
 
-function itemReason(item: unknown, depth: number) {
-  if (!isObject(item)) return "Not a document or folder; CODAP drops it."
+function nameReason(item: Record<string, unknown>) {
   if (typeof item.name !== "string" || !item.name.trim()) return "A name is required."
   if (!isPartnerText(item.name)) return kTextReason
   if (isBuiltInPropertyName(item.name)) return kBuiltInNameReason
+}
+
+function linkReason(item: Record<string, unknown>) {
+  if (typeof item.url !== "string" || !item.url) return "A link is required."
+  if (!isValidPartnerUrl(item.url)) return urlReason(item.url)
+}
+
+function itemReason(item: unknown, depth: number) {
+  if (!isObject(item)) return "Not a document or folder; CODAP drops it."
+  const name = nameReason(item)
+  if (name) return name
   if (item.type === "folder") {
     return depth > kMaxPartnerFolderDepth
       ? `Folders can be at most ${kMaxPartnerFolderDepth} levels deep.` : "CODAP drops this folder."
   }
-  if (typeof item.url !== "string" || !item.url) return "A link is required."
-  if (!isValidPartnerUrl(item.url)) return urlReason(item.url)
-  return "A lesson link can't open a document with this name: leave out \":\" and % codes such as %20."
+  return linkReason(item) ??
+    "A lesson link can't open a document with this name: leave out \":\" and % codes such as %20."
+}
+
+// the input a flagged document or folder's message is about: its link only when its name passes
+export function getDocumentFlagInput(item: unknown): "name" | "url" | undefined {
+  if (!isObject(item)) return undefined
+  return item.type !== "folder" && !nameReason(item) && linkReason(item) ? "url" : "name"
 }
 
 // `fileNames` holds the documents CODAP kept so far, walking the list in its order: folders' contents first

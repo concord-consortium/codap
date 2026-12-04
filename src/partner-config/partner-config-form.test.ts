@@ -1,7 +1,7 @@
 import { kMaxPartnerFolderDepth, validatePartnerSettings } from "../models/partner-settings/partner-setting-values"
 import {
-  canSave, draftFromConfig, getConfigRules, getDocumentFlags, getImageFiles, getNameFlags, getSettingFlag,
-  IConfigDraft, settingsFromDraft, stableStringify
+  canSave, draftFromConfig, getConfigRules, getDocumentFlagInput, getDocumentFlags, getImageFiles, getNameFlags,
+  getSettingFlag, IConfigDraft, settingsFromDraft, stableStringify
 } from "./partner-config-form"
 
 const kMarkup = "<img src=x onerror=alert(1)>Partner"
@@ -183,6 +183,15 @@ describe("getDocumentFlags", () => {
     expect(Object.fromEntries(flags)).toEqual({ "0.description": "CODAP drops text containing < or >." })
     expect(canSave(draft({ partnerDocuments: [{ name: "A", url: kDocUrl, children: [{ name: "Bad", url: "x" }] }] })))
       .toBe(true)
+  })
+
+  it("ties each document flag to the input it is about", () => {
+    expect(getDocumentFlagInput({ name: "Mammals", url: "http://example.org/a.json" })).toBe("url")
+    expect(getDocumentFlagInput({ name: "Mammals" })).toBe("url")
+    expect(getDocumentFlagInput({ name: "", url: "http://example.org/a.json" })).toBe("name")
+    expect(getDocumentFlagInput({ name: "a:b", url: "https://example.org/a.json" })).toBe("name")
+    expect(getDocumentFlagInput({ name: "Unit", type: "folder", url: "http://x" })).toBe("name")
+    expect(getDocumentFlagInput("not an item")).toBeUndefined()
   })
 
   it("flags a folder deeper than CODAP keeps", () => {

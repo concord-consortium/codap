@@ -1,7 +1,7 @@
 import React, { useState } from "react"
 import { isObject } from "../models/partner-settings/partner-setting-values"
 import { kPartnerSettings } from "../models/partner-settings/partner-settings-registry"
-import { getDocumentFlags } from "./partner-config-form"
+import { getDocumentFlagInput, getDocumentFlags } from "./partner-config-form"
 import type { IFieldProps } from "./setting-field"
 
 type Item = Record<string, unknown>
@@ -59,6 +59,7 @@ function ItemEditor(props: IItemProps) {
   const held = added !== undefined && added >= revealCount
   const flag = held ? undefined : flags.get(key)
   const descriptionFlag = held ? undefined : flags.get(`${key}.description`)
+  const flagInput = flag ? getDocumentFlagInput(item) : undefined
   const set = (changes: Item) => update(path, (list, i) => list.map((x, j) => {
     if (j !== i) return x
     const changed = { ...(x as Item), ...changes }
@@ -109,7 +110,7 @@ function ItemEditor(props: IItemProps) {
         ? <div className="doc-row" style={{ ["--depth" as string]: path.length - 1 }} onBlur={handleRowBlur}>
             <span className="doc-kind" aria-hidden="true">{isFolder ? "📁" : "📄"}</span>
             <input type="text" className="doc-name" placeholder="Name" aria-label={`Name of ${label}`}
-              aria-describedby={flag ? flagId : undefined} aria-invalid={!!flag} value={text("name")}
+              aria-describedby={flag ? flagId : undefined} aria-invalid={flagInput === "name"} value={text("name")}
               data-testid={`${testIdPrefix}-${testKey}-name`}
               onChange={e => set({ name: e.target.value })} />
             {isFolder
@@ -127,7 +128,7 @@ function ItemEditor(props: IItemProps) {
                 </span>
               : <>
                   <input type="text" inputMode="url" placeholder="https://…" aria-label={`Link of ${label}`}
-                    aria-describedby={flag ? flagId : undefined} aria-invalid={!!flag} value={text("url")}
+                    aria-describedby={flag ? flagId : undefined} aria-invalid={flagInput === "url"} value={text("url")}
                     data-testid={`${testIdPrefix}-${testKey}-url`}
                     onChange={e => set({ url: e.target.value })} />
                   <input type="text" placeholder="Optional" aria-label={`Description of ${label}`}

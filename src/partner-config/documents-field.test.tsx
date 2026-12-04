@@ -171,10 +171,18 @@ describe("DocumentsField", () => {
     expect(byTestId("document-0-url")).toHaveAttribute("aria-describedby", linkFlag.id)
     expect(byTestId("document-0-name")).toHaveAttribute("aria-describedby", linkFlag.id)
     expect(byTestId("document-0-description")).toHaveAttribute("aria-describedby", descriptionFlag.id)
-    for (const input of ["url", "name", "description"]) {
-      expect(byTestId(`document-0-${input}`)).toHaveAttribute("aria-invalid", "true")
-    }
+    expect(byTestId("document-0-url")).toHaveAttribute("aria-invalid", "true")
+    expect(byTestId("document-0-name")).toHaveAttribute("aria-invalid", "false")
+    expect(byTestId("document-0-description")).toHaveAttribute("aria-invalid", "true")
     expect(screen.getByRole("group").getAttribute("aria-labelledby")).toContain("partnerDocuments")
+  })
+
+  it("marks only the name invalid for a name problem, even when the link is also wrong", () => {
+    render(<Harness initial={[{ name: "A", url: kDocUrl }, { name: "A", url: kDocUrl }, { name: "", url: "http://x" }]} />)
+    expect(byTestId("document-1-name")).toHaveAttribute("aria-invalid", "true")
+    expect(byTestId("document-1-url")).toHaveAttribute("aria-invalid", "false")
+    expect(byTestId("document-2-name")).toHaveAttribute("aria-invalid", "true")
+    expect(byTestId("document-2-url")).toHaveAttribute("aria-invalid", "false")
   })
 
   it("marks a document's inputs valid when nothing in it is flagged", () => {
