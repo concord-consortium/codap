@@ -26,6 +26,12 @@ describe("draftFromConfig", () => {
       name: "Partner", description: "A partner", values: { hidePlugins: true }, unknown: { futureSetting: { a: 1 } }
     })
   })
+
+  it("keeps an unknown setting named __proto__ through a save", () => {
+    const loaded = JSON.parse('{ "__proto__": { "a": 1 }, "hidePlugins": true }')
+    expect(stableStringify(settingsFromDraft(draftFromConfig("Partner", "A partner", loaded))))
+      .toBe('{"__proto__":{"a":1},"hidePlugins":true}')
+  })
 })
 
 describe("stableStringify", () => {

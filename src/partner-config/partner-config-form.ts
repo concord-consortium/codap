@@ -17,11 +17,11 @@ export interface IConfigDraft {
 
 export function draftFromConfig(name: string, description: string, settings: Record<string, unknown>): IConfigDraft {
   const values: IConfigDraft["values"] = {}
-  const unknown: Record<string, unknown> = {}
   Object.entries(settings).forEach(([key, value]) => {
     if (isPartnerSettingName(key)) values[key] = value
-    else unknown[key] = value
   })
+  // built as own properties, so a setting named "__proto__" is kept like any other
+  const unknown = Object.fromEntries(Object.entries(settings).filter(([key]) => !isPartnerSettingName(key)))
   return { name, description, values, unknown }
 }
 
