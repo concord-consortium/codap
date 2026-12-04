@@ -1,5 +1,3 @@
-import queryString from "query-string"
-
 // separate function aids in tests
 export const getSearchParams = () => location.search
 
@@ -89,9 +87,9 @@ export interface UrlParams {
    * registry (src/models/feature-flags/) and ignored if unrecognized.
    * value: comma-separated flag names, each optionally prefixed with "-" to disable,
    *   e.g. "residualPlot,-someOtherFeature". The parameter may also be repeated,
-   *   e.g. "?features=residualPlot&features=-someOtherFeature", in which case
-   *   query-string parses it as an array of the individual occurrences. An
-   *   occurrence written without a value is null, so the entries are nullable.
+   *   e.g. "?features=residualPlot&features=-someOtherFeature", in which case the
+   *   parameter parses as an array of the individual occurrences. An occurrence
+   *   written without a value is null, so the entries are nullable.
    */
   features?: string | (string | null)[] | null
   /*
@@ -100,10 +98,13 @@ export interface UrlParams {
    */
   partner?: string | (string | null)[] | null
   /*
-   * [V2] When present enables the gaussian fit feature of the normal curve adornment.
-   * value: ignored
+   * [V2] Enables the gaussian fit feature of the normal curve adornment.
+   * V3 semantics: parsed via booleanParam(); absent defaults to false.
+   * The values "false", "no", and "0" (any case) explicitly disable it; other values (including "yes") enable it.
+   * A non-empty gaussianFitEnabled configuration value from a plugin takes the place of this parameter.
+   * value: boolean-like string
    */
-  gaussianFit?: string | null
+  gaussianFit?: string | (string | null)[] | null
   /*
    * [V2] Returns the index of a guide page, if set as a query parameter. This
    * is taken to designate the guide page that should be present when CODAP opens
@@ -281,15 +282,42 @@ export interface UrlParams {
   url?: string | null
 }
 
-export let urlParams: UrlParams = queryString.parse(getSearchParams())
+type UrlParamValue = string | null | (string | null)[]
 
-export const setUrlParams = (search: string) => urlParams = queryString.parse(search)
+// Decodes a name or value as form data does: "+" is a space, a "%" that doesn't start
+// a valid escape is kept as written, and an escape that isn't valid UTF-8 becomes U+FFFD.
+const decodeUrlParam = (text: string) => new URLSearchParams(`=${text}`).get("") ?? ""
 
-export function booleanParam(param?: string | (string | null)[] | null): boolean {
+/*
+ * Parses a query string, with or without a leading "?", "#" or "&" and ignoring whitespace around it,
+ * into an object keyed by name.
+ * A parameter written without "=" is null, so "?dashboard" can be told apart from "?dashboard=",
+ * which is "". A parameter that appears more than once is an array of its values in url order.
+ * The object has no prototype, so a parameter named like an Object method ("?toString") is
+ * just another parameter.
+ */
+export function parseUrlParams(search: string): Record<string, UrlParamValue> {
+  const params: Record<string, UrlParamValue> = Object.create(null)
+  search.trim().replace(/^[#&?]/, "").split("&").forEach(param => {
+    if (!param) return
+    const separator = param.indexOf("=")
+    const name = decodeUrlParam(separator < 0 ? param : param.slice(0, separator))
+    const value = separator < 0 ? null : decodeUrlParam(param.slice(separator + 1))
+    const existing = params[name]
+    params[name] = existing === undefined ? value : [existing, value].flat()
+  })
+  return params
+}
+
+export let urlParams: UrlParams = parseUrlParams(getSearchParams())
+
+export const setUrlParams = (search: string) => urlParams = parseUrlParams(search)
+
+export function booleanParam(param?: UrlParamValue): boolean {
   // undefined => param is absent, which is treated as false
   if (param === undefined) return false
-  // query-string yields an array when the param appears more than once; the last
-  // occurrence wins, so that appending to a url overrides what it already said
+  // a param that appears more than once is an array; the last occurrence wins,
+  // so that appending to a url overrides what it already said
   if (Array.isArray(param)) return param.length > 0 && booleanParam(param[param.length - 1])
   // null => param is present without argument, which is treated as true
   if (param === null) return true

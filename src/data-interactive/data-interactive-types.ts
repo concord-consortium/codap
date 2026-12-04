@@ -12,7 +12,7 @@ import { ITileModel } from "../models/tiles/tile-model"
 import { V2SpecificComponent } from "./data-interactive-component-types"
 import {
   DIAllCases, DIAttribute, DIAttributeLocationValues, DICase, DICreateAdornment, DICreateCollection,
-  DIDataContext, DIDeleteAdornment, DIDeleteCollectionResult, DIGetCaseResult, DIItemValues, DILogMonitorResult,
+  DIDataContext, DIDeleteAdornment, DIDeleteCollectionResult, DIGetCaseResult, DIItemValues, DILogMonitorValues,
   DINewCase, DINotifyAttribute, DINotifyDataContext, DIRequestCase, DIResultAttributes, DIUpdateAdornment, DIUpdateCase,
   DIUpdateItemResult
 } from "./data-interactive-data-set-types"
@@ -178,7 +178,7 @@ export type DIResultSingleValues = DICase | DIComponentInfo |  DIDataDisplay | D
 
 export type DIResultValues = DIResultSingleValues | DIResultSingleValues[] |
   DIAllCases | DIDeleteCollectionResult | DIUpdateItemResult | DIResultAttributes | number | DIItemIds |
-  DICreateAdornment | DIDeleteAdornment | DIUpdateAdornment | DILogMonitorResult
+  DICreateAdornment | DIDeleteAdornment | DIUpdateAdornment
 
 export interface DIMetadata {
   dirtyDocument?: boolean
@@ -187,6 +187,8 @@ export interface DIMetadata {
 export interface DISuccessResult {
   success: true
   values?: DIResultValues
+  // logMessageMonitor's register reply, which as in V2 holds the monitor here rather than in values
+  logMonitor?: DILogMonitorValues
   caseIDs?: number[]
   itemIDs?: DIItemIds
 }

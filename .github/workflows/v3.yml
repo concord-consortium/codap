@@ -132,6 +132,8 @@ jobs:
         with:
           path: .cache/webpack/
           key: ${{steps.restore-webpack-cache.outputs.cache-primary-key}}
+      - name: Check Bundle Syntax
+        run: npm run check:bundle-syntax
       - uses: actions/upload-artifact@v4
         with:
           name: build

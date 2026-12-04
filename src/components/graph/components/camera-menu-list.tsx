@@ -4,6 +4,7 @@ import { useCfmContext } from "../../../hooks/use-cfm-context"
 import { useTileModelContext } from "../../../hooks/use-tile-model-context"
 import { logMessageWithReplacement } from "../../../lib/log-message"
 import { appState } from "../../../models/app-state"
+import { getPartnerSetting } from "../../../models/partner-settings/partner-settings"
 import { updateTileNotification } from "../../../models/tiles/tile-notifications"
 import { parseImageDataUri } from "../../../utilities/image-utils"
 import { t } from "../../../utilities/translation/translate"
@@ -137,9 +138,12 @@ export const CameraMenuList = observer(function CameraMenuList() {
         : null
             }
           </>
-        : <MenuItem data-testid="add-background-image" onAction={addBackgroundImage}>
-            {t("DG.DataDisplayMenu.addBackgroundImage")}
-          </MenuItem>
+        // without local files the Import dialog offers only its URL tab, which can't supply an image
+        : getPartnerSetting("hideLocalFile")
+          ? null
+          : <MenuItem data-testid="add-background-image" onAction={addBackgroundImage}>
+              {t("DG.DataDisplayMenu.addBackgroundImage")}
+            </MenuItem>
       }
 
       <MenuItem data-testid="open-in-draw-tool"

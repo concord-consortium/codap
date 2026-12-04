@@ -6,6 +6,8 @@ import React, { RefObject, useEffect, useMemo, useRef, useState } from "react"
 import build from "../../../build_number.json"
 import pkg from "../../../package.json"
 import AboutScreenLogo from "../../assets/codap-about-screen.png"
+import { getPartnerLogo, getPartnerTerms } from "../../models/partner-settings/partner-branding"
+import { getPartnerSetting } from "../../models/partner-settings/partner-settings"
 import { persistentState } from "../../models/persistent-state"
 import { AboutDialogView } from "../../models/ui-state-types"
 import { t, translateToElements } from "../../utilities/translation/translate"
@@ -162,6 +164,31 @@ function CodapLogo() {
   return <img className="about-dialog-logo" src={AboutScreenLogo} alt={t("V3.AboutDialog.logoAlt")}/>
 }
 
+function PartnerIdentity() {
+  const [logoFailed, setLogoFailed] = useState(false)
+  const logo = logoFailed ? undefined : getPartnerLogo()
+  const name = getPartnerSetting("partnerName")
+  if (!logo && !name) return null
+  return (
+    <div className={`about-dialog-partner${logo && name ? " with-name" : ""}`} data-testid="about-dialog-partner">
+      {logo &&
+        <img className="about-dialog-partner-logo" src={logo.url} alt={logo.alt}
+          onError={() => setLogoFailed(true)} data-testid="about-dialog-partner-logo"/>
+      }
+      {name && <span className="about-dialog-partner-name" data-testid="about-dialog-partner-name">{name}</span>}
+    </div>
+  )
+}
+
+function Logos() {
+  return (
+    <div className="about-dialog-logos">
+      <CodapLogo/>
+      <PartnerIdentity/>
+    </div>
+  )
+}
+
 interface IAboutViewProps {
   acknowledgementsButtonRef: React.RefObject<HTMLButtonElement>
   librariesState: OssLibrariesState
@@ -171,10 +198,11 @@ interface IAboutViewProps {
 function AboutView({ acknowledgementsButtonRef, librariesState, onShowLibraries }: IAboutViewProps) {
   const version = displayVersion(pkg.version)
   const year = new Date().getFullYear()
+  const partnerTerms = getPartnerTerms()
   return (
     <>
       <div className="about-dialog-identity">
-        <CodapLogo/>
+        <Logos/>
         <div>{t("V3.app.fullName")}</div>
         <div className="about-dialog-version">
           {t("V3.AboutDialog.version", { vars: { version, build: build.buildNumber } })}
@@ -212,6 +240,11 @@ function AboutView({ acknowledgementsButtonRef, librariesState, onShowLibraries 
         <ExternalLink href={kTermsOfUseUrl} showArrow={true} data-testid="about-dialog-links-terms-of-use">
           {t("V3.AboutDialog.termsOfUse")}
         </ExternalLink>
+        {partnerTerms &&
+          <ExternalLink href={partnerTerms.url} showArrow={true} data-testid="about-dialog-links-partner-terms-of-use">
+            {partnerTerms.label}
+          </ExternalLink>
+        }
         <ExternalLink href={kLicensingUrl} showArrow={true} data-testid="about-dialog-links-licensing">
           {t("V3.AboutDialog.links.licensingDetails")}
         </ExternalLink>
@@ -234,7 +267,7 @@ function AboutView({ acknowledgementsButtonRef, librariesState, onShowLibraries 
 function WelcomeView() {
   return (
     <div className="about-dialog-identity">
-      <CodapLogo/>
+      <Logos/>
       <p className="about-dialog-text welcome-dialog-margin">{t("V3.AboutDialog.welcome.intro")}</p>
     </div>
   )

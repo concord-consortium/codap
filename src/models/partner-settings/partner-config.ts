@@ -1,11 +1,9 @@
 import { urlParams } from "../../utilities/url-params"
 import {
-  getPartnerEnvironment, isValidPartnerConfigId, PartnerConfigId, partnerConfigUrl, parsePartnerConfig
+  getPartnerEnvironment, isValidPartnerConfigId, kPartnerConfigTimeout, PartnerConfigId, partnerConfigUrl,
+  parsePartnerConfig
 } from "./partner-environment"
 import { partnerSettings } from "./partner-settings"
-
-// how long CODAP waits for a partner config before starting without it
-export const kPartnerConfigTimeout = 5000
 
 /*
  * Fetches the config and applies it, all or nothing. Never rejects, and settles at most `timeout` ms

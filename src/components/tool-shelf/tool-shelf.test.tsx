@@ -4,6 +4,7 @@ import { when } from "mobx"
 import { createCodapDocument } from "../../models/codap/create-codap-document"
 import { IDocumentModel } from "../../models/document/document"
 import { TreeManagerType } from "../../models/history/tree-manager"
+import { partnerSettings } from "../../models/partner-settings/partner-settings"
 import { persistentState } from "../../models/persistent-state"
 import { TileModel } from "../../models/tiles/tile-model"
 import { TestTileContent } from "../../test/test-tile-content"
@@ -20,7 +21,7 @@ const libDebug = require("../../lib/debug")
 
 // The PluginsButton is tested elsewhere
 jest.mock("./plugins-button", () => ({
-  PluginsButton: () => null
+  PluginsButton: () => <div data-testid="mock-plugins-button"/>
 }))
 
 describe("Tool shelf", () => {
@@ -294,5 +295,22 @@ describe("Tool shelf", () => {
 
       act(() => persistentState.setToolbarPosition("Top"))
     })
+  })
+})
+
+describe("Tool shelf partner settings", () => {
+  afterEach(() => {
+    act(() => partnerSettings.setSettings({}))
+  })
+
+  it("shows the Plugins button without partner settings", () => {
+    render(<ToolShelf document={createCodapDocument()}/>)
+    expect(screen.getByTestId("mock-plugins-button")).toBeInTheDocument()
+  })
+
+  it("hides the Plugins button with hidePlugins", () => {
+    partnerSettings.setSettings({ hidePlugins: true })
+    render(<ToolShelf document={createCodapDocument()}/>)
+    expect(screen.queryByTestId("mock-plugins-button")).not.toBeInTheDocument()
   })
 })

@@ -2,6 +2,8 @@
 
 Notes on dependencies, particularly reasons for not updating to their latest versions.
 
+An update that brings in syntax newer than ES2022 fails CI's production build (`npm run check:bundle-syntax`; see [Building](../README.md#building)).
+
 ## Development Dependencies
 
 |Dependency                           |Current Version|Latest Version|Notes                                                                                          |

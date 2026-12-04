@@ -18,6 +18,7 @@ import { ITileModel } from "../../models/tiles/tile-model"
 import {
   componentShowHideNotification, createTileNotification, deleteTileNotification
 } from "../../models/tiles/tile-notifications"
+import { getPartnerSetting } from "../../models/partner-settings/partner-settings"
 import { persistentState } from "../../models/persistent-state"
 import { uiState } from "../../models/ui-state"
 import { t } from "../../utilities/translation/translate"
@@ -190,7 +191,8 @@ export const ToolShelf = observer(function ToolShelf({ document }: IProps) {
       onKeyDownCapture={onKeyDownCapture}
     >
       <Flex className="tool-shelf-component-buttons">
-        {[...tileButtons, <PluginsButton key="plugins-99" />]}
+        {tileButtons}
+        {!getPartnerSetting("hidePlugins") && <PluginsButton />}
       </Flex>
       <Spacer />
       <Flex className="tool-shelf-right-buttons">

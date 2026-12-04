@@ -9,7 +9,7 @@ round started, a simulation run, a setting changed. Plugins that have registered
 [`logMessageMonitor`](log-message-monitor.md) are told about matching events.
 
 Sending a log message also tells CODAP that the plugin's state has changed, so the document
-counts as changed and is saved by autosave. See [Known limitations](#known-limitations).
+counts as changed and is saved by autosave. It does not affect what can be undone or redone.
 
 ## Supported actions
 
@@ -96,14 +96,6 @@ sendRequest({
 ```
 
 ## Known limitations
-
-**A log message does not mark the document as changed.** v2 treated a log message as a sign that
-the plugin's state had changed, so the document counted as changed and autosave saved it. v3
-does not. This is a known bug. Until it is fixed, a plugin that needs its state saved should not
-rely on its log messages to trigger a save.
-
-**A log monitor is told about each message twice.** See
-[`logMessageMonitor`](log-message-monitor.md#known-limitations).
 
 **A `formatStr` that is the key of one of CODAP's own strings is translated.** v3 looks
 `formatStr` up among CODAP's translated strings before filling in the placeholders, so a

@@ -3,6 +3,7 @@ import { reaction } from "mobx"
 import React, { useEffect, useState } from "react"
 import { setupRequestQueueProcessor } from "../../data-interactive/data-interactive-request-processor"
 import { DIRequest, DIRequestCallback } from "../../data-interactive/data-interactive-types"
+import { logMonitorManager } from "../../data-interactive/log-monitor-manager"
 import { uiNotificationMonitorManager } from "../../data-interactive/ui-notifications/ui-notification-monitor-manager"
 import { useCfmContext } from "../../hooks/use-cfm-context"
 import { DEBUG_PLUGINS, debugLog } from "../../lib/debug"
@@ -75,10 +76,13 @@ export function useDataInteractiveController(iframeRef: React.RefObject<HTMLIFra
       const phone = new iframePhone.ParentEndpoint(iframeRef.current, originUrl,
         () => {
           // Called on every handshake, including when the plugin reloads its own page at the same url,
-          // which doesn't re-run this effect. A new page starts clean: drop what the previous page left.
+          // which doesn't re-run this effect. A new page starts clean: drop what the previous page left,
+          // including requests still queued, which would otherwise run after this cleanup.
+          requestQueue.clear()
           if (tile) {
             tourManager.cleanupForTile(tile)
             uiNotificationMonitorManager.unregisterOwner(tile.id)
+            logMonitorManager.unregisterOwner(tile.id)
           }
           webViewModel?.setPluginIsCommunicating()
           debugLog(DEBUG_PLUGINS, "connection with iframe established")
@@ -110,7 +114,10 @@ export function useDataInteractiveController(iframeRef: React.RefObject<HTMLIFra
         if (tile) {
           tourManager.cleanupForTile(tile)
         }
-        if (tileId) uiNotificationMonitorManager.unregisterOwner(tileId)
+        if (tileId) {
+          uiNotificationMonitorManager.unregisterOwner(tileId)
+          logMonitorManager.unregisterOwner(tileId)
+        }
         disposer()
         rpcEndpoint.disconnect()
         phone.disconnect()

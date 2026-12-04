@@ -1,4 +1,6 @@
-import { CFMAppOptions, CloudFileManager, CloudFileManagerClientEvent } from "@concord-consortium/cloud-file-manager"
+import {
+  CFMAppOptions, CFMProviderOptions, CloudFileManager, CloudFileManagerClientEvent
+} from "@concord-consortium/cloud-file-manager"
 import { reaction } from "mobx"
 import { useEffect, useRef } from "react"
 import { Root, createRoot } from "react-dom/client"
@@ -6,6 +8,8 @@ import { useMemo } from "use-memo-one"
 import { codapResourcesUrl } from "../../constants"
 import { appState } from "../../models/app-state"
 import { isCodapDocument } from "../../models/codap/create-codap-document"
+import { getPartnerLogo, getPartnerTerms } from "../../models/partner-settings/partner-branding"
+import { getPartnerSetting } from "../../models/partner-settings/partner-settings"
 import { persistentState } from "../../models/persistent-state"
 import { uiState } from "../../models/ui-state"
 import { gLocale } from "../../utilities/translation/locale"
@@ -164,7 +168,8 @@ const locales = [
   }
 ]
 
-function getFileMenuConfig(cfm: CloudFileManager) {
+export function getFileMenuConfig(cfm: CloudFileManager) {
+  const hideShare = getPartnerSetting("hideShare")
   return [
     { name: t('DG.fileMenu.menuItem.newDocument'), action: 'newFileDialog', icon: FileNewIcon },
     { name: t('DG.fileMenu.menuItem.openDocument'), action: 'openFileDialog', icon: FileOpenIcon },
@@ -184,19 +189,25 @@ function getFileMenuConfig(cfm: CloudFileManager) {
       items: [
         { name: t('DG.fileMenu.menuItem.revertToOpened'), action: 'revertToLastOpenedDialog',
           icon: FileRecentlyOpenedStateIcon },
-        { name: t('DG.fileMenu.menuItem.revertToShared'), action: 'revertToSharedDialog', icon: FileSharedViewIcon }
+        ...(hideShare
+          ? []
+          : [{ name: t('DG.fileMenu.menuItem.revertToShared'), action: 'revertToSharedDialog',
+              icon: FileSharedViewIcon }])
       ]
     },
     'separator',
     { name: t('DG.fileMenu.menuItem.saveDocument'), action: 'saveFileAsDialog', icon: FileSaveIcon },
     { name: t('DG.fileMenu.menuItem.copyDocument'), action: 'createCopy', icon: FileMakeACopyIcon },
-    {
-      name: t('DG.fileMenu.menuItem.share'), icon: FileShareIcon,
-      items: [
-        { name: t('DG.fileMenu.menuItem.shareGetLink'), action: 'shareGetLink', icon: FileGetLinkToSharedViewIcon },
-        { name: t('DG.fileMenu.menuItem.shareUpdate'), action: 'shareUpdate', icon: FileUpdateSharedViewIcon },
-      ]
-    },
+    ...(hideShare
+      ? []
+      : [{
+          name: t('DG.fileMenu.menuItem.share'), icon: FileShareIcon,
+          items: [
+            { name: t('DG.fileMenu.menuItem.shareGetLink'), action: 'shareGetLink',
+              icon: FileGetLinkToSharedViewIcon },
+            { name: t('DG.fileMenu.menuItem.shareUpdate'), action: 'shareUpdate', icon: FileUpdateSharedViewIcon },
+          ]
+        }]),
     { name: t('DG.fileMenu.menuItem.renameDocument'), action: 'renameDialog', icon: FileRenameIcon }
   ]
 }
@@ -217,6 +228,7 @@ function getHelpUrl() {
 export function getMenuBar(cfm: CloudFileManager) {
   const isToolbarTop = persistentState.toolbarPosition === "Top"
   const isAccelOn = !persistentState.disableGraphicsAcceleration
+  const partnerTerms = getPartnerTerms()
   return {
     onInfoClick() {
       window.open(projectWebSiteURL, "_blank")
@@ -248,6 +260,15 @@ export function getMenuBar(cfm: CloudFileManager) {
             name: t("DG.AppController.optionMenuItems.toPrivacyPage"),
             action: () => window.open(privacyPolicyURL, "_blank")
           },
+          ...(partnerTerms
+            ? [{
+                icon: PrivacyPolicyIcon,
+                name: partnerTerms.label,
+                // without a testId the cloud-file-manager builds one from the label, which holds the partner's name
+                testId: "partner-terms-of-use",
+                action: () => window.open(partnerTerms.url, "_blank", "noopener,noreferrer")
+              }]
+            : []),
           { separator: true },
           {
             icon: AboutIcon,
@@ -309,6 +330,70 @@ export function getMenuBar(cfm: CloudFileManager) {
   }
 }
 
+function isGoogleDriveAvailable() {
+  const { protocol, hostname } = document.location
+  return !!process.env.GOOGLE_DRIVE_APP_ID &&
+    (protocol === "https:" || hostname === "localhost" || hostname === "127.0.0.1")
+}
+
+// partner documents open from `#file=partner:<name>` links, so `#file=examples:` never reaches one
+function getDocumentsProvider(): CFMProviderOptions {
+  const partnerDocuments = getPartnerSetting("partnerDocuments")
+  if (partnerDocuments) {
+    return {
+      name: "readOnly",
+      displayName: getPartnerSetting("partnerDocumentsLabel") ?? t("V3.Partner.documentsLabel"),
+      urlDisplayName: "partner",
+      json: partnerDocuments
+    }
+  }
+  return {
+    name: "readOnly",
+    displayName: t("DG.fileMenu.provider.examples.displayName"),
+    urlDisplayName: "examples",
+    src: codapResourcesUrl("example-documents/index.json"),
+    alphabetize: false
+  }
+}
+
+export function getProviders(): Array<CFMProviderOptions | string> {
+  const partnerStorageDemoLabel = getPartnerSetting("partnerStorageDemoLabel")
+  return [
+    getDocumentsProvider(),
+    ...(partnerStorageDemoLabel ? [{ name: "placeholderStorage", displayName: partnerStorageDemoLabel }] : []),
+    ...(isGoogleDriveAvailable() && !getPartnerSetting("hideGoogleDrive")
+      ? [{
+          name: "googleDrive",
+          mimeType: "application/json",
+          clientId: process.env.GOOGLE_DRIVE_CLIENT_ID,
+          apiKey: process.env.GOOGLE_DRIVE_API_KEY,
+          appId: process.env.GOOGLE_DRIVE_APP_ID
+        }]
+      : []),
+    {
+      name: "lara",
+      patch: true,
+      patchObjectHash(obj) {
+        return obj.guid || JSON.stringify(obj)
+      },
+      logLaraData(obj) {
+        handleLogLaraData(obj as unknown as Record<string, unknown>)
+      }
+    },
+    {
+      name: "documentStore",
+      displayName: "Concord Cloud",
+      deprecationPhase: 3,
+      patch: true,
+      patchObjectHash(obj) {
+        return obj.guid || JSON.stringify(obj)
+      }
+    },
+    ...(getPartnerSetting("hideLocalFile") ? [] : ["localFile"]),
+    ...(DEBUG_CFM_LOCAL_STORAGE ? ["localStorage"] : [])
+  ]
+}
+
 export interface IImportedFile {
   name: string;
   contents: string;
@@ -346,6 +431,7 @@ export function useCloudFileManager(optionsArg: CFMAppOptions, hookOptions?: IUs
         menuAnchorName: t("V3.fileMenu.fileMenuName"),
         menu: getFileMenuConfig(cfm),
         clientToolBarPosition: "top",
+        ...(getPartnerSetting("hideLocalFile") ? { importDialog: { hideLocalFile: true } } : {})
       },
       renderRoot(content: React.ReactNode, container: HTMLElement) {
         if (container && !rootRef.current) {
@@ -376,53 +462,11 @@ export function useCloudFileManager(optionsArg: CFMAppOptions, hookOptions?: IUs
         // that calls cfmClient.log(). Activating this callback would create an
         // infinite loop: Logger -> cfmClient.log() -> appOptions.log -> Logger.
       },
-      providers: [
-        {
-          "name": "readOnly",
-          "displayName": t("DG.fileMenu.provider.examples.displayName"),
-          "urlDisplayName": "examples",
-          "src": codapResourcesUrl("example-documents/index.json"),
-          alphabetize: false
-        },
-        {
-          "name": "lara",
-          "patch": true,
-          patchObjectHash(obj) {
-            return obj.guid || JSON.stringify(obj)
-          },
-          logLaraData(obj) {
-            handleLogLaraData(obj as unknown as Record<string, unknown>)
-          }
-        },
-        {
-          "name": "documentStore",
-          "displayName": "Concord Cloud",
-          "deprecationPhase": 3,
-          "patch": true,
-          "patchObjectHash"(obj) {
-            return obj.guid || JSON.stringify(obj)
-          }
-        },
-        "localFile",
-        ...(DEBUG_CFM_LOCAL_STORAGE ? ["localStorage"] : [])
-      ],
+      providers: getProviders(),
       appIcon: CODAPLogo,
       appFocusRingIcon: CODAPLogoFocus,
+      secondaryLogo: getPartnerLogo(),
       ...options.current
-    }
-
-    // only enable Google Drive if configuration is available and origin is ssl or localhost
-    if (process.env.GOOGLE_DRIVE_APP_ID &&
-        (document.location.protocol === 'https:' ||
-        document.location.hostname === 'localhost' ||
-        document.location.hostname === '127.0.0.1')) {
-      _options.providers?.splice(1, 0, {
-        name: "googleDrive",
-        mimeType: "application/json",
-        clientId: process.env.GOOGLE_DRIVE_CLIENT_ID,
-        apiKey: process.env.GOOGLE_DRIVE_API_KEY,
-        appId: process.env.GOOGLE_DRIVE_APP_ID
-      })
     }
 
     cfm.init(_options)

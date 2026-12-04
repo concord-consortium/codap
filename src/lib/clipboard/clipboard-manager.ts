@@ -222,8 +222,8 @@ export class ClipboardManager {
     }, "data"))
   }
 
-  private log({ message, args, category }: ILogMessage) {
-    Logger.log(message, args, category)
+  private log({ message, args, category, formatStr, replaceArgs }: ILogMessage) {
+    Logger.log(message, args, category, { details: { formatStr, replaceArgs } })
   }
 
   @action

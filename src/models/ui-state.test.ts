@@ -1,6 +1,8 @@
 import { persistentState } from "./persistent-state"
 import { UIState } from "./ui-state"
 import { setUrlParams } from "../utilities/url-params"
+import { PartnerConfigId } from "./partner-settings/partner-environment"
+import { partnerSettings } from "./partner-settings/partner-settings"
 
 describe("UIState", () => {
   beforeEach(() => {
@@ -166,6 +168,22 @@ describe("UIState", () => {
       setUrlParams("?interactiveApi=true")
       const uiState = new UIState()
       expect(uiState.shouldRenderAnnouncementBanner).toBe(false)
+    })
+
+    describe("on a partner link", () => {
+      afterEach(() => {
+        partnerSettings.setSettings({})
+      })
+
+      it("should hide AnnouncementBanner when a partner config is applied", () => {
+        partnerSettings.applyConfig("QrXXPTPCttyaWzII6app" as PartnerConfigId, {})
+        expect(new UIState().shouldRenderAnnouncementBanner).toBe(false)
+      })
+
+      it("should show AnnouncementBanner when settings are set without a partner config", () => {
+        partnerSettings.setSettings({ partnerName: "Example Partner Learning" })
+        expect(new UIState().shouldRenderAnnouncementBanner).toBe(true)
+      })
     })
   })
 
@@ -526,6 +544,54 @@ describe("UIState", () => {
     it("should be true when a document opens automatically", () => {
       setUrlParams("?url=https://example.com/shared.codap")
       expect(new UIState().shouldShowWelcome).toBe(true)
+    })
+
+    describe("on a partner link", () => {
+      const kId = "QrXXPTPCttyaWzII6app" as PartnerConfigId
+
+      afterEach(() => {
+        partnerSettings.setSettings({})
+        window.history.replaceState(null, "", "/")
+      })
+
+      it.each([
+        ["?url=https://example.com/doc.codap", ""],
+        ["", "#shared=abc123"],
+        ["", "#file=examples:Mammals"],
+        ["", "#file=https://example.com/doc.codap"],
+        ["", "#copy=1234"],
+        ["", "#foo=bar&file=examples:Mammals"],
+        ["", "#file=&file=examples:Mammals"]
+      ])("should be false when %s%s opens a document", (search, hash) => {
+        setUrlParams(search)
+        window.history.replaceState(null, "", `/${hash}`)
+        partnerSettings.applyConfig(kId, { partnerName: "Example Partner Learning" })
+        expect(new UIState().shouldShowWelcome).toBe(false)
+      })
+
+      it.each([
+        ["?url=https://example.com/doc.codap", ""],
+        ["", "#shared=abc123"],
+        ["", "#file=examples:Mammals"],
+        ["", "#copy=1234"]
+      ])("should be true for %s%s when no partner config was applied", (search, hash) => {
+        setUrlParams(search)
+        window.history.replaceState(null, "", `/${hash}`)
+        expect(new UIState().shouldShowWelcome).toBe(true)
+      })
+
+      it("should be false for an applied config that sets nothing", () => {
+        window.history.replaceState(null, "", "/#file=examples:Mammals")
+        partnerSettings.applyConfig(kId, {})
+        expect(new UIState().shouldShowWelcome).toBe(false)
+      })
+
+      it.each(["", "#file=", "#newInFolder=examples:Unit", "#filename=x"])(
+        "should be true when %s opens no document", hash => {
+          window.history.replaceState(null, "", `/${hash}`)
+          partnerSettings.applyConfig(kId, { partnerName: "Example Partner Learning" })
+          expect(new UIState().shouldShowWelcome).toBe(true)
+        })
     })
   })
 })

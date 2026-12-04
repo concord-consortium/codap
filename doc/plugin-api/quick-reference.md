@@ -145,6 +145,7 @@ the string is what reaches your plugin.
 | `Adornment not found.` | `adornmentNotFoundResult` |
 | `Adornment not supported by plot type.` | `adornmentNotSupportedByPlotTypeResult` |
 | `An error occurred while processing the request.` | — |
+| `At least one of the following values must be passed: topic, topicPrefix, formatStr, formatPrefix or message.` | — |
 | `Attribute not found` | `attributeNotFoundResult` |
 | `Attribute not found: <value>` | — |
 | `Cannot assign <value1> to <value2>` | — |
@@ -193,7 +194,7 @@ the string is what reaches your plugin.
 | `filter must be an object` | — |
 | `global values must be numbers` | — |
 | `globals must have unique names` | — |
-| `id or clientId required` | `diLogMessageMonitorHandler` |
+| `id or clientId required` | — |
 | `missing global or value` | — |
 | `monitor id required` | — |
 | `not implemented (yet)` | `diNotImplementedYetResult` |

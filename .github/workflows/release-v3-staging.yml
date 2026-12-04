@@ -1,10 +1,11 @@
-# Update codap3.concord.org/index-staging.html and codap3.concord.org/staging
+# Update codap3.concord.org/index-staging.html, codap3.concord.org/staging and
+# codap3.concord.org/partner-lms-demo-staging/
 name: Release v3 Staging
 on:
   workflow_dispatch:
     inputs:
       version:
-        description: The git tag for the version to use for index-staging.html
+        description: The git tag for the version to use for index-staging.html, staging and the mock partner LMS page
         required: true
 env:
   BUCKET: models-resources
@@ -15,6 +16,7 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       id-token: write
+      contents: read
     steps:
       - uses: aws-actions/configure-aws-credentials@v6
         with:
@@ -28,6 +30,15 @@ jobs:
           aws s3 cp
           s3://${{ env.BUCKET }}/${{ env.PREFIX }}/version/${{ github.event.inputs.version }}/${{ env.SRC_FILE }}
           s3://${{ env.BUCKET }}/${{ env.PREFIX }}/staging
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: .github/scripts
+      - name: Release the mock partner LMS page
+        env:
+          VERSION: ${{ github.event.inputs.version }}
+        run: >
+          bash .github/scripts/release-top-page.sh ${{ env.BUCKET }} ${{ env.PREFIX }} "$VERSION"
+          partner-lms-demo-top.html partner-lms-demo-staging/index.html
   rollbar:
     needs: release
     permissions:

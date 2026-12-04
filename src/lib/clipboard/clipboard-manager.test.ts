@@ -72,6 +72,10 @@ describe("ClipboardManager copy", () => {
     expect(logSpy).toHaveBeenCalledTimes(1)
     expect(logSpy.mock.calls[0][2]).toBe("data")
     expect(lastLogArgs(logSpy)).toEqual({ method: "writeText", failed: "", skipped: "", outcome: "copied" })
+    // log monitors receive the format string and the value that filled it
+    expect(logSpy.mock.calls[0][3]?.details).toEqual({
+      formatStr: expect.stringContaining("%@"), replaceArgs: [expect.stringContaining("writeText")]
+    })
   })
 
   it("falls back to execCommand() when writeText() rejects", async () => {
