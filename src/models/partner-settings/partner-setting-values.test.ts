@@ -1,6 +1,7 @@
 import getHashParam from "@concord-consortium/cloud-file-manager/dist/cjs/utils/get-hash-param"
 import {
-  isPartnerLinkableName, isValidPartnerImageFile, isValidPartnerUrl, kMaxPartnerFolderDepth, validatePartnerSettings
+  isKeptPartnerDocumentItem, isPartnerLinkableName, isPartnerText, isValidPartnerImageFile, isValidPartnerUrl,
+  kMaxPartnerFolderDepth, validatePartnerSetting, validatePartnerSettings
 } from "./partner-setting-values"
 
 const kDocUrl = "https://example.org/mammals.json"
@@ -128,7 +129,7 @@ describe("validatePartnerSettings", () => {
 
   it("drops an invalid value on its own and keeps the rest", () => {
     expect(validatePartnerSettings({ hideShare: "on", partnerName: "Example Publisher" }))
-      .toEqual({ partnerName: "Example Publisher" })
+      .toStrictEqual({ partnerName: "Example Publisher" })
   })
 
   it("ignores names that aren't partner settings, feature flag names included", () => {
@@ -317,5 +318,68 @@ describe("validatePartnerSettings", () => {
       expect(chainDepth(validatePartnerSettings({ partnerDocuments: folderChain(20000) }).partnerDocuments))
         .toBe(kMaxPartnerFolderDepth)
     })
+  })
+})
+
+describe("isPartnerText", () => {
+  it("accepts text without markup characters, empty text included", () => {
+    expect(isPartnerText("Concord Consortium")).toBe(true)
+    expect(isPartnerText("")).toBe(true)
+  })
+
+  it.each(["a < b", "a > b", "<b>bold</b>"])("rejects %s", text => {
+    expect(isPartnerText(text)).toBe(false)
+  })
+
+  it("rejects a value that isn't a string", () => {
+    expect(isPartnerText(3)).toBe(false)
+  })
+})
+
+describe("validatePartnerSetting", () => {
+  it.each([
+    ["hidePlugins", true],
+    ["partnerName", "Concord"],
+    ["partnerTermsUrl", "https://example.org/terms"],
+    ["partnerLogo", { file: "logo.png", alt: "Concord" }],
+    ["partnerDocuments", [{ name: "Mammals", url: kDocUrl }]]
+  ] as const)("returns a valid %s value", (name, value) => {
+    expect(validatePartnerSetting(name, value)).toEqual(value)
+  })
+
+  it.each([
+    ["hidePlugins", "true"],
+    ["partnerName", "<b>Concord</b>"],
+    ["partnerTermsUrl", "http://example.org/terms"],
+    ["partnerLogo", { file: "logo.svg", alt: "Concord" }],
+    ["partnerDocuments", [{ name: "Mammals", url: "javascript:alert(1)" }]]
+  ] as const)("returns undefined for an invalid %s value", (name, value) => {
+    expect(validatePartnerSetting(name, value)).toBeUndefined()
+  })
+})
+
+describe("isKeptPartnerDocumentItem", () => {
+  it("keeps a valid document", () => {
+    expect(isKeptPartnerDocumentItem({ name: "Mammals", url: kDocUrl }, 1)).toBe(true)
+  })
+
+  it("keeps a folder whose children are all invalid", () => {
+    const folder = { name: "Unit 1", type: "folder", children: [{ name: "Bad", url: "http://x.org/a" }] }
+    expect(isKeptPartnerDocumentItem(folder, 1)).toBe(true)
+  })
+
+  it("drops a document with a bad link", () => {
+    expect(isKeptPartnerDocumentItem({ name: "Mammals", url: "http://example.org/a.json" }, 1)).toBe(false)
+  })
+
+  it("drops an item without a name", () => {
+    expect(isKeptPartnerDocumentItem({ name: "  ", url: kDocUrl }, 1)).toBe(false)
+    expect(isKeptPartnerDocumentItem({ url: kDocUrl }, 1)).toBe(false)
+  })
+
+  it(`keeps a folder at depth ${kMaxPartnerFolderDepth} and drops one deeper`, () => {
+    const folder = { name: "Deep", type: "folder", children: [] }
+    expect(isKeptPartnerDocumentItem(folder, kMaxPartnerFolderDepth)).toBe(true)
+    expect(isKeptPartnerDocumentItem(folder, kMaxPartnerFolderDepth + 1)).toBe(false)
   })
 })

@@ -53,7 +53,7 @@ const kMarkupCharRegex = /[<>]/
 // folders nested deeper than this are dropped; cloud-file-manager's recursion overflows the stack on deep lists
 export const kMaxPartnerFolderDepth = 10
 
-function isPartnerText(value: unknown): value is string {
+export function isPartnerText(value: unknown): value is string {
   return typeof value === "string" && !kMarkupCharRegex.test(value)
 }
 
@@ -160,8 +160,18 @@ export function validatePartnerSettings(settings: unknown): PartnerSettingValues
   if (!isObject(settings)) return values
   Object.entries(settings).forEach(([name, value]) => {
     if (!isPartnerSettingName(name)) return
-    const valid = kPartnerSettingValidators[kPartnerSettings[name].type](value)
+    const valid = validatePartnerSetting(name, value)
     if (valid !== undefined) Object.assign(values, { [name]: valid })
   })
   return values
+}
+
+// one setting's value as CODAP would apply it, or undefined when CODAP drops it
+export function validatePartnerSetting<N extends PartnerSettingName>(name: N, value: unknown) {
+  return kPartnerSettingValidators[kPartnerSettings[name].type](value) as PartnerSettingValue<N> | undefined
+}
+
+// whether CODAP keeps a document list item (not its folder's contents) at `depth`, the top-level list being 1
+export function isKeptPartnerDocumentItem(item: unknown, depth: number) {
+  return validateItem(item, depth, new Set()).length > 0
 }

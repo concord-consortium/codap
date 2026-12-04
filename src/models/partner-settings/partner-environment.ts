@@ -71,3 +71,19 @@ export function parsePartnerConfig(data: unknown): IPartnerConfig | undefined {
   if (typeof data.version !== "number" || !kPartnerConfigVersions.includes(data.version)) return undefined
   return { settings: data.settings }
 }
+
+/*
+ * The release copies of the mock and authoring pages, both under `/app/` and at the top level of a host that
+ * serves the same files. Each sits beside the CODAP released with it (`staging/` with a slash is a 404).
+ */
+const kReleasedPage = /^(\/app)?\/partner-(?:lms-demo|config)(-staging)?\/(index\.html)?$/
+
+/*
+ * The CODAP deployed beside one of the partner pages: the released CODAP for a release copy, otherwise the
+ * index.html in the page's own folder (versioned and branch builds, the dev server).
+ */
+export function getCodapBesidePage(location: Pick<Location, "href" | "pathname">) {
+  const released = kReleasedPage.exec(location.pathname)
+  const path = released ? `${released[1] ?? ""}/${released[2] ? "staging" : ""}` : "index.html"
+  return new URL(path, location.href)
+}
