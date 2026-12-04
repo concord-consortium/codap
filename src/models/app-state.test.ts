@@ -94,6 +94,30 @@ describe("AppState", () => {
       expect(appState.isCurrentRevision((await appState.getDocumentSnapshot()).revisionId)).toBe(true)
     })
 
+    it("a snapshot is current when storing a plugin's state while taking it changes revisionId", async () => {
+      const tile = appState.document.content!.createOrShowTile(kWebViewTileType)!
+      const webView = tile.content as IWebViewModel
+      webView.setDataInteractiveController({
+        call(message: unknown, callback: (result: unknown) => void) {
+          callback({ values: { step: 1 } })
+        }
+      } as unknown as iframePhone.IframePhoneRpcEndpoint)
+      // with monitoring on, as in the app, storing the plugin's state adds a history entry,
+      // which changes revisionId
+      appState.enableDocumentMonitoring()
+      try {
+        const snap = await appState.getDocumentSnapshot()
+        expect(treeManager.revisionId).not.toBe("saved-revision")
+        // revisionId is read after serializing, so the snapshot has the new one
+        expect(snap.revisionId).toBe(treeManager.revisionId)
+        expect(appState.isCurrentRevision(snap.revisionId)).toBe(true)
+      } finally {
+        appState.disableDocumentMonitoring()
+        webView.setDataInteractiveController(undefined)
+        appState.document.content!.deleteTile(tile.id)
+      }
+    })
+
     it("a plugin change reported while a snapshot is being taken makes that snapshot out of date", async () => {
       const tile = appState.document.content!.createOrShowTile(kWebViewTileType)!
       const webView = tile.content as IWebViewModel
