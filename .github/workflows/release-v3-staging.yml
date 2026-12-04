@@ -1,5 +1,5 @@
-# Update codap3.concord.org/index-staging.html, codap3.concord.org/staging and
-# codap3.concord.org/partner-lms-demo-staging/
+# Update the staging release copies under the release prefix: index-staging.html, staging,
+# partner-lms-demo-staging/ and partner-config-staging/
 name: Release v3 Staging
 on:
   workflow_dispatch:
@@ -39,6 +39,12 @@ jobs:
         run: >
           bash .github/scripts/release-top-page.sh ${{ env.BUCKET }} ${{ env.PREFIX }} "$VERSION"
           partner-lms-demo-top.html partner-lms-demo-staging/index.html
+      - name: Release the partner config authoring page
+        env:
+          VERSION: ${{ github.event.inputs.version }}
+        run: >
+          bash .github/scripts/release-top-page.sh ${{ env.BUCKET }} ${{ env.PREFIX }} "$VERSION"
+          partner-config-top.html partner-config-staging/index.html
   rollbar:
     needs: release
     permissions:

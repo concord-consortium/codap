@@ -34,6 +34,12 @@ jobs:
         run: >
           bash .github/scripts/release-top-page.sh ${{ env.BUCKET }} ${{ env.PREFIX }} "$VERSION"
           partner-lms-demo-top.html partner-lms-demo/index.html
+      - name: Release the partner config authoring page
+        env:
+          VERSION: ${{ github.event.inputs.version }}
+        run: >
+          bash .github/scripts/release-top-page.sh ${{ env.BUCKET }} ${{ env.PREFIX }} "$VERSION"
+          partner-config-top.html partner-config/index.html
   rollbar:
     needs: release
     permissions:
