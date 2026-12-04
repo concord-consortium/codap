@@ -1154,8 +1154,10 @@ function updateAt(items: unknown[], path: number[], fn: (list: unknown[], index:
   const [head, ...rest] = path
   if (!rest.length) return fn(items, head)
   return items.map((item, i) => {
-    if (i !== head || !isObject(item) || !Array.isArray(item.children)) return item
-    return keepFresh(item, { ...item, children: updateAt(item.children, rest, fn) })
+    if (i !== head || !isObject(item) || item.type !== "folder") return item
+    // a folder written without a list of children gets one, so adding to it can fix it
+    const children = Array.isArray(item.children) ? item.children : []
+    return keepFresh(item, { ...item, children: updateAt(children, rest, fn) })
   })
 }
 const newDocument = (revealCount: number) => fresh({ name: "", url: "" }, revealCount)
@@ -1356,6 +1358,8 @@ export function LogoField(
 ) {
   const [message, setMessage] = useState("")
   const fileInput = useRef<HTMLInputElement>(null)
+  // only the latest file chosen reports how its upload went
+  const latestChoice = useRef(0)
   const logo = isObject(value) ? value : undefined
   const file = typeof logo?.file === "string" ? logo.file : ""
   const alt = typeof logo?.alt === "string" ? logo.alt : ""
@@ -1371,13 +1375,14 @@ export function LogoField(
       setMessage(kLogoTypeMessage)
       return
     }
+    const choice = ++latestChoice.current
     setMessage("Uploading…")
     try {
       await onUpload(name, chosen)
-      setMessage("")
+      if (choice === latestChoice.current) setMessage("")
     }
     catch (error) {
-      setMessage(`The upload failed: ${errorText(error)}.`)
+      if (choice === latestChoice.current) setMessage(`The upload failed: ${errorText(error)}.`)
     }
   }
 
@@ -1697,6 +1702,8 @@ export function ConfigEditor(props: IProps) {
   // uploads on their way; Delete is disabled until they finish, since it lists the folder's files before
   // deleting the record
   const [uploading, setUploading] = useState(0)
+  // the latest choice of file for each image setting, so only that choice's upload is used
+  const latestUploads = useRef<Partial<Record<PartnerSettingName, number>>>({})
 
   // the app keys the editor by config id, so this loads once, from the config as it was when picked
   const initialResource = useRef(resource)
@@ -1772,6 +1779,8 @@ export function ConfigEditor(props: IProps) {
   const savedSettings = settingsFromDraft(saved)
 
   const upload = async (name: PartnerSettingName, file: File) => {
+    const ticket = (latestUploads.current[name] ?? 0) + 1
+    latestUploads.current = { ...latestUploads.current, [name]: ticket }
     setUploading(n => n + 1)
     let stored: string
     try {
@@ -1780,7 +1789,8 @@ export function ConfigEditor(props: IProps) {
     finally {
       setUploading(n => n - 1)
     }
-    if (closed.current) {
+    // an upload the author has since closed the config on, or chosen another file over, is never used
+    if (closed.current || latestUploads.current[name] !== ticket) {
       await service.deleteFile(resource, stored).catch(() => undefined)
       return
     }

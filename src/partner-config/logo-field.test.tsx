@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react"
+import { act, render, screen } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { useState } from "react"
 import { PartnerConfigId } from "../models/partner-settings/partner-environment"
@@ -38,6 +38,18 @@ describe("LogoField", () => {
     const file = new File(["x"], "logo.png", { type: "image/png" })
     await userEvent.upload(byTestId("file"), file)
     expect(onUpload).toHaveBeenCalledWith("partnerLogo", file)
+    expect(screen.getByRole("status")).toBeEmptyDOMElement()
+  })
+
+  it("keeps saying Uploading… until the latest chosen file's upload finishes", async () => {
+    const finishes: Array<() => void> = []
+    const onUpload = jest.fn(() => new Promise<void>(resolve => { finishes.push(resolve) }))
+    render(<Harness onUpload={onUpload} />)
+    await userEvent.upload(byTestId("file"), new File(["x"], "a.png", { type: "image/png" }))
+    await userEvent.upload(byTestId("file"), new File(["y"], "b.png", { type: "image/png" }))
+    await act(async () => finishes[0]())
+    expect(screen.getByRole("status")).toHaveTextContent("Uploading…")
+    await act(async () => finishes[1]())
     expect(screen.getByRole("status")).toBeEmptyDOMElement()
   })
 

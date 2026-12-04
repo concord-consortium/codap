@@ -6,10 +6,12 @@ import { errorText, getLogoExtension, kLogoAccept, kLogoTypeMessage } from "./pa
 import type { IFieldProps } from "./setting-field"
 
 export function LogoField(
-  { name, value, onChange, describedBy, testId, environment, configId, onUpload }: IFieldProps
+  { name, value, onChange, describedBy, testId, environment, configId, onUpload, uploadsDisabled }: IFieldProps
 ) {
   const [message, setMessage] = useState("")
   const fileInput = useRef<HTMLInputElement>(null)
+  // only the latest file chosen reports how its upload went
+  const latestChoice = useRef(0)
   const logo = isObject(value) ? value : undefined
   const file = typeof logo?.file === "string" ? logo.file : ""
   const alt = typeof logo?.alt === "string" ? logo.alt : ""
@@ -25,13 +27,14 @@ export function LogoField(
       setMessage(kLogoTypeMessage)
       return
     }
+    const choice = ++latestChoice.current
     setMessage("Uploading…")
     try {
       await onUpload(name, chosen)
-      setMessage("")
+      if (choice === latestChoice.current) setMessage("")
     }
     catch (error) {
-      setMessage(`The upload failed: ${errorText(error)}.`)
+      if (choice === latestChoice.current) setMessage(`The upload failed: ${errorText(error)}.`)
     }
   }
 
@@ -42,7 +45,8 @@ export function LogoField(
       <input ref={fileInput} type="file" accept={kLogoAccept} hidden
         data-testid={`${testId}-file`} onChange={handleFile} />
       <div className="logo-buttons">
-        <button type="button" data-testid={`${testId}-upload`} onClick={() => fileInput.current?.click()}>
+        <button type="button" disabled={uploadsDisabled} data-testid={`${testId}-upload`}
+          onClick={() => fileInput.current?.click()}>
           {file ? "Replace logo…" : "Upload logo…"}
         </button>
         {file && <button type="button" data-testid={`${testId}-remove`} onClick={() => onChange(undefined)}>

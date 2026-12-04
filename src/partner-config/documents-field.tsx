@@ -21,8 +21,10 @@ function updateAt(items: unknown[], path: number[], fn: (list: unknown[], index:
   const [head, ...rest] = path
   if (!rest.length) return fn(items, head)
   return items.map((item, i) => {
-    if (i !== head || !isObject(item) || !Array.isArray(item.children)) return item
-    return keepFresh(item, { ...item, children: updateAt(item.children, rest, fn) })
+    if (i !== head || !isObject(item) || item.type !== "folder") return item
+    // a folder written without a list of children gets one, so adding to it can fix it
+    const children = Array.isArray(item.children) ? item.children : []
+    return keepFresh(item, { ...item, children: updateAt(children, rest, fn) })
   })
 }
 const newDocument = (revealCount: number) => fresh({ name: "", url: "" }, revealCount)
@@ -86,7 +88,19 @@ function ItemEditor(props: IItemProps) {
       focusTarget?.focus()
     })
   }
-  const remove = () => update(path, (list, i) => list.filter((_, j) => j !== i))
+  const remove = (button: HTMLButtonElement) => {
+    // focus moves to the Remove button now in the row's place, or the previous row's, or else to the button
+    // that adds to the list the row was in
+    const row = button.closest("li")
+    const owner = row?.parentElement?.parentElement
+    const target = row?.nextElementSibling ? row : row?.previousElementSibling
+    update(path, (list, i) => list.filter((_, j) => j !== i))
+    setTimeout(() => {
+      const next = target?.querySelector<HTMLButtonElement>(":scope > .doc-row button[data-testid$='-remove']") ??
+        owner?.querySelector<HTMLButtonElement>(":scope > .doc-row .doc-folder-add button, :scope > .doc-add button")
+      next?.focus()
+    })
+  }
   const addChild = (child: unknown) => update([...path, children.length], list => [...list, child])
 
   return (
@@ -131,13 +145,16 @@ function ItemEditor(props: IItemProps) {
                 ↓
               </button>
               <button type="button" aria-label={`Remove ${label}`}
-                data-testid={`${testIdPrefix}-${testKey}-remove`} onClick={remove}>
+                data-testid={`${testIdPrefix}-${testKey}-remove`} onClick={e => remove(e.currentTarget)}>
                 ✕
               </button>
             </span>
           </div>
         : <div className="doc-row">Not a document or folder
-            <button type="button" data-testid={`${testIdPrefix}-${testKey}-remove`} onClick={remove}>Remove</button>
+            <button type="button" data-testid={`${testIdPrefix}-${testKey}-remove`}
+              onClick={e => remove(e.currentTarget)}>
+              Remove
+            </button>
           </div>}
       {flag && <p id={flagId} className="field-flag" role="alert">{flag}</p>}
       {descriptionFlag &&

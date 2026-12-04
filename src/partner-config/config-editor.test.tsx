@@ -331,6 +331,20 @@ describe("ConfigEditor", () => {
     expect(field("partner-logo-preview")).toHaveAttribute("src", expect.stringContaining("second.png"))
   })
 
+  it("keeps the file chosen last when overlapping uploads finish out of order", async () => {
+    const service = makeService()
+    const finishes: Array<(name: string) => void> = []
+    service.uploadLogo.mockImplementation(() => new Promise(resolve => { finishes.push(resolve) }))
+    await renderLoaded(service)
+    await chooseImage("partner-logo")
+    await chooseImage("partner-logo")
+    await act(async () => finishes[1]("second.png"))
+    await act(async () => finishes[0]("first.png"))
+    expect(service.deleteFile).toHaveBeenCalledWith(kResource, "first.png")
+    expect(service.deleteFile).not.toHaveBeenCalledWith(kResource, "second.png")
+    expect(field("partner-logo-preview")).toHaveAttribute("src", expect.stringContaining("second.png"))
+  })
+
   it("keeps alt text typed while a replacement uploads", async () => {
     const service = makeService({ status: "ok", settings: { partnerLogo: { file: "old.png", alt: "Old" } } })
     let finish: (name: string) => void = () => undefined
@@ -452,6 +466,21 @@ describe("ConfigEditor", () => {
     expect(leave()).toBe(false)
   })
 
+  it("keeps a rename that succeeded when writing the settings then fails", async () => {
+    const service = makeService()
+    service.saveSettings.mockRejectedValueOnce(new Error("Access Denied"))
+    await renderLoaded(service)
+    await userEvent.clear(screen.getByTestId("partner-config-name"))
+    await userEvent.type(screen.getByTestId("partner-config-name"), "Renamed")
+    await save()
+    expect(await screen.findByText("Saving failed: Access Denied. Your changes are still here.")).toBeInTheDocument()
+    await userEvent.clear(screen.getByTestId("partner-config-name"))
+    await userEvent.type(screen.getByTestId("partner-config-name"), "Partner")
+    expect(screen.getByTestId("partner-config-save")).toBeEnabled()
+    await save()
+    expect(service.rename).toHaveBeenLastCalledWith(kResource, "Partner", "A partner")
+  })
+
   it("doesn't count spaces around the name or description as a change", async () => {
     await renderLoaded(makeService())
     await userEvent.type(screen.getByTestId("partner-config-name"), " ")
@@ -535,6 +564,34 @@ describe("ConfigEditor", () => {
     await userEvent.type(field("partner-storage-demo-label"), "Demo")
     await userEvent.click(field("partner-documents-add-document"))
     expect(screen.queryByText("A name is required.")).toBeNull()
+  })
+
+  it("starts no upload while Delete runs, and allows one again if Delete fails", async () => {
+    const service = makeService()
+    let fail: (error: Error) => void = () => undefined
+    service.remove.mockImplementation(() => new Promise((_resolve, reject) => { fail = reject }))
+    await renderLoaded(service)
+    await userEvent.click(screen.getByTestId("partner-config-delete"))
+    expect(field("partner-logo-upload")).toBeDisabled()
+    await act(async () => fail(new Error("Access Denied")))
+    expect(field("partner-logo-upload")).toBeEnabled()
+  })
+
+  it("deletes an upload that finishes while the editor's changes are being discarded", async () => {
+    const service = makeService()
+    let finish: (name: string) => void = () => undefined
+    let deleted: () => void = () => undefined
+    const { props } = await renderLoaded(service)
+    await chooseImage("partner-logo")
+    await waitFor(() => expect(field("partner-logo-preview")).toBeInTheDocument())
+    service.uploadLogo.mockImplementation(() => new Promise(resolve => { finish = resolve }))
+    await chooseImage("partner-banner")
+    service.deleteFile.mockImplementationOnce(() => new Promise(resolve => { deleted = resolve }))
+    const discarding = props.registerDiscard.mock.calls.at(-1)[0]()
+    await act(async () => finish("late.png"))
+    await act(async () => { deleted(); await discarding })
+    expect(service.deleteFile).toHaveBeenCalledWith(kResource, "upload1.png")
+    expect(service.deleteFile).toHaveBeenCalledWith(kResource, "late.png")
   })
 
   it("keeps Delete disabled while an upload is on its way", async () => {

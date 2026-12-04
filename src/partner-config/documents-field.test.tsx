@@ -51,6 +51,12 @@ describe("DocumentsField", () => {
     ])
   })
 
+  it("adds to a folder written without a list of children", async () => {
+    render(<Harness initial={[{ name: "Unit", type: "folder" }]} />)
+    await userEvent.click(byTestId("document-0-add-document"))
+    expect(latest).toEqual([{ name: "Unit", type: "folder", children: [{ name: "", url: "" }] }])
+  })
+
   it("moves and removes items", async () => {
     render(<Harness initial={kThree} />)
     await userEvent.click(byTestId("document-0-down"))
@@ -85,6 +91,33 @@ describe("DocumentsField", () => {
       jest.useRealTimers()
     }
   })
+
+  it("puts focus on the Remove button now in the removed row's place, the previous row's, or the list's add button",
+    async () => {
+      jest.useFakeTimers()
+      try {
+        const user = userEvent.setup({ advanceTimers: jest.advanceTimersByTime })
+        const folder = { name: "Unit", type: "folder", children: [{ name: "D", url: kDocUrl }] }
+        render(<Harness initial={[...kThree, folder]} />)
+        await user.click(byTestId("document-3-0-remove"))
+        act(() => { jest.runAllTimers() })
+        expect(byTestId("document-3-add-document")).toHaveFocus()
+        await user.click(byTestId("document-0-remove"))
+        act(() => { jest.runAllTimers() })
+        expect(byTestId("document-0-remove")).toHaveFocus()
+        await user.click(byTestId("document-2-remove"))
+        act(() => { jest.runAllTimers() })
+        expect(byTestId("document-1-remove")).toHaveFocus()
+        await user.click(byTestId("document-1-remove"))
+        act(() => { jest.runAllTimers() })
+        await user.click(byTestId("document-0-remove"))
+        act(() => { jest.runAllTimers() })
+        expect(byTestId("add-document")).toHaveFocus()
+      }
+      finally {
+        jest.useRealTimers()
+      }
+    })
 
   it("leaves out a description that is cleared", async () => {
     render(<Harness initial={[{ name: "A", url: kDocUrl, description: "x" }]} />)

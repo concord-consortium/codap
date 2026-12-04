@@ -18,6 +18,7 @@ export interface IFieldProps {
   environment: PartnerEnvironment
   configId: PartnerConfigId
   onUpload: (name: PartnerSettingName, file: File) => Promise<void>
+  uploadsDisabled?: boolean
   // how many save attempts have shown every message; items the author adds after the last one wait again
   revealCount?: number
 }

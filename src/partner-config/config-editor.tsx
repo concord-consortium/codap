@@ -44,10 +44,14 @@ export function ConfigEditor(props: IProps) {
   const [status, setStatus] = useState("")
   const [error, setError] = useState("")
   const [busy, setBusy] = useState(false)
+  // no upload starts while Delete runs, since one that landed after Delete listed the folder would stay public
+  const [deleting, setDeleting] = useState(false)
   const [revealCount, setRevealCount] = useState(0)
   // uploads on their way; Delete is disabled until they finish, since it lists the folder's files before
   // deleting the record
   const [uploading, setUploading] = useState(0)
+  // the latest choice of file for each image setting, so only that choice's upload is used
+  const latestUploads = useRef<Partial<Record<PartnerSettingName, number>>>({})
 
   // the app keys the editor by config id, so this loads once, from the config as it was when picked
   const initialResource = useRef(resource)
@@ -76,7 +80,10 @@ export function ConfigEditor(props: IProps) {
     return () => window.removeEventListener("beforeunload", warn)
   }, [dirty])
 
+  // set once the author leaves, from the discard on: an upload that finishes after that is deleted, not kept
+  const closed = useRef(false)
   const discard = useCallback(async () => {
+    closed.current = true
     for (const file of Object.values(pendingUploads.current)) {
       if (!file) continue
       if (saving.current?.files.has(file)) saving.current.replaced.push(file)
@@ -85,7 +92,6 @@ export function ConfigEditor(props: IProps) {
   }, [resource, service])
   useEffect(() => registerDiscard(discard), [discard, registerDiscard])
   // once the editor closes it has nothing left to confirm or discard, and an upload still on its way is deleted
-  const closed = useRef(false)
   useEffect(() => () => {
     closed.current = true
     onDirtyChange(false)
@@ -123,6 +129,8 @@ export function ConfigEditor(props: IProps) {
   const savedSettings = settingsFromDraft(saved)
 
   const upload = async (name: PartnerSettingName, file: File) => {
+    const ticket = (latestUploads.current[name] ?? 0) + 1
+    latestUploads.current = { ...latestUploads.current, [name]: ticket }
     setUploading(n => n + 1)
     let stored: string
     try {
@@ -131,7 +139,8 @@ export function ConfigEditor(props: IProps) {
     finally {
       setUploading(n => n - 1)
     }
-    if (closed.current) {
+    // an upload the author has since closed the config on, or chosen another file over, is never used
+    if (closed.current || latestUploads.current[name] !== ticket) {
       await service.deleteFile(resource, stored).catch(() => undefined)
       return
     }
@@ -153,8 +162,11 @@ export function ConfigEditor(props: IProps) {
     saving.current = { files: getImageFiles(draft.values), replaced: [] }
     try {
       if (isRenamed(draft, saved)) {
-        await service.rename(resource, draft.name.trim(), draft.description.trim())
-        onRenamed({ ...resource, name: draft.name.trim(), description: draft.description.trim() })
+        const renamed = { name: draft.name.trim(), description: draft.description.trim() }
+        await service.rename(resource, renamed.name, renamed.description)
+        onRenamed({ ...resource, ...renamed })
+        // the rename holds even if writing the settings then fails
+        setSaved(s => s && { ...s, ...renamed })
       }
       await service.saveSettings(resource, settingsFromDraft(draft))
       // once the saved config no longer names them: the images it replaced and any uploads it dropped
@@ -200,14 +212,14 @@ export function ConfigEditor(props: IProps) {
 
   const remove = async () => {
     if (!window.confirm(`Delete "${resource.name}"? Its link will stop applying partner settings.`)) return
-    setBusy(true); setStatus("Deleting…"); setError("")
+    setBusy(true); setDeleting(true); setStatus("Deleting…"); setError("")
     try {
       await service.remove(resource)
       onDeleted(resource)
     }
     catch (e) {
       setStatus(""); setError(`Deleting failed: ${errorText(e)}. The config is still here; try again.`)
-      setBusy(false)
+      setBusy(false); setDeleting(false)
     }
   }
 
@@ -294,8 +306,8 @@ export function ConfigEditor(props: IProps) {
               <h3 id={`partner-config-group-${group}`}>{kPartnerSettingGroups[group]}</h3>
               {names.map(name =>
                 <SettingField key={name} name={name} value={draft.values[name]} onChange={v => setValue(name, v)}
-                  environment={environment} configId={resource.id} onUpload={upload} revealCount={revealCount}
-                  ruleIds={storageErrorIds} />)}
+                  environment={environment} configId={resource.id} onUpload={upload} uploadsDisabled={deleting}
+                  revealCount={revealCount} ruleIds={storageErrorIds} />)}
               {storageErrors.map((e, i) =>
                 <p key={e} id={storageErrorIds[i]} className="field-flag" role="alert">{e}</p>)}
               {documentWarnings.map(w => <p key={w} className="field-warning">{w}</p>)}
