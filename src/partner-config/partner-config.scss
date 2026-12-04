@@ -1,0 +1,59 @@
+body { margin: 0; background: #f4f5f7; color: #1f2328; font-family: Arial, Helvetica, sans-serif; font-size: 14px; }
+.partner-config-page { padding: 0 0 16px; > p, > button { margin-left: 16px; margin-right: 16px; } > button { margin-top: 16px; } }
+.partner-config-page > .config-editor { margin: 12px 16px 0; }
+header { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 10px 16px; background: #fff;
+  border-bottom: 1px solid #d0d7de; position: sticky; top: 0; z-index: 1; h1 { margin: 0; font-size: 20px; } }
+.codap-logo { height: 28px; width: auto; }
+.config-picker { display: flex; align-items: center; gap: 8px; margin-left: auto; min-width: 0;
+  label { margin: 0; } select { max-width: 50vw; padding: 5px; font: inherit; } }
+.environment { padding: 2px 8px; border-radius: 10px; font-size: 12px; text-transform: uppercase;
+  &.staging { background: #fff3c4; } &.production { background: #ffd6d6; } }
+.config-editor { background: #fff; border: 1px solid #d0d7de; border-radius: 6px; padding: 16px; min-width: 0; }
+label { display: block; margin: 12px 0 6px; font-weight: bold; }
+input[type="text"], input:not([type]) { width: 100%; box-sizing: border-box; padding: 6px; border: 1px solid #8c959f;
+  border-radius: 4px; font: inherit; }
+code { font-weight: normal; color: #57606a; font-size: 12px; }
+.setting-field { margin: 12px 0; }
+.field-checkbox { font-weight: normal; margin: 6px 0; input { margin-right: 6px; } }
+.field-note { color: #57606a; margin: 4px 0; }
+.field-flag { color: #b3261e; margin: 4px 0; font-weight: bold; }
+.field-warning { color: #8a5a00; background: #fff8e1; padding: 6px 8px; }
+.logo-preview { max-height: 60px; max-width: 200px; display: block; margin: 8px 0 4px; background: #fafafa; }
+.actions { display: flex; gap: 8px; align-items: center; margin-top: 16px; }
+button, .button { padding: 6px 12px; border: 1px solid #8c959f; border-radius: 4px; background: #fff; font: inherit;
+  cursor: pointer; color: inherit; text-decoration: none; &:disabled, &.disabled { opacity: .5; cursor: default; } }
+button.primary, button[type="submit"] { background: #1a5bb8; color: #fff; border-color: #1a5bb8; }
+button.danger { color: #b3261e; border-color: #b3261e; }
+.warning-box { flex-basis: 100%; background: #fff8e1; padding: 8px; }
+.status { color: #1a7f37; }
+.settings-group { margin-top: 16px; padding: 0 12px 8px; border: 1px solid #d0d7de; border-radius: 6px;
+  overflow: hidden;
+  h3 { margin: 0 -12px; padding: 6px 12px; font-size: 15px; background: #eaeef2; border-bottom: 1px solid #d0d7de; }
+  .setting-field { margin: 8px 0; } }
+.editor-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
+  position: sticky; top: var(--partner-config-header-height, 52px); z-index: 1; background: #fff;
+  margin: -16px -16px 0; padding: 12px 16px 8px; border-radius: 6px 6px 0 0;
+  .config-id { margin: 0 auto 0 0; }
+  .toolbar-gap { width: 8px; }
+  .version-field { display: flex; align-items: center; gap: 6px; margin: 0; font-weight: normal;
+    input { width: 110px; } }
+  .toolbar-notes { flex-basis: 100%; display: flex; flex-direction: column; align-items: flex-end;
+    p { margin: 2px 0; } &:empty { display: none; } }
+  .warning-box { align-self: stretch; } }
+.field-label { font-weight: bold; margin: 12px 0 6px; }
+.logo-buttons { display: flex; gap: 8px; margin-top: 8px; }
+.unsaved-tag { color: #8a5a00; background: #fff3c4; border-radius: 10px; padding: 2px 8px; font-size: 12px; }
+button.small { padding: 2px 8px; font-size: 12px; }
+.doc-list { list-style: none; padding: 0; margin: 0; }
+.doc-row { display: grid; grid-template-columns: calc(var(--depth, 0) * 18px + 22px) 1fr 1fr 1fr 112px; gap: 4px;
+  align-items: center; margin: 4px 0;
+  input { min-width: 0; width: 100%; } }
+.doc-kind { text-align: right; padding-right: 2px; }
+.doc-folder-add { grid-column: span 2; display: flex; gap: 4px; }
+.doc-buttons { display: flex; gap: 4px; justify-content: flex-end; }
+.doc-header { margin-bottom: 0; font-size: 12px; font-weight: bold; color: #57606a; }
+.doc-add { display: flex; gap: 8px; margin-top: 8px; }
+.warning-box { .warning-lead { margin: 0 0 4px; font-weight: bold; } ul { margin: 0 0 8px; }
+  button + button { margin-left: 8px; } }
+.stick-marker { height: 1px; margin-top: -1px; }
+.editor-toolbar.stuck { border-bottom: 1px solid #d0d7de; box-shadow: 0 2px 4px rgba(31, 35, 40, .08); border-radius: 0; }

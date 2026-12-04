@@ -1,0 +1,266 @@
+import { ReactNode, useCallback, useEffect, useRef, useState } from "react"
+import CODAPLogo from "../assets/cfm/codap-logo.nosvgr.svg"
+import { isValidPartnerConfigId, PartnerEnvironment } from "../models/partner-settings/partner-environment"
+import { ConfigEditor } from "./config-editor"
+import { ConfigPicker, CreateConfigForm } from "./config-list"
+import {
+  FirebaseJwtSource, isPortalAdmin, PortalRefusedError, startSignIn, takeSignInReply
+} from "./partner-config-auth"
+import { getPageEnvironment, hasTokenServiceUrlParam } from "./partner-config-environment"
+import { errorText, PartnerConfigResource, PartnerConfigService } from "./partner-config-service"
+
+type AppState =
+  | { kind: "refused" }
+  | { kind: "signedOut", error?: string }
+  | { kind: "checking" }
+  | { kind: "notAdmin" }
+  | { kind: "ready", service: PartnerConfigService }
+
+// the picked config, in the page's address so a reload or a bookmark returns to it
+const kConfigParam = "config"
+// sign-in drops the address's query (the portal matches the return address exactly), so the picked config waits here
+const kReturnConfigKey = "partner-config-return-config"
+
+function getConfigParam(search: string) {
+  const id = new URLSearchParams(search).get(kConfigParam)
+  return isValidPartnerConfigId(id) ? id : undefined
+}
+
+function configAddress(location: Pick<Location, "pathname">, id?: string) {
+  return id ? `${location.pathname}?${kConfigParam}=${id}` : location.pathname
+}
+
+const byName = (a: PartnerConfigResource, b: PartnerConfigResource) => a.name.localeCompare(b.name)
+
+const kExpiredMessage = "Your sign-in has expired. Please sign in again."
+const notYoursMessage = (id: string) => `Config ${id} isn't one of your configs.`
+
+/*
+ * Reads the portal's reply to a sign-in, if the address holds one, and checks that the author is an admin.
+ * `onExpired` runs when the portal later refuses the access token, while the author is working; any other
+ * failure to get a token-service JWT fails only the action that needed it.
+ */
+async function startSession(environment: PartnerEnvironment, location: Location, onExpired: () => void
+): Promise<AppState> {
+  const reply = takeSignInReply(location)
+  if (!reply) return { kind: "signedOut" }
+  const returnConfig = sessionStorage.getItem(kReturnConfigKey)
+  sessionStorage.removeItem(kReturnConfigKey)
+  if ("error" in reply) return { kind: "signedOut", error: reply.error }
+  if (isValidPartnerConfigId(returnConfig)) {
+    window.history.replaceState(null, "", configAddress(location, returnConfig))
+  }
+  try {
+    if (!await isPortalAdmin(environment, reply.accessToken)) return { kind: "notAdmin" }
+  }
+  catch {
+    return { kind: "signedOut", error: kExpiredMessage }
+  }
+  const jwt = new FirebaseJwtSource(environment, reply.accessToken)
+  const getJwt = () => jwt.get().catch(error => {
+    if (error instanceof PortalRefusedError) onExpired()
+    throw error
+  })
+  return { kind: "ready", service: new PartnerConfigService(environment, getJwt) }
+}
+
+interface IProps {
+  location?: Location
+}
+
+export function PartnerConfigApp({ location = window.location }: IProps) {
+  const environment = getPageEnvironment(location)
+  const refused = hasTokenServiceUrlParam(location.search)
+  const [state, setState] = useState<AppState>(refused ? { kind: "refused" } : { kind: "checking" })
+  // undefined until the author's configs have loaded
+  const [configs, setConfigs] = useState<PartnerConfigResource[]>()
+  const [selected, setSelected] = useState<PartnerConfigResource>()
+  const [message, setMessage] = useState("")
+  const [creating, setCreating] = useState(false)
+  const dirty = useRef(false)
+  const discard = useRef<() => Promise<void>>(() => Promise.resolve())
+  const configsRef = useRef(configs)
+  configsRef.current = configs
+  const selectedRef = useRef(selected)
+  selectedRef.current = selected
+
+  // the editor's toolbar sticks just under the header, whose height changes as it wraps
+  const header = useRef<HTMLElement>(null)
+  useEffect(() => {
+    if (!header.current) return
+    const observer = new ResizeObserver(([entry]) => document.documentElement.style
+      .setProperty("--partner-config-header-height", `${entry.target.getBoundingClientRect().height}px`))
+    observer.observe(header.current)
+    return () => observer.disconnect()
+  }, [])
+
+  useEffect(() => {
+    if (refused) return
+    let current = true
+    const onExpired = () => { if (current) setState({ kind: "signedOut", error: kExpiredMessage }) }
+    startSession(environment, location, onExpired).then(next => { if (current) setState(next) })
+    return () => { current = false }
+  }, [environment, location, refused])
+
+  // shows a config (or none), recording it in the address as a new history entry unless told otherwise
+  const pick = useCallback((resource?: PartnerConfigResource, history: "push" | "replace" | "none" = "push") => {
+    setSelected(resource)
+    setCreating(false)
+    setMessage("")
+    const address = configAddress(location, resource?.id)
+    if (history === "push") window.history.pushState(null, "", address)
+    if (history === "replace") window.history.replaceState(null, "", address)
+  }, [location])
+
+  const confirmLeave = useCallback(async () => {
+    if (dirty.current && !window.confirm("You have unsaved changes. Leave this config without saving?")) return false
+    await discard.current()
+    return true
+  }, [])
+
+  useEffect(() => {
+    if (state.kind !== "ready") return
+    state.service.list().then(list => {
+      setConfigs(list)
+      const id = getConfigParam(location.search)
+      if (!id) return
+      const found = list.find(c => c.id === id)
+      if (found) {
+        pick(found, "none")
+      }
+      else {
+        setMessage(notYoursMessage(id))
+        window.history.replaceState(null, "", configAddress(location))
+      }
+    }).catch(e => setMessage(`Loading your configs failed: ${errorText(e)}.`))
+  }, [state, location, pick])
+
+  // Back and Forward move between picked configs
+  useEffect(() => {
+    if (state.kind !== "ready") return
+    const onPopState = async () => {
+      const id = getConfigParam(location.search)
+      if (id === selectedRef.current?.id) return
+      if (!await confirmLeave()) {
+        window.history.pushState(null, "", configAddress(location, selectedRef.current?.id))
+        return
+      }
+      const found = configsRef.current?.find(c => c.id === id)
+      pick(found, "none")
+      // an entry for a config since deleted
+      if (id && configsRef.current && !found) {
+        setMessage(notYoursMessage(id))
+        window.history.replaceState(null, "", configAddress(location))
+      }
+    }
+    window.addEventListener("popstate", onPopState)
+    return () => window.removeEventListener("popstate", onPopState)
+  }, [state, location, pick, confirmLeave])
+
+  const onDirtyChange = useCallback((value: boolean) => { dirty.current = value }, [])
+  const registerDiscard = useCallback((fn: () => Promise<void>) => { discard.current = fn }, [])
+  const startCreating = () => { pick(undefined); setCreating(true) }
+
+  let body: ReactNode
+  let picker: ReactNode
+  switch (state.kind) {
+    case "refused":
+      body = (
+        <p role="alert">{"This page doesn't run with a token-service-url parameter. Remove it from the address."}</p>
+      )
+      break
+    case "signedOut":
+      body = (
+        <>
+          <button type="button" className="primary" data-testid="partner-config-sign-in"
+            onClick={() => {
+              const id = getConfigParam(location.search)
+              if (id) sessionStorage.setItem(kReturnConfigKey, id)
+              startSignIn(environment, location)
+            }}>
+            Sign in with the Learn Portal
+          </button>
+          {state.error && <p className="field-flag" role="alert">{state.error}</p>}
+        </>
+      )
+      break
+    case "checking":
+      body = <p role="status">Checking your portal account…</p>
+      break
+    case "notAdmin":
+      body = <p role="alert">This page is for Concord portal admins only.</p>
+      break
+    case "ready": {
+      const { service } = state
+      picker = configs && (
+        <ConfigPicker configs={configs} selectedId={creating ? undefined : selected?.id}
+          onSelect={async r => { if (r.id !== selected?.id && await confirmLeave()) pick(r) }}
+          onStartCreate={async () => { if (await confirmLeave()) startCreating() }} />
+      )
+      if (creating) {
+        body = (
+          <CreateConfigForm onCancel={() => setCreating(false)} onCreate={async (name, description) => {
+            const created = await service.create(name, description)
+            setConfigs(list => [...list ?? [], created].sort(byName))
+            pick(created)
+          }} />
+        )
+      }
+      else if (selected) {
+        body = (
+          <ConfigEditor key={selected.id} service={service} environment={environment} location={location}
+            resource={selected} onDirtyChange={onDirtyChange} registerDiscard={registerDiscard}
+            onRenamed={r => {
+              setConfigs(list => list?.map(c => c.id === r.id ? r : c).sort(byName))
+              pick(r, "none")
+            }}
+            onDuplicated={(copy, logoFailed) => {
+              setConfigs(list => [...list ?? [], copy].sort(byName))
+              dirty.current = false
+              discard.current()
+              pick(copy)
+              setMessage(logoFailed ? "Duplicated, but the logo couldn't be copied." : "Duplicated.")
+            }}
+            onDeleted={r => {
+              setConfigs(list => list?.filter(c => c.id !== r.id))
+              pick(undefined, "replace")
+              setMessage(`Deleted "${r.name}".`)
+            }} />
+        )
+      }
+      else if (!configs) {
+        // a failed load says so in the message line
+        if (!message) body = <p role="status">Loading your configs…</p>
+      }
+      else {
+        body = (
+          <section className="config-editor">
+            {configs.length
+              ? <p>Pick a config from the list above, or make a new one.</p>
+              : <>
+                <p>{"You don't have any partner configs yet."}</p>
+                <button type="button" className="primary" data-testid="partner-config-empty-new"
+                  onClick={startCreating}>
+                  New config
+                </button>
+                </>}
+          </section>
+        )
+      }
+      break
+    }
+  }
+
+  return (
+    <main className="partner-config-page">
+      <header ref={header}>
+        <img className="codap-logo" src={CODAPLogo} alt="CODAP" />
+        <h1>Partner Configurations</h1>
+        <span className={`environment ${environment}`}>{environment}</span>
+        {picker}
+      </header>
+      {message && <p className="status" role="status">{message}</p>}
+      {body}
+    </main>
+  )
+}

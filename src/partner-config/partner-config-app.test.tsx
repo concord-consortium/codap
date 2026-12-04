@@ -1,0 +1,339 @@
+import { act, render, screen, waitFor } from "@testing-library/react"
+import userEvent from "@testing-library/user-event"
+import { PartnerConfigApp } from "./partner-config-app"
+
+// the service as the page sees it, with every call first getting a token-service JWT as the real one does
+const mockService = {
+  list: jest.fn(),
+  load: jest.fn(),
+  create: jest.fn(),
+  rename: jest.fn(),
+  saveSettings: jest.fn(),
+  uploadLogo: jest.fn(),
+  deleteFile: jest.fn(),
+  duplicate: jest.fn(),
+  remove: jest.fn()
+}
+
+jest.mock("./partner-config-service", () => {
+  const actual = jest.requireActual("./partner-config-service")
+  return {
+    ...actual,
+    PartnerConfigService: jest.fn((_environment: string, getJwt: () => Promise<string>) => {
+      const withJwt = (fn: jest.Mock) => async (...args: unknown[]) => { await getJwt(); return fn(...args) }
+      return Object.fromEntries(Object.entries(mockService).map(([name, fn]) => [name, withJwt(fn)]))
+    })
+  }
+})
+
+const kStateKey = "partner-config-sign-in-state"
+const kReturnConfigKey = "partner-config-return-config"
+const kApple = { id: "AAAAAAAAAAAAAAAAAAAA", name: "Apple", description: "Apple's config" }
+const kZebra = { id: "ZZZZZZZZZZZZZZZZZZZZ", name: "Zebra", description: "Zebra's config" }
+const originalFetch = global.fetch
+
+type PortalAnswer = { status?: number, body?: unknown, notJson?: boolean, fail?: boolean }
+let userAnswer: PortalAnswer
+let jwtAnswer: PortalAnswer
+
+function answer({ status = 200, body, notJson, fail }: PortalAnswer) {
+  if (fail) return Promise.reject(new TypeError("Failed to fetch"))
+  return Promise.resolve({
+    ok: status >= 200 && status < 300, status,
+    json: () => notJson ? Promise.reject(new SyntaxError("Unexpected token <")) : Promise.resolve(body)
+  })
+}
+
+// the address and its `assign`, which jsdom's own location won't let a test replace
+let assign: jest.Mock
+function pageLocation() {
+  return {
+    get href() { return window.location.href },
+    get origin() { return window.location.origin },
+    get hostname() { return window.location.hostname },
+    get pathname() { return window.location.pathname },
+    get search() { return window.location.search },
+    get hash() { return window.location.hash },
+    assign
+  } as unknown as Location
+}
+
+function goTo(address: string) {
+  window.history.replaceState(null, "", address)
+}
+
+// the address the portal returns to after a sign-in this tab started
+function returnFromPortal(query = "") {
+  sessionStorage.setItem(kStateKey, "s1")
+  goTo(`/partner-config.html${query}#access_token=t1&token_type=bearer&state=s1`)
+}
+
+function renderApp() {
+  return render(<PartnerConfigApp location={pageLocation()} />)
+}
+
+async function signedIn(list: unknown[] = [kApple, kZebra], query = "") {
+  mockService.list.mockResolvedValue(list)
+  returnFromPortal(query)
+  renderApp()
+  await screen.findByTestId("partner-config-picker")
+}
+
+const picker = () => screen.getByTestId("partner-config-picker")
+
+async function goBack() {
+  await act(async () => {
+    const popped = new Promise(resolve => window.addEventListener("popstate", resolve, { once: true }))
+    window.history.back()
+    await popped
+  })
+}
+
+beforeEach(() => {
+  jest.clearAllMocks()
+  sessionStorage.clear()
+  goTo("/partner-config.html")
+  assign = jest.fn()
+  userAnswer = { body: { extra: { roles: ["admin"] } } }
+  jwtAnswer = { body: { token: "header.e30.signature" } }
+  global.fetch = jest.fn((url: string) => answer(url.includes("/auth/user") ? userAnswer : jwtAnswer)) as jest.Mock
+  mockService.load.mockResolvedValue({ status: "ok", settings: {} })
+  mockService.deleteFile.mockResolvedValue(undefined)
+  window.ResizeObserver = jest.fn(() => ({ observe: jest.fn(), disconnect: jest.fn() })) as any
+  window.IntersectionObserver = jest.fn(() => ({ observe: jest.fn(), disconnect: jest.fn() })) as any
+})
+
+afterEach(() => {
+  global.fetch = originalFetch
+  jest.restoreAllMocks()
+})
+
+describe("PartnerConfigApp", () => {
+  it("refuses to run with a token-service-url parameter", () => {
+    goTo("/partner-config.html?token-service-url=https://evil.example.org")
+    renderApp()
+    expect(screen.getByRole("alert")).toHaveTextContent("This page doesn't run with a token-service-url parameter.")
+    expect(screen.queryByTestId("partner-config-sign-in")).toBeNull()
+    expect(global.fetch).not.toHaveBeenCalled()
+  })
+
+  it("keeps the header's height in a CSS variable for the sticky toolbar", () => {
+    let resized: (entries: Array<{ target: Element }>) => void = () => undefined
+    const observer = { observe: jest.fn(), disconnect: jest.fn() }
+    window.ResizeObserver = jest.fn(callback => { resized = callback; return observer }) as any
+    const { unmount } = renderApp()
+    const header = screen.getByRole("banner")
+    expect(observer.observe).toHaveBeenCalledWith(header)
+    jest.spyOn(header, "getBoundingClientRect").mockReturnValue({ height: 80 } as DOMRect)
+    resized([{ target: header }])
+    expect(document.documentElement.style.getPropertyValue("--partner-config-header-height")).toBe("80px")
+    unmount()
+    expect(observer.disconnect).toHaveBeenCalled()
+  })
+
+  it("signs in through the environment's portal, keeping the picked config for the return", async () => {
+    goTo(`/partner-config.html?config=${kZebra.id}`)
+    renderApp()
+    await userEvent.click(await screen.findByTestId("partner-config-sign-in"))
+    const url = new URL(assign.mock.calls[0][0])
+    expect(url.origin).toBe("https://learn.portal.staging.concord.org")
+    const state = sessionStorage.getItem(kStateKey)
+    expect(state).toBeTruthy()
+    expect(url.searchParams.get("state")).toBe(state)
+    expect(sessionStorage.getItem(kReturnConfigKey)).toBe(kZebra.id)
+  })
+
+  it("reaches the picker for an admin, restores the picked config and clears the reply from the address", async () => {
+    sessionStorage.setItem(kReturnConfigKey, kZebra.id)
+    await signedIn()
+    expect(window.location.hash).toBe("")
+    expect(window.location.search).toBe(`?config=${kZebra.id}`)
+    expect(picker()).toHaveValue(kZebra.id)
+    expect(await screen.findByTestId("partner-config-id")).toHaveTextContent(kZebra.id)
+    expect(sessionStorage.getItem(kReturnConfigKey)).toBeNull()
+  })
+
+  it("tells a user who isn't an admin that the page is for admins", async () => {
+    userAnswer = { body: { extra: { roles: ["author"] } } }
+    returnFromPortal()
+    renderApp()
+    expect(await screen.findByText("This page is for Concord portal admins only.")).toBeInTheDocument()
+    expect(screen.queryByTestId("partner-config-picker")).toBeNull()
+  })
+
+  it("refuses a reply to a sign-in this tab didn't start", async () => {
+    sessionStorage.setItem(kStateKey, "other")
+    goTo("/partner-config.html#access_token=t1&state=s1")
+    renderApp()
+    expect(await screen.findByRole("alert"))
+      .toHaveTextContent("That sign-in wasn't started from this page. Please sign in again.")
+    expect(screen.getByTestId("partner-config-sign-in")).toBeInTheDocument()
+    expect(window.location.hash).toBe("")
+  })
+
+  it("says the sign-in expired when the portal answers the user check with its login page", async () => {
+    userAnswer = { notJson: true }
+    returnFromPortal()
+    renderApp()
+    expect(await screen.findByRole("alert")).toHaveTextContent("Your sign-in has expired. Please sign in again.")
+    expect(screen.getByTestId("partner-config-sign-in")).toBeInTheDocument()
+  })
+
+  it("signs the author out when the portal later refuses the access token", async () => {
+    jwtAnswer = { status: 400 }
+    mockService.list.mockResolvedValue([kApple])
+    returnFromPortal()
+    renderApp()
+    expect(await screen.findByRole("alert")).toHaveTextContent("Your sign-in has expired. Please sign in again.")
+    expect(screen.getByTestId("partner-config-sign-in")).toBeInTheDocument()
+  })
+
+  it.each([
+    ["a network error", { fail: true }, "Failed to fetch"],
+    ["a 500", { status: 500 }, "The portal answered 500"]
+  ])("keeps the author signed in when the JWT request fails with %s, failing only the action", async (
+    _case, failure, text
+  ) => {
+    jwtAnswer = failure
+    mockService.list.mockResolvedValue([kApple])
+    returnFromPortal()
+    renderApp()
+    expect(await screen.findByText(`Loading your configs failed: ${text}.`)).toBeInTheDocument()
+    expect(screen.queryByTestId("partner-config-sign-in")).toBeNull()
+  })
+
+  it("shows that the configs are loading, without a picker", async () => {
+    mockService.list.mockReturnValue(new Promise(() => undefined))
+    returnFromPortal()
+    renderApp()
+    expect(await screen.findByText("Loading your configs…")).toBeInTheDocument()
+    expect(screen.queryByTestId("partner-config-picker")).toBeNull()
+  })
+
+  it("shows only the error when the configs fail to load", async () => {
+    mockService.list.mockRejectedValue(new Error("The token service answered 500."))
+    returnFromPortal()
+    renderApp()
+    expect(await screen.findByText("Loading your configs failed: The token service answered 500."))
+      .toBeInTheDocument()
+    expect(screen.queryByText("You don't have any partner configs yet.")).toBeNull()
+    expect(screen.queryByText("Loading your configs…")).toBeNull()
+  })
+
+  it("offers New config when the author has no configs", async () => {
+    await signedIn([])
+    expect(screen.getByText("You don't have any partner configs yet.")).toBeInTheDocument()
+    await userEvent.click(screen.getByTestId("partner-config-empty-new"))
+    expect(screen.getByRole("heading", { name: "New config" })).toBeInTheDocument()
+  })
+
+  it("asks the author to pick when there are configs and none is picked", async () => {
+    await signedIn()
+    expect(screen.getByText("Pick a config from the list above, or make a new one.")).toBeInTheDocument()
+  })
+
+  it("says so, and clears the address, for a config that isn't one of the author's", async () => {
+    await signedIn([kApple], `?config=${kZebra.id}`)
+    expect(screen.getByText(`Config ${kZebra.id} isn't one of your configs.`)).toBeInTheDocument()
+    expect(window.location.search).toBe("")
+  })
+
+  it("records each pick in the address, and Back returns to the previous one", async () => {
+    await signedIn()
+    await userEvent.selectOptions(picker(), "Apple")
+    expect(window.location.search).toBe(`?config=${kApple.id}`)
+    await userEvent.selectOptions(picker(), "Zebra")
+    expect(window.location.search).toBe(`?config=${kZebra.id}`)
+    await goBack()
+    await waitFor(() => expect(picker()).toHaveValue(kApple.id))
+  })
+
+  it("stays on a config with unsaved changes when the author cancels leaving it by Back", async () => {
+    await signedIn()
+    await userEvent.selectOptions(picker(), "Apple")
+    await userEvent.selectOptions(picker(), "Zebra")
+    await userEvent.click(await screen.findByTestId("partner-config-setting-hide-plugins"))
+    jest.spyOn(window, "confirm").mockReturnValue(false)
+    await goBack()
+    await waitFor(() => expect(window.location.search).toBe(`?config=${kZebra.id}`))
+    expect(window.confirm).toHaveBeenCalled()
+    expect(picker()).toHaveValue(kZebra.id)
+  })
+
+  it("says so when Back reaches a config deleted since", async () => {
+    mockService.remove.mockResolvedValue(undefined)
+    jest.spyOn(window, "confirm").mockReturnValue(true)
+    await signedIn()
+    await userEvent.selectOptions(picker(), "Zebra")
+    await userEvent.selectOptions(picker(), "Apple")
+    await userEvent.selectOptions(picker(), "Zebra")
+    await userEvent.click(await screen.findByTestId("partner-config-delete"))
+    expect(await screen.findByText("Deleted \"Zebra\".")).toBeInTheDocument()
+    expect(window.location.search).toBe("")
+    await goBack()
+    await waitFor(() => expect(picker()).toHaveValue(kApple.id))
+    await goBack()
+    expect(await screen.findByText(`Config ${kZebra.id} isn't one of your configs.`)).toBeInTheDocument()
+    expect(window.location.search).toBe("")
+  })
+
+  it("re-sorts the dropdown after a rename", async () => {
+    mockService.rename.mockResolvedValue(undefined)
+    mockService.saveSettings.mockResolvedValue(undefined)
+    await signedIn()
+    await userEvent.selectOptions(picker(), "Apple")
+    const name = await screen.findByTestId("partner-config-name")
+    await userEvent.clear(name)
+    await userEvent.type(name, "Zulu")
+    await userEvent.click(screen.getByTestId("partner-config-save"))
+    await waitFor(() => expect(screen.getAllByRole("option").map(option => option.textContent))
+      .toEqual(["Pick a config…", "Zebra", "Zulu"]))
+  })
+
+  it("clears the Duplicate and Delete messages on the next pick", async () => {
+    mockService.duplicate.mockResolvedValue({ copy: { ...kApple, id: "CCCCCCCCCCCCCCCCCCCC", name: "Copy" },
+      logoFailed: true })
+    await signedIn()
+    await userEvent.selectOptions(picker(), "Apple")
+    await userEvent.click(await screen.findByTestId("partner-config-duplicate"))
+    expect(await screen.findByText("Duplicated, but the logo couldn't be copied.")).toBeInTheDocument()
+    await userEvent.selectOptions(picker(), "Zebra")
+    expect(screen.queryByText("Duplicated, but the logo couldn't be copied.")).toBeNull()
+
+    mockService.remove.mockResolvedValue(undefined)
+    jest.spyOn(window, "confirm").mockReturnValue(true)
+    await userEvent.click(await screen.findByTestId("partner-config-delete"))
+    expect(await screen.findByText("Deleted \"Zebra\".")).toBeInTheDocument()
+    await userEvent.selectOptions(picker(), "Apple")
+    expect(screen.queryByText("Deleted \"Zebra\".")).toBeNull()
+  })
+
+  it("deletes an unsaved upload when the author duplicates past the unsaved-changes prompt", async () => {
+    mockService.uploadLogo.mockResolvedValue("pending.png")
+    mockService.duplicate.mockResolvedValue({ copy: { ...kApple, id: "CCCCCCCCCCCCCCCCCCCC", name: "Copy" },
+      logoFailed: false })
+    jest.spyOn(window, "confirm").mockReturnValue(true)
+    await signedIn()
+    await userEvent.selectOptions(picker(), "Apple")
+    await userEvent.upload(await screen.findByTestId("partner-config-setting-partner-logo-file"),
+      new File(["x"], "logo.png", { type: "image/png" }))
+    await screen.findByTestId("partner-config-setting-partner-logo-preview")
+    await userEvent.click(screen.getByTestId("partner-config-duplicate"))
+    await screen.findByText("Duplicated.")
+    expect(mockService.deleteFile).toHaveBeenCalledWith(expect.objectContaining({ id: kApple.id }), "pending.png")
+  })
+
+  it("creates a config and picks it", async () => {
+    const created = { id: "CCCCCCCCCCCCCCCCCCCC", name: "Banana", description: "Banana's config" }
+    mockService.create.mockResolvedValue(created)
+    await signedIn()
+    await userEvent.click(screen.getByTestId("partner-config-new"))
+    await userEvent.type(screen.getByTestId("partner-config-new-name"), "Banana")
+    await userEvent.type(screen.getByTestId("partner-config-new-description"), "Banana's config")
+    await userEvent.click(screen.getByTestId("partner-config-create"))
+    expect(await screen.findByTestId("partner-config-id")).toHaveTextContent(created.id)
+    expect(window.location.search).toBe(`?config=${created.id}`)
+    expect(screen.getAllByRole("option").map(option => option.textContent))
+      .toEqual(["Pick a config…", "Apple", "Banana", "Zebra"])
+  })
+})
