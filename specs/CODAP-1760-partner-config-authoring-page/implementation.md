@@ -657,7 +657,6 @@ export function isUnset(value: unknown) {
     (Array.isArray(value) && value.length === 0)
 }
 
-// The settings to save: unknown ones as they were, then every known one that's set.
 export function settingsFromDraft(draft: IConfigDraft): Record<string, unknown> {
   const settings: Record<string, unknown> = { ...draft.unknown }
   kPartnerSettingNames.forEach(name => {
