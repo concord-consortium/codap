@@ -11,6 +11,12 @@ import { kCaseTableTileType } from "../case-table/case-table-defs"
 import "../case-table/case-table-registration"
 import { applyCaseValueChanges, createOrShowTableOrCardForDataset, toggleCardTable } from "./case-tile-utils"
 
+let mockDefaultDateOrder: "mdy" | "dmy" = "mdy"
+jest.mock("../../utilities/date-order", () => ({
+  ...jest.requireActual("../../utilities/date-order"),
+  getDefaultDateOrder: () => mockDefaultDateOrder
+}))
+
 describe("createOrShowTableOrCardForDataset", () => {
   const documentContent = appState.document.content!
   // appState.document is a singleton that persists across tests, so datasets created here accumulate.
@@ -150,5 +156,38 @@ describe("applyCaseValueChanges", () => {
 
     expect(spy).toHaveBeenCalledTimes(1)
     expect(dataset.getStrValue(itemId, a4.id)).toBe("999")
+  })
+})
+
+describe("applyCaseValueChanges date order", () => {
+  afterEach(() => {
+    mockDefaultDateOrder = "mdy"
+  })
+
+  it("records the default order when the first numeric date is entered", () => {
+    mockDefaultDateOrder = "dmy"
+    const { dataset, a3 } = setupTestDataset()
+    const itemId = dataset.getItemAtIndex(0)!.__id__
+    expect(a3.assumedDateOrder).toBeUndefined()
+    applyCaseValueChanges(dataset, [{ __id__: itemId, [a3.id]: "1/2/2003" }], undefined, [a3.id])
+    expect(a3.assumedDateOrder).toBe("dmy")
+  })
+
+  it("keeps an existing assumption", () => {
+    mockDefaultDateOrder = "dmy"
+    const { dataset, a3 } = setupTestDataset()
+    const itemId = dataset.getItemAtIndex(0)!.__id__
+    a3.setAssumedDateOrder("mdy")
+    applyCaseValueChanges(dataset, [{ __id__: itemId, [a3.id]: "1/2/2003" }], undefined, [a3.id])
+    expect(a3.assumedDateOrder).toBe("mdy")
+  })
+
+  it("records nothing for values that are not numeric dates", () => {
+    mockDefaultDateOrder = "dmy"
+    const { dataset, a3 } = setupTestDataset()
+    const itemId = dataset.getItemAtIndex(0)!.__id__
+    applyCaseValueChanges(dataset, [{ __id__: itemId, [a3.id]: "hello" }], undefined, [a3.id])
+    applyCaseValueChanges(dataset, [{ __id__: itemId, [a3.id]: "2003-02-01" }], undefined, [a3.id])
+    expect(a3.assumedDateOrder).toBeUndefined()
   })
 })

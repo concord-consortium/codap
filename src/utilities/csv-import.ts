@@ -1,5 +1,7 @@
 import { parse, ParseConfig, ParseResult } from "papaparse"
 import { DataSet, IDataSet } from "../models/data/data-set"
+import { getDefaultDateOrder } from "./date-order"
+import { inferDateOrder, isNumericDateString } from "./date-parser"
 import { insertImporterTile } from "./generic-import"
 
 type RowType = Record<string, string>
@@ -38,6 +40,14 @@ export function convertParsedCsvToDataSet(results: CsvParseResult, filename: str
   }
   // add cases
   ds.addCases(results.data, { canonicalize: true })
+
+  // Evidence anywhere in the file decides the order for every column with numeric dates; without any,
+  // the default order is assumed.
+  const columnValues = ds.attributes.map(attr => ds.items.map(item => ds.getStrValue(item.__id__, attr.id) ?? ""))
+  const datasetOrder = inferDateOrder(columnValues.flat()) ?? getDefaultDateOrder()
+  ds.attributes.forEach((attr, index) => {
+    if (columnValues[index].some(isNumericDateString)) attr.setAssumedDateOrder(datasetOrder)
+  })
 
   return ds
 }

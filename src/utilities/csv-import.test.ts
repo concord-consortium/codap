@@ -1,5 +1,11 @@
 import { CsvParseResult, convertParsedCsvToDataSet, importCsvContent } from "./csv-import"
 
+let mockDefaultDateOrder: "mdy" | "dmy" = "mdy"
+jest.mock("./date-order", () => ({
+  ...jest.requireActual("./date-order"),
+  getDefaultDateOrder: () => mockDefaultDateOrder
+}))
+
 describe("CSV import", () => {
   it("works as expected", () => {
     const result: CsvParseResult = {
@@ -103,5 +109,40 @@ describe("CSV import", () => {
       expect(data.getValueAtFullItemIndex(0, data.attributes[1].id)).toBe("world")
       done()
     })
+  })
+})
+
+describe("CSV import date order", () => {
+  const csvResult = (data: Array<Record<string, string>>): CsvParseResult =>
+    ({ data, errors: [], meta: { delimiter: ",", linebreak: "\n", aborted: false, truncated: false, cursor: 0 } })
+
+  afterEach(() => {
+    mockDefaultDateOrder = "mdy"
+  })
+
+  it("uses evidence anywhere in the dataset to decide ambiguous columns", () => {
+    const ds = convertParsedCsvToDataSet(csvResult([
+      { a: "14/03/2026", b: "1/2/2026", name: "x" },
+      { a: "15/03/2026", b: "3/4/2026", name: "y" }
+    ]), "t.csv")
+    expect(ds.getAttributeByName("b")!.assumedDateOrder).toBe("dmy")
+    expect(ds.getAttributeByName("b")!.dateOrder).toBe("dmy")
+    expect(ds.getAttributeByName("a")!.assumedDateOrder).toBe("dmy")
+  })
+
+  it("assumes the default order when there is no evidence", () => {
+    mockDefaultDateOrder = "dmy"
+    const ds = convertParsedCsvToDataSet(csvResult([
+      { b: "1/2/2026", name: "x" }, { b: "3/4/2026", name: "y" }
+    ]), "t.csv")
+    expect(ds.getAttributeByName("b")!.assumedDateOrder).toBe("dmy")
+  })
+
+  it("assumes no order for columns without numeric dates", () => {
+    const ds = convertParsedCsvToDataSet(csvResult([
+      { b: "1/2/2026", name: "x", iso: "2026-03-14" }, { b: "3/4/2026", name: "y", iso: "2026-03-15" }
+    ]), "t.csv")
+    expect(ds.getAttributeByName("name")!.assumedDateOrder).toBeUndefined()
+    expect(ds.getAttributeByName("iso")!.assumedDateOrder).toBeUndefined()
   })
 })

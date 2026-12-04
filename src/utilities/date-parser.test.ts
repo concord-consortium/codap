@@ -1,6 +1,6 @@
 import {
-  dateOrderEvidence, fixYear, inferDateOrder, inferDatePrecision, isDateString, isTimeOfDayString, isValidDateSpec,
-  parseDate, parseTimeOfDay, parseTimeZoneOffset
+  dateOrderEvidence, fixYear, inferDateOrder, inferDatePrecision, isDateString, isNumericDateString,
+  isTimeOfDayString, isValidDateSpec, parseDate, parseTimeOfDay, parseTimeZoneOffset
 } from './date-parser'
 
 describe('Date Parser tests - V2 compatibility', () => {
@@ -481,5 +481,22 @@ describe("date order", () => {
     expect(inferDateOrder(["15/2/2003", "2/13/2003"])).toBeUndefined()
     expect(inferDateOrder(["1/2/2003", "3/4/2003"])).toBeUndefined()
     expect(inferDateOrder(["2/13/2003", "2/14/2003", "15/2/2003"])).toBe("mdy")
+  })
+})
+
+describe("isNumericDateString", () => {
+  it("is true for values that read as a numeric date in at least one order", () => {
+    for (const value of [
+      "1/2/2003", "14/03/2026", "3/14/2026", "14.03.2026", "14-03-2026", " 1/2/03 ", "3/4/2026 10:04"
+    ]) {
+      expect(isNumericDateString(value)).toBe(true)
+    }
+  })
+
+  it("is false for other values", () => {
+    for (const value of ["2026-03-14", "March 14, 2026", "13/32/2026", "1.2.10", "hello", "", "12", "2003"]) {
+      expect(isNumericDateString(value)).toBe(false)
+    }
+    expect(isNumericDateString(undefined as any)).toBe(false)
   })
 })

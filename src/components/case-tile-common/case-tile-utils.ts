@@ -17,6 +17,8 @@ import { getTileComponentInfo } from "../../models/tiles/tile-component-info"
 import { ITileContentModel } from "../../models/tiles/tile-content"
 import { getSharedModelManager, getTileEnvironment } from "../../models/tiles/tile-environment"
 import { uiState } from "../../models/ui-state"
+import { getDefaultDateOrder } from "../../utilities/date-order"
+import { isNumericDateString } from "../../utilities/date-parser"
 import { getPositionOfNewComponent } from "../../utilities/view-utils"
 import { kCaseTableTileType } from "../case-table/case-table-defs"
 import { isCaseTableModel } from "../case-table/case-table-model"
@@ -216,6 +218,20 @@ export function applyCaseValueChanges(
     if (cases.length > 0) {
       const allCaseIDs = new Set<string>(data.caseInfoMap.keys())
       setCaseValuesWithCustomUndoRedo(data, cases, affectedAttributes)
+
+      // The first numeric date typed into an attribute with no recorded order assumes the default order
+      cases.forEach(aCase => {
+        const attrIds = affectedAttributes?.length
+          ? affectedAttributes
+          : Object.keys(aCase).filter(k => k !== "__id__")
+        attrIds.forEach(attrId => {
+          const attr = data.getAttribute(attrId)
+          const newValue = aCase[attrId]
+          if (attr && !attr.assumedDateOrder && typeof newValue === "string" && isNumericDateString(newValue)) {
+            attr.setAssumedDateOrder(getDefaultDateOrder())
+          }
+        })
+      })
 
       // Changing values can result in new cases if grouping changes occur
       Array.from(data.caseInfoMap.keys()).forEach(caseId => {

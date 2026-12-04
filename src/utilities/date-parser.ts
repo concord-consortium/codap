@@ -459,6 +459,15 @@ export function isDateString(iValue: any, iLoose?: boolean, order: DateOrder = "
 }
 
 /**
+ * Returns true if the value reads as a numeric date (e.g. "1/2/2003" or "14.03.2026") in at least one date order.
+ */
+export function isNumericDateString(value: string) {
+  if (typeof value !== "string") return false
+  const trimmed = value.trim()
+  return matchNumericDate(trimmed, "mdy") != null || matchNumericDate(trimmed, "dmy") != null
+}
+
+/**
  * Returns the date order that a numeric date such as "14/03/2026" can only be read in, or undefined if
  * the value is not a numeric date or can be read either way. A value with a "." separator that
  * can be read either way is taken to be day-first.
