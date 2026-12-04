@@ -67,9 +67,10 @@ async function fetchPortalJson(environment: PartnerEnvironment, path: string, ac
   try {
     return await response.json()
   }
-  catch {
-    // a page in place of JSON, such as the portal's sign-in page
-    throw new PortalRefusedError("The portal didn't answer with JSON.")
+  catch (e) {
+    // a page in place of JSON, such as the portal's sign-in page; a body that failed to arrive is no refusal
+    if (e instanceof SyntaxError) throw new PortalRefusedError("The portal didn't answer with JSON.")
+    throw e
   }
 }
 

@@ -144,6 +144,15 @@ describe("isPortalAdmin", () => {
     global.fetch = respond(undefined, { notJson: true })
     await expect(isPortalAdmin("production", "t1")).rejects.toBeInstanceOf(PortalRefusedError)
   })
+
+  it("passes on a body that failed to arrive as an ordinary failure", async () => {
+    global.fetch = jest.fn(() => Promise.resolve({
+      ok: true, status: 200, json: () => Promise.reject(new TypeError("network error"))
+    })) as jest.Mock
+    const failure = isPortalAdmin("production", "t1")
+    await expect(failure).rejects.toThrow("network error")
+    await expect(failure).rejects.not.toBeInstanceOf(PortalRefusedError)
+  })
 })
 
 describe("FirebaseJwtSource", () => {
