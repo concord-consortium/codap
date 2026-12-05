@@ -329,7 +329,8 @@ describe("DataInteractive InteractiveFrameHandler", () => {
 
       it.each([
         ["PNG", `data:image/png;base64,${pngContent}`, pngContent, "png", "image/png"],
-        ["GIF", `data:image/gif;base64,${gifContent}`, gifContent, "gif", "image/gif"]
+        ["GIF", `data:image/gif;base64,${gifContent}`, gifContent, "gif", "image/gif"],
+        ["URL-safe GIF", `data:image/gif;base64,${gifContent.replace(/\//g, "_")}`, gifContent, "gif", "image/gif"]
       ])("a %s opens the save dialog with its base64 content, extension and MIME type",
       (_type, image, content, extension, mimeType) => {
         const tile = appState.document.content!.createOrShowTile(kWebViewTileType)!

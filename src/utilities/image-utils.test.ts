@@ -832,9 +832,14 @@ describe("parseImageDataUri", () => {
     expect(parseImageDataUri("data:image/png;base64,AA==")?.content).toBe("AA==")
   })
 
-  it("accepts URL-safe base64 characters", () => {
-    expect(parseImageDataUri("data:image/png;base64,AA-_")?.content).toBe("AA-_")
-    expect(parseImageDataUri("data:image/png;base64,+/-_")?.content).toBe("+/-_")
+  it("accepts URL-safe base64 and returns it as standard base64", () => {
+    expect(parseImageDataUri("data:image/png;base64,AA-_")).toEqual({
+      content: "AA+/", extension: "png", mimeType: "image/png"
+    })
+    // mixed alphabets
+    expect(parseImageDataUri("data:image/png;base64,+/-_")?.content).toBe("+/+/")
+    // padding is still required
+    expect(parseImageDataUri("data:image/png;base64,AA-")).toBeUndefined()
   })
 
   it("ignores attribute=value parameters before ;base64", () => {
