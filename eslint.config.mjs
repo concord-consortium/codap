@@ -267,8 +267,8 @@ export default [
     }
   },
   {
-    files: ["src/components/**/*.{ts,tsx}"],
-    ignores: ["src/components/**/*.test.{ts,tsx}"],
+    files: ["src/components/**/*.{ts,tsx}", "src/partner-config/**/*.{ts,tsx}"],
+    ignores: ["src/components/**/*.test.{ts,tsx}", "src/partner-config/**/*.test.{ts,tsx}"],
     plugins: {
       codap: { rules: { "require-testid": codapRequireTestid } }
     },
