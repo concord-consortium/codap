@@ -2,7 +2,7 @@ import { ReactNode, useCallback, useEffect, useRef, useState } from "react"
 import CODAPLogo from "../assets/cfm/codap-logo.nosvgr.svg"
 import { isValidPartnerConfigId, PartnerEnvironment } from "../models/partner-settings/partner-environment"
 import { ConfigEditor } from "./config-editor"
-import { ConfigPicker, CreateConfigForm } from "./config-list"
+import { ConfigPicker, CreateConfigForm, kCreateRetryAdvice } from "./config-list"
 import {
   FirebaseJwtSource, isPortalAdmin, PortalRefusedError, startSignIn, takeSignInReply
 } from "./partner-config-auth"
@@ -252,8 +252,7 @@ export function PartnerConfigApp({ location = window.location }: IProps) {
               catch (e) {
                 // the form reports its own failure; one the author has left is reported here
                 if (!isStillShown()) {
-                  setMessage(`Creating "${name}" failed: ${errorText(e)}. Reload the page before trying again, ` +
-                    "in case it was created.")
+                  setMessage(`Creating "${name}" failed: ${errorText(e)}. ${kCreateRetryAdvice}`)
                 }
                 throw e
               }

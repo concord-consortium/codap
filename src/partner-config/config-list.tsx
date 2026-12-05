@@ -26,6 +26,8 @@ export function ConfigPicker({ configs, selectedId, onSelect, onStartCreate }: I
   )
 }
 
+export const kCreateRetryAdvice = "Reload the page before trying again, in case it was created."
+
 interface ICreateProps {
   onCreate: (name: string, description: string) => Promise<void>
   onCancel: () => void
@@ -61,8 +63,7 @@ export function CreateConfigForm({ onCreate, onCancel, onDirtyChange }: ICreateP
       setCreated(true)
     }
     catch (err) {
-      setError(`Creating the config failed: ${errorText(err)}. Reload the page before trying again, in case ` +
-        "it was created.")
+      setError(`Creating the config failed: ${errorText(err)}. ${kCreateRetryAdvice}`)
     }
     finally {
       setBusy(false)

@@ -767,6 +767,7 @@ describe("ConfigEditor", () => {
     await userEvent.click(await screen.findByTestId("partner-config-retry-load"))
     expect(await screen.findByTestId("partner-config-name")).toHaveValue("Partner")
     expect(service.load).toHaveBeenCalledTimes(2)
+    expect(screen.getByTestId("partner-config-name")).toHaveFocus()
     expect(screen.queryByRole("alert")).toBeNull()
   })
 

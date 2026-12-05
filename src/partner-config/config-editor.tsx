@@ -160,6 +160,14 @@ export function ConfigEditor(props: IProps) {
   }, [])
   const [stuck, setStuck] = useState(false)
   const ready = !!loaded && !!draft
+  // Try again replaces itself, so once the config loads focus goes to its first control
+  const retried = useRef(false)
+  useEffect(() => {
+    if (!ready || !retried.current) return
+    retried.current = false
+    const target = document.getElementById("partner-config-name") ?? toolbarRef.current?.querySelector("button")
+    target?.focus()
+  }, [ready])
   useEffect(() => {
     const marker = stickMarker.current
     const toolbar = toolbarRef.current
@@ -179,7 +187,7 @@ export function ConfigEditor(props: IProps) {
       <section className="config-editor">
         <p role="alert">{error}</p>
         <button type="button" data-testid="partner-config-retry-load"
-          onClick={() => { setError(""); setLoadTries(n => n + 1) }}>
+          onClick={() => { retried.current = true; setError(""); setLoadTries(n => n + 1) }}>
           Try again
         </button>
       </section>
