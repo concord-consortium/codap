@@ -10,9 +10,18 @@ type Update = (path: number[], fn: (list: unknown[], index: number) => unknown[]
 // items the author has just added and not yet left, each with the reveal count when it was added; their
 // messages wait until focus leaves the row, or until a later save attempt shows every message
 const freshItems = new WeakMap<object, number>()
-const keepFresh = <T extends object>(from: object, to: T) => {
+// each item's row key, so a row stays with its item as items move
+const itemKeys = new WeakMap<object, number>()
+let lastItemKey = 0
+const itemKey = (item: object) => {
+  if (!itemKeys.has(item)) itemKeys.set(item, ++lastItemKey)
+  return itemKeys.get(item) as number
+}
+// an edit makes a new object for an item, which keeps the item's row and freshness
+const keepItem = <T extends object>(from: object, to: T) => {
   const added = freshItems.get(from)
   if (added !== undefined) freshItems.set(to, added)
+  itemKeys.set(to, itemKey(from))
   return to
 }
 const fresh = <T extends object>(item: T, revealCount: number) => { freshItems.set(item, revealCount); return item }
@@ -24,7 +33,7 @@ function updateAt(items: unknown[], path: number[], fn: (list: unknown[], index:
     if (i !== head || !isObject(item) || item.type !== "folder") return item
     // a folder written without a list of children gets one, so adding to it can fix it
     const children = Array.isArray(item.children) ? item.children : []
-    return keepFresh(item, { ...item, children: updateAt(children, rest, fn) })
+    return keepItem(item, { ...item, children: updateAt(children, rest, fn) })
   })
 }
 const newDocument = (revealCount: number) => fresh({ name: "", url: "" }, revealCount)
@@ -63,7 +72,7 @@ function ItemEditor(props: IItemProps) {
   const set = (changes: Item) => update(path, (list, i) => list.map((x, j) => {
     if (j !== i) return x
     const changed = { ...(x as Item), ...changes }
-    return isObject(x) ? keepFresh(x, changed) : changed
+    return isObject(x) ? keepItem(x, changed) : changed
   }))
   const flagId = `${idPrefix}-${key}-flag`
   const descriptionFlagId = `${idPrefix}-${key}-description-flag`
@@ -73,28 +82,27 @@ function ItemEditor(props: IItemProps) {
     onSettled()
   }
   const move = (by: number, button: HTMLButtonElement) => {
-    // rows are keyed by position, so focus follows the item by hand: to the button pressed in its new row, or
-    // to the other one once the item reaches the end of its list
-    const target = by < 0 ? button.closest("li")?.previousElementSibling : button.closest("li")?.nextElementSibling
     update(path, (list, i) => {
       const copy = [...list]
       const [moved] = copy.splice(i, 1)
       copy.splice(i + by, 0, moved)
       return copy
     })
+    // the pressed button moves with its row, but moving a node can drop its focus; once the item reaches the end
+    // of its list, focus goes to the other arrow
     setTimeout(() => {
-      const [up, down] = Array.from(target?.querySelector(".doc-buttons")?.children ?? []) as HTMLButtonElement[]
-      const [pressed, other] = by < 0 ? [up, down] : [down, up]
-      const focusTarget = pressed && !pressed.disabled ? pressed : other
-      focusTarget?.focus()
+      const target = button.disabled ? button.parentElement?.querySelector<HTMLButtonElement>("button:not(:disabled)")
+        : button
+      target?.focus()
     })
   }
   const remove = (button: HTMLButtonElement) => {
-    // focus moves to the Remove button now in the row's place, or the previous row's, or else to the button
-    // that adds to the list the row was in
+    if (isFolder && children.length > 0 && !window.confirm(`Remove ${folderName} and everything in it?`)) return
+    // focus moves to the next row's Remove button, or the previous row's, or else to the button that adds to the
+    // list the row was in
     const row = button.closest("li")
     const owner = row?.parentElement?.parentElement
-    const target = row?.nextElementSibling ? row : row?.previousElementSibling
+    const target = row?.nextElementSibling ?? row?.previousElementSibling
     update(path, (list, i) => list.filter((_, j) => j !== i))
     setTimeout(() => {
       const next = target?.querySelector<HTMLButtonElement>(":scope > .doc-row button[data-testid$='-remove']") ??
@@ -185,9 +193,10 @@ function ItemList(props: IListProps) {
   const { idPrefix, testIdPrefix, items, path, parentLabel, flags, update, revealCount, onSettled } = props
   return (
     <ul className="doc-list">
-      {items.map((item, i) => <ItemEditor key={i} idPrefix={idPrefix} testIdPrefix={testIdPrefix} item={item}
-        path={[...path, i]} parentLabel={parentLabel} count={items.length} flags={flags} update={update}
-        revealCount={revealCount} onSettled={onSettled} />)}
+      {items.map((item, i) =>
+        <ItemEditor key={isObject(item) ? itemKey(item) : `index-${i}`} idPrefix={idPrefix} testIdPrefix={testIdPrefix}
+          item={item} path={[...path, i]} parentLabel={parentLabel} count={items.length} flags={flags}
+          update={update} revealCount={revealCount} onSettled={onSettled} />)}
     </ul>
   )
 }

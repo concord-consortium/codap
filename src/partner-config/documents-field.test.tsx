@@ -1,4 +1,4 @@
-import { act, render, screen, within } from "@testing-library/react"
+import { act, fireEvent, render, screen, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { useState } from "react"
 import { PartnerConfigId } from "../models/partner-settings/partner-environment"
@@ -70,22 +70,24 @@ describe("DocumentsField", () => {
     expect(byTestId("document-1-down")).toBeDisabled()
   })
 
-  it("puts focus on the same button in the moved item's new row, or its other move button at the end", async () => {
+  it("puts focus on the same button in the moved item's new row, or its other move button at the end", () => {
     jest.useFakeTimers()
     try {
-      const user = userEvent.setup({ advanceTimers: jest.advanceTimersByTime })
+      const press = (testId: string) => {
+        const button = byTestId(testId)
+        button.focus()
+        fireEvent.click(button)
+        // a browser can drop focus from a node React moves, which jsdom doesn't
+        act(() => { button.blur(); jest.runAllTimers() })
+      }
       render(<Harness initial={kThree} />)
-      await user.click(byTestId("document-0-down"))
-      act(() => { jest.runAllTimers() })
+      press("document-0-down")
       expect(byTestId("document-1-down")).toHaveFocus()
-      await user.click(byTestId("document-1-down"))
-      act(() => { jest.runAllTimers() })
+      press("document-1-down")
       expect(byTestId("document-2-up")).toHaveFocus()
-      await user.click(byTestId("document-2-up"))
-      act(() => { jest.runAllTimers() })
+      press("document-2-up")
       expect(byTestId("document-1-up")).toHaveFocus()
-      await user.click(byTestId("document-1-up"))
-      act(() => { jest.runAllTimers() })
+      press("document-1-up")
       expect(byTestId("document-0-down")).toHaveFocus()
     }
     finally {
@@ -93,7 +95,36 @@ describe("DocumentsField", () => {
     }
   })
 
-  it("puts focus on the Remove button now in the removed row's place, the previous row's, or the list's add button",
+  it("keeps a row with its item as it moves, so a new item's held message stays held", async () => {
+    render(<Harness />)
+    await userEvent.click(byTestId("add-document"))
+    await userEvent.click(byTestId("add-document"))
+    await userEvent.click(byTestId("document-0-down"))
+    expect(queryFlag(byTestId("document-0"))).toBeNull()
+  })
+
+  it("asks before removing a folder with something in it, and not an empty one", async () => {
+    const confirm = jest.spyOn(window, "confirm").mockReturnValue(false)
+    try {
+      const full = { name: "Unit", type: "folder", children: [{ name: "D", url: kDocUrl }] }
+      render(<Harness initial={[full, { name: "Empty", type: "folder", children: [] }]} />)
+      await userEvent.click(byTestId("document-0-remove"))
+      expect(confirm).toHaveBeenCalledWith("Remove Unit and everything in it?")
+      expect(byTestId("document-0-name")).toHaveValue("Unit")
+      confirm.mockClear()
+      await userEvent.click(byTestId("document-1-remove"))
+      expect(confirm).not.toHaveBeenCalled()
+      expect(latest).toEqual([full])
+      confirm.mockReturnValue(true)
+      await userEvent.click(byTestId("document-0-remove"))
+      expect(latest).toEqual([])
+    }
+    finally {
+      confirm.mockRestore()
+    }
+  })
+
+  it("puts focus on the next row's Remove button, the previous row's, or the list's add button",
     async () => {
       jest.useFakeTimers()
       try {
