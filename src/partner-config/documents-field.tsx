@@ -98,9 +98,7 @@ function ItemEditor(props: IItemProps) {
   }
   const remove = (button: HTMLButtonElement) => {
     if (isFolder && children.length > 0 && !window.confirm(`Remove ${folderName} and everything in it?`)) return
-    // focus moves to the Remove button of the row now in this one's place, or the previous row's, or else to the
-    // button that adds to the list the row was in; rows are found by position, since a row whose item isn't an
-    // object is keyed by it
+    // focus goes to the Remove button of the row now at this position, else the previous row's, else an add button
     const row = button.closest("li")
     const rowList = row?.parentElement
     const owner = rowList?.parentElement

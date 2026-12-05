@@ -29,7 +29,8 @@ export function ConfigPicker({ configs, selectedId, onSelect, onStartCreate }: I
 interface ICreateProps {
   onCreate: (name: string, description: string) => Promise<void>
   onCancel: () => void
-  // whether there is typed text that leaving the form would lose; Cancel discards it without asking
+  // whether there is typed text that leaving the form would lose, which there isn't while a create of it runs;
+  // Cancel discards it without asking
   onDirtyChange?: (dirty: boolean) => void
 }
 
@@ -40,7 +41,7 @@ export function CreateConfigForm({ onCreate, onCancel, onDirtyChange }: ICreateP
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState("")
   const [created, setCreated] = useState(false)
-  const dirty = !created && (name !== "" || description !== "")
+  const dirty = !busy && !created && (name !== "" || description !== "")
   useEffect(() => onDirtyChange?.(dirty), [dirty, onDirtyChange])
   useEffect(() => () => onDirtyChange?.(false), [onDirtyChange])
   useEffect(() => {

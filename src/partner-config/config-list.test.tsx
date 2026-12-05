@@ -92,6 +92,20 @@ describe("CreateConfigForm", () => {
     expect(screen.queryByRole("alert")).toBeNull()
   })
 
+  it("reports nothing unsaved while a create runs, and the text again if it fails", async () => {
+    let fail: (error: Error) => void = () => undefined
+    const onDirtyChange = jest.fn()
+    render(<CreateConfigForm onCreate={() => new Promise<void>((_, reject) => { fail = reject })}
+      onCancel={jest.fn()} onDirtyChange={onDirtyChange} />)
+    await userEvent.type(screen.getByRole("textbox", { name: "Name" }), "Partner")
+    await userEvent.type(screen.getByRole("textbox", { name: "Description" }), "A partner")
+    expect(onDirtyChange).toHaveBeenLastCalledWith(true)
+    await userEvent.click(screen.getByRole("button", { name: "Create" }))
+    expect(onDirtyChange).toHaveBeenLastCalledWith(false)
+    await act(async () => fail(new Error("The portal answered 500.")))
+    expect(onDirtyChange).toHaveBeenLastCalledWith(true)
+  })
+
   it("disables Create while the config is being created", async () => {
     let finish: () => void = () => undefined
     render(<CreateConfigForm onCreate={() => new Promise<void>(resolve => { finish = resolve })}
