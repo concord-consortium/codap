@@ -91,7 +91,7 @@ export function CreateConfigForm({ onCreate, onCancel, onDirtyChange }: ICreateP
           <button type="submit" disabled={busy} data-testid="partner-config-create">Create</button>
           <button type="button" data-testid="partner-config-create-cancel" onClick={onCancel}>Cancel</button>
         </div>
-        {error && <p className="field-flag" role="alert">{error}</p>}
+        {error && <p className="action-error" role="alert">{error}</p>}
       </form>
     </section>
   )

@@ -19,7 +19,7 @@ code { font-weight: normal; color: #57606a; font-size: 12px; }
 .setting-field { margin: 12px 0; }
 .field-checkbox { font-weight: normal; margin: 6px 0; input { margin-right: 6px; } }
 .field-note { color: #57606a; margin: 4px 0; }
-.field-flag { color: #b3261e; margin: 4px 0; font-weight: bold; }
+.field-flag, .action-error { color: #b3261e; margin: 4px 0; font-weight: bold; }
 .field-warning { color: #8a5a00; background: #fff8e1; padding: 6px 8px; }
 .logo-preview { max-height: 60px; max-width: 200px; display: block; margin: 8px 0 4px; background: #fafafa; }
 .actions { display: flex; gap: 8px; align-items: center; margin-top: 16px; }

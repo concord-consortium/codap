@@ -95,12 +95,28 @@ describe("DocumentsField", () => {
     }
   })
 
-  it("keeps a row with its item as it moves, so a new item's held message stays held", async () => {
-    render(<Harness />)
-    await userEvent.click(byTestId("add-document"))
-    await userEvent.click(byTestId("add-document"))
+  it("keeps a row with its item as it moves and as it is edited", async () => {
+    render(<Harness initial={kThree} />)
+    const rowA = byTestId("document-0")
+    await userEvent.type(byTestId("document-0-name"), "!")
+    expect(byTestId("document-0")).toBe(rowA)
     await userEvent.click(byTestId("document-0-down"))
-    expect(queryFlag(byTestId("document-0"))).toBeNull()
+    expect(byTestId("document-1")).toBe(rowA)
+  })
+
+  it("puts focus on the next row's Remove button when that row's item isn't a document or folder", () => {
+    jest.useFakeTimers()
+    try {
+      render(<Harness initial={[{ name: "A", url: kDocUrl }, "not an item"]} />)
+      const remove = byTestId("document-0-remove")
+      remove.focus()
+      fireEvent.click(remove)
+      act(() => { jest.runAllTimers() })
+      expect(byTestId("document-0-remove")).toHaveFocus()
+    }
+    finally {
+      jest.useRealTimers()
+    }
   })
 
   it("asks before removing a folder with something in it, and not an empty one", async () => {

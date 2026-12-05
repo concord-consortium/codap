@@ -16,6 +16,7 @@ import { SettingField } from "./setting-field"
 
 type PageLocation = Pick<Location, "href" | "hostname" | "pathname">
 
+// set on the page's root, for partner-config.scss
 export const kToolbarHeightProperty = "--partner-config-toolbar-height"
 
 // a save writes the name and description trimmed
@@ -58,7 +59,6 @@ export function ConfigEditor(props: IProps) {
   const [revealCount, setRevealCount] = useState(0)
   const formRef = useRef<HTMLFormElement>(null)
   const [loadTries, setLoadTries] = useState(0)
-  // uploads on their way; Delete is disabled until they finish
   const [uploading, setUploading] = useState(0)
   // the latest choice of file for each image setting, so only that choice's upload is used
   const latestUploads = useRef<Partial<Record<PartnerSettingName, number>>>({})
@@ -134,6 +134,7 @@ export function ConfigEditor(props: IProps) {
     if (!revealCount || !form) return
     const flagIds = new Set(Array.from(form.querySelectorAll(".field-flag[id]"), flag => flag.id))
     const controls = Array.from(form.querySelectorAll<HTMLElement>("input, select, textarea, button"))
+      .filter(control => !control.closest(".editor-toolbar"))
     const target = controls.find(control => control.getAttribute("aria-invalid") === "true") ??
       controls.find(control => control.getAttribute("aria-describedby")?.split(" ").some(id => flagIds.has(id)))
     target?.focus()
@@ -351,7 +352,7 @@ export function ConfigEditor(props: IProps) {
       {linkActions}
       <div className="toolbar-notes">
         <p className="status" role="status">{status}</p>
-        {error && <p className="field-flag" role="alert">{error}</p>}
+        {error && <p className="action-error" role="alert">{error}</p>}
       </div>
     </div>
   )

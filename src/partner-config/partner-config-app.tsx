@@ -31,6 +31,9 @@ function configAddress(location: Pick<Location, "pathname">, id?: string) {
 }
 
 
+// set on the page's root, for partner-config.scss
+export const kHeaderHeightProperty = "--partner-config-header-height"
+
 const kExpiredMessage = "Your sign-in has expired. Please sign in again."
 // the picker stays put while the editor or the New config form under it is replaced, so focus goes there
 const focusPicker = () => document.getElementById("partner-config-picker")?.focus()
@@ -104,7 +107,7 @@ export function PartnerConfigApp({ location = window.location }: IProps) {
   useEffect(() => {
     if (!header.current) return
     const observer = new ResizeObserver(([entry]) => document.documentElement.style
-      .setProperty("--partner-config-header-height", `${entry.target.getBoundingClientRect().height}px`))
+      .setProperty(kHeaderHeightProperty, `${entry.target.getBoundingClientRect().height}px`))
     observer.observe(header.current)
     return () => observer.disconnect()
   }, [])
@@ -218,7 +221,7 @@ export function PartnerConfigApp({ location = window.location }: IProps) {
             }}>
             Sign in with the Learn Portal
           </button>
-          {state.error && <p className="field-flag" role="alert">{state.error}</p>}
+          {state.error && <p className="action-error" role="alert">{state.error}</p>}
         </>
       )
       break

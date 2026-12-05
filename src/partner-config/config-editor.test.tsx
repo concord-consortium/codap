@@ -1,7 +1,10 @@
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { PartnerConfigId } from "../models/partner-settings/partner-environment"
+import { readFileSync } from "fs"
+import { join } from "path"
 import { ConfigEditor, kToolbarHeightProperty } from "./config-editor"
+import { kHeaderHeightProperty } from "./partner-config-app"
 import {
   ConfigFilesDeletedError, LoadedConfig, PartnerConfigResource, PartnerConfigService
 } from "./partner-config-service"
@@ -562,6 +565,23 @@ describe("ConfigEditor", () => {
     await userEvent.click(field("hide-local-file"))
     await save()
     expect(field("hide-google-drive")).toHaveFocus()
+  })
+
+  it("moves focus past the toolbar's version field to the storage rule's control when a save is refused",
+    async () => {
+      await renderLoaded(makeService(), kResource, kProduction)
+      await userEvent.type(screen.getByTestId("partner-config-version"), "../x")
+      await userEvent.click(field("hide-google-drive"))
+      await userEvent.click(field("hide-local-file"))
+      await save()
+      expect(field("hide-google-drive")).toHaveFocus()
+    })
+
+  it("sets the height properties partner-config.scss reads", () => {
+    const scss = readFileSync(join(__dirname, "partner-config.scss"), "utf8")
+    for (const property of [kToolbarHeightProperty, kHeaderHeightProperty]) {
+      expect(scss).toContain(`var(${property}`)
+    }
   })
 
   it.each(["name", "description"])("keeps a logo that lands just before a keystroke in the %s", async input => {

@@ -1,6 +1,6 @@
 import { act, render, screen, waitFor } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
-import { PartnerConfigApp } from "./partner-config-app"
+import { kHeaderHeightProperty, PartnerConfigApp } from "./partner-config-app"
 
 // the service as the page sees it, with every call but the public load first getting a token-service JWT, as the
 // real one does
@@ -129,7 +129,7 @@ describe("PartnerConfigApp", () => {
     expect(observer.observe).toHaveBeenCalledWith(header)
     jest.spyOn(header, "getBoundingClientRect").mockReturnValue({ height: 80 } as DOMRect)
     resized([{ target: header }])
-    expect(document.documentElement.style.getPropertyValue("--partner-config-header-height")).toBe("80px")
+    expect(document.documentElement.style.getPropertyValue(kHeaderHeightProperty)).toBe("80px")
     unmount()
     expect(observer.disconnect).toHaveBeenCalled()
   })
