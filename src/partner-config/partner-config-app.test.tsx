@@ -475,7 +475,9 @@ describe("PartnerConfigApp", () => {
     await userEvent.type(screen.getByTestId("partner-config-new-name"), "Banana")
     await userEvent.type(screen.getByTestId("partner-config-new-description"), "Banana's config")
     await userEvent.click(screen.getByTestId("partner-config-create"))
+    jest.spyOn(window, "confirm").mockReturnValue(true)
     await userEvent.selectOptions(picker(), "Zebra")
+    expect(window.confirm).toHaveBeenCalledWith("Leave the new config without creating it?")
     await act(async () => finish({ id: "CCCCCCCCCCCCCCCCCCCC", name: "Banana", description: "Banana's config" }))
     expect(picker()).toHaveValue(kZebra.id)
     expect(screen.getAllByRole("option").map(option => option.textContent)).toContain("Banana")
@@ -595,6 +597,103 @@ describe("PartnerConfigApp", () => {
     await userEvent.click(screen.getByTestId("partner-config-duplicate"))
     await screen.findByText("Duplicated.")
     expect(mockService.deleteFile).toHaveBeenCalledWith(expect.objectContaining({ id: kApple.id }), "pending.png")
+  })
+
+  it("opens a config whose create was running when New config was pressed again", async () => {
+    let finish: (value: unknown) => void = () => undefined
+    mockService.create.mockReturnValue(new Promise(resolve => { finish = resolve }))
+    const confirm = jest.spyOn(window, "confirm")
+    await signedIn()
+    await userEvent.click(screen.getByTestId("partner-config-new"))
+    await userEvent.type(screen.getByTestId("partner-config-new-name"), "Banana")
+    await userEvent.type(screen.getByTestId("partner-config-new-description"), "Banana's config")
+    await userEvent.click(screen.getByTestId("partner-config-create"))
+    await userEvent.click(screen.getByTestId("partner-config-new"))
+    expect(confirm).not.toHaveBeenCalled()
+    await act(async () => finish({ id: "CCCCCCCCCCCCCCCCCCCC", name: "Banana", description: "Banana's config" }))
+    expect(await screen.findByTestId("partner-config-id")).toHaveTextContent("CCCCCCCCCCCCCCCCCCCC")
+    expect(mockService.create).toHaveBeenCalledTimes(1)
+  })
+
+  it("asks before leaving text typed in the New config form, but not on Cancel", async () => {
+    const confirm = jest.spyOn(window, "confirm").mockReturnValue(false)
+    await signedIn()
+    await userEvent.click(screen.getByTestId("partner-config-new"))
+    await userEvent.type(screen.getByTestId("partner-config-new-name"), "Banana")
+    await userEvent.selectOptions(picker(), "Zebra")
+    expect(confirm).toHaveBeenCalledWith("Leave the new config without creating it?")
+    expect(screen.getByTestId("partner-config-new-name")).toHaveValue("Banana")
+    confirm.mockClear()
+    await userEvent.click(screen.getByTestId("partner-config-create-cancel"))
+    expect(confirm).not.toHaveBeenCalled()
+    expect(screen.queryByTestId("partner-config-new-panel")).toBeNull()
+    await userEvent.selectOptions(picker(), "Zebra")
+    expect(confirm).not.toHaveBeenCalled()
+  })
+
+  it("forgets the New config form's text once it closes, so a later pick doesn't ask", async () => {
+    const created = { id: "CCCCCCCCCCCCCCCCCCCC", name: "Banana", description: "Banana's config" }
+    mockService.create.mockResolvedValue(created)
+    const confirm = jest.spyOn(window, "confirm")
+    await signedIn()
+    await userEvent.click(screen.getByTestId("partner-config-new"))
+    await userEvent.type(screen.getByTestId("partner-config-new-name"), "Banana")
+    await userEvent.type(screen.getByTestId("partner-config-new-description"), "Banana's config")
+    await userEvent.click(screen.getByTestId("partner-config-create"))
+    await screen.findByTestId("partner-config-id")
+    await userEvent.selectOptions(picker(), "Zebra")
+    expect(confirm).not.toHaveBeenCalled()
+  })
+
+  it("puts focus on the picker when Delete, Duplicate, Create or Cancel replaces what had it", async () => {
+    const created = { id: "CCCCCCCCCCCCCCCCCCCC", name: "Banana", description: "Banana's config" }
+    mockService.create.mockResolvedValue(created)
+    mockService.duplicate.mockResolvedValue({ copy: { ...kApple, id: "DDDDDDDDDDDDDDDDDDDD", name: "Copy" },
+      logoFailed: false })
+    mockService.remove.mockResolvedValue(undefined)
+    jest.spyOn(window, "confirm").mockReturnValue(true)
+    await signedIn()
+    await userEvent.click(screen.getByTestId("partner-config-new"))
+    await userEvent.click(screen.getByTestId("partner-config-create-cancel"))
+    expect(picker()).toHaveFocus()
+    await userEvent.click(screen.getByTestId("partner-config-new"))
+    await userEvent.type(screen.getByTestId("partner-config-new-name"), "Banana")
+    await userEvent.type(screen.getByTestId("partner-config-new-description"), "Banana's config")
+    await userEvent.click(screen.getByTestId("partner-config-create"))
+    await screen.findByTestId("partner-config-id")
+    expect(picker()).toHaveFocus()
+    await userEvent.click(await screen.findByTestId("partner-config-duplicate"))
+    await screen.findByText("Duplicated.")
+    expect(picker()).toHaveFocus()
+    await userEvent.click(await screen.findByTestId("partner-config-delete"))
+    await screen.findByText("Deleted \"Copy\".")
+    expect(picker()).toHaveFocus()
+  })
+
+  it("reports a save that fails after the author has left the config, naming it", async () => {
+    let fail: (error: Error) => void = () => undefined
+    mockService.saveSettings.mockReturnValue(new Promise((_, reject) => { fail = reject }))
+    jest.spyOn(window, "confirm").mockReturnValue(true)
+    await signedIn()
+    await userEvent.selectOptions(picker(), "Apple")
+    await userEvent.click(await screen.findByTestId("partner-config-setting-hide-plugins"))
+    await userEvent.click(screen.getByTestId("partner-config-save"))
+    await userEvent.selectOptions(picker(), "Zebra")
+    await act(async () => fail(new Error("Access Denied.")))
+    expect(screen.getByTestId("partner-config-message")).toHaveTextContent('Saving "Apple" failed: Access Denied.')
+    expect(picker()).toHaveValue(kZebra.id)
+  })
+
+  it("reports a duplicate that fails after the author has left the config, naming it", async () => {
+    let fail: (error: Error) => void = () => undefined
+    mockService.duplicate.mockReturnValue(new Promise((_, reject) => { fail = reject }))
+    await signedIn()
+    await userEvent.selectOptions(picker(), "Apple")
+    await userEvent.click(await screen.findByTestId("partner-config-duplicate"))
+    await userEvent.selectOptions(picker(), "Zebra")
+    await act(async () => fail(new Error("The portal answered 500.")))
+    expect(screen.getByTestId("partner-config-message")).toHaveTextContent(
+      'Duplicating "Apple" failed: The portal answered 500. Reload the page before trying again')
   })
 
   it("creates a config and picks it", async () => {

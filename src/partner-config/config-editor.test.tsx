@@ -1,11 +1,11 @@
-import { act, render, screen, waitFor, within } from "@testing-library/react"
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { PartnerConfigId } from "../models/partner-settings/partner-environment"
-import { ConfigEditor } from "./config-editor"
+import { ConfigEditor, kToolbarHeightProperty } from "./config-editor"
 import {
   ConfigFilesDeletedError, LoadedConfig, PartnerConfigResource, PartnerConfigService
 } from "./partner-config-service"
-import { getFlag } from "../test/partner-config-flags"
+import { getFlag, getFlags } from "../test/partner-config-flags"
 
 // a second image setting only this test knows, to check that image handling isn't the logo's alone
 jest.mock("../models/partner-settings/partner-settings-registry", () =>
@@ -45,7 +45,7 @@ type Service = ReturnType<typeof makeService>
 function renderEditor(service: Service, resource = kResource, location = kStaging, pendingWork?: Promise<unknown>) {
   const props = {
     onDirtyChange: jest.fn(), onRenamed: jest.fn(), onDuplicated: jest.fn(), onDeleted: jest.fn(),
-    registerDiscard: jest.fn(), onWork: jest.fn()
+    registerDiscard: jest.fn(), onWork: jest.fn(), onClosedFailure: jest.fn()
   }
   const editor = (shown: PartnerConfigResource) =>
     <ConfigEditor service={service as unknown as PartnerConfigService} environment="staging"
@@ -532,6 +532,77 @@ describe("ConfigEditor", () => {
     await screen.findByText("Saved.")
   })
 
+  it("marks the name and description invalid only while they are flagged", async () => {
+    await renderLoaded(makeService())
+    expect(screen.getByTestId("partner-config-name")).toHaveAttribute("aria-invalid", "false")
+    await userEvent.clear(screen.getByTestId("partner-config-name"))
+    expect(screen.getByTestId("partner-config-name")).toHaveAttribute("aria-invalid", "true")
+    expect(screen.getByTestId("partner-config-description")).toHaveAttribute("aria-invalid", "false")
+    await userEvent.clear(screen.getByTestId("partner-config-description"))
+    expect(screen.getByTestId("partner-config-description")).toHaveAttribute("aria-invalid", "true")
+  })
+
+  it("heads the form with the saved name, not the one being typed", async () => {
+    await renderLoaded(makeService())
+    await userEvent.type(screen.getByTestId("partner-config-name"), " 2")
+    expect(screen.getByRole("heading", { level: 2 })).toHaveTextContent(/^Partner$/)
+  })
+
+  it("moves focus to the first flagged control when a save is refused", async () => {
+    await renderLoaded(makeService())
+    await userEvent.type(field("partner-name"), "<b>")
+    await userEvent.clear(screen.getByTestId("partner-config-description"))
+    await save()
+    expect(screen.getByTestId("partner-config-description")).toHaveFocus()
+  })
+
+  it("moves focus to the first control a storage rule describes when a save is refused", async () => {
+    await renderLoaded(makeService())
+    await userEvent.click(field("hide-google-drive"))
+    await userEvent.click(field("hide-local-file"))
+    await save()
+    expect(field("hide-google-drive")).toHaveFocus()
+  })
+
+  it.each(["name", "description"])("keeps a logo that lands just before a keystroke in the %s", async input => {
+    const service = makeService()
+    let finish: (name: string) => void = () => undefined
+    service.uploadLogo.mockImplementation(() => new Promise(resolve => { finish = resolve }))
+    await renderLoaded(service)
+    await chooseImage("partner-logo")
+    const typed = screen.getByTestId(`partner-config-${input}`)
+    // one act, so the keystroke lands before React renders the upload's change to the draft
+    // eslint-disable-next-line testing-library/no-unnecessary-act
+    await act(async () => {
+      finish("late.png")
+      await Promise.resolve()
+      fireEvent.change(typed, { target: { value: "Typed" } })
+    })
+    expect(field("partner-logo-preview")).toHaveAttribute("src", expect.stringContaining("late.png"))
+    expect(typed).toHaveValue("Typed")
+  })
+
+  it("keeps the toolbar's height in a CSS variable while the editor shows", async () => {
+    let resized: (entries: Array<{ target: Element }>) => void = () => undefined
+    const observer = { observe: jest.fn(), disconnect: jest.fn() }
+    const original = window.ResizeObserver
+    window.ResizeObserver = jest.fn(callback => { resized = callback; return observer }) as any
+    try {
+      const { unmount } = await renderLoaded(makeService())
+      const toolbar = screen.getByTestId("partner-config-toolbar")
+      expect(observer.observe).toHaveBeenCalledWith(toolbar)
+      jest.spyOn(toolbar, "getBoundingClientRect").mockReturnValue({ height: 90 } as DOMRect)
+      resized([{ target: toolbar }])
+      expect(document.documentElement.style.getPropertyValue(kToolbarHeightProperty)).toBe("90px")
+      unmount()
+      expect(observer.disconnect).toHaveBeenCalled()
+      expect(document.documentElement.style.getPropertyValue(kToolbarHeightProperty)).toBe("")
+    }
+    finally {
+      window.ResizeObserver = original
+    }
+  })
+
   it("flags an empty name and description at their fields and doesn't save", async () => {
     const service = makeService()
     await renderLoaded(service)
@@ -669,6 +740,59 @@ describe("ConfigEditor", () => {
     expect(screen.queryByTestId("partner-config-save")).toBeNull()
   })
 
+  it("offers to load a config again after a failure", async () => {
+    const service = makeService()
+    service.load.mockRejectedValueOnce(new Error("Access Denied"))
+    renderEditor(service)
+    await userEvent.click(await screen.findByTestId("partner-config-retry-load"))
+    expect(await screen.findByTestId("partner-config-name")).toHaveValue("Partner")
+    expect(service.load).toHaveBeenCalledTimes(2)
+    expect(screen.queryByRole("alert")).toBeNull()
+  })
+
+  it("reports a failure to the app, naming the config, only once the editor has unmounted", async () => {
+    const service = makeService()
+    let fail: (error: Error) => void = () => undefined
+    service.saveSettings.mockImplementation(() => new Promise((_, reject) => { fail = reject }))
+    const { props, unmount } = await renderLoaded(service)
+    await userEvent.click(field("hide-plugins"))
+    await save()
+    await act(() => props.registerDiscard.mock.calls.at(-1)[0]())
+    await act(async () => fail(new Error("Access Denied")))
+    expect(props.onClosedFailure).not.toHaveBeenCalled()
+    expect(screen.queryByText(/Saving failed/)).toBeNull()
+    unmount()
+    expect(props.onClosedFailure).toHaveBeenCalledTimes(1)
+    expect(props.onClosedFailure).toHaveBeenCalledWith('Saving "Partner" failed: Access Denied.')
+  })
+
+  it.each([
+    [new Error("Access Denied"),
+      'Deleting "Partner" failed: Access Denied. The config is still here; open it and try again.'],
+    [new ConfigFilesDeletedError("Access Denied", ["config.json"]),
+      'Deleting "Partner" failed partway: Access Denied. Its saved settings are already deleted, so its link no ' +
+      "longer applies them; open it and try Delete again."]
+  ])("reports a delete that fails after the editor closed to the app", async (error, message) => {
+    const service = makeService()
+    let fail: (e: Error) => void = () => undefined
+    service.remove.mockImplementation(() => new Promise((_, reject) => { fail = reject }))
+    const { props, unmount } = await renderLoaded(service)
+    await userEvent.click(screen.getByTestId("partner-config-delete"))
+    unmount()
+    await act(async () => fail(error))
+    expect(props.onClosedFailure).toHaveBeenCalledWith(message)
+  })
+
+  it("reports a failure while open in the editor only", async () => {
+    const service = makeService()
+    service.saveSettings.mockRejectedValue(new Error("Access Denied"))
+    const { props } = await renderLoaded(service)
+    await userEvent.click(field("hide-plugins"))
+    await save()
+    expect(await screen.findByText("Saving failed: Access Denied. Your changes are still here.")).toBeInTheDocument()
+    expect(props.onClosedFailure).not.toHaveBeenCalled()
+  })
+
   it("reports a failed duplicate and stays on the config", async () => {
     const service = makeService()
     service.duplicate.mockRejectedValue(new Error("Access Denied"))
@@ -686,7 +810,7 @@ describe("ConfigEditor", () => {
     await userEvent.click(field("hide-plugins"))
     confirm.mockReturnValueOnce(false)
     await userEvent.click(screen.getByTestId("partner-config-duplicate"))
-    expect(confirm).toHaveBeenCalled()
+    expect(confirm).toHaveBeenCalledWith("Duplicate the saved config and discard your unsaved changes?")
     expect(service.duplicate).not.toHaveBeenCalled()
     service.duplicate.mockResolvedValueOnce({ copy: { ...kResource, name: "Copy of Partner" }, logoFailed: true })
     await userEvent.click(screen.getByTestId("partner-config-duplicate"))

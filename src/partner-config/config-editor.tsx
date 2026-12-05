@@ -16,6 +16,8 @@ import { SettingField } from "./setting-field"
 
 type PageLocation = Pick<Location, "href" | "hostname" | "pathname">
 
+export const kToolbarHeightProperty = "--partner-config-toolbar-height"
+
 // a save writes the name and description trimmed
 const isRenamed = (draft: IConfigDraft, saved: IConfigDraft) =>
   draft.name.trim() !== saved.name.trim() || draft.description.trim() !== saved.description.trim()
@@ -29,6 +31,8 @@ interface IProps {
   onRenamed: (resource: PartnerConfigResource) => void
   onDuplicated: (copy: PartnerConfigResource, logoFailed: boolean) => void
   onDeleted: (resource: PartnerConfigResource) => void
+  // a save, duplicate or delete that failed after the editor closed, for the app to report
+  onClosedFailure: (message: string) => void
   registerDiscard: (discard: () => Promise<void>) => void
   // a save, upload or delete of this config still running from an earlier visit, to finish before the config loads
   pendingWork?: Promise<unknown>
@@ -52,6 +56,8 @@ export function ConfigEditor(props: IProps) {
   // no upload starts while Delete runs, since one that landed after Delete's last listing would stay public
   const [deleting, setDeleting] = useState(false)
   const [revealCount, setRevealCount] = useState(0)
+  const formRef = useRef<HTMLFormElement>(null)
+  const [loadTries, setLoadTries] = useState(0)
   // uploads on their way; Delete is disabled until they finish
   const [uploading, setUploading] = useState(0)
   // the latest choice of file for each image setting, so only that choice's upload is used
@@ -74,7 +80,7 @@ export function ConfigEditor(props: IProps) {
       setSaved(initial)
     }).catch(e => { if (current) setError(`${errorText(e)}.`) })
     return () => { current = false }
-  }, [service])
+  }, [service, loadTries])
 
   // dirty when saving would write something new, so a change undone by hand isn't one; a config with no
   // config.json yet always is, so Save can write it
@@ -106,10 +112,51 @@ export function ConfigEditor(props: IProps) {
     registerDiscard(() => Promise.resolve())
   }, [onDirtyChange, registerDiscard])
 
+  // a failure after the author left goes to the app only once the editor has unmounted, after the app's move
+  // to the next view has cleared its message line
+  const unmounted = useRef(false)
+  const closedFailures = useRef<string[]>([])
+  const latestOnClosedFailure = useRef(props.onClosedFailure)
+  latestOnClosedFailure.current = props.onClosedFailure
+  useEffect(() => () => {
+    unmounted.current = true
+    closedFailures.current.forEach(message => latestOnClosedFailure.current(message))
+  }, [])
+  const report = (message: string, closedMessage: string) => {
+    if (!closed.current) setError(message)
+    else if (unmounted.current) latestOnClosedFailure.current(closedMessage)
+    else closedFailures.current.push(closedMessage)
+  }
+
+  // a refused save moves focus to the first flagged control, or else to the first control a flag describes
+  useEffect(() => {
+    const form = formRef.current
+    if (!revealCount || !form) return
+    const flagIds = new Set(Array.from(form.querySelectorAll(".field-flag[id]"), flag => flag.id))
+    const controls = Array.from(form.querySelectorAll<HTMLElement>("input, select, textarea, button"))
+    const target = controls.find(control => control.getAttribute("aria-invalid") === "true") ??
+      controls.find(control => control.getAttribute("aria-describedby")?.split(" ").some(id => flagIds.has(id)))
+    target?.focus()
+  }, [revealCount])
+
   // the toolbar gets a bottom border once it is stuck under the header, which is when this marker scrolls past
   // the toolbar's sticky top; that top follows the header's height, so it is read on every check
   const stickMarker = useRef<HTMLDivElement>(null)
-  const toolbarRef = useRef<HTMLDivElement>(null)
+  const toolbarRef = useRef<HTMLDivElement | null>(null)
+  // the toolbar's height, beside the header's, so the page scrolls a focused control clear of both
+  const toolbarObserver = useRef<ResizeObserver>()
+  const setToolbar = useCallback((toolbar: HTMLDivElement | null) => {
+    toolbarRef.current = toolbar
+    toolbarObserver.current?.disconnect()
+    toolbarObserver.current = undefined
+    if (!toolbar) {
+      document.documentElement.style.removeProperty(kToolbarHeightProperty)
+      return
+    }
+    toolbarObserver.current = new ResizeObserver(([entry]) => document.documentElement.style
+      .setProperty(kToolbarHeightProperty, `${entry.target.getBoundingClientRect().height}px`))
+    toolbarObserver.current.observe(toolbar)
+  }, [])
   const [stuck, setStuck] = useState(false)
   const ready = !!loaded && !!draft
   useEffect(() => {
@@ -126,7 +173,17 @@ export function ConfigEditor(props: IProps) {
     }
   }, [ready])
 
-  if (error && !draft) return <section className="config-editor"><p role="alert">{error}</p></section>
+  if (error && !draft) {
+    return (
+      <section className="config-editor">
+        <p role="alert">{error}</p>
+        <button type="button" data-testid="partner-config-retry-load"
+          onClick={() => { setError(""); setLoadTries(n => n + 1) }}>
+          Try again
+        </button>
+      </section>
+    )
+  }
   if (!loaded || !draft || !saved) return <section className="config-editor"><p role="status">Loading…</p></section>
 
   // a new ticket for an image setting, so an upload started under an older one is deleted when it lands
@@ -209,7 +266,9 @@ export function ConfigEditor(props: IProps) {
       setStatus("Saved.")
     }
     catch (e) {
-      setStatus(""); setError(`Saving failed: ${errorText(e)}. Your changes are still here.`)
+      setStatus("")
+      report(`Saving failed: ${errorText(e)}. Your changes are still here.`,
+        `Saving "${latestResource.current.name}" failed: ${errorText(e)}.`)
       // nothing names an upload replaced during a failed save
       for (const file of saving.current?.replaced ?? []) {
         await service.deleteFile(resource, file).catch(() => undefined)
@@ -222,7 +281,7 @@ export function ConfigEditor(props: IProps) {
   }
 
   const duplicate = async () => {
-    if (dirty && !window.confirm("You have unsaved changes. Duplicate the saved config anyway?")) return
+    if (dirty && !window.confirm("Duplicate the saved config and discard your unsaved changes?")) return
     setBusy(true); setStatus("Duplicating…"); setError("")
     try {
       const { copy, logoFailed } = await service.duplicate(resource)
@@ -230,7 +289,9 @@ export function ConfigEditor(props: IProps) {
     }
     catch (e) {
       setStatus("")
-      setError(`Duplicating failed: ${errorText(e)}. Reload the page before trying again, in case the copy was made.`)
+      const reload = "Reload the page before trying again, in case the copy was made."
+      report(`Duplicating failed: ${errorText(e)}. ${reload}`,
+        `Duplicating "${latestResource.current.name}" failed: ${errorText(e)}. ${reload}`)
     }
     finally {
       setBusy(false)
@@ -262,18 +323,22 @@ export function ConfigEditor(props: IProps) {
         setLoaded({ status: "missing" })
         setDraft(d => d && withoutDeletedImages(d))
         setSaved(s => s && withoutDeletedImages(s))
-        setError(`Deleting failed partway: ${errorText(e)}. Its saved settings are already deleted, ` +
-          "so its link no longer applies them; try Delete again.")
+        const settingsGone = "Its saved settings are already deleted, so its link no longer applies them;"
+        report(`Deleting failed partway: ${errorText(e)}. ${settingsGone} try Delete again.`,
+          `Deleting "${latestResource.current.name}" failed partway: ${errorText(e)}. ${settingsGone} open it and ` +
+          "try Delete again.")
       }
       else {
-        setError(`Deleting failed: ${errorText(e)}. The config is still here; try again.`)
+        report(`Deleting failed: ${errorText(e)}. The config is still here; try again.`,
+          `Deleting "${latestResource.current.name}" failed: ${errorText(e)}. The config is still here; open it ` +
+          "and try again.")
       }
       setBusy(false); setDeleting(false)
     }
   }
 
   const renderToolbar = (linkActions: ReactNode) => (
-    <div ref={toolbarRef} className={`editor-toolbar${stuck ? " stuck" : ""}`} data-testid="partner-config-toolbar">
+    <div ref={setToolbar} className={`editor-toolbar${stuck ? " stuck" : ""}`} data-testid="partner-config-toolbar">
       <p className="config-id">Config id <code data-testid="partner-config-id">{resource.id}</code></p>
       <button type="button" disabled={busy || uploading > 0} onClick={remove} className="danger"
         data-testid="partner-config-delete">
@@ -315,7 +380,7 @@ export function ConfigEditor(props: IProps) {
 
   return (
     <section className="config-editor" aria-label={`Editing ${resource.name}`}>
-      <form noValidate onSubmit={e => {
+      <form ref={formRef} noValidate onSubmit={e => {
         e.preventDefault()
         if (!dirty) return
         if (canSave(draft)) { save() }
@@ -324,16 +389,18 @@ export function ConfigEditor(props: IProps) {
         <div ref={stickMarker} className="stick-marker" aria-hidden="true" data-testid="partner-config-stick-marker" />
         {renderToolbar(<LinkActions location={location} id={resource.id} settings={savedSettings} dirty={dirty}
           after={saveControls} />)}
+        <h2 className="visually-hidden">{resource.name}</h2>
         <div className="editor-header">
           <label htmlFor="partner-config-name">Name</label>
           <input id="partner-config-name" value={draft.name} data-testid="partner-config-name"
-            aria-describedby={nameFlags.name ? "partner-config-name-flag" : undefined}
-            onChange={e => setDraft({ ...draft, name: e.target.value })} />
+            aria-describedby={nameFlags.name ? "partner-config-name-flag" : undefined} aria-invalid={!!nameFlags.name}
+            onChange={e => { const name = e.target.value; setDraft(d => d && { ...d, name }) }} />
           {nameFlags.name && <p id="partner-config-name-flag" className="field-flag">{nameFlags.name}</p>}
           <label htmlFor="partner-config-description">Description</label>
           <input id="partner-config-description" value={draft.description} data-testid="partner-config-description"
             aria-describedby={nameFlags.description ? "partner-config-description-flag" : undefined}
-            onChange={e => setDraft({ ...draft, description: e.target.value })} />
+            aria-invalid={!!nameFlags.description}
+            onChange={e => { const description = e.target.value; setDraft(d => d && { ...d, description }) }} />
           {nameFlags.description &&
             <p id="partner-config-description-flag" className="field-flag">{nameFlags.description}</p>}
           {loaded.status === "missing" &&

@@ -59,7 +59,28 @@ describe("CreateConfigForm", () => {
     expect(screen.getByRole("textbox", { name: "Name" })).toHaveAttribute("aria-describedby", nameFlag.id)
     expect(screen.getByRole("textbox", { name: "Description" }))
       .toHaveAttribute("aria-describedby", descriptionFlag.id)
+    expect(screen.getByRole("textbox", { name: "Name" })).toHaveAttribute("aria-invalid", "true")
+    expect(screen.getByRole("textbox", { name: "Description" })).toHaveAttribute("aria-invalid", "true")
   })
+
+  it("reports typed text as unsaved until it is created or the form closes, and guards the page meanwhile",
+    async () => {
+      const onDirtyChange = jest.fn()
+      const addListener = jest.spyOn(window, "addEventListener")
+      const { unmount } = render(<CreateConfigForm onCreate={() => Promise.resolve()} onCancel={jest.fn()}
+        onDirtyChange={onDirtyChange} />)
+      expect(onDirtyChange).toHaveBeenLastCalledWith(false)
+      await userEvent.type(screen.getByRole("textbox", { name: "Name" }), "P")
+      expect(onDirtyChange).toHaveBeenLastCalledWith(true)
+      expect(addListener).toHaveBeenCalledWith("beforeunload", expect.any(Function))
+      await userEvent.type(screen.getByRole("textbox", { name: "Description" }), "D")
+      await userEvent.click(screen.getByRole("button", { name: "Create" }))
+      expect(onDirtyChange).toHaveBeenLastCalledWith(false)
+      onDirtyChange.mockClear()
+      unmount()
+      expect(onDirtyChange).toHaveBeenCalledWith(false)
+      addListener.mockRestore()
+    })
 
   it("sends the trimmed name and description", async () => {
     const onCreate = jest.fn(() => Promise.resolve())

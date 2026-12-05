@@ -32,6 +32,8 @@ function configAddress(location: Pick<Location, "pathname">, id?: string) {
 
 
 const kExpiredMessage = "Your sign-in has expired. Please sign in again."
+// the picker stays put while the editor or the New config form under it is replaced, so focus goes there
+const focusPicker = () => document.getElementById("partner-config-picker")?.focus()
 const notYoursMessage = (id: string) => `Config ${id} isn't one of your configs.`
 
 /*
@@ -130,7 +132,9 @@ export function PartnerConfigApp({ location = window.location }: IProps) {
   }, [location])
 
   const confirmLeave = useCallback(async () => {
-    if (dirty.current && !window.confirm("You have unsaved changes. Leave this config without saving?")) return false
+    const question = creatingRef.current
+      ? "Leave the new config without creating it?" : "You have unsaved changes. Leave this config without saving?"
+    if (dirty.current && !window.confirm(question)) return false
     await discard.current()
     return true
   }, [])
@@ -185,8 +189,14 @@ export function PartnerConfigApp({ location = window.location }: IProps) {
 
   const onDirtyChange = useCallback((value: boolean) => { dirty.current = value }, [])
   const registerDiscard = useCallback((fn: () => Promise<void>) => { discard.current = fn }, [])
-  // the form has no address of its own, so it adds a history entry only when leaving a picked config
-  const startCreating = () => { pick(undefined, selectedRef.current ? "push" : "none"); setCreating(true) }
+  const onClosedFailure = useCallback((text: string) => setMessage(text), [])
+  // the form has no address of its own, so it adds a history entry only when leaving a picked config; pressed
+  // again while the form shows, it changes nothing, so a create on its way still opens the new config
+  const startCreating = async () => {
+    if (creatingRef.current || !await confirmLeave()) return
+    pick(undefined, selectedRef.current ? "push" : "none")
+    setCreating(true)
+  }
 
   let body: ReactNode
   let picker: ReactNode
@@ -223,16 +233,20 @@ export function PartnerConfigApp({ location = window.location }: IProps) {
       picker = configs && (
         <ConfigPicker configs={configs} selectedId={creating ? undefined : selected?.id}
           onSelect={async r => { if (r.id !== selected?.id && await confirmLeave()) pick(r) }}
-          onStartCreate={async () => { if (await confirmLeave()) startCreating() }} />
+          onStartCreate={startCreating} />
       )
       if (creating) {
         body = (
-          <CreateConfigForm onCancel={() => { visit.current++; setCreating(false) }}
+          <CreateConfigForm onDirtyChange={onDirtyChange}
+            onCancel={() => { visit.current++; setCreating(false); focusPicker() }}
             onCreate={async (name, description) => {
               const started = visit.current
               const created = await service.create(name, description)
               setConfigs(list => [...list ?? [], created].sort(byName))
-              if (creatingRef.current && visit.current === started) pick(created)
+              if (creatingRef.current && visit.current === started) {
+                pick(created)
+                focusPicker()
+              }
             }} />
         )
       }
@@ -243,6 +257,7 @@ export function PartnerConfigApp({ location = window.location }: IProps) {
         body = (
           <ConfigEditor key={selected.id} service={service} environment={environment} location={location}
             resource={selected} onDirtyChange={onDirtyChange} registerDiscard={registerDiscard}
+            onClosedFailure={onClosedFailure}
             pendingWork={work.current.get(selected.id)} onWork={next => trackWork(source.id, next)}
             onRenamed={r => {
               setConfigs(list => list?.map(c => c.id === r.id ? r : c).sort(byName))
@@ -255,12 +270,14 @@ export function PartnerConfigApp({ location = window.location }: IProps) {
               discard.current()
               pick(copy)
               setMessage(logoFailed ? "Duplicated, but the logo couldn't be copied." : "Duplicated.")
+              focusPicker()
             }}
             onDeleted={r => {
               setConfigs(list => list?.filter(c => c.id !== r.id))
               if (!isStillShown()) return
               pick(undefined, "replace")
               setMessage(`Deleted "${r.name}".`)
+              focusPicker()
             }} />
         )
       }
