@@ -412,16 +412,13 @@ the link is Open's address.
 - The portal has a public client `codap-partner-config` with no scopes, whose
   redirect URIs are the sign-in addresses above, so signing in from a new address
   means adding it there first.
-- The bucket the config location names has a CORS rule that lets the page's origin
-  (`https://codap.concord.org`, and on staging also `http://localhost:8080` for
-  `npm start`) send `GET`, `PUT` and `DELETE` with any request header, since the S3
+- The CORS rules of the bucket the config location names let the page's origin
+  (`https://codap.concord.org`, and `http://localhost:8080` for `npm start` on
+  staging) send `GET`, `PUT` and `DELETE` with any request header, since the S3
   client signs its uploads, deletes and folder listings with `Authorization`,
-  `x-amz-*` and `amz-sdk-*` headers. Production's rule:
-
-  ```json
-  [{ "AllowedOrigins": ["https://codap.concord.org"], "AllowedMethods": ["GET", "PUT", "DELETE"],
-     "AllowedHeaders": ["*"], "MaxAgeSeconds": 3000 }]
-  ```
+  `x-amz-*` and `amz-sdk-*` headers. Both buckets are shared with other projects,
+  so a rule the page needs is added beside the existing ones, never in place of
+  them.
 
 ### Left out on purpose
 

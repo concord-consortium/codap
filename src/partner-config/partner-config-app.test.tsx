@@ -483,6 +483,31 @@ describe("PartnerConfigApp", () => {
     expect(screen.getAllByRole("option").map(option => option.textContent)).toContain("Banana")
   })
 
+  it("reports a create that fails after the author left the form, naming it", async () => {
+    let fail: (error: Error) => void = () => undefined
+    mockService.create.mockReturnValue(new Promise((_, reject) => { fail = reject }))
+    await signedIn()
+    await userEvent.click(screen.getByTestId("partner-config-new"))
+    await userEvent.type(screen.getByTestId("partner-config-new-name"), "Banana")
+    await userEvent.type(screen.getByTestId("partner-config-new-description"), "Banana's config")
+    await userEvent.click(screen.getByTestId("partner-config-create"))
+    await userEvent.selectOptions(picker(), "Zebra")
+    await act(async () => fail(new Error("The portal answered 500.")))
+    expect(screen.getByTestId("partner-config-message")).toHaveTextContent(
+      'Creating "Banana" failed: The portal answered 500. Reload the page before trying again, in case it was created.')
+  })
+
+  it("leaves a create failure on a form still showing to the form", async () => {
+    mockService.create.mockRejectedValue(new Error("The portal answered 500."))
+    await signedIn()
+    await userEvent.click(screen.getByTestId("partner-config-new"))
+    await userEvent.type(screen.getByTestId("partner-config-new-name"), "Banana")
+    await userEvent.type(screen.getByTestId("partner-config-new-description"), "Banana's config")
+    await userEvent.click(screen.getByTestId("partner-config-create"))
+    expect(await screen.findByRole("alert")).toHaveTextContent("Creating the config failed")
+    expect(screen.getByTestId("partner-config-message")).toBeEmptyDOMElement()
+  })
+
   it("keeps a new New config form when a create from an earlier one finishes", async () => {
     let finish: (value: unknown) => void = () => undefined
     mockService.create.mockReturnValue(new Promise(resolve => { finish = resolve }))

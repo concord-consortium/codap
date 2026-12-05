@@ -244,9 +244,21 @@ export function PartnerConfigApp({ location = window.location }: IProps) {
             onCancel={() => { visit.current++; setCreating(false); focusPicker() }}
             onCreate={async (name, description) => {
               const started = visit.current
-              const created = await service.create(name, description)
+              const isStillShown = () => creatingRef.current && visit.current === started
+              let created: PartnerConfigResource
+              try {
+                created = await service.create(name, description)
+              }
+              catch (e) {
+                // the form reports its own failure; one the author has left is reported here
+                if (!isStillShown()) {
+                  setMessage(`Creating "${name}" failed: ${errorText(e)}. Reload the page before trying again, ` +
+                    "in case it was created.")
+                }
+                throw e
+              }
               setConfigs(list => [...list ?? [], created].sort(byName))
-              if (creatingRef.current && visit.current === started) {
+              if (isStillShown()) {
                 pick(created)
                 focusPicker()
               }
