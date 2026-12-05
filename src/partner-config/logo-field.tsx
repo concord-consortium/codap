@@ -10,6 +10,7 @@ export function LogoField(
 ) {
   const [message, setMessage] = useState("")
   const fileInput = useRef<HTMLInputElement>(null)
+  const uploadButton = useRef<HTMLButtonElement>(null)
   // only the latest file chosen reports how its upload went
   const latestChoice = useRef(0)
   const logo = isObject(value) ? value : undefined
@@ -23,11 +24,11 @@ export function LogoField(
     const chosen = e.target.files?.[0]
     e.target.value = ""
     if (!chosen) return
+    const choice = ++latestChoice.current
     if (!getLogoExtension(chosen.name)) {
       setMessage(kLogoTypeMessage)
       return
     }
-    const choice = ++latestChoice.current
     setMessage("Uploading…")
     try {
       await onUpload(name, chosen)
@@ -45,11 +46,12 @@ export function LogoField(
       <input ref={fileInput} type="file" accept={kLogoAccept} hidden
         data-testid={`${testId}-file`} onChange={handleFile} />
       <div className="logo-buttons">
-        <button type="button" disabled={uploadsDisabled} data-testid={`${testId}-upload`}
+        <button ref={uploadButton} type="button" disabled={uploadsDisabled} data-testid={`${testId}-upload`}
           onClick={() => fileInput.current?.click()}>
           {file ? "Replace logo…" : "Upload logo…"}
         </button>
-        {file && <button type="button" data-testid={`${testId}-remove`} onClick={() => onChange(undefined)}>
+        {file && <button type="button" data-testid={`${testId}-remove`}
+          onClick={() => { onChange(undefined); uploadButton.current?.focus() }}>
           Remove logo
                  </button>}
       </div>

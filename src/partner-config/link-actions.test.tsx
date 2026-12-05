@@ -166,11 +166,27 @@ describe("LinkActions", () => {
 
   it("disables Open and Copy link while there are unsaved changes", () => {
     render(<LinkActions location={kProduction} id={kId} settings={kSettings} dirty={true} />)
-    const open = screen.getByTestId("partner-config-open")
+    const open = screen.getByRole("link", { name: "Open in CODAP" })
     expect(open).not.toHaveAttribute("href")
     expect(open).toHaveAttribute("aria-disabled", "true")
+    expect(open).toHaveAttribute("tabindex", "0")
+    expect(open).toHaveAccessibleDescription("Save to open or copy the latest changes.")
     expect(copyLink()).toBeDisabled()
-    expect(screen.getByText("Save to open or copy the latest changes.")).toBeInTheDocument()
+    expect(copyLink()).toHaveAccessibleDescription("Save to open or copy the latest changes.")
+  })
+
+  it("puts focus on Copy link when Copy anyway or Cancel closes the warning", async () => {
+    serveManifest(manifestWithout("hidePlugins"))
+    render(<LinkActions location={kProduction} id={kId} settings={kSettings} dirty={false} />)
+    await userEvent.type(versionField(), "3.2.5")
+    await userEvent.click(copyLink())
+    await userEvent.click(await screen.findByRole("button", { name: "Copy anyway" }))
+    expect(copyLink()).toHaveFocus()
+    await userEvent.click(versionField())
+    await userEvent.click(copyLink())
+    await userEvent.click(await screen.findByRole("button", { name: "Cancel" }))
+    expect(screen.queryByRole("alert")).toBeNull()
+    expect(copyLink()).toHaveFocus()
   })
 
   it("hides a warning and its Copy anyway once the tag or saved settings change or the form is dirty", async () => {

@@ -63,6 +63,23 @@ describe("LogoField", () => {
     expect(screen.getByRole("status")).toHaveTextContent(kLogoTypeMessage)
   })
 
+  it("keeps the type message when an earlier upload finishes after a refused file", async () => {
+    let finish: () => void = () => undefined
+    render(<Harness onUpload={jest.fn(() => new Promise<void>(resolve => { finish = resolve }))} />)
+    await userEvent.upload(byTestId("file"), new File(["x"], "logo.png", { type: "image/png" }))
+    await userEvent.upload(byTestId("file"), new File(["<svg/>"], "logo.svg", { type: "image/svg+xml" }),
+      { applyAccept: false })
+    await act(async () => finish())
+    expect(screen.getByRole("status")).toHaveTextContent(kLogoTypeMessage)
+  })
+
+  it("puts focus on Upload logo when the logo is removed", async () => {
+    render(<Harness initial={{ file: "a.png", alt: "Partner" }} />)
+    await userEvent.click(byTestId("remove"))
+    expect(byTestId("upload")).toHaveFocus()
+    expect(byTestId("upload")).toHaveTextContent("Upload logo…")
+  })
+
   it("reports a failed upload", async () => {
     render(<Harness onUpload={jest.fn(() => Promise.reject(new Error("Access Denied.")))} />)
     await userEvent.upload(byTestId("file"), new File(["x"], "logo.png", { type: "image/png" }))

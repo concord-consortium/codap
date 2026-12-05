@@ -10,6 +10,8 @@ const settingLabel = (name: string) =>
 
 type PageLocation = Pick<Location, "href" | "hostname" | "pathname">
 
+const kSaveNoteId = "partner-config-save-note"
+
 function describe(warning: PinnedVersionWarning) {
   switch (warning.kind) {
     case "unsupported":
@@ -42,6 +44,7 @@ export function LinkActions({ location, id, settings, dirty, after }: IProps) {
   const pinnedTag = pinnable ? tag.trim() : ""
   const link = getCopyLinkUrl(location, id, pinnedTag)
   const checkKey = `${pinnedTag} ${JSON.stringify(settings)}`
+  const copyLinkButton = useRef<HTMLButtonElement>(null)
   const latestCheckKey = useRef(checkKey)
   latestCheckKey.current = checkKey
   const shownWarnings = !dirty && warnings?.checked === checkKey ? warnings.list : undefined
@@ -78,10 +81,16 @@ export function LinkActions({ location, id, settings, dirty, after }: IProps) {
 
   return (
     <>
-      <a className={`button${dirty ? " disabled" : ""}`} href={dirty ? undefined : getOpenUrl(location, id)}
-        target="_blank" rel="noopener noreferrer" aria-disabled={dirty} data-testid="partner-config-open">
-        Open in CODAP
-      </a>
+      {dirty
+        // no href, so neither a click nor opening it in a new tab can open the saved config over the changes
+        ? <a className="button disabled" role="link" aria-disabled="true" tabIndex={0}
+            aria-describedby={kSaveNoteId} data-testid="partner-config-open">
+            Open in CODAP
+          </a>
+        : <a className="button" href={getOpenUrl(location, id)} target="_blank" rel="noopener noreferrer"
+            data-testid="partner-config-open">
+            Open in CODAP
+          </a>}
       {pinnable &&
         <label className="version-field">CODAP version
           <input type="text" value={tag} placeholder="latest" data-testid="partner-config-version"
@@ -89,12 +98,13 @@ export function LinkActions({ location, id, settings, dirty, after }: IProps) {
             onKeyDown={e => { if (e.key === "Enter") e.preventDefault() }}
             onChange={e => setTag(e.target.value)} />
         </label>}
-      <button type="button" disabled={dirty || !link} data-testid="partner-config-copy-link" onClick={handleCopy}>
+      <button ref={copyLinkButton} type="button" disabled={dirty || !link} data-testid="partner-config-copy-link"
+        aria-describedby={dirty ? kSaveNoteId : undefined} onClick={handleCopy}>
         Copy link
       </button>
       {after}
       <div className="toolbar-notes">
-        {dirty && <p className="field-note">Save to open or copy the latest changes.</p>}
+        {dirty && <p id={kSaveNoteId} className="field-note">Save to open or copy the latest changes.</p>}
         {pinnedTag && !isValidVersionTag(pinnedTag) &&
           <p id="partner-config-version-flag" className="field-flag">
             A version starts with a letter or digit and has only letters, digits, . and -.
@@ -102,10 +112,12 @@ export function LinkActions({ location, id, settings, dirty, after }: IProps) {
         {shownWarnings && <div className="warning-box" role="alert">
           <p className="warning-lead">{`CODAP ${pinnedTag} can't show all of this config:`}</p>
           <ul>{shownWarnings.map((w, i) => <li key={i}>{w}</li>)}</ul>
-          <button type="button" data-testid="partner-config-copy-anyway" onClick={() => link && copy(link)}>
+          <button type="button" data-testid="partner-config-copy-anyway"
+            onClick={() => { copyLinkButton.current?.focus(); if (link) copy(link) }}>
             Copy anyway
           </button>
-          <button type="button" data-testid="partner-config-copy-cancel" onClick={() => setWarnings(undefined)}>
+          <button type="button" data-testid="partner-config-copy-cancel"
+            onClick={() => { setWarnings(undefined); copyLinkButton.current?.focus() }}>
             Cancel
           </button>
                           </div>}
