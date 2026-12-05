@@ -4,11 +4,13 @@ import { pickNumber, pickString, sanitizeHighlightValues, sanitizeTourValues } f
 import { appState } from "../../models/app-state"
 import { uiState } from "../../models/ui-state"
 import { toV2Id } from "../../utilities/codap-utils"
+import { parseImageDataUri } from "../../utilities/image-utils"
 import { gLocale } from "../../utilities/translation/locale"
+import { t } from "../../utilities/translation/translate"
 import { registerDIHandler } from "../data-interactive-handler"
 import { contentDimensionsFromTile, tileDimensionsFromContent, validDimensions } from "../data-interactive-utils"
 import { DIHandler, DINotification, DIResources, DIValues, DIInteractiveFrame } from "../data-interactive-types"
-import { noInteractiveFrameResult, valuesRequiredResult } from "./di-results"
+import { errorResult, noInteractiveFrameResult, valuesRequiredResult } from "./di-results"
 
 export const diInteractiveFrameHandler: DIHandler = {
   get(resources: DIResources) {
@@ -48,14 +50,27 @@ export const diInteractiveFrameHandler: DIHandler = {
     }
     return { success: true, values }
   },
-  // TODO: also handle dirty, image, openGuideConfiguration
+  // TODO: also handle openGuideConfiguration
   notify(resources: DIResources, values?: DIValues) {
     const { interactiveFrame } = resources
     if (!interactiveFrame) return noInteractiveFrameResult
 
     if (!values) return valuesRequiredResult
 
-    const { request, cursorMode } = values as DINotification
+    const { cursorMode, dirty, image, request } = values as DINotification
+
+    if (image != null) {
+      const imageData = typeof image === "string" ? parseImageDataUri(image) : undefined
+
+      // An invalid image fails the whole request, so neither dirty nor request takes effect.
+      if (!imageData) return errorResult(t("V3.DI.Error.invalidImageDataUri", { vars: [String(image).slice(0, 20)] }))
+
+      const { content, extension, mimeType } = imageData
+      appState.saveSecondaryFile(content, extension, mimeType)
+    }
+
+    if (dirty) appState.markDocumentDirty()
+
     switch (request) {
       case "indicateBusy": {
         // cursorMode may arrive as a boolean or string from the plugin API
