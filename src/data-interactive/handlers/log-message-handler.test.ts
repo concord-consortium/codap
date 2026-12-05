@@ -49,7 +49,7 @@ describe("DataInteractive LogMessageHandler", () => {
     const interactiveFrame = appState.document.content!.createOrShowTile(kWebViewTileType)!
     const priorRevisionId = (appState as any).treeManager.revisionId
     notify({ interactiveFrame }, { formatStr: "plugin state changed" })
-    expect(appState.isCurrentRevision(priorRevisionId)).toBe(false)
+    expect(appState.isCurrentRevision({ revisionId: priorRevisionId })).toBe(false)
   })
 
   it("notifies a matching monitor once, with the format string, its values and the topic", () => {

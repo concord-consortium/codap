@@ -64,37 +64,14 @@ describe("AppState", () => {
 
     it("is true for a snapshot when nothing has changed since it was taken", async () => {
       const snap = await appState.getDocumentSnapshot()
-      expect(appState.isCurrentRevision(snap.revisionId)).toBe(true)
+      expect(appState.isCurrentRevision(snap)).toBe(true)
     })
 
-    it("is false when the document's revisionId has changed", async () => {
-      await appState.getDocumentSnapshot()
-      expect(appState.isCurrentRevision("other-revision")).toBe(false)
+    it("is false when the document's revisionId has changed", () => {
+      expect(appState.isCurrentRevision({ revisionId: "other-revision" })).toBe(false)
     })
 
-    it("is false when a plugin reported a change after the snapshot, without changing revisionId", async () => {
-      const revisionId = treeManager.revisionId
-      const before = await appState.getDocumentSnapshot()
-
-      appState.markDocumentDirty()
-      expect(treeManager.revisionId).toBe(revisionId)
-      expect(appState.isCurrentRevision(before.revisionId)).toBe(false)
-
-      // a snapshot taken after the change is current
-      expect(appState.isCurrentRevision((await appState.getDocumentSnapshot()).revisionId)).toBe(true)
-    })
-
-    it("compares with the oldest snapshot taken since the last save was reported", async () => {
-      await appState.getDocumentSnapshot()
-      appState.markDocumentDirty()
-      const newer = await appState.getDocumentSnapshot()
-      // the newer snapshot includes the change, but the older one didn't, so it errs toward saving again
-      expect(appState.isCurrentRevision(newer.revisionId)).toBe(false)
-      // reporting the save starts over
-      expect(appState.isCurrentRevision((await appState.getDocumentSnapshot()).revisionId)).toBe(true)
-    })
-
-    it("a snapshot is current when storing a plugin's state while taking it changes revisionId", async () => {
+    it("is true for a snapshot when storing a plugin's state while taking it changes revisionId", async () => {
       const tile = appState.document.content!.createOrShowTile(kWebViewTileType)!
       const webView = tile.content as IWebViewModel
       webView.setDataInteractiveController({
@@ -110,7 +87,7 @@ describe("AppState", () => {
         expect(treeManager.revisionId).not.toBe("saved-revision")
         // revisionId is read after serializing, so the snapshot has the new one
         expect(snap.revisionId).toBe(treeManager.revisionId)
-        expect(appState.isCurrentRevision(snap.revisionId)).toBe(true)
+        expect(appState.isCurrentRevision(snap)).toBe(true)
       } finally {
         appState.disableDocumentMonitoring()
         webView.setDataInteractiveController(undefined)
@@ -118,7 +95,43 @@ describe("AppState", () => {
       }
     })
 
-    it("a plugin change reported while a snapshot is being taken makes that snapshot out of date", async () => {
+    it("is false when a plugin reported a change after the snapshot, without changing revisionId", async () => {
+      const revisionId = treeManager.revisionId
+      const snap = await appState.getDocumentSnapshot()
+
+      appState.markDocumentDirty()
+      expect(treeManager.revisionId).toBe(revisionId)
+      expect(appState.isCurrentRevision(snap)).toBe(false)
+
+      // a snapshot taken after the change is current
+      expect(appState.isCurrentRevision(await appState.getDocumentSnapshot())).toBe(true)
+    })
+
+    it("tracks each snapshot separately, and checking one doesn't affect the others", async () => {
+      const first = await appState.getDocumentSnapshot()
+      const second = await appState.getDocumentSnapshot()
+      appState.markDocumentDirty()
+      const third = await appState.getDocumentSnapshot()
+
+      // checking the first snapshot, as when its save completes, doesn't make the second look current
+      expect(appState.isCurrentRevision(first)).toBe(false)
+      expect(appState.isCurrentRevision(second)).toBe(false)
+      expect(appState.isCurrentRevision(third)).toBe(true)
+      // checking again gives the same answers
+      expect(appState.isCurrentRevision(first)).toBe(false)
+      expect(appState.isCurrentRevision(second)).toBe(false)
+      expect(appState.isCurrentRevision(third)).toBe(true)
+    })
+
+    it("compares only the revisionId of a snapshot that didn't come from getDocumentSnapshot", async () => {
+      const snap = await appState.getDocumentSnapshot()
+      const copy = { ...snap }
+      appState.markDocumentDirty()
+      expect(appState.isCurrentRevision(snap)).toBe(false)
+      expect(appState.isCurrentRevision(copy)).toBe(true)
+    })
+
+    it("is false for a snapshot when a plugin reported a change while it was being taken", async () => {
       const tile = appState.document.content!.createOrShowTile(kWebViewTileType)!
       const webView = tile.content as IWebViewModel
       // the plugin replies with its state, then reports a change before the snapshot completes
@@ -130,10 +143,10 @@ describe("AppState", () => {
       } as unknown as iframePhone.IframePhoneRpcEndpoint)
       try {
         const snap = await appState.getDocumentSnapshot()
-        expect(appState.isCurrentRevision(snap.revisionId)).toBe(false)
+        expect(appState.isCurrentRevision(snap)).toBe(false)
         // the next snapshot is current
         webView.setDataInteractiveController(undefined)
-        expect(appState.isCurrentRevision((await appState.getDocumentSnapshot()).revisionId)).toBe(true)
+        expect(appState.isCurrentRevision(await appState.getDocumentSnapshot())).toBe(true)
       } finally {
         webView.setDataInteractiveController(undefined)
         appState.document.content!.deleteTile(tile.id)

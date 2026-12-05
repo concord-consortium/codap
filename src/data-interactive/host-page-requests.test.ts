@@ -97,7 +97,7 @@ describe("requests from the host page", () => {
       await hostRequest({ action: "notify", resource: "logMessage", values: { formatStr: "hello" } })
       await waitForHistoryEntry()
 
-      expect(appState.isCurrentRevision(priorRevisionId)).toBe(false)
+      expect(appState.isCurrentRevision({ revisionId: priorRevisionId })).toBe(false)
       expect(appState.document.canRedo).toBe(true)
     })
   })

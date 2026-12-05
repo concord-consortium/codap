@@ -108,20 +108,27 @@ describe("handleCFMEvent", () => {
       treeManager.setRevisionId(originalRevisionId)
     })
 
-    // Runs getContent, then savedFile with the content getContent produced, as the CFM does when it saves.
-    // duringSave runs while the save is in progress, between the two.
-    async function save(duringSave?: () => void) {
+    // Runs getContent and returns the content it produced, as the CFM does when a save starts
+    async function getContent() {
       const getContentEvent = { type: "getContent", callback: jest.fn() }
       await handleCFMEvent({} as CloudFileManagerClient, getContentEvent as unknown as CloudFileManagerClientEvent)
-      const content = getContentEvent.callback.mock.calls[0][0]
+      return getContentEvent.callback.mock.calls[0][0]
+    }
 
-      duringSave?.()
-
+    // Runs savedFile with that content, as the CFM does when the save completes, and returns the dirty mock
+    async function savedFile(content: unknown) {
       const dirty = jest.fn()
       const savedFileEvent = { type: "savedFile", data: { content } }
       await handleCFMEvent({ dirty } as unknown as CloudFileManagerClient,
         savedFileEvent as unknown as CloudFileManagerClientEvent)
       return dirty
+    }
+
+    // A whole save. duringSave runs while the save is in progress.
+    async function save(duringSave?: () => void) {
+      const content = await getContent()
+      duringSave?.()
+      return savedFile(content)
     }
 
     it("leaves the document clean when nothing changed during the save", async () => {
@@ -143,6 +150,21 @@ describe("handleCFMEvent", () => {
 
         // once that change is saved, the document stays clean
         expect(await save()).not.toHaveBeenCalled()
+      } finally {
+        appState.document.content!.deleteTile(tile.id)
+      }
+    })
+
+    it("marks the document dirty again for each save whose snapshot preceded a plugin's dirty: true", async () => {
+      const tile = appState.document.content!.createOrShowTile(kWebViewTileType)!
+      try {
+        const first = await getContent()
+        const second = await getContent()
+        diInteractiveFrameHandler.notify?.({ interactiveFrame: tile }, { dirty: true })
+
+        expect(await savedFile(first)).toHaveBeenCalledWith(true)
+        // completing the first save doesn't make the second snapshot look current
+        expect(await savedFile(second)).toHaveBeenCalledWith(true)
       } finally {
         appState.document.content!.deleteTile(tile.id)
       }
