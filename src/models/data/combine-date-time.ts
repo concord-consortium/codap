@@ -166,25 +166,29 @@ export interface ICombineDateTimePreview {
  */
 export function getCombineDateTimePreview(roles: IDateTimeRoles): ICombineDateTimePreview | undefined {
   const { dateAttr, timeAttr } = roles
-  const index = dateAttr.strValues.findIndex((value, i) => !!value && !!timeAttr.strValues[i])
-  if (index < 0) return
+  // The date functions accept a Date, so read each value in its attribute's order first. A case whose date isn't a
+  // date in that order is skipped, rather than read month-first; only a time-only value is passed as text.
+  const parsePair = (i: number) => {
+    const dateValue = dateAttr.strValues[i]
+    const timeValue = timeAttr.strValues[i]
+    if (!dateValue || !timeValue) return
+    const dateParsed = convertToDate(dateValue, dateAttr.dateOrder)
+    const timeParsed = convertToDate(timeValue, timeAttr.dateOrder) ?? (isTimeOfDayString(timeValue) ? timeValue : null)
+    return dateParsed && timeParsed ? { dateValue, timeValue, dateParsed, timeParsed } : undefined
+  }
+  let pair: ReturnType<typeof parsePair>
+  for (let i = 0; i < dateAttr.strValues.length && !pair; ++i) pair = parsePair(i)
+  if (!pair) return
 
-  const dateValue = dateAttr.strValues[index]
-  const timeValue = timeAttr.strValues[index]
   const { date, year, month, dayOfMonth, hours, minutes, seconds } = dateFunctions
-  // The date functions accept a Date, so read each value in its attribute's order first. A value that isn't a date
-  // in that order gets no preview, rather than being read month-first; only a time-only value is passed as text.
-  const dateParsed = convertToDate(dateValue, dateAttr.dateOrder)
-  const timeParsed = convertToDate(timeValue, timeAttr.dateOrder) ?? (isTimeOfDayString(timeValue) ? timeValue : null)
-  if (!dateParsed || !timeParsed) return
   const combined = date.evaluate(
-    year.evaluate(dateParsed), month.evaluate(dateParsed), dayOfMonth.evaluate(dateParsed),
-    hours.evaluate(timeParsed), minutes.evaluate(timeParsed), seconds.evaluate(timeParsed)
+    year.evaluate(pair.dateParsed), month.evaluate(pair.dateParsed), dayOfMonth.evaluate(pair.dateParsed),
+    hours.evaluate(pair.timeParsed), minutes.evaluate(pair.timeParsed), seconds.evaluate(pair.timeParsed)
   )
   if (!(combined instanceof Date)) return
 
   const result = formatDate(combined, getCombinedDatePrecision(timeAttr))
-  return result ? { dateValue, timeValue, result } : undefined
+  return result ? { dateValue: pair.dateValue, timeValue: pair.timeValue, result } : undefined
 }
 
 export function uniqueAttributeName(data: IDataSet, baseName: string) {

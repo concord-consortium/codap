@@ -518,6 +518,12 @@ describe("date order", () => {
     expect(dateOrderEvidence("3-14-2026")).toBe("mdy")
     expect(dateOrderEvidence("2026-03-04")).toBeUndefined()
     expect(dateOrderEvidence("14/14/2026")).toBeUndefined()
+    expect(dateOrderEvidence("31/04/2026")).toBeUndefined()
+    expect(dateOrderEvidence("30/04/2026")).toBe("dmy")
+    expect(dateOrderEvidence("14/03/2026 10:00 GMT")).toBe("dmy")
+    expect(dateOrderEvidence(" 3/14/2026 10:00 GMT")).toBe("mdy")
+    expect(dateOrderEvidence("3/4/2026 10:00 GMT")).toBeUndefined()
+    expect(dateOrderEvidence("31/04/2026 10:00 GMT")).toBeUndefined()
     expect(dateOrderEvidence("hello")).toBeUndefined()
   })
 

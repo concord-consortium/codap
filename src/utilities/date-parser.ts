@@ -488,14 +488,27 @@ export function isNumericDateString(value: string) {
  * can be read either way is taken to be day-first.
  */
 export function dateOrderEvidence(value: string): DateOrder | undefined {
-  const match = typeof value === "string" ? matchNumericFormat(value.trim()) : null
-  if (!match) return
-  const first = Number(match[1])
-  const second = Number(match[3])
-  const isValid = (month: number, day: number) => month >= 1 && month <= 12 && day >= 1 && day <= 31
-  const isMdy = isValid(first, second)
-  const isDmy = isValid(second, first)
-  if (isMdy && isDmy) return match[2] === "." ? "dmy" : undefined
+  if (typeof value !== "string") return
+  const trimmed = value.trim()
+  let isMdy: boolean
+  let isDmy: boolean
+  let separator: string
+  const match = matchNumericFormat(trimmed)
+  if (match) {
+    const [, first, sep, second, year] = match
+    isMdy = isValidMonthDay(year, Number(first), Number(second))
+    isDmy = isValidMonthDay(year, Number(second), Number(first))
+    separator = sep
+  }
+  else {
+    // a numeric date followed by something only the built-in parser reads, e.g. "14/03/2026 10:00 GMT"
+    const prefix = trimmed.match(numericDatePrefixRE)
+    if (!prefix) return
+    isMdy = isDateString(trimmed, true, "mdy")
+    isDmy = isDateString(trimmed, true, "dmy")
+    separator = prefix[2]
+  }
+  if (isMdy && isDmy) return separator === "." ? "dmy" : undefined
   return isMdy ? "mdy" : isDmy ? "dmy" : undefined
 }
 

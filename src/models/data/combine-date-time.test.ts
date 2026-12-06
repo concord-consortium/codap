@@ -291,4 +291,16 @@ describe("combine date/time with a day-first attribute", () => {
     expect(attr(data, "day").dateOrder).toBe("dmy")
     expect(getCombineDateTimePreview({ dateAttr: attr(data, "day"), timeAttr: attr(data, "time") })).toBeUndefined()
   })
+
+  it("previews the first case whose date is a date in the attribute's order", () => {
+    const data = DataSet.create({ name: "data" })
+    data.addAttribute({ id: "day", name: "day" })
+    data.addAttribute({ id: "time", name: "time" })
+    data.addCases(toCanonical(data, [
+      { day: "3/16/2026", time: "13:45" }, { day: "14/3/2026", time: "13:45" }, { day: "15/3/2026", time: "13:45" }
+    ]))
+    const preview = getCombineDateTimePreview({ dateAttr: attr(data, "day"), timeAttr: attr(data, "time") })
+    expect(preview?.dateValue).toBe("14/3/2026")
+    expect(preview?.result).toBe(formatDate(new Date(2026, 2, 14, 13, 45), "minute"))
+  })
 })
