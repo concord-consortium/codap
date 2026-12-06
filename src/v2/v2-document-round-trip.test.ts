@@ -193,4 +193,13 @@ describe("v2 round-trip of the attribute date style", () => {
     expect(JSON.stringify(v2Json)).not.toContain("dateStyle")
     expect(restoredAttr.dateStyle).toBeUndefined()
   })
+
+  it("ignores an unknown style in a document", async () => {
+    const { v2Json } = await roundTripStyle("iso")
+    const attr = (v2Json.contexts?.[0] as any).collections[0].attrs[0]
+    attr.v3.dateStyle = "fancy"
+    const restored = getSharedModelManager(importV2Document(new CodapV2Document(v2Json)))!
+      .getSharedModelsByType<typeof SharedDataSet>(kSharedDataSetType)[0].dataSet
+    expect(restored.attrFromName("when")!.dateStyle).toBeUndefined()
+  })
 })
