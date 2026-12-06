@@ -133,6 +133,36 @@ describe("dependentCases notices from formula recalculation", () => {
     expect(handler).toHaveBeenCalledTimes(1)
   })
 
+  it("sends nothing when a hierarchy change forces a write that changes no values", () => {
+    const formulaManager = new FormulaManager()
+    const handler = jest.fn<void, [IDataSet]>()
+    formulaManager.setDependentCasesHandler(handler)
+    const dataSet = createDataSet({
+      name: "E", attributes: [{ name: "g" }, { name: "two", formula: { display: "2" } }]
+    }, { formulaManager })
+    const gId = dataSet.attrFromName("g")!.id
+    const twoId = dataSet.attrFromName("two")!.id
+    dataSet.addCases([{ __id__: "e1", [gId]: "a" }, { __id__: "e2", [gId]: "b" }])
+    const adapter = new AttributeFormulaAdapter(formulaManager.getAdapterApi())
+    formulaManager.addDataSet(dataSet)
+    formulaManager.addAdapters([adapter])
+    // moving the formula's own attribute clears its values, so that move does report a change
+    dataSet.moveAttributeToNewCollection(twoId)
+    dataSet.validateCases()
+    jest.runAllTimers()
+    handler.mockClear()
+
+    // moving g into the formula's collection gives it new cases, which forces a write of unchanged values
+    const spy = jest.spyOn(adapter, "recalculateFormula")
+    dataSet.moveAttribute(gId, { collection: dataSet.getCollectionForAttribute(twoId)!.id })
+    dataSet.validateCases()
+    jest.runAllTimers()
+    expect(spy.mock.calls.some(([, , , options]) => options?.forceWrite)).toBe(true)
+    expect(dataSet.getStrValue("e1", twoId)).toBe("2")
+    expect(handler).not.toHaveBeenCalled()
+    spy.mockRestore()
+  })
+
   it("notifies when a case edit changes the values of formulas that depend on it", () => {
     const { dataSetA, notifiedNames } = setup()
     const xId = dataSetA.attrFromName("x")!.id

@@ -125,35 +125,46 @@ export class AttributeFormulaAdapter extends FormulaManagerAdapter {
       this.computeFormula(formulaContext, extraMetadata, casesToRecalculateDesc)
     )
     if (allResults && allResults.length > 0) {
+      const { attributeId } = extraMetadata
+      const attr = dataSet.attrFromID(attributeId)
+      // Capture Maps/arrays locally to avoid repeated MST proxy access in the loops
+      const { caseInfoMap, itemInfoMap } = dataSet
+      const strValues = attr?.strValues
+      // whether the result differs from the value stored for the item
+      const differs = (result: ICase, itemId: string) => {
+        const index = itemInfoMap.get(itemId)?.index
+        if (!attr || !strValues || index == null) return true
+        const newValue = result[attributeId]
+        const currentStr = strValues[index]
+        if (typeof newValue === "number") {
+          return newValue.toString() !== currentStr
+        } else if (typeof newValue === "string") {
+          return newValue.trim() !== currentStr
+        }
+        // other types (e.g. booleans) are stored as the string importValue returns
+        return attr.importValue(newValue) !== currentStr
+      }
+      const itemIdsOf = (result: ICase) => caseInfoMap.get(result.__id__)?.childItemIds ?? [result.__id__]
+
+      if (options?.forceWrite) {
+        // A forced write skips filtering: the filter only compares against a case's first item, so it can
+        // drop results for the other items of a case whose items hold differing stored values. Whether it
+        // changes anything is checked against every item, so that an unchanged forced write isn't reported.
+        const isChanged = prf.measure("Formula.forcedWriteChanged", () =>
+          allResults.some(result => itemIdsOf(result).some(itemId => differs(result, itemId)))
+        )
+        prf.measure("Formula.setComputedCaseValues", () =>
+          dataSet.setComputedCaseValues(allResults, [attributeId])
+        )
+        return isChanged
+      }
+
       // Filter to only cases whose computed value actually changed, to avoid unnecessary
       // downstream work (attribute change notifications, filtered case updates, cascading
       // formula recalculations, tile re-renders).
-      const { attributeId } = extraMetadata
-      const attr = dataSet.attrFromID(attributeId)
-      // A forced write skips filtering: the filter only compares against a case's first item, so it can
-      // drop results for the other items of a case whose items hold differing stored values.
-      const changedResults = attr && !options?.forceWrite
-        ? prf.measure("Formula.filterChanged", () => {
-            // Capture Maps/arrays locally to avoid repeated MST proxy access in the loop
-            const { caseInfoMap, itemInfoMap } = dataSet
-            const { strValues } = attr
-            return allResults.filter(result => {
-              const caseInfo = caseInfoMap.get(result.__id__)
-              const itemId = caseInfo ? caseInfo.childItemIds[0] : result.__id__
-              const index = itemInfoMap.get(itemId)?.index
-              if (index == null) return true
-              const newValue = result[attributeId]
-              const currentStr = strValues[index]
-              if (typeof newValue === "number") {
-                return newValue.toString() !== currentStr
-              } else if (typeof newValue === "string") {
-                return newValue.trim() !== currentStr
-              }
-              // other types (e.g. booleans) are stored as the string importValue returns
-              return attr.importValue(newValue) !== currentStr
-            })
-          })
-        : allResults
+      const changedResults = prf.measure("Formula.filterChanged", () =>
+        allResults.filter(result => differs(result, itemIdsOf(result)[0]))
+      )
       if (changedResults.length > 0) {
         prf.measure("Formula.setComputedCaseValues", () =>
           dataSet.setComputedCaseValues(changedResults, [attributeId])
