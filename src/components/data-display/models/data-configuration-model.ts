@@ -328,6 +328,10 @@ export const DataConfigurationModel = types
     get uniqueAttributes() {
       return Array.from(new Set<string>(this.attributes))
     },
+    // every plotted attribute ID; a graph adds the attributes that `uniqueAttributes` omits
+    get plottedAttributeIDs(): string[] {
+      return this.uniqueAttributes
+    },
     get tipAttributes(): RoleAttrIDPair[] {
       return TipAttrRoles
         .map(role => {
@@ -885,6 +889,8 @@ export const DataConfigurationModel = types
         // from a V2 document whose legend is saved as a date), the legend's range uses the numbers
         // as they are, but these values are date seconds. Every value would then be out of range, so
         // skip the check there until the range also uses date seconds.
+        // a value that isn't a date in the attribute's order has no seconds
+        if (!isFiniteNumber(seconds)) return missingColor
         const legendAttrType = legendAttr?.type
         if (legendAttrType === "date" && self.isOutsideLegendRange(seconds)) return missingColor
         return self.legendNumericColorScale(seconds)
@@ -1395,7 +1401,7 @@ export const DataConfigurationModel = types
       // An edit that changes a date attribute's day/month order changes which of the other cases have valid dates,
       // but only the edited cases are checked again, so check them all.
       addDisposer(self, reaction(
-        () => self.uniqueAttributes.map(attrID => {
+        () => self.plottedAttributeIDs.map(attrID => {
           const attr = self.dataset?.getAttribute(attrID)
           return attr?.type === "date" ? attr.dateOrder : undefined
         }),

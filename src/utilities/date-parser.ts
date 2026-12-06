@@ -504,9 +504,12 @@ export function dateOrderEvidence(value: string): DateOrder | undefined {
     // a numeric date followed by something only the built-in parser reads, e.g. "14/03/2026 10:00 GMT"
     const prefix = trimmed.match(numericDatePrefixRE)
     if (!prefix) return
-    isMdy = isDateString(trimmed, true, "mdy")
-    isDmy = isDateString(trimmed, true, "dmy")
-    separator = prefix[2]
+    const [, first, sep, second, year] = prefix
+    if (!isAllowedNumericForm(first, sep, second, year)) return
+    // the prefix must be a date in the order itself, not just the value as a whole
+    isMdy = isValidMonthDay(year, Number(first), Number(second)) && isDateString(trimmed, true, "mdy")
+    isDmy = isValidMonthDay(year, Number(second), Number(first)) && isDateString(trimmed, true, "dmy")
+    separator = sep
   }
   if (isMdy && isDmy) return separator === "." ? "dmy" : undefined
   return isMdy ? "mdy" : isDmy ? "dmy" : undefined
