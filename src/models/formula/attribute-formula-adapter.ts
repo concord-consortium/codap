@@ -3,6 +3,7 @@ import { DEBUG_FORMULAS, debugLog } from "../../lib/debug"
 import { prf } from "../../utilities/profiler"
 import { boundaryManager } from "../boundaries/boundary-manager"
 import { isFormulaAttr, isValidFormulaAttr } from "../data/attribute"
+import type { IDataSet } from "../data/data-set"
 import { CaseInfo, ICase, IGroupedCase, symParent } from "../data/data-set-types"
 import { IFormula } from "./formula"
 import { registerFormulaAdapter } from "./formula-adapter-registry"
@@ -148,7 +149,8 @@ export class AttributeFormulaAdapter extends FormulaManagerAdapter {
               } else if (typeof newValue === "string") {
                 return newValue.trim() !== currentStr
               }
-              return true // write unknown types unconditionally
+              // other types (e.g. booleans) are stored as the string importValue returns
+              return attr.importValue(newValue) !== currentStr
             })
           })
         : allResults
@@ -187,14 +189,14 @@ export class AttributeFormulaAdapter extends FormulaManagerAdapter {
     const incorrectParentAttrId = getIncorrectParentAttrReference(formula.canonical, collectionIndex, dataSet)
     if (incorrectParentAttrId) {
       const attrName = dataSet.attrFromID(incorrectParentAttrId)?.name || ""
-      return this.setFormulaError(formulaContext, extraMetadata,
+      return this.getErrorResults(dataSet, attributeId,
         formulaError("V3.formula.error.invalidParentAttrRef", [ attrName ]))
     }
 
     const incorrectChildAttrId = getIncorrectChildAttrReference(formula.canonical, collectionIndex, dataSet)
     if (incorrectChildAttrId) {
       const attrName = dataSet.attrFromID(incorrectChildAttrId)?.name || ""
-      return this.setFormulaError(formulaContext, extraMetadata,
+      return this.getErrorResults(dataSet, attributeId,
         formulaError("DG.Formula.HierReferenceError.message", [ attrName ]))
     }
 
@@ -222,14 +224,14 @@ export class AttributeFormulaAdapter extends FormulaManagerAdapter {
     // "mixed" (both prev(self) and next(self)) cannot be resolved in a single pass and is rejected.
     const direction = getSelfReferenceDirection(formula.canonical, attributeId)
     if (direction === "mixed") {
-      return this.setFormulaError(formulaContext, extraMetadata, formulaError("V3.formula.error.mixedSelfRef"))
+      return this.getErrorResults(dataSet, attributeId, formulaError("V3.formula.error.mixedSelfRef"))
     }
 
     let compiledFormula: EvalFunction
     try {
       compiledFormula = math.compile(formula.canonical)
     } catch (e: any) {
-      return this.setFormulaError(formulaContext, extraMetadata, formulaError(e.message))
+      return this.getErrorResults(dataSet, attributeId, formulaError(e.message))
     }
     // Give the scope access to the compiled formula so that self-referencing functions like
     // next(self) can recursively re-evaluate at a future case when the cache hasn't been filled yet.
@@ -260,6 +262,12 @@ export class AttributeFormulaAdapter extends FormulaManagerAdapter {
       // can catch via `?? defaultValue`; at this boundary it should always become `""`.
       [attributeId]: formulaValues[idx] ?? UNDEF_RESULT
     }))
+  }
+
+  // The error message as the formula's value for every case. Returned by computeFormula, so that it is written
+  // like any other result, only where it differs from the stored value, and reported as a change.
+  getErrorResults(dataSet: IDataSet, attributeId: string, errorMsg: string) {
+    return dataSet.getCasesForAttributes([attributeId]).map(c => ({ __id__: c.__id__, [attributeId]: errorMsg }))
   }
 
   // Error message is set as formula output, similarly as in CODAP V2.

@@ -84,6 +84,55 @@ describe("dependentCases notices from formula recalculation", () => {
     expect(notifiedNames()).toEqual([])
   })
 
+  it("sends nothing when a boolean result is unchanged", () => {
+    const formulaManager = new FormulaManager()
+    const handler = jest.fn<void, [IDataSet]>()
+    formulaManager.setDependentCasesHandler(handler)
+    const globalValueManager = GlobalValueManager.create()
+    const mu = GlobalValue.create({ name: "mu", _value: 1 })
+    globalValueManager.addValue(mu)
+    formulaManager.addGlobalValueManager(globalValueManager)
+    const dataSet = createDataSet({
+      name: "C", attributes: [{ name: "positive", formula: { display: "mu > 0" } }]
+    }, { formulaManager })
+    dataSet.addCases([{ __id__: "c1" }])
+    formulaManager.addDataSet(dataSet)
+    formulaManager.addAdapters([new AttributeFormulaAdapter(formulaManager.getAdapterApi())])
+    expect(dataSet.getStrValue("c1", dataSet.attrFromName("positive")!.id)).toBe("true")
+
+    mu.setValue(2)
+    jest.runAllTimers()
+    expect(handler).not.toHaveBeenCalled()
+
+    mu.setValue(-1)
+    jest.runAllTimers()
+    expect(handler).toHaveBeenCalledTimes(1)
+  })
+
+  it("notifies when a hierarchy change turns a formula's values into an error", () => {
+    const formulaManager = new FormulaManager()
+    const handler = jest.fn<void, [IDataSet]>()
+    formulaManager.setDependentCasesHandler(handler)
+    const dataSet = createDataSet({
+      name: "D", attributes: [{ name: "x" }, { name: "y", formula: { display: "x" } }]
+    }, { formulaManager })
+    const xId = dataSet.attrFromName("x")!.id
+    const yId = dataSet.attrFromName("y")!.id
+    dataSet.addCases([{ __id__: "d1", [xId]: 1 }, { __id__: "d2", [xId]: 2 }])
+    formulaManager.addDataSet(dataSet)
+    formulaManager.addAdapters([new AttributeFormulaAdapter(formulaManager.getAdapterApi())])
+    jest.runAllTimers()
+    expect(handler).not.toHaveBeenCalled()
+
+    // y now sits in a parent collection above x, so its reference to x is an error
+    dataSet.moveAttributeToNewCollection(yId)
+    dataSet.validateCases()
+    jest.runAllTimers()
+    const parentCaseId = dataSet.collections[0].caseIds[0]
+    expect(dataSet.getStrValue(parentCaseId, yId)).toMatch(/x/)
+    expect(handler).toHaveBeenCalledTimes(1)
+  })
+
   it("notifies when a case edit changes the values of formulas that depend on it", () => {
     const { dataSetA, notifiedNames } = setup()
     const xId = dataSetA.attrFromName("x")!.id
