@@ -1814,7 +1814,7 @@
       "examples": [
         "split(\"Hi, what's new?\", \"a\") returns \"Hi, wh\"",
         "split(\"09/01/2016\", \"/\", 1) returns 9 (\"09\" is automatically converted to 9)",
-        "Given an attribute \"d\" that contains strings of the form \"mm/dd/yyyy\", split(d,\"/\",1) returns the month, split(d,\"/\",2) returns the day, and split(d,\"/\",3) returns the year."
+        "Given an attribute \"code\" that contains strings of the form \"AB-12-345\", split(code,\"-\",1) returns \"AB\", split(code,\"-\",2) returns 12, and split(code,\"-\",3) returns 345. For the parts of a date, use month(), dayOfMonth() and year()."
       ]
     },
     "subString": {

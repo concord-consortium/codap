@@ -33,7 +33,8 @@ export function importV2CategorySet(
   const categories = attribute.strValues.filter(value => value != null && value !== "")
   const categoriesSet = new Set(categories)
   const sortedOrder = Array.from(categoriesSet)
-  sortedOrder.sort((a, b) => compareValues(a, b, gLocale.compareStrings))
+  const { dateOrder } = attribute
+  sortedOrder.sort((a, b) => compareValues(a, b, gLocale.compareStrings, dateOrder))
 
   if (isV2CategoryMap(input)) {
     const { __order: importOrder, ..._colors } = input

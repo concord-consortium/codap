@@ -1,9 +1,11 @@
 import { cloneDeep } from "lodash"
 import { reaction } from "mobx"
-import { getSnapshot } from "mobx-state-tree"
+import { applyPatch, applySnapshot, getSnapshot } from "mobx-state-tree"
 import { FormulaManager } from "../formula/formula-manager"
 import { Attribute, IAttributeSnapshot, isFormulaAttr, isValidFormulaAttr, kHashMapSizeThreshold } from "./attribute"
 import { isAttributeType, importValueToString } from "./attribute-types"
+import { formatStdISODateString } from "../../utilities/date-iso-utils"
+import * as dateParser from "../../utilities/date-parser"
 
 describe("Attribute", () => {
 
@@ -765,6 +767,176 @@ describe("Attribute", () => {
     console.log("JSON.stringify:", `${elapsed0.toFixed(3)}ms,`,
                 "value.toString:", `${elapsed1.toFixed(3)}ms,`,
                 "% diff:", `${(100 * (elapsed0 - elapsed1) / elapsed0).toFixed(1)}%`)
+  })
+
+  describe("date order", () => {
+    it("defaults to mdy without evidence or assumption", () => {
+      const attr = Attribute.create({ name: "d", values: ["3/4/2026", "5/6/2026"] })
+      expect(attr.dateOrder).toBe("mdy")
+    })
+
+    it("uses a persisted assumption when there is no evidence", () => {
+      const attr = Attribute.create({ name: "d", values: ["3/4/2026", "5/6/2026"] })
+      attr.setAssumedDateOrder("dmy")
+      expect(attr.dateOrder).toBe("dmy")
+      expect(Attribute.create(getSnapshot(attr)).dateOrder).toBe("dmy")
+      attr.setAssumedDateOrder(undefined)
+      expect(attr.dateOrder).toBe("mdy")
+    })
+
+    it("lets evidence beat the assumption", () => {
+      const attr = Attribute.create({ name: "d", values: ["3/4/2026", "13/4/2026"], assumedDateOrder: "mdy" })
+      expect(attr.dateOrder).toBe("dmy")
+    })
+
+    it("infers day-first columns as dates and keeps values that don't fit the column's order in date columns", () => {
+      expect(Attribute.create({ name: "d", values: ["14.03.2026", "15.03.2026"] }).type).toBe("date")
+      const dayFirst = Attribute.create({ name: "d", values: ["14/3/2026", "15/3/2026", "3/16/2026"] })
+      expect(dayFirst.type).toBe("date")
+      expect(dayFirst.dateOrder).toBe("dmy")
+      const monthFirst = Attribute.create({ name: "d", values: ["3/14/2026", "3/15/2026", "13/1/2026"] })
+      expect(monthFirst.type).toBe("date")
+      expect(monthFirst.dateOrder).toBe("mdy")
+    })
+
+    it("doesn't infer a date type from values that aren't dates in either order", () => {
+      expect(Attribute.create({ name: "d", values: ["3/14/2026", "13/14/2026"] }).type).toBe("categorical")
+      expect(Attribute.create({ name: "d", values: ["3/14/2026", "1.2.10"] }).type).toBe("categorical")
+    })
+
+    it("follows a change to the assumption that decides the order without changing the type", () => {
+      // tied evidence, so the assumption decides the order
+      const attr = Attribute.create({ name: "d", values: ["3/14/2026", "13/1/2026"], assumedDateOrder: "mdy" })
+      const types: Array<string | undefined> = []
+      const orders: string[] = []
+      const disposeType = reaction(() => attr.type, type => types.push(type))
+      const disposeOrder = reaction(() => attr.dateOrder, order => orders.push(order))
+      expect(attr.type).toBe("date")
+      expect(attr.formulaDateValue("3/14/2026")).toMatch(/^2026-03-14/)
+      attr.setAssumedDateOrder("dmy")
+      expect(orders).toEqual(["dmy"])
+      expect(types).toEqual([])
+      expect(attr.type).toBe("date")
+      expect(attr.formulaDateValue("13/1/2026")).toMatch(/^2026-01-13/)
+      expect(attr.formulaDateValue("3/14/2026")).toBe("3/14/2026")
+      disposeType()
+      disposeOrder()
+    })
+
+    it("updates the inferred order when values change", () => {
+      const attr = Attribute.create({ name: "d", values: ["1/2/2003", ""] })
+      expect(attr.dateOrder).toBe("mdy")
+      attr.setValue(1, "15/2/2003")
+      expect(attr.dateOrder).toBe("dmy")
+    })
+  })
+
+  describe("formulaDateValue", () => {
+    it("returns the ISO form of dates in the attribute's order and other values unchanged", () => {
+      const attr = Attribute.create({ name: "d", values: ["14/03/2026", "3/4/2026", "abc"] })
+      expect(attr.formulaDateValue("14/03/2026")).toBe("2026-03-14T00:00:00.000Z")
+      expect(attr.formulaDateValue("3/4/2026").startsWith("2026-04-03")).toBe(true)
+      expect(attr.formulaDateValue("abc")).toBe("abc")
+    })
+
+    it("follows a change to the assumed order", () => {
+      const attr = Attribute.create({ name: "d", values: ["3/4/2026"] })
+      expect(attr.formulaDateValue("3/4/2026").startsWith("2026-03-04")).toBe(true)
+      attr.setAssumedDateOrder("dmy")
+      expect(attr.formulaDateValue("3/4/2026").startsWith("2026-04-03")).toBe(true)
+    })
+
+    it("reads values as leniently as the table, in the attribute's order", () => {
+      const attr = Attribute.create({ name: "d", values: ["14/3/2026", "3/4/2026 10:00 GMT"] })
+      expect(attr.formulaDateValue("3/4/2026 10:00 GMT"))
+        .toBe(formatStdISODateString(new Date("4/3/2026 10:00 GMT")))
+    })
+
+    it("reads text that doesn't start with a numeric date strictly", () => {
+      const attr = Attribute.create({ name: "d", userType: "date", values: ["Room 5", "12", "3/4/2026"] })
+      expect(attr.formulaDateValue("Room 5")).toBe("Room 5")
+      expect(attr.formulaDateValue("12")).toBe("12")
+      expect(attr.formulaDateValue("3/4/2026").startsWith("2026-03-04")).toBe(true)
+    })
+
+    it("doesn't parse values already in CODAP's ISO form", () => {
+      const spy = jest.spyOn(dateParser, "parseDate")
+      const attr = Attribute.create({ name: "d", values: ["2026-03-08T03:30:00.000Z"] })
+      expect(attr.formulaDateValue("2026-03-08T03:30:00.000Z")).toBe("2026-03-08T03:30:00.000Z")
+      expect(spy).not.toHaveBeenCalled()
+      spy.mockRestore()
+    })
+
+    it("returns values in CODAP's ISO form and values that aren't valid dates unchanged", () => {
+      const attr = Attribute.create({ name: "d", values: ["2026-03-08T03:30:00.000Z", "2026-19-01T00:00:00.000Z"] })
+      expect(attr.formulaDateValue("2026-03-08T03:30:00.000Z")).toBe("2026-03-08T03:30:00.000Z")
+      expect(attr.formulaDateValue("2026-19-01T00:00:00.000Z")).toBe("2026-19-01T00:00:00.000Z")
+    })
+
+    it("follows an assumed order changed by a patch, as undo and redo apply it", () => {
+      const attr = Attribute.create({ name: "d", values: ["3/4/2026"] })
+      expect(attr.formulaDateValue("3/4/2026").startsWith("2026-03-04")).toBe(true)
+      applyPatch(attr, { op: "replace", path: "/assumedDateOrder", value: "dmy" })
+      expect(attr.formulaDateValue("3/4/2026").startsWith("2026-04-03")).toBe(true)
+    })
+
+    it("clears its memo when new values change the inferred order", () => {
+      const attr = Attribute.create({ name: "d", values: ["3/4/2026"] })
+      expect(attr.formulaDateValue("3/4/2026").startsWith("2026-03-04")).toBe(true)
+      attr.addValue("14/3/2026")
+      expect(attr.dateOrder).toBe("dmy")
+      expect(attr.formulaDateValue("3/4/2026").startsWith("2026-04-03")).toBe(true)
+    })
+  })
+
+  describe("assumeDateOrderFor", () => {
+    it("assumes the display order for the first numeric dates", () => {
+      const attr = Attribute.create({ name: "d", values: ["", "abc"] })
+      expect(attr.assumeDateOrderFor(["abc", 2])).toBeUndefined()
+      expect(attr.assumedDateOrder).toBeUndefined()
+      expect(attr.assumeDateOrderFor(["3/4/2026"])).toBe("mdy")
+      expect(attr.assumedDateOrder).toBe("mdy")
+    })
+
+    it("assumes the order the attribute already reads in when it holds numeric dates", () => {
+      const attr = Attribute.create({ name: "d", values: ["14/3/2026", "3/4/2026"] })
+      expect(attr.assumeDateOrderFor(["5/6/2026"])).toBe("dmy")
+    })
+
+    it("keeps an existing assumption", () => {
+      const attr = Attribute.create({ name: "d", values: [], assumedDateOrder: "dmy" })
+      expect(attr.assumeDateOrderFor(["3/4/2026"])).toBeUndefined()
+      expect(attr.assumedDateOrder).toBe("dmy")
+    })
+  })
+
+  describe("dateOrder reactivity", () => {
+    it("follows values replaced by applying a snapshot, as a document update does", () => {
+      const attr = Attribute.create({ name: "d", values: ["3/4/2026", "14/3/2026"] })
+      expect(attr.dateOrder).toBe("dmy")
+      expect(attr.formulaDateValue("3/4/2026").startsWith("2026-04-03")).toBe(true)
+      const orders: string[] = []
+      const dispose = reaction(() => attr.dateOrder, order => orders.push(order))
+      attr.prepareSnapshot()
+      const snapshot = getSnapshot(attr)
+      attr.completeSnapshot()
+      applySnapshot(attr, { ...snapshot, values: ["3/4/2026"] })
+      attr.afterApplySnapshot()
+      expect(attr.strValues).toEqual(["3/4/2026"])
+      expect(attr.dateOrder).toBe("mdy")
+      expect(orders).toEqual(["mdy"])
+      expect(attr.formulaDateValue("3/4/2026").startsWith("2026-03-04")).toBe(true)
+      dispose()
+    })
+
+    it("notifies observers when new values change the inferred order", () => {
+      const attr = Attribute.create({ name: "d", values: ["3/4/2026", "5/6/2026"] })
+      const orders: string[] = []
+      const dispose = reaction(() => attr.dateOrder, order => orders.push(order))
+      attr.addValue("14/3/2026")
+      expect(orders).toEqual(["dmy"])
+      dispose()
+    })
   })
 
 })

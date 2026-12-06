@@ -1,5 +1,7 @@
 import { parse, ParseConfig, ParseResult } from "papaparse"
 import { DataSet, IDataSet } from "../models/data/data-set"
+import { getDisplayDateOrder } from "./date-order"
+import { isNumericDateString } from "./date-parser"
 import { insertImporterTile } from "./generic-import"
 
 type RowType = Record<string, string>
@@ -38,6 +40,12 @@ export function convertParsedCsvToDataSet(results: CsvParseResult, filename: str
   }
   // add cases
   ds.addCases(results.data, { canonicalize: true })
+
+  // Each column with numeric dates assumes the display order, which applies only where its values give no evidence.
+  const displayOrder = getDisplayDateOrder()
+  ds.attributes.forEach(attr => {
+    if (attr.strValues.some(value => isNumericDateString(value))) attr.setAssumedDateOrder(displayOrder)
+  })
 
   return ds
 }

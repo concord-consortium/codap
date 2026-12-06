@@ -23,6 +23,16 @@ describe("CategorySet", () => {
     }
   }))
 
+  it("sorts date values in the attribute's date order", () => {
+    const values = ["1/5/2026", "3/4/2026", "2/4/2026"]
+    const dmy = Attribute.create({ name: "d", values, assumedDateOrder: "dmy" })
+    const dmyTree = Tree.create({ attribute: dmy, categories: { attribute: dmy.id } })
+    expect(dmyTree.categories.valuesArray).toEqual(["2/4/2026", "3/4/2026", "1/5/2026"])
+    const mdy = Attribute.create({ name: "d", values })
+    const mdyTree = Tree.create({ attribute: mdy, categories: { attribute: mdy.id } })
+    expect(mdyTree.categories.valuesArray).toEqual(["1/5/2026", "2/4/2026", "3/4/2026"])
+  })
+
   it("constructs provisional CategorySets", () => {
     const data = DataSet.create()
     data.addAttribute({ id: "aId", name: "aFree" })

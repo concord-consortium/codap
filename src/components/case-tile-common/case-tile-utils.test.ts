@@ -9,7 +9,14 @@ import { kCaseCardTileType } from "../case-card/case-card-defs"
 import "../case-card/case-card-registration"
 import { kCaseTableTileType } from "../case-table/case-table-defs"
 import "../case-table/case-table-registration"
+import { onAnyAction } from "../../utilities/mst-utils"
 import { applyCaseValueChanges, createOrShowTableOrCardForDataset, toggleCardTable } from "./case-tile-utils"
+
+let mockDisplayDateOrder: "mdy" | "dmy" = "mdy"
+jest.mock("../../utilities/date-order", () => ({
+  ...jest.requireActual("../../utilities/date-order"),
+  getDisplayDateOrder: () => mockDisplayDateOrder
+}))
 
 describe("createOrShowTableOrCardForDataset", () => {
   const documentContent = appState.document.content!
@@ -150,5 +157,62 @@ describe("applyCaseValueChanges", () => {
 
     expect(spy).toHaveBeenCalledTimes(1)
     expect(dataset.getStrValue(itemId, a4.id)).toBe("999")
+  })
+})
+
+describe("applyCaseValueChanges date order", () => {
+  afterEach(() => {
+    mockDisplayDateOrder = "mdy"
+  })
+
+  it("records the display order when the first numeric date is entered", () => {
+    mockDisplayDateOrder = "dmy"
+    const { dataset, a3 } = setupTestDataset()
+    const itemId = dataset.getItemAtIndex(0)!.__id__
+    expect(a3.assumedDateOrder).toBeUndefined()
+    applyCaseValueChanges(dataset, [{ __id__: itemId, [a3.id]: "1/2/2003" }], undefined, [a3.id])
+    expect(a3.assumedDateOrder).toBe("dmy")
+  })
+
+  it("records the order before the values are written, so formulas recalculated by the write see it", () => {
+    mockDisplayDateOrder = "dmy"
+    const { dataset, a3 } = setupTestDataset()
+    const itemId = dataset.getItemAtIndex(0)!.__id__
+    const orderSeenAfterWrite: Array<string | undefined> = []
+    const dispose = onAnyAction(dataset, () => { orderSeenAfterWrite.push(a3.assumedDateOrder) })
+    applyCaseValueChanges(dataset, [{ __id__: itemId, [a3.id]: "1/2/2003" }], undefined, [a3.id])
+    dispose()
+    expect(orderSeenAfterWrite.length).toBeGreaterThan(0)
+    expect(orderSeenAfterWrite.every(order => order === "dmy")).toBe(true)
+  })
+
+  it("keeps month-first when the attribute already holds numeric dates that were read that way", () => {
+    mockDisplayDateOrder = "dmy"
+    const { dataset, a3 } = setupTestDataset()
+    const [id0, id1, id2] = [0, 1, 2].map(index => dataset.getItemAtIndex(index)!.__id__)
+    dataset.setCaseValues([{ __id__: id0, [a3.id]: "3/4/2026" }, { __id__: id1, [a3.id]: "5/6/2026" }])
+    expect(a3.assumedDateOrder).toBeUndefined()
+    expect(a3.formulaDateValue("3/4/2026")).toMatch(/^2026-03-04/)
+    applyCaseValueChanges(dataset, [{ __id__: id2, [a3.id]: "7/8/2026" }], undefined, [a3.id])
+    expect(a3.dateOrder).toBe("mdy")
+    expect(a3.formulaDateValue(a3.strValue(0))).toMatch(/^2026-03-04/)
+  })
+
+  it("keeps an existing assumption", () => {
+    mockDisplayDateOrder = "dmy"
+    const { dataset, a3 } = setupTestDataset()
+    const itemId = dataset.getItemAtIndex(0)!.__id__
+    a3.setAssumedDateOrder("mdy")
+    applyCaseValueChanges(dataset, [{ __id__: itemId, [a3.id]: "1/2/2003" }], undefined, [a3.id])
+    expect(a3.assumedDateOrder).toBe("mdy")
+  })
+
+  it("records nothing for values that are not numeric dates", () => {
+    mockDisplayDateOrder = "dmy"
+    const { dataset, a3 } = setupTestDataset()
+    const itemId = dataset.getItemAtIndex(0)!.__id__
+    applyCaseValueChanges(dataset, [{ __id__: itemId, [a3.id]: "hello" }], undefined, [a3.id])
+    applyCaseValueChanges(dataset, [{ __id__: itemId, [a3.id]: "2003-02-01" }], undefined, [a3.id])
+    expect(a3.assumedDateOrder).toBeUndefined()
   })
 })

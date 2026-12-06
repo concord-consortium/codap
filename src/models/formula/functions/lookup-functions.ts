@@ -3,6 +3,7 @@ import type { MathNode } from "mathjs"
 import { t } from "../../../utilities/translation/translate"
 import type { IDataSet } from "../../data/data-set"
 import { CurrentScope, DisplayNameMap, FValue, ILookupDependency, LookupStringConstantArg } from "../formula-types"
+import { formulaValueConverter, getFormulaValue } from "../utils/formula-value-utils"
 import { isConstantStringNode } from "../utils/mathjs-utils"
 import { basicCanonicalNameToDependency, rmCanonicalPrefix } from "../utils/name-mapping-utils"
 import { UNDEF_RESULT, equal, evaluateNode, getRootScope } from "./function-utils"
@@ -124,7 +125,7 @@ export const lookupFunctions = {
       // this matches V2, which counted the shown cases of the attribute's collection, in the case table's order
       const fn = (index: number) => {
         const itemId = dataSet.itemIds[index - 1]
-        return (itemId && dataSet.getValue(itemId, attrId)) || UNDEF_RESULT
+        return (itemId && getFormulaValue(dataSet, attrId, dataSet.getValue(itemId, attrId))) || UNDEF_RESULT
       }
       if (Array.isArray(indexArg)) {
         return indexArg.map(fn)
@@ -178,18 +179,22 @@ export const lookupFunctions = {
       if (!dataSet) {
         throw new Error(t("DG.Formula.LookupDataSetError.description", { vars: [ dataSetId ] }))
       }
-      if (!dataSet.attrFromID(attrId)) {
+      const attr = dataSet.attrFromID(attrId)
+      if (!attr) {
         throw new Error(t("DG.Formula.LookupAttrError.description", { vars: [ attrId, dataSet.title || "" ] }))
       }
-      if (!dataSet.attrFromID(otherAttrId)) {
+      const keyAttr = dataSet.attrFromID(otherAttrId)
+      if (!keyAttr) {
         throw new Error(t("DG.Formula.LookupAttrError.description", { vars: [ otherAttrId, dataSet.title || "" ] }))
       }
+      const toFormulaValue = formulaValueConverter(attr)
+      const toKeyFormulaValue = formulaValueConverter(keyAttr)
       // lookupByKey can be executed in aggregate context, so we need to handle array arguments.
       const fn = (keyAttrValue: FValue) => {
         for (const c of dataSet.items) {
-          const val = dataSet.getValue(c.__id__, otherAttrId)
+          const val = toKeyFormulaValue(dataSet.getValue(c.__id__, otherAttrId))
           if (equal(val, keyAttrValue)) {
-            return dataSet.getValue(c.__id__, attrId) || UNDEF_RESULT
+            return toFormulaValue(dataSet.getValue(c.__id__, attrId)) || UNDEF_RESULT
           }
         }
         return UNDEF_RESULT

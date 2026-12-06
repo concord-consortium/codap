@@ -1,3 +1,4 @@
+import { DateOrder } from "./date-order"
 import { fixYear, isDateString, parseDate } from "./date-parser"
 import { goodTickValue, isFiniteNumber, isNumber } from "./math-utils"
 import { gLocale } from "./translation/locale"
@@ -194,9 +195,9 @@ export function isDate(iValue: any): iValue is Date {
 }
 
 // returns whether the specified value is interpretable as a date, and if so its date value
-export function checkDate(value: any): [false] | [true, Date] {
+export function checkDate(value: any, order: DateOrder = "mdy"): [false] | [true, Date] {
   if (value instanceof Date) return [true, value]
-  const result = parseDate(value)
+  const result = parseDate(value, false, order)
   return result ? [true, result] : [false]
 }
 
@@ -304,12 +305,12 @@ export function createDate(...args: (string | number)[]): Date | null {
   return isNaN(date.valueOf()) ? null : date
 }
 
-export function convertToDate(date: any): Date | null {
+export function convertToDate(date: any, order: DateOrder = "mdy"): Date | null {
   if (isDate(date)) {
     return date
   }
   if (typeof date === "string" && !isNumber(date)) {
-    return parseDate(date, true)
+    return parseDate(date, true, order)
   }
   if (isNumber(date)) {
     return createDate(Number(date))
@@ -317,9 +318,9 @@ export function convertToDate(date: any): Date | null {
   return null
 }
 
-export function stringValuesToDateSeconds(values: string[]): number[] {
+export function stringValuesToDateSeconds(values: string[], order: DateOrder = "mdy"): number[] {
   return values.map(value => {
-    const date = parseDate(value, true)
+    const date = parseDate(value, true, order)
     return date ? date.getTime() / 1000 : NaN
   }).filter(isFiniteNumber)
 }

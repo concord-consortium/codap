@@ -557,5 +557,14 @@ describe("GraphContentModel", () => {
       expect(graphModel.caseTipText(["aDay", "aMonth", "aLoose", "aBad"], "c1", dataset))
         .toBe("day: 5/1/2024<br>month: 5/2024<br>loose: 5/1/2024<br>bad: abc")
     })
+
+    it("reads date values in the attribute's date order", () => {
+      const dataset = DataSet.create({ name: "dates" })
+      dataset.addAttribute({ id: "aDmy", name: "dmy", userType: "date", precision: "day", assumedDateOrder: "dmy" })
+      dataset.addAttribute({ id: "aMdy", name: "mdy", userType: "date", precision: "day" })
+      dataset.addCases([{ __id__: "c1", aDmy: "3/4/2026", aMdy: "3/4/2026" }])
+      const graphModel = GraphContentModel.create({})
+      expect(graphModel.caseTipText(["aDmy", "aMdy"], "c1", dataset)).toBe("dmy: 4/3/2026<br>mdy: 3/4/2026")
+    })
   })
 })

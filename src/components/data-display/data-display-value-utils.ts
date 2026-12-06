@@ -13,7 +13,7 @@ export function dataDisplayGetNumericValue(dataset: Maybe<IDataSet>, caseID: str
   if (!strValue) return
 
   if (attr?.type === 'date') {
-    const dateInMS = convertToDate(strValue)?.valueOf()
+    const dateInMS = convertToDate(strValue, attr.dateOrder)?.valueOf()
     return dateInMS != null ? dateInMS / 1000 : undefined
   }
 

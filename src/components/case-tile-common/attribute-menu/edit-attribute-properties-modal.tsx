@@ -105,7 +105,7 @@ export const EditAttributePropertiesModal = ({ attributeId, finalFocusRef, isOpe
       // plain numbers are only inferred as years
       const inferredPrecision = isEveryValuePlainNumber
         ? attribute?.isInferredYearType() ? "year" : undefined
-        : attribute && inferDatePrecision(attribute.strValues)
+        : attribute && inferDatePrecision(attribute.strValues, attribute.dateOrder)
       if (!isDatePrecisionChosen && inferredPrecision) {
         preInferencePrecision.current = { precision }
         setPrecision(inferredPrecision)

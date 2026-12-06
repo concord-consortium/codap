@@ -1,9 +1,18 @@
-import { render, screen } from "@testing-library/react"
+import { fireEvent, render, screen, waitFor } from "@testing-library/react"
+import { DateOrder } from "../../utilities/date-order"
+import { gLocale } from "../../utilities/translation/locale"
 import { MultiScale } from "../axis/models/multi-scale"
 import { isDateAxisModel } from "../axis/models/numeric-axis-models"
+import { EditableSliderValue } from "./editable-slider-value"
 import { ISliderModel } from "./slider-model"
 import { SliderRangeValues } from "./slider-range-values"
 import { addDates, setupSliderAndData } from "./slider-test-utils"
+
+let mockDisplayOrder: DateOrder = "mdy"
+jest.mock("../../utilities/date-order", () => ({
+  ...jest.requireActual("../../utilities/date-order"),
+  getDisplayDateOrder: () => mockDisplayOrder
+}))
 
 // the range's ends as shown, e.g. ["5/1/2005", "6/14/2005"] from "visible value(s) = 5/1/2005 - 6/14/2005"
 function renderRangeEnds(slider: ISliderModel) {
@@ -40,5 +49,80 @@ describe("a range slider bound to a date attribute", () => {
     const dates = addDates(content, [first, last])
     slider.configureFromAttribute(dates, dates.attrFromName("when")!.id)
     expect(renderRangeEnds(slider)).toEqual(ends)
+  })
+})
+
+describe("a date slider's current-value field", () => {
+  it("reads typed text in the displayed date order", async () => {
+    mockDisplayOrder = "dmy"
+    const { content, slider } = await setupSliderAndData()
+    const dates = addDates(content, ["2020-01-01", "2026-12-31"])
+    slider.configureFromAttribute(dates, dates.attrFromName("when")!.id)
+    const multiScale = new MultiScale({ scaleType: "linear", orientation: "horizontal" })
+    multiScale.setLength(300)
+    multiScale.setNumericDomain(slider.axis.domain)
+    render(<EditableSliderValue sliderModel={slider} multiScale={multiScale}/>)
+    const input = screen.getByTestId("slider-variable-value-text-input")
+    fireEvent.change(input, { target: { value: "14/3/2026" } })
+    fireEvent.blur(input)
+    await waitFor(() => expect(slider.value).toBe(new Date(2026, 2, 14).valueOf() / 1000))
+    mockDisplayOrder = "mdy"
+  })
+
+  it("reads dates displayed with spaces after the dots in the displayed order", async () => {
+    mockDisplayOrder = "dmy"
+    const { content, slider } = await setupSliderAndData()
+    const dates = addDates(content, ["2020-01-01", "2026-12-31"])
+    slider.configureFromAttribute(dates, dates.attrFromName("when")!.id)
+    const multiScale = new MultiScale({ scaleType: "linear", orientation: "horizontal" })
+    multiScale.setLength(300)
+    multiScale.setNumericDomain(slider.axis.domain)
+    render(<EditableSliderValue sliderModel={slider} multiScale={multiScale}/>)
+    const input = screen.getByTestId("slider-variable-value-text-input")
+    fireEvent.change(input, { target: { value: "3. 4. 2026" } })
+    fireEvent.blur(input)
+    await waitFor(() => expect(slider.value).toBe(new Date(2026, 3, 3).valueOf() / 1000))
+    mockDisplayOrder = "mdy"
+  })
+
+  it("leaves the value alone on a blur without edits, even when the displayed date doesn't read back", async () => {
+    const { content, slider } = await setupSliderAndData()
+    const dates = addDates(content, ["2020-01-01", "2026-12-31"])
+    slider.configureFromAttribute(dates, dates.attrFromName("when")!.id)
+    const before = slider.value
+    const multiScale = new MultiScale({ scaleType: "linear", orientation: "horizontal" })
+    multiScale.setLength(300)
+    multiScale.setNumericDomain(slider.axis.domain)
+    const original = gLocale.current
+    // Thai displays Buddhist-era years, which read back 543 years later
+    gLocale.setCurrent("th")
+    const { unmount } = render(<EditableSliderValue sliderModel={slider} multiScale={multiScale}/>)
+    try {
+      const input = screen.getByTestId("slider-variable-value-text-input")
+      fireEvent.focus(input)
+      fireEvent.blur(input)
+      expect(slider.value).toBe(before)
+    } finally {
+      unmount()
+      gLocale.setCurrent(original)
+    }
+  })
+
+  it("keeps its value when typed text isn't a date in the displayed order", async () => {
+    mockDisplayOrder = "dmy"
+    const { content, slider } = await setupSliderAndData()
+    const dates = addDates(content, ["2020-01-01", "2026-12-31"])
+    slider.configureFromAttribute(dates, dates.attrFromName("when")!.id)
+    const before = slider.value
+    const multiScale = new MultiScale({ scaleType: "linear", orientation: "horizontal" })
+    multiScale.setLength(300)
+    multiScale.setNumericDomain(slider.axis.domain)
+    render(<EditableSliderValue sliderModel={slider} multiScale={multiScale}/>)
+    const input = screen.getByTestId("slider-variable-value-text-input")
+    fireEvent.change(input, { target: { value: "04/13/2026" } })
+    fireEvent.blur(input)
+    expect(slider.value).toBe(before)
+    expect(slider.axis.domain[0]).toBeGreaterThan(0)
+    mockDisplayOrder = "mdy"
   })
 })
