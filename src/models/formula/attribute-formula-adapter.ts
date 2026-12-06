@@ -113,7 +113,7 @@ export class AttributeFormulaAdapter extends FormulaManagerAdapter {
     casesToRecalculateDesc: ICase[] | "ALL_CASES" = "ALL_CASES", options?: IRecalculateOptions) {
     if (formulaContext.formula.empty) {
       // Do nothing. Recalculating of empty formula would erase dataset values.
-      return
+      return false
     }
 
     const dataSet = this.api.getDatasets().get(extraMetadata.dataSetId)
@@ -156,8 +156,10 @@ export class AttributeFormulaAdapter extends FormulaManagerAdapter {
         prf.measure("Formula.setComputedCaseValues", () =>
           dataSet.setComputedCaseValues(changedResults, [attributeId])
         )
+        return true
       }
     }
+    return false
   }
 
   computeFormula(formulaContext: IFormulaContext, extraMetadata: IAttrFormulaExtraMetadata,
