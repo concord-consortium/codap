@@ -506,9 +506,14 @@ export function dateOrderEvidence(value: string): DateOrder | undefined {
     if (!prefix) return
     const [, first, sep, second, year] = prefix
     if (!isAllowedNumericForm(first, sep, second, year)) return
-    // the prefix must be a date in the order itself, not just the value as a whole
-    isMdy = isValidMonthDay(year, Number(first), Number(second)) && isDateString(trimmed, true, "mdy")
-    isDmy = isValidMonthDay(year, Number(second), Number(first)) && isDateString(trimmed, true, "dmy")
+    // the value must read as its leading date in the order, not just as some date
+    const readsAs = (order: DateOrder, month: number, day: number) => {
+      if (!isValidMonthDay(year, month, day)) return false
+      const date = parseDate(trimmed, true, order)
+      return !!date && date.getMonth() + 1 === month && date.getDate() === day
+    }
+    isMdy = readsAs("mdy", Number(first), Number(second))
+    isDmy = readsAs("dmy", Number(second), Number(first))
     separator = sep
   }
   if (isMdy && isDmy) return separator === "." ? "dmy" : undefined

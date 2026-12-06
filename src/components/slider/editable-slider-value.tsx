@@ -41,7 +41,8 @@ export const EditableSliderValue = observer(function EditableSliderValue({slider
     if (sliderModel.scaleType === 'numeric') {
       return parseFloat(value)
     }
-    const dateValue = convertToDate(value, getDisplayDateOrder())
+    // some locales display dates as "3. 4. 2026"; without the spaces it reads as a numeric date in the display order
+    const dateValue = convertToDate(value.replace(/(\d)\.\s+(?=\d)/g, "$1."), getDisplayDateOrder())
     return dateValue ? dateValue.valueOf() / 1000 : NaN
   }
 

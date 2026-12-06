@@ -68,6 +68,22 @@ describe("a date slider's current-value field", () => {
     mockDisplayOrder = "mdy"
   })
 
+  it("reads dates displayed with spaces after the dots in the displayed order", async () => {
+    mockDisplayOrder = "dmy"
+    const { content, slider } = await setupSliderAndData()
+    const dates = addDates(content, ["2020-01-01", "2026-12-31"])
+    slider.configureFromAttribute(dates, dates.attrFromName("when")!.id)
+    const multiScale = new MultiScale({ scaleType: "linear", orientation: "horizontal" })
+    multiScale.setLength(300)
+    multiScale.setNumericDomain(slider.axis.domain)
+    render(<EditableSliderValue sliderModel={slider} multiScale={multiScale}/>)
+    const input = screen.getByTestId("slider-variable-value-text-input")
+    fireEvent.change(input, { target: { value: "3. 4. 2026" } })
+    fireEvent.blur(input)
+    await waitFor(() => expect(slider.value).toBe(new Date(2026, 3, 3).valueOf() / 1000))
+    mockDisplayOrder = "mdy"
+  })
+
   it("keeps its value when typed text isn't a date in the displayed order", async () => {
     mockDisplayOrder = "dmy"
     const { content, slider } = await setupSliderAndData()
