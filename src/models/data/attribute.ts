@@ -33,6 +33,7 @@ import { formatStdISODateString, isStdISODateString } from "../../utilities/date
 import {
   hasNumericDatePrefix, inferDateOrder, isDateString, isNumericDateString, parseDate
 } from "../../utilities/date-parser"
+import { DateStyle, kDateStyles } from "../../utilities/date-format"
 import { DateOrder, getDisplayDateOrder } from "../../utilities/date-order"
 import { DatePrecision, datePrecisions } from "../../utilities/date-utils"
 import { hashString } from "../../utilities/js-utils"
@@ -81,6 +82,8 @@ export const Attribute = V2Model.named("Attribute").props({
   precision: types.maybe(types.union(types.number, types.enumeration(datePrecisions))),
   // the day/month order assumed for ambiguous numeric dates when the values give no evidence
   assumedDateOrder: types.maybe(types.enumeration<DateOrder>(["mdy", "dmy"])),
+  // how a date attribute's values are displayed; undefined means numeric
+  dateStyle: types.maybe(types.enumeration<DateStyle>(kDateStyles)),
   formula: types.maybe(Formula),
   // simple array -- _not_ MST all the way down to the array elements
   // due to its frozen nature, clients should _not_ use `values` directly
@@ -153,6 +156,10 @@ export const Attribute = V2Model.named("Attribute").props({
     inferredDateOrder: cachedFnFactory<DateOrder | undefined>(() => inferDateOrder(self.strValues))
   }))
   .views(self => ({
+    // undefined dateStyle means numeric
+    get effectiveDateStyle(): DateStyle {
+      return self.dateStyle ?? "numeric"
+    },
     // evidence from the values beats the stored assumption; without either, numeric dates read month-first
     get dateOrder(): DateOrder {
       // this is a MobX computed value, so like `type` it depends on changeCount to know when the values changed
@@ -477,6 +484,9 @@ export const Attribute = V2Model.named("Attribute").props({
     },
     setDescription(description?: string) {
       self.description = description
+    },
+    setDateStyle(style?: DateStyle) {
+      self.dateStyle = style === "numeric" ? undefined : style
     },
     setAssumedDateOrder(order?: DateOrder) {
       self.assumedDateOrder = order

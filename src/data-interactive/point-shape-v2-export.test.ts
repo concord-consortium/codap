@@ -72,4 +72,13 @@ describe("point shape v2 export", () => {
     expect(v2Attr.v3?.categoryShapes).toEqual({ land: "star" })
     expect(v2Attr.v3?.categoryShapes?.water).toBeUndefined()
   })
+
+  it("writes a non-numeric date style into the v3 namespace alongside shapes", () => {
+    dataSet.attributes[0].setDateStyle("iso")
+    expect(convertAttributeToV2(dataSet.attributes[0], dataSet).v3).toEqual({ dateStyle: "iso" })
+
+    categorySet().setShapeForCategory("land", "star")
+    expect(convertAttributeToV2(dataSet.attributes[0], dataSet).v3)
+      .toEqual({ categoryShapes: { land: "star" }, dateStyle: "iso" })
+  })
 })

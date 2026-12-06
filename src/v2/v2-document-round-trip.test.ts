@@ -166,3 +166,31 @@ describe("v2 document round-trip of point shapes", () => {
     expect(v2Attr._categoryMap.__order).toEqual(["both", "land", "water"])
   })
 })
+
+describe("v2 round-trip of the attribute date style", () => {
+  async function roundTripStyle(style?: "iso" | "long") {
+    const document = createCodapDocument()
+    const sharedModelManager = getSharedModelManager(document)!
+    const data = createDataSet({ attributes: [{ name: "when" }] })
+    if (style) data.attrFromName("when")!.setDateStyle(style)
+    const sharedDataSet = SharedDataSet.create()
+    sharedDataSet.setDataSet(data)
+    sharedModelManager.addSharedModel(sharedDataSet)
+    const v2Json = await serializeCodapV2Document(document)
+    const restored = getSharedModelManager(importV2Document(new CodapV2Document(v2Json)))!
+      .getSharedModelsByType<typeof SharedDataSet>(kSharedDataSetType)[0].dataSet
+    return { v2Json, restoredAttr: restored.attrFromName("when")! }
+  }
+
+  it("restores the style from the attribute's v3 block", async () => {
+    const { v2Json, restoredAttr } = await roundTripStyle("iso")
+    expect((v2Json.contexts?.[0] as any)?.collections?.[0]?.attrs?.[0]?.v3?.dateStyle).toBe("iso")
+    expect(restoredAttr.dateStyle).toBe("iso")
+  })
+
+  it("imports an attribute without a style as numeric", async () => {
+    const { v2Json, restoredAttr } = await roundTripStyle()
+    expect(JSON.stringify(v2Json)).not.toContain("dateStyle")
+    expect(restoredAttr.dateStyle).toBeUndefined()
+  })
+})
