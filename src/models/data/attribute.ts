@@ -413,6 +413,8 @@ export const Attribute = V2Model.named("Attribute").props({
     },
     afterApplySnapshot() {
       self.initializeVolatileState()
+      // the values may have changed, so invalidate the inferred types and date order and notify observers
+      self.incChangeCount()
     }
   }))
   .views(self => ({

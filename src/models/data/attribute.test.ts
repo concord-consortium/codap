@@ -1,6 +1,6 @@
 import { cloneDeep } from "lodash"
 import { reaction } from "mobx"
-import { applyPatch, getSnapshot } from "mobx-state-tree"
+import { applyPatch, applySnapshot, getSnapshot } from "mobx-state-tree"
 import { FormulaManager } from "../formula/formula-manager"
 import { Attribute, IAttributeSnapshot, isFormulaAttr, isValidFormulaAttr, kHashMapSizeThreshold } from "./attribute"
 import { isAttributeType, importValueToString } from "./attribute-types"
@@ -895,6 +895,24 @@ describe("Attribute", () => {
   })
 
   describe("dateOrder reactivity", () => {
+    it("follows values replaced by applying a snapshot, as a document update does", () => {
+      const attr = Attribute.create({ name: "d", values: ["3/4/2026", "14/3/2026"] })
+      expect(attr.dateOrder).toBe("dmy")
+      expect(attr.formulaDateValue("3/4/2026").startsWith("2026-04-03")).toBe(true)
+      const orders: string[] = []
+      const dispose = reaction(() => attr.dateOrder, order => orders.push(order))
+      attr.prepareSnapshot()
+      const snapshot = getSnapshot(attr)
+      attr.completeSnapshot()
+      applySnapshot(attr, { ...snapshot, values: ["3/4/2026"] })
+      attr.afterApplySnapshot()
+      expect(attr.strValues).toEqual(["3/4/2026"])
+      expect(attr.dateOrder).toBe("mdy")
+      expect(orders).toEqual(["mdy"])
+      expect(attr.formulaDateValue("3/4/2026").startsWith("2026-03-04")).toBe(true)
+      dispose()
+    })
+
     it("notifies observers when new values change the inferred order", () => {
       const attr = Attribute.create({ name: "d", values: ["3/4/2026", "5/6/2026"] })
       const orders: string[] = []
