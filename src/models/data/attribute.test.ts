@@ -5,6 +5,7 @@ import { FormulaManager } from "../formula/formula-manager"
 import { Attribute, IAttributeSnapshot, isFormulaAttr, isValidFormulaAttr, kHashMapSizeThreshold } from "./attribute"
 import { isAttributeType, importValueToString } from "./attribute-types"
 import { formatStdISODateString } from "../../utilities/date-iso-utils"
+import * as dateParser from "../../utilities/date-parser"
 
 describe("Attribute", () => {
 
@@ -788,7 +789,7 @@ describe("Attribute", () => {
       expect(attr.dateOrder).toBe("dmy")
     })
 
-    it("infers day-first columns as dates and keeps conflicting minorities in date columns", () => {
+    it("infers day-first columns as dates and keeps values that don't fit the column's order in date columns", () => {
       expect(Attribute.create({ name: "d", values: ["14.03.2026", "15.03.2026"] }).type).toBe("date")
       const dayFirst = Attribute.create({ name: "d", values: ["14/3/2026", "15/3/2026", "3/16/2026"] })
       expect(dayFirst.type).toBe("date")
@@ -838,7 +839,7 @@ describe("Attribute", () => {
       expect(attr.formulaDateValue("abc")).toBe("abc")
     })
 
-    it("clears its memo when values change and when the assumed order changes", () => {
+    it("follows a change to the assumed order", () => {
       const attr = Attribute.create({ name: "d", values: ["3/4/2026"] })
       expect(attr.formulaDateValue("3/4/2026").startsWith("2026-03-04")).toBe(true)
       attr.setAssumedDateOrder("dmy")
@@ -849,6 +850,21 @@ describe("Attribute", () => {
       const attr = Attribute.create({ name: "d", values: ["14/3/2026", "3/4/2026 10:00 GMT"] })
       expect(attr.formulaDateValue("3/4/2026 10:00 GMT"))
         .toBe(formatStdISODateString(new Date("4/3/2026 10:00 GMT")))
+    })
+
+    it("reads text that doesn't start with a numeric date strictly", () => {
+      const attr = Attribute.create({ name: "d", userType: "date", values: ["Room 5", "12", "3/4/2026"] })
+      expect(attr.formulaDateValue("Room 5")).toBe("Room 5")
+      expect(attr.formulaDateValue("12")).toBe("12")
+      expect(attr.formulaDateValue("3/4/2026").startsWith("2026-03-04")).toBe(true)
+    })
+
+    it("doesn't parse values already in CODAP's ISO form", () => {
+      const spy = jest.spyOn(dateParser, "parseDate")
+      const attr = Attribute.create({ name: "d", values: ["2026-03-08T03:30:00.000Z"] })
+      expect(attr.formulaDateValue("2026-03-08T03:30:00.000Z")).toBe("2026-03-08T03:30:00.000Z")
+      expect(spy).not.toHaveBeenCalled()
+      spy.mockRestore()
     })
 
     it("returns values in CODAP's ISO form and values that aren't valid dates unchanged", () => {

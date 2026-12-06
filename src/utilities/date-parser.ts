@@ -144,7 +144,7 @@ function matchNumericFormat(value: string) {
   return match && isAllowedNumericForm(match[1], match[2], match[3], match[4]) ? match : null
 }
 
-// true if the month is 1-12 and the day exists in that month of the year (so dates never roll over)
+// true if the month is 1-12 and the day exists in that month of the year (so numeric dates never roll over)
 function isValidMonthDay(year: string, month: number, day: number) {
   if (month < 1 || month > 12 || day < 1) return false
   return day <= new Date(fixYear(year), month, 0).getDate()
@@ -405,7 +405,7 @@ export function parseDateV2Compatible(iValue: any, iLoose?: boolean, order: Date
   })
 
   if (spec && match && groupMap) {
-    // out-of-range months and days are not dates in a numeric format
+    // a numeric date the order rejects (see matchNumericDate) is not a date
     if (groupMap === localDateTimeGroupMaps[order] && !matchNumericDate(iValue, order)) return null
     dateSpec = isValidDateSpec(extractDateProps(match, groupMap))
     if (dateSpec) {
@@ -449,7 +449,6 @@ export function parseDate(value: any, loose?: boolean, order: DateOrder = "mdy")
   }
   // However, if the v2-compatible parser does not find a valid date and loose mode is enabled, we might try
   // to parse the date using other parsers that support more formats.
-  // A numeric date the order rejects is not handed to the built-in parser, which would read it as month-first.
   if (loose === true) {
     const prepared = prepareLooseValue(String(value), order)
     return prepared != null ? parseDateV3(prepared) : null
@@ -471,6 +470,13 @@ export function isDateString(iValue: any, iLoose?: boolean, order: DateOrder = "
   if (!iLoose) return false
   const prepared = typeof iValue === "string" ? prepareLooseValue(iValue, order) : iValue
   return prepared != null && parseDateV3(prepared) != null
+}
+
+/**
+ * Returns true if the value starts with a numeric date such as "14/03/2026", whether or not it is a valid one.
+ */
+export function hasNumericDatePrefix(value: string) {
+  return numericDatePrefixRE.test(value.trim())
 }
 
 /**
@@ -504,17 +510,16 @@ export function dateOrderEvidence(value: string): DateOrder | undefined {
     // a numeric date followed by something only the built-in parser reads, e.g. "14/03/2026 10:00 GMT"
     const prefix = trimmed.match(numericDatePrefixRE)
     if (!prefix) return
-    const [, first, sep, second, year] = prefix
-    if (!isAllowedNumericForm(first, sep, second, year)) return
-    // the value must read as its leading date in the order, not just as some date
-    const readsAs = (order: DateOrder, month: number, day: number) => {
-      if (!isValidMonthDay(year, month, day)) return false
-      const date = parseDate(trimmed, true, order)
-      return !!date && date.getMonth() + 1 === month && date.getDate() === day
+    // The leading date must be valid in the order (prepareLooseValue checks it), and the value rewritten month-first
+    // must be one the built-in parser reads. This skips patterns that could match a different date later in the
+    // value, and doesn't depend on the viewer's time zone.
+    const readsAs = (order: DateOrder) => {
+      const prepared = prepareLooseValue(trimmed, order)
+      return prepared != null && parseDateV3(prepared) != null
     }
-    isMdy = readsAs("mdy", Number(first), Number(second))
-    isDmy = readsAs("dmy", Number(second), Number(first))
-    separator = sep
+    isMdy = readsAs("mdy")
+    isDmy = readsAs("dmy")
+    separator = prefix[2]
   }
   if (isMdy && isDmy) return separator === "." ? "dmy" : undefined
   return isMdy ? "mdy" : isDmy ? "dmy" : undefined

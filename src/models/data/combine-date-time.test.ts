@@ -278,7 +278,7 @@ describe("combine date/time with a day-first attribute", () => {
     data.addCases(toCanonical(data, [{ stamp: "13/4/2026 08:30:15" }, { stamp: "4/13/2026" }]))
     expect(getCombinedDatePrecision(attr(data, "stamp"))).toBe("second")
     attr(data, "stamp").setAssumedDateOrder("mdy")
-    expect(getCombinedDatePrecision(attr(data, "stamp"))).not.toBe("second")
+    expect(getCombinedDatePrecision(attr(data, "stamp"))).toBe("minute")
   })
 
   it("shows no preview for a date that isn't a date in the attribute's order", () => {

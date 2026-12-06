@@ -30,7 +30,9 @@ import { addDisposer, Instance, SnapshotIn, types } from "mobx-state-tree"
 import { kAttrIdPrefix, typeV3Id } from "../../utilities/codap-utils"
 import { parseColor } from "../../utilities/color-utils"
 import { formatStdISODateString, isStdISODateString } from "../../utilities/date-iso-utils"
-import { inferDateOrder, isDateString, isNumericDateString, parseDate } from "../../utilities/date-parser"
+import {
+  hasNumericDatePrefix, inferDateOrder, isDateString, isNumericDateString, parseDate
+} from "../../utilities/date-parser"
 import { DateOrder, getDisplayDateOrder } from "../../utilities/date-order"
 import { DatePrecision, datePrecisions } from "../../utilities/date-utils"
 import { hashString } from "../../utilities/js-utils"
@@ -151,7 +153,7 @@ export const Attribute = V2Model.named("Attribute").props({
     inferredDateOrder: cachedFnFactory<DateOrder | undefined>(() => inferDateOrder(self.strValues))
   }))
   .views(self => ({
-    // evidence from the values beats the stored assumption; legacy documents without either read as "mdy"
+    // evidence from the values beats the stored assumption; without either, numeric dates read month-first
     get dateOrder(): DateOrder {
       // this is a MobX computed value, so like `type` it depends on changeCount to know when the values changed
       void self.changeCount
@@ -163,15 +165,17 @@ export const Attribute = V2Model.named("Attribute").props({
     formulaDateCaches: { mdy: new Map<string, string>(), dmy: new Map<string, string>() }
   }))
   .views(self => ({
-    // The ISO form of a value that reads as a date in this attribute's order (read as leniently as the table reads
-    // it), otherwise the value unchanged. Values already in CODAP's ISO form are returned as they are.
+    // The ISO form of a value that reads as a date in this attribute's order, otherwise the value unchanged. A value
+    // that starts with a numeric date is read as leniently as the table reads it (e.g. "3/4/2026 10:00 GMT"); other
+    // text is read strictly, so the built-in parser doesn't turn text like "Room 5" into a date. Values already in
+    // CODAP's ISO form are returned as they are.
     formulaDateValue(value: string): string {
       if (isStdISODateString(value)) return value
       const order = self.dateOrder
       const cache = self.formulaDateCaches[order]
       const cached = cache.get(value)
       if (cached != null) return cached
-      const date = parseDate(value, true, order)
+      const date = parseDate(value, hasNumericDatePrefix(value), order)
       const result = date && isFinite(date.getTime()) ? formatStdISODateString(date) : value
       cache.set(value, result)
       return result

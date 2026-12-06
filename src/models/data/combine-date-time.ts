@@ -36,8 +36,8 @@ function hasNonZeroSeconds(value: string, order: DateOrder) {
 /**
  * Classifies the attribute's values as time-only and/or able to supply a time of day, and notes whether any
  * value has seconds.
- * Reads `changeCount`, `strValues` and `type` so observers react to value edits and type changes, and caches
- * the result until any of them changes, so repeated calls don't rescan the values.
+ * Reads `changeCount`, `strValues`, `type` and `dateOrder` so observers react to value edits and type or order
+ * changes, and caches the result until any of them changes, so repeated calls don't rescan the values.
  */
 function getTimeInfo(attr: IAttribute): ITimeInfo {
   // a type or date order change (e.g. setUserType) doesn't change changeCount or strValues, so they're part of the key
@@ -160,14 +160,14 @@ export interface ICombineDateTimePreview {
 }
 
 /**
- * Returns an example of the combination, using the first case that has both a date and a time value.
+ * Returns an example of the combination, using the first case whose date and time read in their attributes' orders.
  * It evaluates the same functions as the generated formula and formats the result with the precision the
  * combined attribute is created with, so it matches what the new attribute will show.
  */
 export function getCombineDateTimePreview(roles: IDateTimeRoles): ICombineDateTimePreview | undefined {
   const { dateAttr, timeAttr } = roles
-  // The date functions accept a Date, so read each value in its attribute's order first. A case whose date isn't a
-  // date in that order is skipped, rather than read month-first; only a time-only value is passed as text.
+  // The date functions accept a Date, so read each value in its attribute's order first; only a time-only value is
+  // passed as text.
   const parsePair = (i: number) => {
     const dateValue = dateAttr.strValues[i]
     const timeValue = timeAttr.strValues[i]

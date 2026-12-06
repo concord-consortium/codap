@@ -12,7 +12,7 @@ describe("renderAttributeValue dates", () => {
     expect(value).not.toBe(formatDate(new Date(2026, 2, 4), attr.datePrecision))
   })
 
-  it("keeps a column with a value that doesn't fit the majority order a date column and quotes that value", () => {
+  it("keeps a column with a value that doesn't fit the column's order a date column and quotes that value", () => {
     const attr = Attribute.create({ name: "d", values: ["3/14/2026", "3/15/2026", "13/1/2026"] })
     expect(attr.type).toBe("date")
     expect(attr.dateOrder).toBe("mdy")

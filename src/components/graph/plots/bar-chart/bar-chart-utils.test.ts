@@ -29,7 +29,7 @@ describe("sortLegendCategories", () => {
     const cats = ["1/5/2026", "3/4/2026", "2/4/2026"]
     // day-first: 1 May, 3 April, 2 April
     expect(sortLegendCategories(cats, "date", "dmy")).toEqual(["1/5/2026", "3/4/2026", "2/4/2026"])
-    // month-first: April 3, February 4, January 5
+    // month-first: March 4, February 4, January 5
     expect(sortLegendCategories(cats, "date", "mdy")).toEqual(["3/4/2026", "2/4/2026", "1/5/2026"])
   })
 

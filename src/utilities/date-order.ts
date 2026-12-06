@@ -2,7 +2,7 @@ import { gLocale } from "./translation/locale"
 
 /**
  * The order of the day and month in numeric dates such as "3/4/2026":
- * "mdy" is month first (3 April 2026 reads as March 4), "dmy" is day first (April 3).
+ * "mdy" is month first ("3/4/2026" is March 4), "dmy" is day first (April 3).
  */
 export type DateOrder = "mdy" | "dmy"
 
@@ -17,7 +17,7 @@ export function dateOrderForLocale(locale: string): DateOrder {
   return order
 }
 
-// building an Intl.DateTimeFormat is expensive and formulas ask for the order on hot paths
+// building an Intl.DateTimeFormat is relatively expensive, so compute each locale's order once
 const kLocaleOrderCache = new Map<string, DateOrder>()
 
 function computeDateOrderForLocale(locale: string): DateOrder {
@@ -25,7 +25,7 @@ function computeDateOrderForLocale(locale: string): DateOrder {
   try {
     parts = new Intl.DateTimeFormat(locale).formatToParts(new Date(2000, 0, 2))
   } catch {
-    // unsupported locale: fall through to the default
+    // a malformed locale tag throws: fall back to month-first
   }
   const monthIndex = parts.findIndex(part => part.type === "month")
   const dayIndex = parts.findIndex(part => part.type === "day")
@@ -33,8 +33,8 @@ function computeDateOrderForLocale(locale: string): DateOrder {
 }
 
 /**
- * Returns the date order of the locale in which dates are currently displayed. It is also the order assumed for
- * new ambiguous numeric dates, so they are read the way they are shown.
+ * Returns the date order of the locale in which dates are currently displayed. It is also the order assumed for an
+ * attribute's first numeric dates (and for imported CSV columns), so they are read the way they are shown.
  */
 export function getDisplayDateOrder(): DateOrder {
   return dateOrderForLocale(gLocale.current)

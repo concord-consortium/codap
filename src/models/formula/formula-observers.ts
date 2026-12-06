@@ -119,8 +119,7 @@ export const observeDateOrders = (formulaDependencies: IFormulaDependency[], dat
     reaction(
       () => {
         const attr = dataSet.getAttribute(attrId)
-        // changeCount makes this recompute when the values change
-        return attr && attr.changeCount >= 0 && attr.type === "date" ? attr.dateOrder : undefined
+        return attr?.type === "date" ? attr.dateOrder : undefined
       },
       () => recalculateCallback("ALL_CASES"),
       { name: "FormulaObservers.dateOrderReaction" }

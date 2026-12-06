@@ -2,9 +2,8 @@ import type { IAttribute } from "../../data/attribute"
 import type { IDataSet } from "../../data/data-set"
 
 /**
- * Returns a function that converts values of the attribute to the form formulas see: a string in a date attribute
- * is converted to its ISO form (read in the attribute's own date order), and every other value is returned
- * unchanged. The attribute's type is checked once, so the function suits loops over many values.
+ * Returns a function that converts values of the attribute to the form formulas see (see
+ * `Attribute.formulaDateValue`). The attribute's type is checked once, so the function suits loops over many values.
  */
 export function formulaValueConverter(attr?: IAttribute) {
   if (attr?.type !== "date") return (value: any) => value

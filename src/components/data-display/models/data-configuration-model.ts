@@ -328,7 +328,7 @@ export const DataConfigurationModel = types
     get uniqueAttributes() {
       return Array.from(new Set<string>(this.attributes))
     },
-    // every plotted attribute ID; a graph adds the attributes that `uniqueAttributes` omits
+    // every plotted attribute ID (overridden by the graph)
     get plottedAttributeIDs(): string[] {
       return this.uniqueAttributes
     },
@@ -883,14 +883,14 @@ export const DataConfigurationModel = types
       getLegendColorForDateValue(value: string): string {
         const legendAttr = self.dataset?.attrFromID(self.attributeID("legend"))
         const [seconds] = stringValuesToDateSeconds([value], legendAttr?.dateOrder)
+        // a value that isn't a date in the attribute's order has no seconds
+        if (!isFiniteNumber(seconds)) return missingColor
         // The same range check as for numbers. (A date <= 0 is just a date before 1970, so the
         // logarithmic rule for numbers does not apply.)
         // TODO: CODAP-1675. When the attribute itself is not a date (for example, a numeric attribute
         // from a V2 document whose legend is saved as a date), the legend's range uses the numbers
         // as they are, but these values are date seconds. Every value would then be out of range, so
         // skip the check there until the range also uses date seconds.
-        // a value that isn't a date in the attribute's order has no seconds
-        if (!isFiniteNumber(seconds)) return missingColor
         const legendAttrType = legendAttr?.type
         if (legendAttrType === "date" && self.isOutsideLegendRange(seconds)) return missingColor
         return self.legendNumericColorScale(seconds)

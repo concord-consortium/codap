@@ -62,6 +62,9 @@ export const EditableSliderValue = observer(function EditableSliderValue({slider
   }
 
   const handleSubmitValue = (e: React.FocusEvent<HTMLInputElement>) => {
+    // Unedited text is left alone: a date displayed in some locales (e.g. Thai, with Buddhist-era years) doesn't
+    // read back as the same date.
+    if (sliderModel.scaleType !== "numeric" && e.target.value === formatCurrentValue()) return
     const inputValue = parseValue(e.target.value)
     if (isFinite(inputValue)) {
       animateAxisToEncompass(inputValue, {

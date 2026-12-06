@@ -1,5 +1,6 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { DateOrder } from "../../utilities/date-order"
+import { gLocale } from "../../utilities/translation/locale"
 import { MultiScale } from "../axis/models/multi-scale"
 import { isDateAxisModel } from "../axis/models/numeric-axis-models"
 import { EditableSliderValue } from "./editable-slider-value"
@@ -82,6 +83,29 @@ describe("a date slider's current-value field", () => {
     fireEvent.blur(input)
     await waitFor(() => expect(slider.value).toBe(new Date(2026, 3, 3).valueOf() / 1000))
     mockDisplayOrder = "mdy"
+  })
+
+  it("leaves the value alone on a blur without edits, even when the displayed date doesn't read back", async () => {
+    const { content, slider } = await setupSliderAndData()
+    const dates = addDates(content, ["2020-01-01", "2026-12-31"])
+    slider.configureFromAttribute(dates, dates.attrFromName("when")!.id)
+    const before = slider.value
+    const multiScale = new MultiScale({ scaleType: "linear", orientation: "horizontal" })
+    multiScale.setLength(300)
+    multiScale.setNumericDomain(slider.axis.domain)
+    const original = gLocale.current
+    // Thai displays Buddhist-era years, which read back 543 years later
+    gLocale.setCurrent("th")
+    const { unmount } = render(<EditableSliderValue sliderModel={slider} multiScale={multiScale}/>)
+    try {
+      const input = screen.getByTestId("slider-variable-value-text-input")
+      fireEvent.focus(input)
+      fireEvent.blur(input)
+      expect(slider.value).toBe(before)
+    } finally {
+      unmount()
+      gLocale.setCurrent(original)
+    }
   })
 
   it("keeps its value when typed text isn't a date in the displayed order", async () => {

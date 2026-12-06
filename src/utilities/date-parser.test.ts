@@ -423,6 +423,7 @@ describe("date order", () => {
     expect(parseDate("2/15/2026", false, "dmy")).toBeNull()
     expect(parseDate("13/32/2026")).toBeNull()
     expect(parseDate("0/5/2026")).toBeNull()
+    expect(parseDate("2/15/2026", true, "dmy")).toBeNull()
     expect(parseDate("1/0/2026")).toBeNull()
     expect(parseDate("1/32/2026")).toBeNull()
     expect(parseDate("13/1/2026")).toBeNull()
@@ -457,7 +458,6 @@ describe("date order", () => {
     expect(parseDate("01.1.24", false, "dmy")).toBeNull()
     expect(parseDate("1-2-10", false)).toBeNull()
     expect(parseDate("01-10-24", true, "dmy")).toBeNull()
-    expect(parseDate("2/15/2026", true, "dmy")).toBeNull()
   })
 
   it("reads zero-padded dotted dates with a two-digit year", () => {
@@ -480,7 +480,7 @@ describe("date order", () => {
     expect(parseDate("3/14/2026 10:00 GMT", true)).not.toBeNull()
   })
 
-  it("reads numeric dates with a suffix day-first and rejects them when out of range", () => {
+  it("reads suffixed numeric dates day-first and rejects ones the order or year form doesn't allow", () => {
     expect(parseDate("14/03/2026 10:00 GMT", true, "dmy")).toEqual(new Date("3/14/2026 10:00 GMT"))
     expect(isDateString("14/03/2026 10:00 GMT", true, "dmy")).toBe(true)
     expect(parseDate("2/15/2026 10:00 GMT", true, "dmy")).toBeNull()
@@ -527,6 +527,8 @@ describe("date order", () => {
     expect(dateOrderEvidence("31.04.2026 10:00 AM on 4/3/2026")).toBeUndefined()
     expect(dateOrderEvidence("1.2.10 10:00 AM on 4/3/2026")).toBeUndefined()
     expect(dateOrderEvidence("14/03/2026 10:00 AM on 4/3/2026")).toBeUndefined()
+    // the instant falls on a different calendar day in UTC, which mustn't affect the evidence
+    expect(dateOrderEvidence("14/03/2026 23:00 -1200")).toBe("dmy")
     expect(dateOrderEvidence("hello")).toBeUndefined()
   })
 

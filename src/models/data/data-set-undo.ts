@@ -56,8 +56,8 @@ const setCaseValuesCustomUndoRedoPatcher: ICustomUndoRedoPatcher = {
 }
 
 /**
- * Records the date order assumed for each attribute that is about to receive its first numeric dates (see
- * `Attribute.assumeDateOrderFor`). Call it before the values are written, so formulas recalculated by the write
+ * Records the date order assumed for each attribute without an assumption that is about to receive numeric dates
+ * (see `Attribute.assumeDateOrderFor`). Call it before the values are written, so formulas recalculated by the write
  * read them in that order. Returns the recorded orders, keyed by attribute id.
  */
 export function assumeDateOrdersFor(data: IDataSet, cases: ICaseCreation[], affectedAttributes?: string[]) {
