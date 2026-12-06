@@ -431,6 +431,25 @@ describe("date order", () => {
     expect(parseDate("1/1/2026")).toEqual(new Date(2026, 0, 1))
   })
 
+  it("rejects days that don't exist in the month instead of rolling over", () => {
+    expect(parseDate("31/04/2026", false, "dmy")).toBeNull()
+    expect(parseDate("31/04/2026", true, "dmy")).toBeNull()
+    expect(parseDate("4/31/2026")).toBeNull()
+    expect(parseDate("2/30/2026", true)).toBeNull()
+    expect(parseDate("2/29/2026")).toBeNull()
+    expect(parseDate("2/29/2024")).toEqual(new Date(2024, 1, 29))
+    expect(parseDate("29.02.24", false, "dmy")).toEqual(new Date(2024, 1, 29))
+    expect(parseDate("29.02.25", false, "dmy")).toBeNull()
+    expect(parseDate("30/04/2026", false, "dmy")).toEqual(new Date(2026, 3, 30))
+    expect(isDateString("31/04/2026", true, "dmy")).toBe(false)
+  })
+
+  it("reads numeric dates with leading spaces in the given order", () => {
+    expect(parseDate(" 3/4/2026", true, "dmy")).toEqual(new Date(2026, 3, 3))
+    expect(parseDate(" 14/03/2026", true, "dmy")).toEqual(new Date(2026, 2, 14))
+    expect(parseDate(" 3/4/2026 10:00 GMT", true, "dmy")).toEqual(new Date("4/3/2026 10:00 GMT"))
+  })
+
   it("requires a four-digit year with '-', and with '.' unless the day and month are zero-padded", () => {
     expect(parseDate("1.2.10", true, "dmy")).toBeNull()
     expect(parseDate("1.2.10", true)).toBeNull()

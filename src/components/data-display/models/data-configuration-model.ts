@@ -1392,6 +1392,16 @@ export const DataConfigurationModel = types
         },
         {name: "DataConfigurationModel.afterCreate.reaction [attribute descriptions]"}
       ))
+      // An edit that changes a date attribute's day/month order changes which of the other cases have valid dates,
+      // but only the edited cases are checked again, so check them all.
+      addDisposer(self, reaction(
+        () => self.uniqueAttributes.map(attrID => {
+          const attr = self.dataset?.getAttribute(attrID)
+          return attr?.type === "date" ? attr.dateOrder : undefined
+        }),
+        () => self.invalidateCases(),
+        { name: "DataConfigurationModel.afterCreate.reaction [date orders]", equals: comparer.structural }
+      ))
       // Invalidate cases when items change in data set.
       addDisposer(self, reaction(
         () => self.dataset?.itemIds,

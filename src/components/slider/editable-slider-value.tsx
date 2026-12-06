@@ -42,7 +42,7 @@ export const EditableSliderValue = observer(function EditableSliderValue({slider
       return parseFloat(value)
     }
     const dateValue = convertToDate(value, getDisplayDateOrder())
-    return (dateValue?.valueOf() ?? 0) / 1000
+    return dateValue ? dateValue.valueOf() / 1000 : NaN
   }
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {

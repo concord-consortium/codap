@@ -67,4 +67,22 @@ describe("a date slider's current-value field", () => {
     await waitFor(() => expect(slider.value).toBe(new Date(2026, 2, 14).valueOf() / 1000))
     mockDisplayOrder = "mdy"
   })
+
+  it("keeps its value when typed text isn't a date in the displayed order", async () => {
+    mockDisplayOrder = "dmy"
+    const { content, slider } = await setupSliderAndData()
+    const dates = addDates(content, ["2020-01-01", "2026-12-31"])
+    slider.configureFromAttribute(dates, dates.attrFromName("when")!.id)
+    const before = slider.value
+    const multiScale = new MultiScale({ scaleType: "linear", orientation: "horizontal" })
+    multiScale.setLength(300)
+    multiScale.setNumericDomain(slider.axis.domain)
+    render(<EditableSliderValue sliderModel={slider} multiScale={multiScale}/>)
+    const input = screen.getByTestId("slider-variable-value-text-input")
+    fireEvent.change(input, { target: { value: "04/13/2026" } })
+    fireEvent.blur(input)
+    expect(slider.value).toBe(before)
+    expect(slider.axis.domain[0]).toBeGreaterThan(0)
+    mockDisplayOrder = "mdy"
+  })
 })

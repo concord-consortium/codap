@@ -144,27 +144,34 @@ function matchNumericFormat(value: string) {
   return match && isAllowedNumericForm(match[1], match[2], match[3], match[4]) ? match : null
 }
 
+// true if the month is 1-12 and the day exists in that month of the year (so dates never roll over)
+function isValidMonthDay(year: string, month: number, day: number) {
+  if (month < 1 || month > 12 || day < 1) return false
+  return day <= new Date(fixYear(year), month, 0).getDate()
+}
+
 // returns the match for a numeric date of the specified order, or null if the value is not one or has a month
-// outside 1-12 or a day outside 1-31
+// or day that doesn't exist
 function matchNumericDate(value: string, order: DateOrder) {
   const match = matchNumericFormat(value)
   if (!match) return null
-  const month = Number(match[localDateTimeGroupMaps[order].month])
-  const day = Number(match[localDateTimeGroupMaps[order].day])
-  return month >= 1 && month <= 12 && day >= 1 && day <= 31 ? match : null
+  const groups = localDateTimeGroupMaps[order]
+  return isValidMonthDay(match[groups.year], Number(match[groups.month]), Number(match[groups.day])) ? match : null
 }
 
 // Returns the value to hand to the built-in parser, which reads numeric dates month-first, or null if the value
-// starts with a numeric date that the order rejects (a month outside 1-12, a day outside 1-31, or a two-digit
-// year that isAllowedNumericForm rejects). A day-first date is rewritten month-first. Other values are unchanged.
+// starts with a numeric date that the order rejects (a month or day that doesn't exist, or a two-digit year that
+// isAllowedNumericForm rejects). A day-first date is rewritten month-first. Other values are trimmed and otherwise
+// unchanged.
 function prepareLooseValue(value: string, order: DateOrder) {
-  const match = value.match(numericDatePrefixRE)
-  if (!match) return value
+  const trimmed = value.trim()
+  const match = trimmed.match(numericDatePrefixRE)
+  if (!match) return trimmed
   const [, first, separator, second, year, rest] = match
   if (!isAllowedNumericForm(first, separator, second, year)) return null
   const [month, day] = order === "dmy" ? [second, first] : [first, second]
-  if (Number(month) < 1 || Number(month) > 12 || Number(day) < 1 || Number(day) > 31) return null
-  return order === "dmy" ? `${month}/${day}/${year}${rest}` : value
+  if (!isValidMonthDay(year, Number(month), Number(day))) return null
+  return order === "dmy" ? `${month}/${day}/${year}${rest}` : trimmed
 }
 
 // dd MMM, yyyy or MMM, yyyy

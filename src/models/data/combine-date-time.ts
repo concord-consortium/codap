@@ -19,6 +19,7 @@ interface ITimeInfoCacheEntry extends ITimeInfo {
   changeCount: number
   strValues: string[]
   type: IAttribute["type"]
+  dateOrder: DateOrder
 }
 const timeInfoCache = new WeakMap<IAttribute, ITimeInfoCacheEntry>()
 
@@ -39,10 +40,13 @@ function hasNonZeroSeconds(value: string, order: DateOrder) {
  * the result until any of them changes, so repeated calls don't rescan the values.
  */
 function getTimeInfo(attr: IAttribute): ITimeInfo {
-  // a type change (e.g. setUserType) doesn't change changeCount or strValues, so the type is part of the key
-  const { changeCount, strValues, type } = attr
+  // a type or date order change (e.g. setUserType) doesn't change changeCount or strValues, so they're part of the key
+  const { changeCount, strValues, type, dateOrder } = attr
   const cached = timeInfoCache.get(attr)
-  if (cached?.changeCount === changeCount && cached.strValues === strValues && cached.type === type) return cached
+  if (cached?.changeCount === changeCount && cached.strValues === strValues && cached.type === type &&
+      cached.dateOrder === dateOrder) {
+    return cached
+  }
 
   let count = 0
   const isEveryValueTimeOrEmpty = strValues.every(value => {
@@ -54,9 +58,9 @@ function getTimeInfo(attr: IAttribute): ITimeInfo {
   // so its values can't supply a time even when the strings look like times
   const isTimeOnly = type !== "numeric" && isEveryValueTimeOrEmpty && count > 0
   const hasTime = isTimeOnly ||
-    (type === "date" && strValues.some(value => !!value && hasNonMidnightTime(value, attr.dateOrder)))
-  const hasSeconds = strValues.some(value => !!value && hasNonZeroSeconds(value, attr.dateOrder))
-  const entry = { changeCount, strValues, type, isTimeOnly, hasTimeOfDay: hasTime, hasSeconds }
+    (type === "date" && strValues.some(value => !!value && hasNonMidnightTime(value, dateOrder)))
+  const hasSeconds = strValues.some(value => !!value && hasNonZeroSeconds(value, dateOrder))
+  const entry = { changeCount, strValues, type, dateOrder, isTimeOnly, hasTimeOfDay: hasTime, hasSeconds }
   timeInfoCache.set(attr, entry)
   return entry
 }
@@ -168,9 +172,11 @@ export function getCombineDateTimePreview(roles: IDateTimeRoles): ICombineDateTi
   const dateValue = dateAttr.strValues[index]
   const timeValue = timeAttr.strValues[index]
   const { date, year, month, dayOfMonth, hours, minutes, seconds } = dateFunctions
-  // the date functions accept a Date, so read each value in its attribute's order first
-  const dateParsed = convertToDate(dateValue, dateAttr.dateOrder) ?? dateValue
-  const timeParsed = convertToDate(timeValue, timeAttr.dateOrder) ?? timeValue
+  // The date functions accept a Date, so read each value in its attribute's order first. A value that isn't a date
+  // in that order gets no preview, rather than being read month-first; only a time-only value is passed as text.
+  const dateParsed = convertToDate(dateValue, dateAttr.dateOrder)
+  const timeParsed = convertToDate(timeValue, timeAttr.dateOrder) ?? (isTimeOfDayString(timeValue) ? timeValue : null)
+  if (!dateParsed || !timeParsed) return
   const combined = date.evaluate(
     year.evaluate(dateParsed), month.evaluate(dateParsed), dayOfMonth.evaluate(dateParsed),
     hours.evaluate(timeParsed), minutes.evaluate(timeParsed), seconds.evaluate(timeParsed)

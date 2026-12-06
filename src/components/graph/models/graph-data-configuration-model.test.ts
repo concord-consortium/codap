@@ -237,6 +237,22 @@ describe("DataConfigurationModel", () => {
     ])
   })
 
+  it("checks every case again when an edit changes a plotted date attribute's order", () => {
+    const config = tree.config
+    tree.data.addAttribute({ id: "dId", name: "d", assumedDateOrder: "mdy" })
+    // tied evidence, so the assumption reads the column month-first: 13/3/2026 isn't a date
+    tree.data.setCaseValues([{ __id__: "c1", dId: "3/4/2026" }, { __id__: "c2", dId: "3/14/2026" },
+      { __id__: "c3", dId: "13/3/2026" }])
+    config.setDataset(tree.data, tree.metadata)
+    config.setAttribute("x", { attributeID: "dId" })
+    const plotted = () => config.getCaseDataArray(0).map(({ caseID }) => caseID)
+    expect(plotted()).toEqual(caseIdsFromItemIds(["c1", "c2"]))
+    // a second day-first value makes the column day-first, so 3/14/2026 is no longer a date and 13/3/2026 is
+    tree.data.setCaseValues([{ __id__: caseIdFromItemId("c1")!, dId: "15/3/2026" }], ["dId"])
+    expect(tree.data.attrFromID("dId")!.dateOrder).toBe("dmy")
+    expect(plotted()).toEqual(caseIdsFromItemIds(["c1", "c3"]))
+  })
+
   it("behaves as expected with dot plot on x axis", () => {
     const config = tree.config
     config.setDataset(tree.data, tree.metadata)

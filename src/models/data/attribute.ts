@@ -29,7 +29,7 @@ import { reaction } from "mobx"
 import { addDisposer, Instance, SnapshotIn, types } from "mobx-state-tree"
 import { kAttrIdPrefix, typeV3Id } from "../../utilities/codap-utils"
 import { parseColor } from "../../utilities/color-utils"
-import { formatStdISODateString } from "../../utilities/date-iso-utils"
+import { formatStdISODateString, isStdISODateString } from "../../utilities/date-iso-utils"
 import { inferDateOrder, isDateString, isNumericDateString, parseDate } from "../../utilities/date-parser"
 import { DateOrder, getDisplayDateOrder } from "../../utilities/date-order"
 import { DatePrecision, datePrecisions } from "../../utilities/date-utils"
@@ -163,14 +163,16 @@ export const Attribute = V2Model.named("Attribute").props({
     formulaDateCaches: { mdy: new Map<string, string>(), dmy: new Map<string, string>() }
   }))
   .views(self => ({
-    // The ISO form of a value that reads as a date in this attribute's order, otherwise the value unchanged.
+    // The ISO form of a value that reads as a date in this attribute's order (read as leniently as the table reads
+    // it), otherwise the value unchanged. Values already in CODAP's ISO form are returned as they are.
     formulaDateValue(value: string): string {
+      if (isStdISODateString(value)) return value
       const order = self.dateOrder
       const cache = self.formulaDateCaches[order]
       const cached = cache.get(value)
       if (cached != null) return cached
-      const date = isDateString(value, false, order) ? parseDate(value, false, order) : null
-      const result = date ? formatStdISODateString(date) : value
+      const date = parseDate(value, true, order)
+      const result = date && isFinite(date.getTime()) ? formatStdISODateString(date) : value
       cache.set(value, result)
       return result
     }

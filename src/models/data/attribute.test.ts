@@ -4,6 +4,7 @@ import { applyPatch, getSnapshot } from "mobx-state-tree"
 import { FormulaManager } from "../formula/formula-manager"
 import { Attribute, IAttributeSnapshot, isFormulaAttr, isValidFormulaAttr, kHashMapSizeThreshold } from "./attribute"
 import { isAttributeType, importValueToString } from "./attribute-types"
+import { formatStdISODateString } from "../../utilities/date-iso-utils"
 
 describe("Attribute", () => {
 
@@ -842,6 +843,18 @@ describe("Attribute", () => {
       expect(attr.formulaDateValue("3/4/2026").startsWith("2026-03-04")).toBe(true)
       attr.setAssumedDateOrder("dmy")
       expect(attr.formulaDateValue("3/4/2026").startsWith("2026-04-03")).toBe(true)
+    })
+
+    it("reads values as leniently as the table, in the attribute's order", () => {
+      const attr = Attribute.create({ name: "d", values: ["14/3/2026", "3/4/2026 10:00 GMT"] })
+      expect(attr.formulaDateValue("3/4/2026 10:00 GMT"))
+        .toBe(formatStdISODateString(new Date("4/3/2026 10:00 GMT")))
+    })
+
+    it("returns values in CODAP's ISO form and values that aren't valid dates unchanged", () => {
+      const attr = Attribute.create({ name: "d", values: ["2026-03-08T03:30:00.000Z", "2026-19-01T00:00:00.000Z"] })
+      expect(attr.formulaDateValue("2026-03-08T03:30:00.000Z")).toBe("2026-03-08T03:30:00.000Z")
+      expect(attr.formulaDateValue("2026-19-01T00:00:00.000Z")).toBe("2026-19-01T00:00:00.000Z")
     })
 
     it("follows an assumed order changed by a patch, as undo and redo apply it", () => {
