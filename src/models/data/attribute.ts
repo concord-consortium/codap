@@ -94,7 +94,9 @@ export const Attribute = V2Model.named("Attribute").props({
   hashMap: types.maybe(types.frozen<Record<string, string>>())
 })
   .preProcessSnapshot(snapshot => {
-    const {formula: inFormula, values: inValues, hashMap, precision: inPrecision, ...others} = snapshot
+    const {
+      formula: inFormula, values: inValues, hashMap, precision: inPrecision, dateStyle: inDateStyle, ...others
+    } = snapshot
     // early development versions of v3 had a `title` property
     const _title = snapshot._title ?? ((snapshot as any).title || undefined)
     // don't import empty formulas
@@ -110,7 +112,9 @@ export const Attribute = V2Model.named("Attribute").props({
     }
     // convert null precision to undefined (null can occur from JSON serialization)
     const precision = inPrecision === null ? undefined : inPrecision
-    return {formula, values, precision, ...others, _title}
+    // a style this version doesn't know (e.g. from a newer version) must not prevent the document from loading
+    const dateStyle = kDateStyles.includes(inDateStyle as DateStyle) ? inDateStyle : undefined
+    return {formula, values, precision, dateStyle, ...others, _title}
   })
   .postProcessSnapshot(snapshot => {
     const {values: inValues = [], hashMap = {}, ...others} = snapshot

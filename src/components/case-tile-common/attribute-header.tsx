@@ -66,7 +66,7 @@ export const AttributeHeader = observer(function AttributeHeader({
   const attribute = data?.attrFromID(attributeId)
   const attrName = attribute?.name ?? ""
   const suffixText = attributeHeaderSuffixText(attribute)
-  const attrUnits = suffixText ? ` (${suffixText})` : ""
+  const attrSuffix = suffixText ? ` (${suffixText})` : ""
   const attributeCollection = data?.getCollectionForAttribute(attributeId)
   const visibleAttributes = useVisibleAttributes(attributeCollection?.id)
   const attrIndex = visibleAttributes.findIndex(attr => attr.id === attributeId)
@@ -76,7 +76,7 @@ export const AttributeHeader = observer(function AttributeHeader({
     ? "index"
     : attrIndex >= 0 ? String(attrIndex) : attributeId
   const { fullText, reversedText, overflowMode } =
-            useAdjustHeaderForOverflow(menuButtonRef.current, attrName, attrUnits)
+            useAdjustHeaderForOverflow(menuButtonRef.current, attrName, attrSuffix)
   const draggableOptions: IUseDraggableAttribute = {
     prefix: instanceId, dataSet: data, attributeId
   }
@@ -312,7 +312,7 @@ export const AttributeHeader = observer(function AttributeHeader({
                             `sr-column-header-drag-instructions-${instanceId}-${attributeId}`
                           }>
                         {allowTwoLines ? renderAttributeLabel
-                                        : `${attrName ?? ""}${showUnits ? attrUnits : ""}`.trim()}
+                                        : `${attrName ?? ""}${showUnits ? attrSuffix : ""}`.trim()}
                       </MenuButton>
                       <DropdownArrow className="attr-header-dropdown-arrow" aria-hidden="true" />
                       <VisuallyHidden

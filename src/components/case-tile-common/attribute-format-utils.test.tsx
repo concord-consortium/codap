@@ -5,6 +5,7 @@ import {
   getNumFormatter, getNumFormatterForAttribute, renderAttributeValue, findLongestContentWidth
 } from "./attribute-format-utils"
 import { IAttribute } from "../../models/data/attribute"
+import { persistentState } from "../../models/persistent-state"
 import { parseDate } from "../../utilities/date-parser"
 import { kDefaultRowHeight } from "../case-table/case-table-types"
 
@@ -456,6 +457,20 @@ describe("attribute-format-utils", () => {
       const widthWithUnits = findLongestContentWidth(attrWithUnits as IAttribute)
 
       expect(widthWithUnits).toBeGreaterThan(widthWithoutUnits)
+    })
+
+    it("makes a date column at least as wide as its unbreakable format hint", () => {
+      // the mock measures 8px per character; the hint "(mm/dd/yyyy)" can't wrap, but the name and hint
+      // together are short enough that half their width alone would be narrower than the hint
+      persistentState.setDateFormat("MM/DD/YYYY")
+      try {
+        const attr = createMockAttribute({
+          name: "d", userType: "date", effectiveDateStyle: "numeric", datePrecision: "day", length: 0
+        })
+        expect(findLongestContentWidth(attr as IAttribute)).toBeGreaterThanOrEqual(12 * 8)
+      } finally {
+        persistentState.setDateFormat("auto")
+      }
     })
 
     it("should find longest value width", () => {

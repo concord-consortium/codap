@@ -962,6 +962,12 @@ describe("Attribute", () => {
       attr.setDateStyle()
       expect(attr.dateStyle).toBeUndefined()
     })
+
+    it("loads a snapshot with an unknown style as numeric", () => {
+      const attr = Attribute.create({ name: "d", dateStyle: "fancy" } as any)
+      expect(attr.dateStyle).toBeUndefined()
+      expect(attr.effectiveDateStyle).toBe("numeric")
+    })
   })
 
 })

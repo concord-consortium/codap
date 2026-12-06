@@ -198,7 +198,9 @@ export const findLongestContentWidth = (attr: IAttribute) => {
   // when calculating their widths
   const suffix = attributeHeaderSuffixText(attr)
   const headerWidth = measureText(`${attr.name}${suffix ? `_(${suffix})` : ''}`, kCaseTableHeaderFont)
-  let longestWidth = Math.max(kMinAutoColumnWidth, Math.ceil(3 + (headerWidth/2)))
+  // the parenthesized suffix can't wrap, so the column must be at least as wide as it is on its own
+  const suffixWidth = suffix ? measureText(`(${suffix})`, kCaseTableHeaderFont) : 0
+  let longestWidth = Math.max(kMinAutoColumnWidth, Math.ceil(3 + (headerWidth/2)), Math.ceil(3 + suffixWidth))
   for (let i = 0; i < attr.length; ++i) {
     // use the formatted attribute value in content width calculation
     const { value } = renderAttributeValue(attr.strValues[i], attr.numValues[i], attr)

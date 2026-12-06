@@ -175,4 +175,28 @@ describe("Case Table date format", () => {
     expect(await screen.findByText("04.03.2026")).toBeInTheDocument()
     expect(screen.queryByText("03/04/2026")).not.toBeInTheDocument()
   })
+
+  it("re-renders date cells when the attribute's date style changes", async () => {
+    persistentState.setDateFormat("MM/DD/YYYY")
+    const broker = new DataBroker()
+    const tile = TileModel.create({ content: getSnapshot(CaseTableModel.create()) })
+    const data = DataSet.create()
+    const attr = data.addAttribute({ name: "when", userType: "date" })
+    data.addCases(toCanonical(data, [{ when: "3/4/2026" }]))
+    broker.addDataSet(data)
+    render(
+      <TileSelectionContext.Provider value={{
+        isTileSelected: () => false, selectTile: () => null, addFocusIgnoreFn: () => () => null
+      }}>
+        <DndContext>
+          <DataSetContext.Provider value={data}>
+            <CaseTableComponent tile={tile}/>
+          </DataSetContext.Provider>
+        </DndContext>
+      </TileSelectionContext.Provider>)
+    expect(await screen.findByText("03/04/2026")).toBeInTheDocument()
+    act(() => attr.setDateStyle("iso"))
+    expect(await screen.findByText("2026-03-04")).toBeInTheDocument()
+    expect(screen.queryByText("03/04/2026")).not.toBeInTheDocument()
+  })
 })

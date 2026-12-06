@@ -25,6 +25,11 @@ export function getNumericDateFormat(): NumericDateFormat {
   return isNumericDateFormat(urlFormat) ? urlFormat : persistentState.dateFormat
 }
 
+/** Whether a valid `dateFormat` URL parameter overrides the saved preference. */
+export function hasDateFormatUrlOverride(): boolean {
+  return isNumericDateFormat(urlParams.dateFormat)
+}
+
 export const kDateStyles = ["numeric", "iso", "medium", "long"] as const
 export type DateStyle = typeof kDateStyles[number]
 

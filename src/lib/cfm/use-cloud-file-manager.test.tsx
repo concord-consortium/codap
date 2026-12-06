@@ -8,6 +8,7 @@ import { persistentState } from "../../models/persistent-state"
 import { uiState } from "../../models/ui-state"
 import { LogMessage, Logger } from "../logger"
 import { gLocale } from "../../utilities/translation/locale"
+import { setUrlParams } from "../../utilities/url-params"
 import { getFileMenuConfig, getMenuBar, getProviders, useCloudFileManager } from "./use-cloud-file-manager"
 
 let spySetMenuBarInfo: jest.SpyInstance | undefined
@@ -232,35 +233,55 @@ describe("getMenuBar", () => {
 })
 
 describe("Settings menu date format", () => {
+  beforeEach(() => {
+    setUrlParams("")
+  })
   afterEach(() => {
+    setUrlParams("")
     persistentState.setDateFormat("auto")
   })
 
-  type SettingsItem = { name?: string, testId?: string, action?: () => void, items?: SettingsItem[] }
-  function getDateFormatItem() {
+  type SettingsItem = { name?: string, testId?: string, enabled?: boolean, action?: () => void }
+  function getDateFormatItems() {
     const menuBar = getMenuBar({} as CloudFileManager)
     const settingsMenu = menuBar.otherMenus.find(menu => menu.className === "settings-menu")!
-    return (settingsMenu.menu as SettingsItem[]).find(item => item.testId === "settings-menu-date-format")!
+    return (settingsMenu.menu as SettingsItem[]).filter(item => item.testId?.startsWith("settings-menu-date-format-"))
   }
 
-  it("lists the date formats, marking the saved one", () => {
-    const item = getDateFormatItem()
-    expect(item.name).toBe("Date Format")
-    expect(item.items!.map(i => i.name)).toEqual(
-      ["✓ Automatic", "MM/DD/YYYY", "DD/MM/YYYY", "DD.MM.YYYY", "YYYY-MM-DD"])
-    expect(item.items!.map(i => i.testId)).toEqual([
+  it("lists the date formats as flat items, marking the saved one", () => {
+    const items = getDateFormatItems()
+    expect(items.map(i => i.name)).toEqual([
+      "✓ Date Format: Automatic", "Date Format: MM/DD/YYYY", "Date Format: DD/MM/YYYY",
+      "Date Format: DD.MM.YYYY", "Date Format: YYYY-MM-DD"])
+    expect(items.map(i => i.testId)).toEqual([
       "settings-menu-date-format-auto", "settings-menu-date-format-mm-dd-yyyy",
       "settings-menu-date-format-dd-mm-yyyy", "settings-menu-date-format-dd-dot-mm-yyyy",
       "settings-menu-date-format-yyyy-mm-dd"])
+    expect(items.every(i => i.enabled)).toBe(true)
 
     persistentState.setDateFormat("DD.MM.YYYY")
-    expect(getDateFormatItem().items!.map(i => i.name)).toEqual(
-      ["Automatic", "MM/DD/YYYY", "DD/MM/YYYY", "✓ DD.MM.YYYY", "YYYY-MM-DD"])
+    expect(getDateFormatItems().map(i => i.name)).toEqual([
+      "Date Format: Automatic", "Date Format: MM/DD/YYYY", "Date Format: DD/MM/YYYY",
+      "✓ Date Format: DD.MM.YYYY", "Date Format: YYYY-MM-DD"])
   })
 
   it("saves the chosen format", () => {
-    getDateFormatItem().items![2].action!()
+    getDateFormatItems()[2].action!()
     expect(persistentState.dateFormat).toBe("DD/MM/YYYY")
+  })
+
+  it("marks the format from a valid URL parameter and disables the items", () => {
+    setUrlParams("?dateFormat=YYYY-MM-DD")
+    const items = getDateFormatItems()
+    expect(items.map(i => i.name?.startsWith("✓"))).toEqual([false, false, false, false, true])
+    expect(items.some(i => i.enabled)).toBe(false)
+  })
+
+  it("ignores an invalid URL parameter", () => {
+    setUrlParams("?dateFormat=bogus")
+    const items = getDateFormatItems()
+    expect(items[0].name).toBe("✓ Date Format: Automatic")
+    expect(items.every(i => i.enabled)).toBe(true)
   })
 
   it("rebuilds the menu bar when the format changes", async () => {

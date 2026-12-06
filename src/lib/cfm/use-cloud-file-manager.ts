@@ -12,6 +12,7 @@ import { getPartnerLogo, getPartnerTerms } from "../../models/partner-settings/p
 import { getPartnerSetting } from "../../models/partner-settings/partner-settings"
 import { kNumericDateFormats, NumericDateFormat, persistentState } from "../../models/persistent-state"
 import { uiState } from "../../models/ui-state"
+import { getNumericDateFormat, hasDateFormatUrlOverride } from "../../utilities/date-format"
 import { gLocale } from "../../utilities/translation/locale"
 import { t } from "../../utilities/translation/translate"
 import { hasInteractiveApiContext, removeDevUrlParams } from "../../utilities/url-params"
@@ -240,6 +241,8 @@ function getDateFormatName(format: NumericDateFormat) {
 export function getMenuBar(cfm: CloudFileManager) {
   const isToolbarTop = persistentState.toolbarPosition === "Top"
   const isAccelOn = !persistentState.disableGraphicsAcceleration
+  const effectiveDateFormat = getNumericDateFormat()
+  const isDateFormatOverridden = hasDateFormatUrlOverride()
   const partnerTerms = getPartnerTerms()
   return {
     onInfoClick() {
@@ -307,19 +310,19 @@ export function getMenuBar(cfm: CloudFileManager) {
               persistentState.setToolbarPosition(isToolbarTop ? "Left" : "Top")
             }
           },
-          {
-            name: t("V3.AppController.optionMenuItems.dateFormat"),
-            testId: "settings-menu-date-format",
-            items: kNumericDateFormats.map(format => ({
-              // the CFM menu has no radio items, so a check mark in the name shows the current choice
-              name: `${format === persistentState.dateFormat ? "✓ " : ""}${getDateFormatName(format)}`,
-              testId: `settings-menu-date-format-${kDateFormatTestIds[format]}`,
-              action() {
-                // the refreshMenuBarOnPersistentStateChange reaction rebuilds the menu bar
-                persistentState.setDateFormat(format)
-              }
-            }))
-          },
+          // the CFM menu has no radio items or reliable submenu placement, so each format is its own item
+          // and a check mark in the name shows the effective one
+          ...kNumericDateFormats.map(format => ({
+            name: `${format === effectiveDateFormat ? "✓ " : ""}${
+                    t("V3.AppController.optionMenuItems.dateFormatItem", { vars: [getDateFormatName(format)] })}`,
+            testId: `settings-menu-date-format-${kDateFormatTestIds[format]}`,
+            // a valid URL parameter overrides the preference, so choosing a format would have no effect
+            enabled: !isDateFormatOverridden,
+            action() {
+              // the refreshMenuBarOnPersistentStateChange reaction rebuilds the menu bar
+              persistentState.setDateFormat(format)
+            }
+          })),
           { separator: true },
           {
             icon: isAccelOn ? GraphicsAccelOffIcon : GraphicsAccelOnIcon,

@@ -1822,7 +1822,7 @@
     "V3.AppController.optionMenuItems.positionToolShelfTop": "Toolbar Position: Move to the left",
     "V3.AppController.optionMenuItems.graphicsAccelerationOn": "Graphics Acceleration: Turn off",
     "V3.AppController.optionMenuItems.graphicsAccelerationOff": "Graphics Acceleration: Turn on",
-    "V3.AppController.optionMenuItems.dateFormat": "Date Format",
+    "V3.AppController.optionMenuItems.dateFormatItem": "Date Format: %@",
     "V3.AppController.optionMenuItems.dateFormatAutomatic": "Automatic",
 
     "V3.ExternalLink.opensInNewTab": "(opens in a new tab)",

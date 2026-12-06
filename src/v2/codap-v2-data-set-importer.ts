@@ -173,7 +173,7 @@ export class CodapV2DataSetImporter {
       const highColor = _categoryMap?.["high-attribute-color"]
       const attribute = data.addAttribute({
         id: toV3AttrId(guid), _cid, name, description, formula, _title, userType, units, precision,
-        dateStyle: kDateStyles.find(style => style === v2Attr.v3?.dateStyle)
+        dateStyle: kDateStyles.find(style => style !== "numeric" && style === v2Attr.v3?.dateStyle)
       })
       if (attribute) {
         if (v2Attr.hidden) {
