@@ -15,6 +15,7 @@ import { updateAttributesNotification } from "../../models/data/data-set-notific
 import { uiState } from "../../models/ui-state"
 import { uniqueName } from "../../utilities/js-utils"
 import { t } from "../../utilities/translation/translate"
+import { attributeHeaderSuffixText } from "./attribute-format-utils"
 import { AttributeHeaderDivider } from "./attribute-header-divider"
 import { AttributeHeaderJoinTarget } from "./attribute-header-join-target"
 import { AttributeMenuList } from "./attribute-menu/attribute-menu-list"
@@ -64,7 +65,8 @@ export const AttributeHeader = observer(function AttributeHeader({
 
   const attribute = data?.attrFromID(attributeId)
   const attrName = attribute?.name ?? ""
-  const attrUnits = attribute?.units ? ` (${attribute.units})` : ""
+  const suffixText = attributeHeaderSuffixText(attribute)
+  const attrUnits = suffixText ? ` (${suffixText})` : ""
   const attributeCollection = data?.getCollectionForAttribute(attributeId)
   const visibleAttributes = useVisibleAttributes(attributeCollection?.id)
   const attrIndex = visibleAttributes.findIndex(attr => attr.id === attributeId)

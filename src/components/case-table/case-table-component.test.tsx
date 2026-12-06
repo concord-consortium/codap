@@ -148,7 +148,8 @@ describe("Case Table date format", () => {
   afterEach(() => {
     delete (HTMLElement.prototype as any).clientWidth
     delete (HTMLElement.prototype as any).clientHeight
-    persistentState.setDateFormat("auto")
+    // the table is still mounted when the format is reset
+    act(() => persistentState.setDateFormat("auto"))
   })
 
   it("re-renders date cells when the global date format changes", async () => {
