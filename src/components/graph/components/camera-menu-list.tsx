@@ -52,7 +52,6 @@ export const CameraMenuList = observer(function CameraMenuList() {
       }
     }
 
-    // background images can only come from local files
     return cfm?.client._ui.importDataDialog(parseData, { hideUrl: true })
   }
 
@@ -138,7 +137,7 @@ export const CameraMenuList = observer(function CameraMenuList() {
         : null
             }
           </>
-        // without local files the Import dialog offers only its URL tab, which can't supply an image
+        // this dialog offers only local files, so without them it has nothing to offer
         : getPartnerSetting("hideLocalFile")
           ? null
           : <MenuItem data-testid="add-background-image" onAction={addBackgroundImage}>

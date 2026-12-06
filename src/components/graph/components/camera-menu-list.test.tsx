@@ -126,8 +126,11 @@ describe("CameraMenuList", () => {
 
     it("ignores an import that has no file", async () => {
       const { content, onImport } = await addBackgroundImage()
+      const readAsDataURL = jest.spyOn(FileReader.prototype, "readAsDataURL")
       expect(() => onImport({ url: "https://example.com/image.png", via: "select" })).not.toThrow()
+      expect(readAsDataURL).not.toHaveBeenCalled()
       expect(content.plotBackgroundImage).toBeUndefined()
+      readAsDataURL.mockRestore()
     })
   })
 })
