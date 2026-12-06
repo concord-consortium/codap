@@ -162,7 +162,7 @@ export function renderAttributeValue(str = "", num = NaN, attr?: IAttribute, opt
   if (isStdISODateString(str) || (userType === "date" || isInferredDate) && str !== "") {
     const date = parseDate(str, true, attr?.dateOrder)
     if (date) {
-      const formattedDate = formatDate(date, datePrecision)
+      const formattedDate = formatDate(date, datePrecision, attr?.effectiveDateStyle)
       return {
         value: formattedDate || str,
         content:  <div className="cell-content numeric-format" key={key} style={textCellStyle}>

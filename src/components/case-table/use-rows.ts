@@ -11,6 +11,7 @@ import { isAddCasesAction, isCaseValueChangeAction, isRemoveCasesAction } from "
 import { createCasesNotification } from "../../models/data/data-set-notifications"
 import { IAddCasesOptions, ICase, ICaseCreation, symParent } from "../../models/data/data-set-types"
 import { assumeDateOrdersFor } from "../../models/data/data-set-undo"
+import { getNumericDateFormat } from "../../utilities/date-format"
 import { mstReaction } from "../../utilities/mst-reaction"
 import { onAnyAction } from "../../utilities/mst-utils"
 import { prf } from "../../utilities/profiler"
@@ -229,7 +230,14 @@ export const useRows = (gridElement: HTMLDivElement | null) => {
       () => resetRowCacheAndSyncRows(),
       { name: "useRows.useEffect.reaction [renderedCollections]" })
 
+    // rebuild the row cache when the global numeric date format changes, since dates are rendered with it
+    const dateFormatDisposer = reaction(
+      () => getNumericDateFormat(),
+      () => resetRowCacheAndSyncRows(),
+      { name: "useRows.useEffect.reaction [dateFormat]" })
+
     return () => {
+      dateFormatDisposer()
       validationReactionDisposer?.()
       caseIdsReactionDisposer?.()
       beforeAnyActionDisposer?.()

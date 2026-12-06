@@ -566,5 +566,14 @@ describe("GraphContentModel", () => {
       const graphModel = GraphContentModel.create({})
       expect(graphModel.caseTipText(["aDmy", "aMdy"], "c1", dataset)).toBe("dmy: 4/3/2026<br>mdy: 3/4/2026")
     })
+
+    it("formats date values in the attribute's date style", () => {
+      const dataset = DataSet.create({ name: "dates" })
+      const attr = dataset.addAttribute({ id: "aDay", name: "day", userType: "date", precision: "day" })
+      dataset.addCases([{ __id__: "c1", aDay: "2024-05-01" }])
+      attr.setDateStyle("iso")
+      const graphModel = GraphContentModel.create({})
+      expect(graphModel.caseTipText(["aDay"], "c1", dataset)).toBe("day: 2024-05-01")
+    })
   })
 })
