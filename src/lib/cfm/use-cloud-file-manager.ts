@@ -10,7 +10,7 @@ import { appState } from "../../models/app-state"
 import { isCodapDocument } from "../../models/codap/create-codap-document"
 import { getPartnerLogo, getPartnerTerms } from "../../models/partner-settings/partner-branding"
 import { getPartnerSetting } from "../../models/partner-settings/partner-settings"
-import { persistentState } from "../../models/persistent-state"
+import { kNumericDateFormats, NumericDateFormat, persistentState } from "../../models/persistent-state"
 import { uiState } from "../../models/ui-state"
 import { gLocale } from "../../utilities/translation/locale"
 import { t } from "../../utilities/translation/translate"
@@ -225,6 +225,18 @@ function getHelpUrl() {
   return translatedHelpURLs[gLocale.current] || helpURL
 }
 
+const kDateFormatTestIds: Record<NumericDateFormat, string> = {
+  "auto": "auto",
+  "MM/DD/YYYY": "mm-dd-yyyy",
+  "DD/MM/YYYY": "dd-mm-yyyy",
+  "DD.MM.YYYY": "dd-dot-mm-yyyy",
+  "YYYY-MM-DD": "yyyy-mm-dd"
+}
+
+function getDateFormatName(format: NumericDateFormat) {
+  return format === "auto" ? t("V3.AppController.optionMenuItems.dateFormatAutomatic") : format
+}
+
 export function getMenuBar(cfm: CloudFileManager) {
   const isToolbarTop = persistentState.toolbarPosition === "Top"
   const isAccelOn = !persistentState.disableGraphicsAcceleration
@@ -294,6 +306,19 @@ export function getMenuBar(cfm: CloudFileManager) {
               // updateMenuBar call is needed here.
               persistentState.setToolbarPosition(isToolbarTop ? "Left" : "Top")
             }
+          },
+          {
+            name: t("V3.AppController.optionMenuItems.dateFormat"),
+            testId: "settings-menu-date-format",
+            items: kNumericDateFormats.map(format => ({
+              // the CFM menu has no radio items, so a check mark in the name shows the current choice
+              name: `${format === persistentState.dateFormat ? "✓ " : ""}${getDateFormatName(format)}`,
+              testId: `settings-menu-date-format-${kDateFormatTestIds[format]}`,
+              action() {
+                // the refreshMenuBarOnPersistentStateChange reaction rebuilds the menu bar
+                persistentState.setDateFormat(format)
+              }
+            }))
           },
           { separator: true },
           {
@@ -512,7 +537,8 @@ export function useCloudFileManager(optionsArg: CFMAppOptions, hookOptions?: IUs
     // settings menu items display stale labels/icons and the action() closures
     // toggle the wrong direction.
     return reaction(
-      () => [persistentState.toolbarPosition, persistentState.disableGraphicsAcceleration],
+      () => [persistentState.toolbarPosition, persistentState.disableGraphicsAcceleration,
+        persistentState.dateFormat],
       () => cfm.client.updateMenuBar(getMenuBar(cfm))
     )
   }, [cfm])

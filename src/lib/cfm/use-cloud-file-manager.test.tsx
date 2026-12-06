@@ -4,6 +4,7 @@ import { ReactNode } from "react"
 import { Root } from "react-dom/client"
 import { PartnerConfigId } from "../../models/partner-settings/partner-environment"
 import { partnerSettings } from "../../models/partner-settings/partner-settings"
+import { persistentState } from "../../models/persistent-state"
 import { uiState } from "../../models/ui-state"
 import { LogMessage, Logger } from "../logger"
 import { gLocale } from "../../utilities/translation/locale"
@@ -130,19 +131,19 @@ describe("useCloudFileManager", () => {
 
 // The hook registers its log listener only on its first render in this file, so this block stays after
 // the "useCloudFileManager" block, whose Logger forwarding test has to render it first.
+async function initCfm() {
+  render(<div id="container-div" data-testid="container-div"/>)
+  let cfm: CloudFileManager | undefined
+  renderHook(() => { cfm = useCloudFileManager({ appOrMenuElemId: "container-div" }).cfm })
+  // eslint-disable-next-line testing-library/no-node-access
+  await waitFor(() => expect(document.querySelector(".menu-bar")).toBeInTheDocument())
+  return cfm!
+}
+
 describe("useCloudFileManager partner settings", () => {
   afterEach(() => {
     partnerSettings.setSettings({})
   })
-
-  async function initCfm() {
-    render(<div id="container-div" data-testid="container-div"/>)
-    let cfm: CloudFileManager | undefined
-    renderHook(() => { cfm = useCloudFileManager({ appOrMenuElemId: "container-div" }).cfm })
-    // eslint-disable-next-line testing-library/no-node-access
-    await waitFor(() => expect(document.querySelector(".menu-bar")).toBeInTheDocument())
-    return cfm!
-  }
 
   it("shows the partner logo in the menu bar", async () => {
     partnerSettings.applyConfig("QrXXPTPCttyaWzII6app" as PartnerConfigId, {
@@ -227,6 +228,49 @@ describe("getMenuBar", () => {
     aboutItem.action()
     expect(uiState.initialAboutDialogView).toBe("about")
     expect(uiState.aboutDialogReturnFocusRef?.current).toBe(screen.getByRole("button", { name: "Help" }))
+  })
+})
+
+describe("Settings menu date format", () => {
+  afterEach(() => {
+    persistentState.setDateFormat("auto")
+  })
+
+  type SettingsItem = { name?: string, testId?: string, action?: () => void, items?: SettingsItem[] }
+  function getDateFormatItem() {
+    const menuBar = getMenuBar({} as CloudFileManager)
+    const settingsMenu = menuBar.otherMenus.find(menu => menu.className === "settings-menu")!
+    return (settingsMenu.menu as SettingsItem[]).find(item => item.testId === "settings-menu-date-format")!
+  }
+
+  it("lists the date formats, marking the saved one", () => {
+    const item = getDateFormatItem()
+    expect(item.name).toBe("Date Format")
+    expect(item.items!.map(i => i.name)).toEqual(
+      ["✓ Automatic", "MM/DD/YYYY", "DD/MM/YYYY", "DD.MM.YYYY", "YYYY-MM-DD"])
+    expect(item.items!.map(i => i.testId)).toEqual([
+      "settings-menu-date-format-auto", "settings-menu-date-format-mm-dd-yyyy",
+      "settings-menu-date-format-dd-mm-yyyy", "settings-menu-date-format-dd-dot-mm-yyyy",
+      "settings-menu-date-format-yyyy-mm-dd"])
+
+    persistentState.setDateFormat("DD.MM.YYYY")
+    expect(getDateFormatItem().items!.map(i => i.name)).toEqual(
+      ["Automatic", "MM/DD/YYYY", "DD/MM/YYYY", "✓ DD.MM.YYYY", "YYYY-MM-DD"])
+  })
+
+  it("saves the chosen format", () => {
+    getDateFormatItem().items![2].action!()
+    expect(persistentState.dateFormat).toBe("DD/MM/YYYY")
+  })
+
+  it("rebuilds the menu bar when the format changes", async () => {
+    const cfm = await initCfm()
+    const spyUpdate = jest.spyOn(cfm.client, "updateMenuBar").mockImplementation(() => null)
+    persistentState.setDateFormat("YYYY-MM-DD")
+    expect(spyUpdate).toHaveBeenCalledTimes(1)
+    // reset while the update is still mocked, since the hook stays mounted until the test's cleanup
+    persistentState.setDateFormat("auto")
+    spyUpdate.mockRestore()
   })
 })
 
