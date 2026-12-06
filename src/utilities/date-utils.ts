@@ -1,4 +1,5 @@
 import { DateOrder } from "./date-order"
+import { DateStyle, getBrowserLocale, NumericDateFormat, getNumericDateFormat } from "./date-format"
 import { fixYear, isDateString, parseDate } from "./date-parser"
 import { goodTickValue, isFiniteNumber, isNumber } from "./math-utils"
 import { gLocale } from "./translation/locale"
@@ -201,25 +202,83 @@ export function checkDate(value: any, order: DateOrder = "mdy"): [false] | [true
   return result ? [true, result] : [false]
 }
 
+const kDateFormatOptions: Partial<Record<DatePrecision, Intl.DateTimeFormatOptions>> = {
+  year: { year: 'numeric' },
+  month: { year: 'numeric', month: 'numeric' },
+  day: { year: 'numeric', month: 'numeric', day: 'numeric' },
+  hour: { year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric' },
+  minute: { year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric' },
+  second: { year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric',
+    second: 'numeric' },
+  millisecond: { year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric',
+    minute: 'numeric', second: 'numeric', fractionalSecondDigits: 3 } as Intl.DateTimeFormatOptions
+}
+
+const kTimeOnlyOptions: Partial<Record<DatePrecision, Intl.DateTimeFormatOptions>> = {
+  hour: { hour: 'numeric' },
+  minute: { hour: 'numeric', minute: 'numeric' },
+  second: { hour: 'numeric', minute: 'numeric', second: 'numeric' },
+  millisecond: { hour: 'numeric', minute: 'numeric', second: 'numeric',
+    fractionalSecondDigits: 3 } as Intl.DateTimeFormatOptions
+}
+
+const kMonthNameStyles: Record<"medium" | "long", Intl.DateTimeFormatOptions["month"]> = {
+  medium: "short",
+  long: "long"
+}
+
+const browserFormatters = new Map<string, Intl.DateTimeFormat>()
+
+// formats with the browser locale (not the UI language), caching the formatters
+function formatInBrowserLocale(date: Date, options: Intl.DateTimeFormatOptions) {
+  const locale = getBrowserLocale()
+  const key = `${locale}|${JSON.stringify(options)}`
+  let formatter = browserFormatters.get(key)
+  if (!formatter) {
+    formatter = new Intl.DateTimeFormat(locale, options)
+    browserFormatters.set(key, formatter)
+  }
+  return formatter.format(date)
+}
+
+const pad2 = (n: number) => String(n).padStart(2, "0")
+
+function formatDatePart(date: Date, precision: DatePrecision, format: Exclude<NumericDateFormat, "auto">) {
+  const year = String(date.getFullYear())
+  if (precision === "year") return year
+  const month = pad2(date.getMonth() + 1)
+  if (format === "YYYY-MM-DD") {
+    return precision === "month" ? `${year}-${month}` : `${year}-${month}-${pad2(date.getDate())}`
+  }
+  const separator = format === "DD.MM.YYYY" ? "." : "/"
+  if (precision === "month") return `${month}${separator}${year}`
+  const day = pad2(date.getDate())
+  return format === "MM/DD/YYYY"
+    ? `${month}${separator}${day}${separator}${year}`
+    : `${day}${separator}${month}${separator}${year}`
+}
+
+function formatIsoTime(date: Date, precision: DatePrecision) {
+  const hms = `${pad2(date.getHours())}:${pad2(date.getMinutes())}:${pad2(date.getSeconds())}`
+  switch (precision) {
+    case "hour": return `${pad2(date.getHours())}:00`
+    case "minute": return hms.slice(0, 5)
+    case "second": return hms
+    case "millisecond": return `${hms}.${String(date.getMilliseconds()).padStart(3, "0")}`
+  }
+  return ""
+}
+
 /**
  * Default formatting for Date objects.
  * @param x
  * @param precision {number}
+ * @param style how to present the date: numeric (field order from the date format preference), iso, or
+ * medium/long (month names in the UI language)
  * @return {string}
  */
-export function formatDate(x: Date | number | string | null, precision: DatePrecision = kDatePrecisionNone):
-  string | null {
-  const formatPrecisions: Partial<Record<DatePrecision, Intl.DateTimeFormatOptions>> = {
-    year: { year: 'numeric' },
-    month: { year: 'numeric', month: 'numeric' },
-    day: { year: 'numeric', month: 'numeric', day: 'numeric' },
-    hour: { year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric' },
-    minute: { year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric' },
-    second: { year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric',
-      second: 'numeric' },
-    millisecond: { year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric',
-      minute: 'numeric', second: 'numeric', fractionalSecondDigits: 3 } as Intl.DateTimeFormatOptions
-  }
+export function formatDate(x: Date | number | string | null, precision: DatePrecision = kDatePrecisionNone,
+    style: DateStyle = "numeric"): string | null {
 
   // If precision is 'year' and x is a string that can be converted to a number representing a year, return it.
   if (typeof x === "string") {
@@ -247,14 +306,28 @@ export function formatDate(x: Date | number | string | null, precision: DatePrec
   if (typeof x === "string") return null
 
   // default to minutes if the value contains time information, or days if it doesn't
-  let precisionFormat = formatPrecisions[precision]
-  if (!precisionFormat) {
-    precisionFormat = (x.getHours() > 0 || x.getMinutes() > 0)
-                        ? formatPrecisions.minute
-                        : formatPrecisions.day
+  if (!kDateFormatOptions[precision]) {
+    precision = (x.getHours() > 0 || x.getMinutes() > 0) ? "minute" : "day"
+  }
+  const timeOptions = kTimeOnlyOptions[precision]
+
+  if (style === "iso") {
+    const isoDate = formatDatePart(x, precision, "YYYY-MM-DD")
+    return timeOptions ? `${isoDate} ${formatIsoTime(x, precision)}` : isoDate
   }
 
-  return gLocale.formatDate(x, precisionFormat)
+  if (style === "medium" || style === "long") {
+    const dateOptions: Intl.DateTimeFormatOptions = precision === "year"
+      ? { year: 'numeric' }
+      : { year: 'numeric', month: kMonthNameStyles[style], ...(precision === "month" ? {} : { day: 'numeric' }) }
+    return gLocale.formatDate(x, { ...dateOptions, ...timeOptions })
+  }
+
+  const format = getNumericDateFormat()
+  if (format === "auto") return formatInBrowserLocale(x, kDateFormatOptions[precision]!)
+
+  const numericDate = formatDatePart(x, precision, format)
+  return timeOptions ? `${numericDate} ${formatInBrowserLocale(x, timeOptions)}` : numericDate
 }
 
 /**
