@@ -1,4 +1,5 @@
 import { SetOptional } from "type-fest"
+import { DateStyle } from "../utilities/date-format"
 import { AttributeType } from "../models/data/attribute-types"
 import { IV2CollectionDefaults } from "../models/shared/data-set-metadata"
 
@@ -68,6 +69,8 @@ export interface ICodapV2Attribute {
   v3?: {
     // per-legend-category point shapes, keyed by category value; unset categories use the default
     categoryShapes?: Record<string, string>
+    // how a date attribute's values are displayed; absent means numeric
+    dateStyle?: DateStyle
   }
 }
 

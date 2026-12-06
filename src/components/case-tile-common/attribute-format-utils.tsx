@@ -7,6 +7,7 @@ import { kDefaultNumPrecision } from "../../models/data/attribute-types"
 import { defaultPointColor, parseColor } from "../../utilities/color-utils"
 import { isStdISODateString } from "../../utilities/date-iso-utils"
 import { parseDate } from "../../utilities/date-parser"
+import { dateFormatHint } from "../../utilities/date-format"
 import { formatDate } from "../../utilities/date-utils"
 import { gLocale } from "../../utilities/translation/locale"
 import { t } from "../../utilities/translation/translate"
@@ -162,7 +163,7 @@ export function renderAttributeValue(str = "", num = NaN, attr?: IAttribute, opt
   if (isStdISODateString(str) || (userType === "date" || isInferredDate) && str !== "") {
     const date = parseDate(str, true, attr?.dateOrder)
     if (date) {
-      const formattedDate = formatDate(date, datePrecision)
+      const formattedDate = formatDate(date, datePrecision, attr?.effectiveDateStyle)
       return {
         value: formattedDate || str,
         content:  <div className="cell-content numeric-format" key={key} style={textCellStyle}>
@@ -183,11 +184,23 @@ export function renderAttributeValue(str = "", num = NaN, attr?: IAttribute, opt
   }
 }
 
+// The text shown in parentheses after an attribute's name in its header: the display order of a
+// numeric-style date attribute, nothing for other date styles, otherwise the attribute's units.
+export const attributeHeaderSuffixText = (attr?: IAttribute) => {
+  if (attr?.type === "date") {
+    return attr.effectiveDateStyle === "numeric" ? dateFormatHint(attr.datePrecision ?? "day") : ""
+  }
+  return attr?.units ?? ""
+}
+
 export const findLongestContentWidth = (attr: IAttribute) => {
   // We take in to account that attribute names can appear over two lines and elided
   // when calculating their widths
-  const headerWidth = measureText(`${attr.name}${attr.units ? `_(${attr.units})` : ''}`, kCaseTableHeaderFont)
-  let longestWidth = Math.max(kMinAutoColumnWidth, Math.ceil(3 + (headerWidth/2)))
+  const suffix = attributeHeaderSuffixText(attr)
+  const headerWidth = measureText(`${attr.name}${suffix ? `_(${suffix})` : ''}`, kCaseTableHeaderFont)
+  // the parenthesized suffix can't wrap, so the column must be at least as wide as it is on its own
+  const suffixWidth = suffix ? measureText(`(${suffix})`, kCaseTableHeaderFont) : 0
+  let longestWidth = Math.max(kMinAutoColumnWidth, Math.ceil(3 + (headerWidth/2)), Math.ceil(3 + suffixWidth))
   for (let i = 0; i < attr.length; ++i) {
     // use the formatted attribute value in content width calculation
     const { value } = renderAttributeValue(attr.strValues[i], attr.numValues[i], attr)

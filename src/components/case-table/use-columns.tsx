@@ -34,8 +34,8 @@ export const useColumns = ({ data, indexColumn }: IUseColumnsProps) => {
         const collection = data?.getCollection(collectionId)
         const attrs: IAttribute[] = collection ? getCollectionAttrs(collection, data) : []
         const visible: IAttribute[] = attrs.filter(attr => attr && !metadata?.isHidden(attr.id))
-        return visible.map(({ id, name, type, userType, hasFormula, precision }) =>
-                  ({ id, name, type, userType, isEditable: isEditableAttr(id), hasFormula, precision }))
+        return visible.map(({ id, name, type, userType, hasFormula, precision, dateStyle }) =>
+                  ({ id, name, type, userType, isEditable: isEditableAttr(id), hasFormula, precision, dateStyle }))
       },
       entries => {
         // column definitions

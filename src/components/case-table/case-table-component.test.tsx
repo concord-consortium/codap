@@ -1,5 +1,5 @@
 import { DndContext } from "@dnd-kit/core"
-import { render, screen } from "@testing-library/react"
+import { act, render, screen } from "@testing-library/react"
 import { userEvent } from '@testing-library/user-event'
 import { getSnapshot } from "mobx-state-tree"
 import { CaseTableComponent } from "./case-table-component"
@@ -10,6 +10,7 @@ import { useKeyStates } from "../../hooks/use-key-states"
 import { DataBroker } from "../../models/data/data-broker"
 import { DataSet, toCanonical } from "../../models/data/data-set"
 import { ITileModel, TileModel } from "../../models/tiles/tile-model"
+import { persistentState } from "../../models/persistent-state"
 import "./case-table-registration"
 
 jest.mock("./case-table-shared.scss", () => ({
@@ -135,4 +136,67 @@ describe("Case Table", () => {
     await user.click(indexContents[1])
     expect(data.selection.size).toBe(2)
   }, 10000)
+})
+
+describe("Case Table date format", () => {
+  // jsdom has no layout, so the grid would otherwise virtualize away every cell
+  const kSize = { configurable: true, get: () => 1000 }
+  beforeEach(() => {
+    Object.defineProperty(HTMLElement.prototype, "clientWidth", kSize)
+    Object.defineProperty(HTMLElement.prototype, "clientHeight", kSize)
+  })
+  afterEach(() => {
+    delete (HTMLElement.prototype as any).clientWidth
+    delete (HTMLElement.prototype as any).clientHeight
+    // the table is still mounted when the format is reset
+    act(() => persistentState.setDateFormat("auto"))
+  })
+
+  it("re-renders date cells when the global date format changes", async () => {
+    persistentState.setDateFormat("MM/DD/YYYY")
+    const broker = new DataBroker()
+    const tile = TileModel.create({ content: getSnapshot(CaseTableModel.create()) })
+    const data = DataSet.create()
+    data.addAttribute({ name: "when", userType: "date" })
+    data.addCases(toCanonical(data, [{ when: "3/4/2026" }]))
+    broker.addDataSet(data)
+    render(
+      <TileSelectionContext.Provider value={{
+        isTileSelected: () => false, selectTile: () => null, addFocusIgnoreFn: () => () => null
+      }}>
+        <DndContext>
+          <DataSetContext.Provider value={data}>
+            <CaseTableComponent tile={tile}/>
+          </DataSetContext.Provider>
+        </DndContext>
+      </TileSelectionContext.Provider>)
+    expect(await screen.findByText("03/04/2026")).toBeInTheDocument()
+    act(() => persistentState.setDateFormat("DD.MM.YYYY"))
+    expect(await screen.findByText("04.03.2026")).toBeInTheDocument()
+    expect(screen.queryByText("03/04/2026")).not.toBeInTheDocument()
+  })
+
+  it("re-renders date cells when the attribute's date style changes", async () => {
+    persistentState.setDateFormat("MM/DD/YYYY")
+    const broker = new DataBroker()
+    const tile = TileModel.create({ content: getSnapshot(CaseTableModel.create()) })
+    const data = DataSet.create()
+    const attr = data.addAttribute({ name: "when", userType: "date" })
+    data.addCases(toCanonical(data, [{ when: "3/4/2026" }]))
+    broker.addDataSet(data)
+    render(
+      <TileSelectionContext.Provider value={{
+        isTileSelected: () => false, selectTile: () => null, addFocusIgnoreFn: () => () => null
+      }}>
+        <DndContext>
+          <DataSetContext.Provider value={data}>
+            <CaseTableComponent tile={tile}/>
+          </DataSetContext.Provider>
+        </DndContext>
+      </TileSelectionContext.Provider>)
+    expect(await screen.findByText("03/04/2026")).toBeInTheDocument()
+    act(() => attr.setDateStyle("iso"))
+    expect(await screen.findByText("2026-03-04")).toBeInTheDocument()
+    expect(screen.queryByText("03/04/2026")).not.toBeInTheDocument()
+  })
 })

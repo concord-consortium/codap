@@ -4,9 +4,11 @@ import { ReactNode } from "react"
 import { Root } from "react-dom/client"
 import { PartnerConfigId } from "../../models/partner-settings/partner-environment"
 import { partnerSettings } from "../../models/partner-settings/partner-settings"
+import { persistentState } from "../../models/persistent-state"
 import { uiState } from "../../models/ui-state"
 import { LogMessage, Logger } from "../logger"
 import { gLocale } from "../../utilities/translation/locale"
+import { setUrlParams } from "../../utilities/url-params"
 import { getFileMenuConfig, getMenuBar, getProviders, useCloudFileManager } from "./use-cloud-file-manager"
 
 let spySetMenuBarInfo: jest.SpyInstance | undefined
@@ -130,19 +132,19 @@ describe("useCloudFileManager", () => {
 
 // The hook registers its log listener only on its first render in this file, so this block stays after
 // the "useCloudFileManager" block, whose Logger forwarding test has to render it first.
+async function initCfm() {
+  render(<div id="container-div" data-testid="container-div"/>)
+  let cfm: CloudFileManager | undefined
+  renderHook(() => { cfm = useCloudFileManager({ appOrMenuElemId: "container-div" }).cfm })
+  // eslint-disable-next-line testing-library/no-node-access
+  await waitFor(() => expect(document.querySelector(".menu-bar")).toBeInTheDocument())
+  return cfm!
+}
+
 describe("useCloudFileManager partner settings", () => {
   afterEach(() => {
     partnerSettings.setSettings({})
   })
-
-  async function initCfm() {
-    render(<div id="container-div" data-testid="container-div"/>)
-    let cfm: CloudFileManager | undefined
-    renderHook(() => { cfm = useCloudFileManager({ appOrMenuElemId: "container-div" }).cfm })
-    // eslint-disable-next-line testing-library/no-node-access
-    await waitFor(() => expect(document.querySelector(".menu-bar")).toBeInTheDocument())
-    return cfm!
-  }
 
   it("shows the partner logo in the menu bar", async () => {
     partnerSettings.applyConfig("QrXXPTPCttyaWzII6app" as PartnerConfigId, {
@@ -227,6 +229,69 @@ describe("getMenuBar", () => {
     aboutItem.action()
     expect(uiState.initialAboutDialogView).toBe("about")
     expect(uiState.aboutDialogReturnFocusRef?.current).toBe(screen.getByRole("button", { name: "Help" }))
+  })
+})
+
+describe("Settings menu date format", () => {
+  beforeEach(() => {
+    setUrlParams("")
+  })
+  afterEach(() => {
+    setUrlParams("")
+    persistentState.setDateFormat("auto")
+  })
+
+  type SettingsItem = { name?: string, testId?: string, enabled?: boolean, action?: () => void }
+  function getDateFormatItems() {
+    const menuBar = getMenuBar({} as CloudFileManager)
+    const settingsMenu = menuBar.otherMenus.find(menu => menu.className === "settings-menu")!
+    return (settingsMenu.menu as SettingsItem[]).filter(item => item.testId?.startsWith("settings-menu-date-format-"))
+  }
+
+  it("lists the date formats as flat items, marking the saved one", () => {
+    const items = getDateFormatItems()
+    expect(items.map(i => i.name)).toEqual([
+      "✓ Date Format: Automatic", "Date Format: MM/DD/YYYY", "Date Format: DD/MM/YYYY",
+      "Date Format: DD.MM.YYYY", "Date Format: YYYY-MM-DD"])
+    expect(items.map(i => i.testId)).toEqual([
+      "settings-menu-date-format-auto", "settings-menu-date-format-mm-dd-yyyy",
+      "settings-menu-date-format-dd-mm-yyyy", "settings-menu-date-format-dd-dot-mm-yyyy",
+      "settings-menu-date-format-yyyy-mm-dd"])
+    expect(items.every(i => i.enabled)).toBe(true)
+
+    persistentState.setDateFormat("DD.MM.YYYY")
+    expect(getDateFormatItems().map(i => i.name)).toEqual([
+      "Date Format: Automatic", "Date Format: MM/DD/YYYY", "Date Format: DD/MM/YYYY",
+      "✓ Date Format: DD.MM.YYYY", "Date Format: YYYY-MM-DD"])
+  })
+
+  it("saves the chosen format", () => {
+    getDateFormatItems()[2].action!()
+    expect(persistentState.dateFormat).toBe("DD/MM/YYYY")
+  })
+
+  it("marks the format from a valid URL parameter and disables the items", () => {
+    setUrlParams("?dateFormat=YYYY-MM-DD")
+    const items = getDateFormatItems()
+    expect(items.map(i => i.name?.startsWith("✓"))).toEqual([false, false, false, false, true])
+    expect(items.some(i => i.enabled)).toBe(false)
+  })
+
+  it("ignores an invalid URL parameter", () => {
+    setUrlParams("?dateFormat=bogus")
+    const items = getDateFormatItems()
+    expect(items[0].name).toBe("✓ Date Format: Automatic")
+    expect(items.every(i => i.enabled)).toBe(true)
+  })
+
+  it("rebuilds the menu bar when the format changes", async () => {
+    const cfm = await initCfm()
+    const spyUpdate = jest.spyOn(cfm.client, "updateMenuBar").mockImplementation(() => null)
+    persistentState.setDateFormat("YYYY-MM-DD")
+    expect(spyUpdate).toHaveBeenCalledTimes(1)
+    // reset while the update is still mocked, since the hook stays mounted until the test's cleanup
+    persistentState.setDateFormat("auto")
+    spyUpdate.mockRestore()
   })
 })
 

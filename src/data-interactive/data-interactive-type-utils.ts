@@ -129,7 +129,11 @@ export function convertAttributeToV2(attribute: IAttribute, dataContext?: IDataS
   // Omitted entirely when no category carries a shape, so a document that never used the feature
   // gains nothing.
   const shapeMap = categorySet?.shapeMap ?? {}
-  const v3 = Object.keys(shapeMap).length > 0 ? { v3: { categoryShapes: shapeMap } } : undefined
+  const hasShapes = Object.keys(shapeMap).length > 0
+  const { dateStyle } = attribute
+  const v3 = hasShapes || dateStyle
+    ? { v3: { ...(hasShapes ? { categoryShapes: shapeMap } : {}), ...(dateStyle ? { dateStyle } : {}) } }
+    : undefined
 
   return {
     name,

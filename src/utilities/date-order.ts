@@ -1,4 +1,4 @@
-import { gLocale } from "./translation/locale"
+import { getBrowserLocale, getNumericDateFormat } from "./date-format"
 
 /**
  * The order of the day and month in numeric dates such as "3/4/2026":
@@ -33,9 +33,15 @@ function computeDateOrderForLocale(locale: string): DateOrder {
 }
 
 /**
- * Returns the date order of the locale in which dates are currently displayed. It is also the order assumed for an
+ * Returns the day/month order in which numeric dates are displayed: the order of the chosen numeric date format or,
+ * for "auto" and the unambiguous "YYYY-MM-DD", the browser locale's order. It is also the order assumed for an
  * attribute's first numeric dates (and for imported CSV columns), so they are read the way they are shown.
  */
 export function getDisplayDateOrder(): DateOrder {
-  return dateOrderForLocale(gLocale.current)
+  switch (getNumericDateFormat()) {
+    case "MM/DD/YYYY": return "mdy"
+    case "DD/MM/YYYY":
+    case "DD.MM.YYYY": return "dmy"
+    default: return dateOrderForLocale(getBrowserLocale())
+  }
 }

@@ -939,4 +939,35 @@ describe("Attribute", () => {
     })
   })
 
+  describe("date style", () => {
+    it("is numeric by default", () => {
+      const attr = Attribute.create({ name: "d" })
+      expect(attr.dateStyle).toBeUndefined()
+      expect(attr.effectiveDateStyle).toBe("numeric")
+    })
+
+    it("round-trips through a snapshot", () => {
+      const attr = Attribute.create({ name: "d" })
+      attr.setDateStyle("long")
+      expect(attr.effectiveDateStyle).toBe("long")
+      const copy = Attribute.create(getSnapshot(attr))
+      expect(copy.dateStyle).toBe("long")
+    })
+
+    it("stores nothing for numeric", () => {
+      const attr = Attribute.create({ name: "d", dateStyle: "iso" })
+      attr.setDateStyle("numeric")
+      expect(attr.dateStyle).toBeUndefined()
+      attr.setDateStyle("medium")
+      attr.setDateStyle()
+      expect(attr.dateStyle).toBeUndefined()
+    })
+
+    it("loads a snapshot with an unknown style as numeric", () => {
+      const attr = Attribute.create({ name: "d", dateStyle: "fancy" } as any)
+      expect(attr.dateStyle).toBeUndefined()
+      expect(attr.effectiveDateStyle).toBe("numeric")
+    })
+  })
+
 })

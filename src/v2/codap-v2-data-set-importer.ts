@@ -11,6 +11,7 @@ import { kSharedDataSetType, SharedDataSet } from "../models/shared/shared-data-
 import { getMetadataFromDataSet } from "../models/shared/shared-data-utils"
 import { ISharedModelManager } from "../models/shared/shared-model-manager"
 import { kItemIdPrefix, toV3AttrId, toV3CaseId, toV3CollectionId, toV3DataSetId, v3Id } from "../utilities/codap-utils"
+import { kDateStyles } from "../utilities/date-format"
 import { DatePrecision, isDatePrecision } from "../utilities/date-utils"
 import { isFiniteNumber } from "../utilities/math-utils"
 import {
@@ -171,7 +172,8 @@ export class CodapV2DataSetImporter {
       const lowColor = _categoryMap?.["low-attribute-color"]
       const highColor = _categoryMap?.["high-attribute-color"]
       const attribute = data.addAttribute({
-        id: toV3AttrId(guid), _cid, name, description, formula, _title, userType, units, precision
+        id: toV3AttrId(guid), _cid, name, description, formula, _title, userType, units, precision,
+        dateStyle: kDateStyles.find(style => style !== "numeric" && style === v2Attr.v3?.dateStyle)
       })
       if (attribute) {
         if (v2Attr.hidden) {
