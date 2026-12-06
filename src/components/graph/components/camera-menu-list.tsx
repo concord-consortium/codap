@@ -40,19 +40,19 @@ export const CameraMenuList = observer(function CameraMenuList() {
       }
     }
 
-    const parseData = (data: { file: { object: Blob } }) => {
-      if (data) {
+    // a URL import has `url` rather than `file`; the dialog leaves out its URL tab, so this is a backstop
+    const parseData = (data?: { file?: { object?: Blob }, url?: string }) => {
+      const file = data?.file?.object
+      if (file) {
         const tReader = new FileReader()
         tReader.onabort = handleAbnormal
         tReader.onerror = handleAbnormal
         tReader.onload = handleRead
-        tReader.readAsDataURL(data.file.object)
+        tReader.readAsDataURL(file)
       }
     }
 
-    return cfm?.client._ui.importDataDialog((data: { file: { object: Blob } }) => {
-      parseData(data)
-    })
+    return cfm?.client._ui.importDataDialog(parseData, { hideUrl: true })
   }
 
   const removeBackgroundImage = () => {
@@ -137,7 +137,7 @@ export const CameraMenuList = observer(function CameraMenuList() {
         : null
             }
           </>
-        // without local files the Import dialog offers only its URL tab, which can't supply an image
+        // this dialog offers only local files, so without them it has nothing to offer
         : getPartnerSetting("hideLocalFile")
           ? null
           : <MenuItem data-testid="add-background-image" onAction={addBackgroundImage}>

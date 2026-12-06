@@ -431,6 +431,9 @@ export function useCloudFileManager(optionsArg: CFMAppOptions, hookOptions?: IUs
         menuAnchorName: t("V3.fileMenu.fileMenuName"),
         menu: getFileMenuConfig(cfm),
         clientToolBarPosition: "top",
+        // above Chakra's modals, so a CFM alert isn't hidden behind Welcome, and below its popovers,
+        // toasts and tooltips
+        modalZIndex: { dialog: 1450, alert: 1460 },
         ...(getPartnerSetting("hideLocalFile") ? { importDialog: { hideLocalFile: true } } : {})
       },
       renderRoot(content: React.ReactNode, container: HTMLElement) {
