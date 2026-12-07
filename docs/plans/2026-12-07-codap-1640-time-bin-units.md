@@ -1,0 +1,202 @@
+# CODAP-1640: Date/time bin widths in units — Design
+
+**Status:** Draft (step 1 under review)
+**Jira:** [CODAP-1640](https://concord-consortium.atlassian.net/browse/CODAP-1640)
+**Branch:** `codap-1640-time-bins`
+
+## Goal
+
+When a graph bins a date/time attribute (binned dot plot or histogram), let users give the bin width in units they
+understand. The full goal is a dropdown offering seconds, minutes, hours, days, weeks, months, years and decades, with
+bins that line up with the clock and the calendar.
+
+The work is staged:
+
+- **Step 1 (this document's design section):** the fixed-length units second, minute and hour. The control is a
+  number plus a unit dropdown.
+- **Later steps:** the calendar units (day through decade), calendar-aligned bins, and custom alignment.
+
+## Background: how binning works now
+
+### Units
+
+Bin width and alignment for date attributes are in **epoch seconds**, not milliseconds.
+`dataDisplayGetNumericValue` (`src/components/data-display/data-display-value-utils.ts`) converts a date to its
+millisecond timestamp and divides by 1000. `_binWidth` and `_binAlignment` on `BinnedDotPlotModel` are stored in
+those seconds. V2 used the same convention, so the V2 importer and exporter pass the values straight through.
+
+### Default width and alignment
+
+The defaults are computed in `BinDetails` (`src/components/graph/plots/binned-dot-plot/bin-details.ts`). Dates get
+no special treatment:
+
+- **Width:** (max − min) / 4, rounded to a "nice" value (1, 2 or 5 × 10ⁿ). For dates this gives widths such as
+  500,000 s (about 5.8 days) for a month of data, or 10,000,000 s (about 116 days) for a year.
+- **Alignment:** the largest multiple of the width that is ≤ min. For dates that is a multiple of the width counted
+  from 1970-01-01 UTC, which lines up with nothing on the calendar or the clock.
+
+The defaults are computed when the plot first becomes binned or the primary attribute changes
+(`BinnedDotPlotModel.respondToPlotChange` with `initialize: true`). After that they are stored in the model.
+
+On a binned date plot, the axis is still drawn by `DateAxisHelper`. Its calendar labels don't follow the bins. The
+inspector shows the raw seconds for both width and alignment.
+
+### Which time units vary in length
+
+In local time, which is how CODAP shows dates:
+
+| Unit | Fixed length? | Why it varies |
+|---|---|---|
+| second, minute | yes | (JavaScript ignores leap seconds) |
+| hour | yes | Width is constant. The fall-back hour on a daylight-saving change repeats a clock label |
+| day | no | 23 or 25 hours on daylight-saving change days |
+| week | no | Contains daylight-saving change days |
+| month | no | 28–31 days |
+| year, decade | no | Leap years |
+
+### Precedent for variable-size bins
+
+Graphs have none. Every user of `BinDetails` assumes `edge(i) = minBinEdge + i × binWidth`:
+
+- the cell map: `Math.floor((value − min) / binWidth)` in `graph-data-configuration-model.ts`
+- histogram bar width (`histogram.tsx`)
+- the bin-boundary hit test and drag (`histogram-utils.ts`, `use-bin-boundary-drag.ts`)
+- the axis ticks (`binnedAxisTicks`, `nonDraggableAxisTicks`)
+- the bin lookup in `histogram-model.ts`
+- the count adornment
+- the normal curve's amplitude and histogram
+
+The only variable-width bins in the app are the choropleth **legend** bins (quantile and log-spaced), in
+`math-utils.ts` and `choropleth-legend.ts`.
+
+Code we can reuse:
+
+- `offsetDateSeconds` (`src/utilities/date-utils.ts`) already does calendar month/year arithmetic in local time.
+- `DurationUnit`, `durationUnitSeconds` and `getDateUnitLabel` already exist, including week, with translated
+  singular and plural labels.
+- The slider's range-width control (`slider-config-panel.tsx`) is already a number field plus a date-unit dropdown.
+
+## Decisions so far
+
+- **Time zone:** calendar bins use the viewer's local time, to match how dates are shown. The same document may bin
+  differently in another time zone.
+- **Week start:** the locale's first day of the week (Intl week info), falling back to Sunday.
+- **Dragging:** bin boundaries are not draggable when a calendar unit is chosen. Revisit when the unit count and
+  alignment become editable.
+- **Existing documents:** keep their current bins, shown in seconds.
+- **Scope of the first step:** second, minute and hour only, plus a number input for the count. Custom alignment
+  for date bins is left for later. Both the count and alignment must be kept in mind so later steps are additive.
+- **Default bins:** still under discussion (see below).
+
+## Step 1 design: second / minute / hour
+
+These three units have fixed lengths, so bins stay uniform. `BinDetails`, the cell map, histogram geometry, dragging
+and the V2 import/export are unchanged.
+
+### Model (`binned-dot-plot-model.ts`)
+
+- Add a persisted prop `_binWidthUnit: types.maybe(types.enumeration([...kBinWidthUnits]))`, where
+  `kBinWidthUnits = ["second", "minute", "hour"] as const`.
+  - A missing value means seconds, so existing documents keep their bins in seconds.
+  - The calendar units are added to this list in a later step.
+- `_binWidth` keeps its meaning: **seconds**. Nothing downstream changes, and V2 export still writes seconds.
+- New views:
+  - `binWidthUnit`, which falls back to `"second"`.
+  - `binWidthUnitCount = binWidth / durationUnitSeconds(unit)`: the number shown in the field.
+- New action `setBinWidthUnit(unit?)`.
+- `HistogramModel` extends `BinnedDotPlotModel`, so it inherits these. Check that switching between binned dot plot
+  and histogram carries `_binWidthUnit` the same way it carries `_binWidth` and `_binAlignment`.
+- When the primary attribute changes, `respondToPlotChange` re-initializes the bins. At that point, set a unit for a
+  date attribute and clear it otherwise.
+
+**Toward calendar units.** A calendar unit can't be stored as a count of seconds. When those units arrive:
+
+- Store the count separately (e.g. `_binUnitCount`).
+- Have `binDetails()` return a calendar implementation of a shared bin interface (`getBinEdge(i)`,
+  `getBinForValue(v)`, `getBinMidpoint(i)`, `totalNumberOfBins`, `minBinEdge`, `maxBinEdge`).
+- Replace every `minBinEdge + i × binWidth` / `floor((v − min) / binWidth)` site listed above with calls to that
+  interface.
+- Compute each edge as an offset from the anchor, not by stepping from the previous edge, so month-end clamping
+  doesn't drift.
+- `_binAlignment` (a date, in seconds) can serve as that anchor once custom alignment is supported.
+
+Keeping the unit in its own property now makes that change additive.
+
+### Inspector (`display-config-palette.tsx`)
+
+- When `dataConfiguration.primaryAttributeType === "date"`, put a unit `Select` next to the bin-width `Input`, built
+  the same way as the slider's width control:
+  - react-aria `Select` / `Button` / `Popover` / `ListBox`
+  - `getDateUnitLabel(unit, count)` for labels
+  - the field and the menu act as one control: a unit chosen while an edit is pending applies to that edit, so
+    typing "2" and choosing minutes means 2 minutes
+- The field shows `binWidthUnitCount`, formatted so floating-point noise doesn't show (7200 / 3600 → `2`).
+- Commit `setBinWidth(count × durationUnitSeconds(unit))` and `setBinWidthUnit(unit)` in a single
+  `applyModelChange`. Reuse the existing `changeBinWidth` undo/redo strings and log message.
+- **Changing the unit with no pending edit keeps the count and changes the width**: "5 seconds" becomes "5 minutes".
+  This matches "a number of the unit". It also carries over to calendar units, where re-expressing a width can't
+  work (300 s in months). `enforceMinBinPixelWidth` already guards against widths that would produce a huge number
+  of bins.
+- testids extend the existing `graph-bin-width-` prefix:
+  - `graph-bin-width-unit` (the button)
+  - `graph-bin-width-unit-popover`
+  - `graph-bin-width-unit-{unit}` (the items)
+- Add a `V3.` translation key for the menu's `aria-label`.
+- Numeric attributes are unchanged.
+- The alignment field is unchanged for now (still seconds for dates). It will be redesigned along with calendar
+  alignment.
+
+### Other places that write `binWidth`
+
+- `enforceMinBinPixelWidth` and the end of a boundary drag (`use-bin-boundary-drag.ts`): keep the unit and allow a
+  fractional count. Optional refinement: round a dragged width to a sensible precision in the chosen unit.
+- V2 import: there is no unit, so the width shows in seconds. V2 export: unchanged.
+- The legacy snapshot preprocessor in `graph-content-model.ts`: no change. Old snapshots have no unit, so they read
+  as seconds.
+
+## Default bins (for discussion)
+
+The current default reads as, for example, `500000 seconds` for a month of data. Proposal for step 1:
+
+1. Target width = range / 4, as now.
+2. Choose the largest of hour, minute and second that the target width holds at least one of.
+3. Round the count to a nice number in that unit, so a month of data gives "200 hours".
+4. Alignment: keep the current rule. It lands on the clock for seconds and minutes, and for hours in time zones whose
+   offset is a whole number of hours. Calendar-aware alignment comes with the calendar units.
+
+Open questions:
+
+- Should the nice numbers fit each unit (1/2/3/4/6/12 hours, 1/2/5/10/15/30 minutes) rather than 1/2/5 × 10ⁿ?
+- Until days and weeks exist, wide ranges show large hour counts. Is that acceptable for step 1, or should the date
+  default wait for the calendar units?
+- Once calendar units exist: choose the largest unit that gives at least ~4 bins, aligned to the start of that unit
+  (local midnight, the locale's first day of the week, the 1st of the month, Jan 1, years divisible by 10)?
+
+The rounding lives in `BinDetails.defaultBinWidth`. A date-unit path there (or beside it) keeps numeric attributes
+unaffected.
+
+## Files (step 1)
+
+- `src/components/graph/plots/binned-dot-plot/binned-dot-plot-model.ts`: `_binWidthUnit`, views, action,
+  initialization
+- `src/components/graph/plots/binned-dot-plot/bin-details.ts`: date default width, if adopted
+- `src/components/graph/components/inspector-panel/display-config-palette.tsx` and `.scss`: the unit select
+- `src/utilities/date-utils.ts`: reuse `durationUnitSeconds` and `getDateUnitLabel`
+- `src/utilities/translation/lang/en-US.json5`: the menu's aria-label
+
+## Verification
+
+- Jest:
+  - `binned-dot-plot-model.test.ts`: the unit defaults to seconds; the count and the stored seconds agree; the
+    snapshot round-trips; undo/redo of a width + unit change.
+  - `bin-details.test.ts`: the date default width, if implemented.
+  - An inspector test: a typed number plus a chosen unit commits count × unit seconds; changing the unit alone keeps
+    the count.
+- `npm run lint` and `npm run build:tsc`.
+- Manual: bin a date attribute.
+  - The field and menu appear, and switching units re-bins.
+  - Undo/redo works.
+  - An existing document opens showing its number + "seconds".
+  - A numeric attribute shows no menu.
+  - A histogram behaves the same as a binned dot plot.
+- Cypress: add a date-attribute case to the bin-width inspector spec.
