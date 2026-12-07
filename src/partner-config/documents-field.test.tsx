@@ -243,6 +243,23 @@ describe("DocumentsField", () => {
     expect(byTestId("document-0-url")).toHaveValue("https://models-resources.concord.org/legacy-document-store/1235")
   })
 
+  it("replaces a loaded share link pasted over itself, which changes nothing the input reports", async () => {
+    const share = "https://codap.concord.org/app/?v=3#shared=1234"
+    render(<Harness initial={[{ name: "Plate Tectonics", url: share }]} />)
+    await userEvent.tripleClick(byTestId("document-0-url"))
+    await userEvent.paste(share)
+    expect(byTestId("document-0-url")).toHaveValue("https://models-resources.concord.org/legacy-document-store/1234")
+    expect(queryFlag()).toBeNull()
+  })
+
+  it("leaves a link pasted over itself alone when it isn't a share link", async () => {
+    render(<Harness initial={[{ name: "Mammals", url: kDocUrl }]} />)
+    await userEvent.tripleClick(byTestId("document-0-url"))
+    await userEvent.paste(kDocUrl)
+    expect(byTestId("document-0-url")).toHaveValue(kDocUrl)
+    expect(latest).toBeUndefined()
+  })
+
   it("flags a loaded share link at its link without changing it", () => {
     const share = "https://codap.concord.org/app/?v=3#shared=1234"
     render(<Harness initial={[{ name: "Plate Tectonics", url: share }]} />)
