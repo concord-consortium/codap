@@ -8,6 +8,7 @@ export const adornmentListNotFoundResult = errorResult(t("V3.DI.Error.adornmentL
 export const adornmentNotSupportedResult = errorResult(t("V3.DI.Error.adornmentNotSupported"))
 export const adornmentNotSupportedByPlotTypeResult = errorResult(t("V3.DI.Error.adornmentNotSupportedByPlotType"))
 export const attributeNotFoundResult = errorResult(t("V3.DI.Error.attributeNotFound"))
+export const cannotDeleteOnlyCollectionResult = errorResult(t("V3.DI.Error.cannotDeleteOnlyCollection"))
 export const caseNotFoundResult = errorResult(t("V3.DI.Error.caseNotFound"))
 export const collectionNotFoundResult = errorResult(t("V3.DI.Error.collectionNotFound"))
 export const componentNotFoundResult = errorResult(t("V3.DI.Error.componentNotFound"))

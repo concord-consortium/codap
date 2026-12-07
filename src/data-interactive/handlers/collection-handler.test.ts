@@ -71,6 +71,28 @@ describe("DataInteractive CollectionHandler", () => {
     spy.mockRestore()
   })
 
+  it("create with an existing collection's name creates, updates and reorders its attributes, as in V2", () => {
+    const { dataset: dataContext, metadata, c2, a2 } = setupTestDataset()
+    const spy = jest.spyOn(SharedDataUtils, "getMetadataFromDataSet").mockReturnValue(metadata)
+    dataContext.addAttribute({ name: "a2b" }, { collection: c2.id })
+
+    const result = handler.create?.({ dataContext }, {
+      name: c2.name, attributes: [{ name: "a2c", title: "new" }, { name: "a2b", unit: "m" }],
+      // an attribute named elsewhere in the data context is not added again
+      attrs: [{ name: "a3" }]
+    })
+    expect(result?.success).toBe(true)
+    expect((result?.values as DICollection[])[0]).toEqual({ id: toV2Id(c2.id), name: c2.name })
+    expect(dataContext.collections.length).toBe(3)
+    expect(c2.attributes.map(attr => attr?.name)).toEqual(["a2c", "a2b", a2.name])
+    expect(c2.getAttributeByName("a2c")?.title).toBe("new")
+    expect(c2.getAttributeByName("a2b")?.units).toBe("m")
+    expect(dataContext.getCollectionForAttribute(dataContext.getAttributeByName("a3")!.id)?.id)
+      .toBe(dataContext.childCollection.id)
+
+    spy.mockRestore()
+  })
+
   it("delete works", () => {
     const { dataset: dataContext, metadata, c1: collection } = setupTestDataset()
     const spy = jest.spyOn(SharedDataUtils, "getMetadataFromDataSet").mockReturnValue(metadata)
@@ -85,6 +107,8 @@ describe("DataInteractive CollectionHandler", () => {
     expect(dataContext.attributes.length).toBe(3)
     expect(dataContext.collections.length).toBe(2)
     expect(dataContext.getCollection(collectionId)).toBeUndefined()
+    // deleting a parent collection deletes no items
+    expect(dataContext.items.length).toBe(6)
 
     spy.mockRestore()
   })
@@ -133,6 +157,13 @@ describe("DataInteractive CollectionHandler", () => {
       { dataContext, collection }, { title: "newTitle", labels: { singleCase: "singleCase" } }
     ).success).toBe(true)
     expect(collection._title).toBe("newTitle")
+
+    // name renames the collection, as in V2; an empty one is ignored
+    expect(handler.update?.({ dataContext, collection }, { name: "renamed" }).success).toBe(true)
+    expect(collection.name).toBe("renamed")
+    expect(dataContext.getCollectionByName("renamed")?.id).toBe(collection.id)
+    expect(handler.update?.({ dataContext, collection }, { name: "" }).success).toBe(true)
+    expect(collection.name).toBe("renamed")
     expect(metadata?.collections.get(collection.id)?.labels?.singleCase).toBe("singleCase")
 
     spy.mockRestore()

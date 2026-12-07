@@ -84,7 +84,8 @@ export const diDataContextHandler: DIHandler = {
     const { dataContext } = resources
     if (!dataContext) return dataContextNotFoundResult
 
-    const values = convertDataSetToV2(dataContext, { omitSetAsideItems: true })
+    // the title CODAP shows, as in V2 (data_context_record.js:189); a saved document keeps its own title only
+    const values = { ...convertDataSetToV2(dataContext, { omitSetAsideItems: true }), title: dataContext.displayTitle }
     // set-aside items read back as other items do
     const setAsideItems = getV2SetAsideItems(dataContext, itemId => getCaseValues(itemId, dataContext))
     return { success: true, values: { ...values, setAsideItems } }

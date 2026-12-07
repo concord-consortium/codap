@@ -36,7 +36,8 @@ items.
 <!-- END GENERATED: selectors -->
 
 `<id>` is the case's numeric id. The `collection` segment is optional, and CODAP ignores it
-when finding the case. CODAP v2 required it for `update` and `delete`, so include it if your
+when finding the case, except that a numeric segment matching no collection fails with
+`Collection not found`, as in v2. CODAP v2 required it for `update` and `delete`, so include it if your
 plugin must also run there. If you include it, name the case's own collection: v2's `get` read
 `values`, `collection` and `caseIndex` from the collection you named, even when the case
 belonged to a different one.

@@ -61,7 +61,7 @@ through `allCases`, `caseSearch` or the `item` resources instead.
 | `guid` | yes | same value as `id` |
 | `id` | yes | |
 | `name` | yes | |
-| `title` | yes | the key is always present; its value may be `undefined` |
+| `title` | yes | the title CODAP shows, as in v2; see [`dataContextList`](data-context-list.md) |
 | `collections` | yes | each with its attributes — **not** its cases (see above) |
 | `flexibleGroupingChangeFlag` | yes | |
 | `preventReorg` | yes | |
@@ -91,7 +91,10 @@ to it.
 { "success": true, "values": { "name": "Mammals", "id": 42, "title": "Mammal measurements" } }
 ```
 
-`title` may be `undefined` if the context has none.
+`title` is the title CODAP shows for the new data context, as in v2: the one you gave, or else
+its collections' names joined with `/`. With no `collections`, that is `Cases`, the name of the
+one collection a new data context starts with; v2's started with none, so its title was its
+name.
 
 ### What `update` accepts
 
@@ -240,10 +243,6 @@ Delete a data context, with all of its cases:
 ```
 
 ## Known limitations
-
-**`title` is `undefined` when the data context has no title of its own.** v2 reported the title
-CODAP shows for it instead: its collections' names joined with `/`, or failing that its name.
-This is a known bug.
 
 **`create` on an existing name returns the existing data context.** This is deliberate and
 matches v2. CODAP replies `success: true` with that data set's `name`, `id` and `title`, having

@@ -11,10 +11,10 @@ import { ICollectionModel } from "./collection"
 import { IDataSet } from "./data-set"
 import {
   createCasesNotification, deleteCasesNotification, deleteCollectionNotification, dependentCasesNotification,
-  moveAttributeNotification, selectCasesNotification, selectCasesNotificationForDelta
+  moveAttributeNotification, removeAttributesNotification, selectCasesNotification, selectCasesNotificationForDelta
 } from "./data-set-notifications"
 import { IAttributeChangeResult, ICase, IMoveAttributeOptions } from "./data-set-types"
-import { withSetAsideUndoRedo } from "./data-set-undo"
+import { removeCasesWithCustomUndoRedo, withSetAsideUndoRedo } from "./data-set-undo"
 
 export function getCollectionAttrs(collection: ICollectionModel, data?: IDataSet): IAttribute[] {
   if (collection && !isAlive(collection)) {
@@ -22,6 +22,54 @@ export function getCollectionAttrs(collection: ICollectionModel, data?: IDataSet
     return []
   }
   return Array.from(collection.attributes) as IAttribute[]
+}
+
+// The items to delete with the child-most collection, so each case of the collection above it keeps one
+// item, its first, as V2 did (data_context.js:2072-2082, 2097-2100). Set-aside and filtered-out items stay;
+// V2 deleted set-aside ones. Empty unless the collection is the child-most of several.
+export function getItemsDeletedWithCollection(data: IDataSet, collection: ICollectionModel) {
+  if (data.collections.length < 2 || collection.id !== data.childCollection.id) return []
+  data.validateCases()
+  const parentCollection = data.getParentCollection(collection.id)
+  const keptItemIds = new Set<string>()
+  data.getCasesForCollection(parentCollection?.id).forEach(aCase => {
+    const firstItemId = data.caseInfoMap.get(aCase.__id__)?.childItemIds[0]
+    if (firstItemId) keptItemIds.add(firstItemId)
+  })
+  return data.itemIds.filter(itemId => !keptItemIds.has(itemId))
+}
+
+// The items to delete with an attribute that is its collection's last, which deletes the collection too
+export function getItemsDeletedWithAttribute(data: IDataSet, attributeId: string) {
+  const collection = data.getCollectionForAttribute(attributeId)
+  return collection?.attributes.length === 1 ? getItemsDeletedWithCollection(data, collection) : []
+}
+
+// The case table's and case card's Delete Attribute
+export function deleteAttributeFromTable(data: IDataSet, attribute: IAttribute) {
+  const attributeId = attribute.id
+  let result: IAttributeChangeResult | undefined
+  // Deleting the child-most collection's last attribute deletes the collection, and with it, as in V2
+  // (data_context_utilities.js:367-372), the items that repeat a case of the collection above. They go first,
+  // as an undo entry of their own, since an entry undoes either its custom patches or its standard ones, not
+  // both (undo-store.ts), so a second Undo brings them back.
+  const deletedItemIds = getItemsDeletedWithAttribute(data, attributeId)
+  if (deletedItemIds.length) removeCasesWithCustomUndoRedo(data, deletedItemIds)
+  // instantiate values so they're captured by undo/redo patches
+  attribute.prepareSnapshot()
+  // delete the attribute
+  data.applyModelChange(() => {
+    result = data.removeAttribute(attributeId)
+  }, {
+    notify: () => {
+      const notifications = [removeAttributesNotification([attributeId], data)]
+      if (result?.removedCollectionId) notifications.unshift(deleteCollectionNotification(data))
+      return notifications
+    },
+    undoStringKey: "DG.Undo.caseTable.deleteAttribute",
+    redoStringKey: "DG.Redo.caseTable.deleteAttribute",
+    log: logMessageWithReplacement("Delete attribute %@", { name: attribute.name }, "data")
+  })
 }
 
 export function collectionCaseIdFromIndex(index: number, data?: IDataSet, collectionId?: string) {

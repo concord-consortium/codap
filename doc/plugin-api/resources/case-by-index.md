@@ -249,7 +249,8 @@ when an attribute of a parent collection changed.
 | Error | Condition |
 |---|---|
 | `DataContext not found` | the selector's data context does not resolve |
-| `Case not found` | the selector names no collection, the collection does not resolve, or `<index>` is not a position in it |
+| `Collection not found` | the `collection` segment is a number that matches no collection, as in v2 |
+| `Case not found` | the selector names no collection, its name matches no collection, or `<index>` is not a position in it |
 | `<action> <resource>: <field> required` | `update` without `values`, or without `values.values`; `notify` without `values`, or without `values.caseOrder` (v2 replied `{ "success": false }` with no message) |
 | `The case can't move there without changing the order of other cases (set-aside or filtered-out cases are in the way)` | `notify` with a `caseOrder` that can't be reached without reordering other cases, because of set-aside or filtered-out items |
 

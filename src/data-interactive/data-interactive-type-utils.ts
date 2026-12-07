@@ -309,7 +309,8 @@ export function basicDataSetInfo(dataSet: IDataSet) {
   return {
     name: dataSet.name,
     id: toV2Id(dataSet.id),
-    title: dataSet._title
+    // the title CODAP shows, as in V2 (data_interactive_phone_handler.js:755)
+    title: dataSet.displayTitle
   }
 }
 

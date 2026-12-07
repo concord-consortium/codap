@@ -13,9 +13,10 @@ export const diAttributeLocationHandler: DIHandler = {
     const sourceCollection = dataContext.getCollectionForAttribute(attributeLocation.id)
 
     const { collection, position } = (values ?? {}) as DIAttributeLocationValues
+    // A destination collection that doesn't resolve moves nothing, as in V2 (document_helper.js:412-420)
     const targetCollection = collection === "parent"
       ? dataContext.getParentCollection(sourceCollection?.id)
-      : getCollection(dataContext, collection ? `${collection}` : undefined) ?? sourceCollection
+      : collection != null ? getCollection(dataContext, `${collection}`) : sourceCollection
     if (!targetCollection) return collectionNotFoundResult
 
     const targetAttrs = dataContext.getCollection(targetCollection.id)?.attributes ?? []

@@ -1,17 +1,24 @@
 import { ICollectionModel } from "../../models/data/collection"
+import { IAttribute } from "../../models/data/attribute"
 import {
-  createCollectionNotification, deleteCollectionNotification, updateCollectionNotification
+  createAttributesNotification, createCollectionNotification, deleteCollectionNotification,
+  updateAttributesNotification, updateCollectionNotification
 } from "../../models/data/data-set-notifications"
+import { getItemsDeletedWithCollection } from "../../models/data/data-set-utils"
 import { isNonEmptyCollectionLabels } from "../../models/shared/data-set-metadata"
 import { getMetadataFromDataSet } from "../../models/shared/shared-data-utils"
 import { toV2Id } from "../../utilities/codap-utils"
 import { registerDIHandler } from "../data-interactive-handler"
 import { DIHandler, DIResources, DIValues} from "../data-interactive-types"
-import { DICollection, DICreateCollection, DIUpdateCollection } from "../data-interactive-data-set-types"
+import {
+  DIAttribute, DICollection, DICreateCollection, DIUpdateCollection
+} from "../data-interactive-data-set-types"
 import { convertCollectionToV2 } from "../data-interactive-type-utils"
 import { getCollection } from "../data-interactive-utils"
-import { createAttribute } from "./di-handler-utils"
-import { collectionNotFoundResult, dataContextNotFoundResult, valuesRequiredResult } from "./di-results"
+import { createAttribute, updateAttribute } from "./di-handler-utils"
+import {
+  cannotDeleteOnlyCollectionResult, collectionNotFoundResult, dataContextNotFoundResult, valuesRequiredResult
+} from "./di-results"
 
 export const diCollectionHandler: DIHandler = {
   create(resources: DIResources, values?: DIValues) {
@@ -24,6 +31,8 @@ export const diCollectionHandler: DIHandler = {
     const returnValues: DICollection[] = []
 
     const newCollections: ICollectionModel[] = []
+    const createdAttributes: IAttribute[] = []
+    const updatedAttributes: IAttribute[] = []
     dataContext.applyModelChange(() => {
       // Find the empty default collection if it exists. It will be removed if any collections are added.
       const oldCollection = dataContext.collections.length === 1 && dataContext.collections[0]
@@ -34,9 +43,16 @@ export const diCollectionHandler: DIHandler = {
         // Collections require a name, so bail if one isn't included
         if (!name) return
 
-        // If there's already a collection with the name, we return the existing collection's info
+        // Attributes can be specified in both attributes and attrs
+        const _attributes = Array.isArray(attributes) ? attributes : []
+        const _attrs = Array.isArray(attrs) ? attrs : []
+        const newAttributes = [..._attributes, ..._attrs]
+
+        // If there's already a collection with the name, its attributes are created or updated and put
+        // first, in the order given, and we return the existing collection's info
         const existingCollection = dataContext.getCollectionByName(name)
         if (existingCollection) {
+          updateCollectionAttributes(existingCollection, newAttributes)
           returnValues.push({ id: toV2Id(existingCollection.id), name: existingCollection.name })
           return
         }
@@ -70,10 +86,6 @@ export const diCollectionHandler: DIHandler = {
         }
         newCollections.push(newCollection)
 
-        // Attributes can be specified in both attributes and attrs
-        const _attributes = Array.isArray(attributes) ? attributes : []
-        const _attrs = Array.isArray(attrs) ? attrs : []
-        const newAttributes = [..._attributes, ..._attrs]
         newAttributes.forEach(newAttribute => {
           // Each attribute must have a unique name
           if (newAttribute.name && !dataContext.getAttributeByName(newAttribute.name)) {
@@ -85,10 +97,47 @@ export const diCollectionHandler: DIHandler = {
       })
 
       // Remove the empty default collection if any collections were added
-      if (emptyCollection && dataContext.collections.length > 1) dataContext.removeCollection(emptyCollection)
+      // (unless the request named it and gave it attributes)
+      if (emptyCollection?.attributes.length === 0 && dataContext.collections.length > 1) {
+        dataContext.removeCollection(emptyCollection)
+      }
     }, {
-      notify: () => newCollections.map(newCollection => createCollectionNotification(newCollection, dataContext))
+      notify: () => [
+        ...newCollections.map(newCollection => createCollectionNotification(newCollection, dataContext)),
+        ...(createdAttributes.length ? [createAttributesNotification(createdAttributes, dataContext)] : []),
+        ...(updatedAttributes.length ? [updateAttributesNotification(updatedAttributes, dataContext)] : [])
+      ]
     })
+
+    // As V2 did (data_context.js:589-600; collection_client.js:187-196, 320-357), creates the attributes the
+    // collection lacks, updates the ones it has, and puts them first, in the order given, ahead of its others
+    function updateCollectionAttributes(collection: ICollectionModel, attributeValues: DIAttribute[]) {
+      const orderedAttributes: IAttribute[] = []
+      attributeValues.forEach(attributeValue => {
+        const { name: attributeName, ...properties } = attributeValue
+        if (!attributeName) return
+        const attribute = collection.getAttributeByName(attributeName)
+        if (attribute) {
+          updateAttribute(attribute, properties, dataContext)
+          if (!updatedAttributes.includes(attribute)) updatedAttributes.push(attribute)
+          if (!orderedAttributes.includes(attribute)) orderedAttributes.push(attribute)
+        }
+        // Each attribute must have a unique name
+        else if (!dataContext!.getAttributeByName(attributeName)) {
+          const newAttribute = createAttribute(attributeValue, dataContext!, collection, metadata)
+          if (newAttribute) {
+            createdAttributes.push(newAttribute)
+            orderedAttributes.push(newAttribute)
+          }
+        }
+      })
+      orderedAttributes.forEach((attribute, index) => {
+        const attributeAtIndex = collection.attributes[index]
+        if (attributeAtIndex && attributeAtIndex.id !== attribute.id) {
+          collection.moveAttribute(attribute.id, { before: attributeAtIndex.id })
+        }
+      })
+    }
 
     return { success: true, values: returnValues }
   },
@@ -101,8 +150,12 @@ export const diCollectionHandler: DIHandler = {
     // For now, it's only possible to delete a grouped collection.
     const collection = dataContext.getCollection(collectionId)
     if (!collection) return collectionNotFoundResult
+    // As V2 did (data_context.js:2094-2096), a data context keeps at least one collection
+    if (dataContext.collections.length === 1) return cannotDeleteOnlyCollectionResult
 
+    const deletedItemIds = getItemsDeletedWithCollection(dataContext, collection)
     dataContext.applyModelChange(() => {
+      if (deletedItemIds.length) dataContext.removeCases(deletedItemIds)
       dataContext.removeCollectionWithAttributes(collection)
     }, {
       notify: deleteCollectionNotification(dataContext)
@@ -129,18 +182,23 @@ export const diCollectionHandler: DIHandler = {
     if (!collection) return collectionNotFoundResult
 
     if (values) {
-      const { title, labels } = values as DIUpdateCollection
+      const { name, title, labels } = values as DIUpdateCollection
 
+      // As V2 did (data_context.js:620-641), name renames the collection
+      const setsName = !!name && typeof name === "string"
       const setsTitle = !!title
       const setsLabels = isNonEmptyCollectionLabels(labels)
       dataContext.applyModelChange(() => {
         const metadata = getMetadataFromDataSet(dataContext)
+        if (setsName) collection.setName(name)
         if (setsTitle) collection.setTitle(title)
         if (setsLabels) {
           metadata?.setCollectionLabels(collection.id, labels)
         }
       }, {
-        notify: setsTitle || setsLabels ? () => updateCollectionNotification(collection, dataContext) : undefined
+        notify: setsName || setsTitle || setsLabels
+          ? () => updateCollectionNotification(collection, dataContext)
+          : undefined
       })
     }
 

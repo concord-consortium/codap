@@ -76,10 +76,9 @@ change. A plugin holding case ids from before the move should read them again af
 **A collection left with no attributes is removed.** Moving a collection's only attribute out of
 it deletes that collection.
 
-**The destination must already exist.** `update` cannot create a collection, and is intended to
-fail when `collection` names none. v3 currently does not fail; see
-[Known limitations](#known-limitations). `"parent"` from the top collection, which has no parent,
-fails with `Collection not found`.
+**The destination must already exist.** `update` cannot create a collection. When `collection`
+names none, it fails with `Collection not found` and moves nothing, as in v2. So does `"parent"`
+from the top collection, which has no parent.
 
 `"parent"` is new in v3; v2 read it as the name of a collection. Because v3 checks for `"parent"`
 first, a collection actually named `parent` can be reached only by its id.
@@ -134,20 +133,6 @@ sendRequest({
 })
 ```
 
-## Known limitations
-
-**A destination collection that does not exist is not reported.** When `collection` names no
-collection, v3 moves the attribute within its own collection, to `position` or to the right, and
-replies `{ "success": true }`. v2 failed with an error saying the target collection was not
-found, and moved nothing. This is a known bug; the intended behavior is v2's. Until it is fixed,
-check a collection's name with [`collectionList`](collection.md#collectionlist) before moving an
-attribute into it. (`"parent"` from the top collection is reported, as described above.)
-
-**A numeric `collection` segment in the selector that matches no collection is ignored.** v3
-still finds the attribute and carries out the move. v2 failed with an error saying the collection
-could not be resolved. This is a known bug; the intended behavior is v2's. A segment naming a
-collection that does not exist was ignored in v2 too.
-
 ## Notifications
 
 A move sends `moveAttribute` on `dataContextChangeNotice[<context>]` to every other plugin
@@ -165,7 +150,7 @@ for what each carries.
 |---|---|
 | `DataContext not found` | the selector's data context does not resolve. v2 reported this as being unable to resolve the data context |
 | `Attribute not found` | the selector names no attribute in the data context. v2 replied `{ "success": false }` with no message, whether by name or by id |
-| `Collection not found` | `collection` is `"parent"` and the attribute is in the top collection |
+| `Collection not found` | `collection` names no collection, or is `"parent"` and the attribute is in the top collection; or the selector's `collection` segment is a number that matches no collection. v2 reported the first as "Target collection not found" |
 
 ## See also
 

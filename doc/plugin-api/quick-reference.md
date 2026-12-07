@@ -95,7 +95,9 @@ that costs depends on which segment it was.
   success — against data you did not ask for.
 - **A misspelled `collection`** leaves the resource to resolve without one. For `attribute`
   the search widens to the whole data context and usually finds the attribute anyway;
-  `attributeList` returns an empty list; the case resources report not found.
+  `attributeList` returns an empty list; the case resources report not found. A numeric
+  `collection` segment is different: one that matches no collection fails the request with
+  `Collection not found`, whatever the resource, as in v2.
 
 Do not read a successful parse, or even a successful request, as a valid selector.
 
@@ -151,6 +153,7 @@ the string is what reaches your plugin.
 | `Cannot assign <value1> to <value2>` | — |
 | `Cannot create case with invalid or deleted parent` | — |
 | `Cannot create multiple sliders for <value>` | — |
+| `Cannot delete a data context's only collection` | `cannotDeleteOnlyCollectionResult` |
 | `Case not found` | `caseNotFoundResult` |
 | `Collection not found` | `collectionNotFoundResult` |
 | `Component does not support rescale` | — |

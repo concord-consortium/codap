@@ -44,7 +44,7 @@ order the data contexts were added to the document. It is empty when the documen
 | Property | Notes |
 |---|---|
 | `name` | the data context's name, which is how selectors refer to it |
-| `title` | the data context's title. See [Known limitations](#known-limitations) |
+| `title` | the title CODAP shows for the data context, as in v2: the title it was given, or else its collections' names joined with `/`, such as `People/Measurements`, or failing that its name. A new data context has one collection, `Cases`, until it is given others, so its title is `Cases`; v2's had no collection then, so its title was its name |
 | `guid` | the data context's id |
 | `id` | the same value as `guid`. New in v3; v2 sent only `guid` |
 
@@ -79,14 +79,6 @@ sendRequest({ action: "get", resource: "dataContextList" }, result => {
   }
 })
 ```
-
-## Known limitations
-
-**`title` is missing when the data context has no title of its own.** v2 then reported the title
-CODAP shows for it: its collections' names joined with `/`, such as `People/Measurements`, or
-failing that its name. So `title` was always present. v3 reports only a title that was set
-explicitly; otherwise the key is absent, or present with the value `undefined`. This is a known
-bug.
 
 ## Notifications
 
