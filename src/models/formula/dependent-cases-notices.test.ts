@@ -1,11 +1,27 @@
-import { IDataSet } from "../data/data-set"
+import { IAttributeSnapshot } from "../data/attribute"
+import { IDataSet, toCanonical } from "../data/data-set"
 import { createDataSet } from "../data/data-set-conversion"
+import { ICaseCreation } from "../data/data-set-types"
 import { GlobalValue } from "../global/global-value"
 import { GlobalValueManager } from "../global/global-value-manager"
 import { AttributeFormulaAdapter } from "./attribute-formula-adapter"
 import { FormulaManager } from "./formula-manager"
 
-const setup = () => {
+interface ISetupOptions {
+  // data set A's attributes and cases (case values keyed by attribute name)
+  attributes?: IAttributeSnapshot[]
+  cases?: ICaseCreation[]
+}
+const setup = (options?: ISetupOptions) => {
+  const {
+    attributes = [
+      { name: "x" },
+      { name: "scaled", formula: { display: "mu * 2" } },
+      { name: "rounded", formula: { display: "round(mu)" } },
+      { name: "double", formula: { display: "x * 2" } }
+    ],
+    cases = [{ __id__: "a1", x: 1 }]
+  } = options ?? {}
   const formulaManager = new FormulaManager()
   const handler = jest.fn<void, [IDataSet]>()
   formulaManager.setDependentCasesHandler(handler)
@@ -15,16 +31,8 @@ const setup = () => {
   globalValueManager.addValue(mu)
   formulaManager.addGlobalValueManager(globalValueManager)
 
-  const dataSetA = createDataSet({
-    name: "A",
-    attributes: [
-      { name: "x" },
-      { name: "scaled", formula: { display: "mu * 2" } },
-      { name: "rounded", formula: { display: "round(mu)" } },
-      { name: "double", formula: { display: "x * 2" } }
-    ]
-  }, { formulaManager })
-  dataSetA.addCases([{ __id__: "a1", [dataSetA.attrFromName("x")!.id]: 1 }])
+  const dataSetA = createDataSet({ name: "A", attributes }, { formulaManager })
+  dataSetA.addCases(toCanonical(dataSetA, cases))
 
   const dataSetB = createDataSet({
     name: "B",
@@ -34,10 +42,11 @@ const setup = () => {
 
   formulaManager.addDataSet(dataSetA)
   formulaManager.addDataSet(dataSetB)
-  formulaManager.addAdapters([new AttributeFormulaAdapter(formulaManager.getAdapterApi())])
+  const adapter = new AttributeFormulaAdapter(formulaManager.getAdapterApi())
+  formulaManager.addAdapters([adapter])
 
   const notifiedNames = () => handler.mock.calls.map(([dataSet]) => dataSet.name)
-  return { formulaManager, handler, mu, dataSetA, dataSetB, notifiedNames }
+  return { formulaManager, adapter, handler, mu, dataSetA, dataSetB, notifiedNames }
 }
 
 describe("dependentCases notices from formula recalculation", () => {
@@ -85,81 +94,60 @@ describe("dependentCases notices from formula recalculation", () => {
   })
 
   it("sends nothing when a boolean result is unchanged", () => {
-    const formulaManager = new FormulaManager()
-    const handler = jest.fn<void, [IDataSet]>()
-    formulaManager.setDependentCasesHandler(handler)
-    const globalValueManager = GlobalValueManager.create()
-    const mu = GlobalValue.create({ name: "mu", _value: 1 })
-    globalValueManager.addValue(mu)
-    formulaManager.addGlobalValueManager(globalValueManager)
-    const dataSet = createDataSet({
-      name: "C", attributes: [{ name: "positive", formula: { display: "mu > 0" } }]
-    }, { formulaManager })
-    dataSet.addCases([{ __id__: "c1" }])
-    formulaManager.addDataSet(dataSet)
-    formulaManager.addAdapters([new AttributeFormulaAdapter(formulaManager.getAdapterApi())])
-    expect(dataSet.getStrValue("c1", dataSet.attrFromName("positive")!.id)).toBe("true")
+    const { mu, dataSetA, notifiedNames } = setup({
+      attributes: [{ name: "positive", formula: { display: "mu > 0" } }],
+      cases: [{ __id__: "a1" }]
+    })
+    expect(dataSetA.getStrValue("a1", dataSetA.attrFromName("positive")!.id)).toBe("true")
 
     mu.setValue(2)
     jest.runAllTimers()
-    expect(handler).not.toHaveBeenCalled()
+    expect(notifiedNames()).toEqual([])
 
     mu.setValue(-1)
     jest.runAllTimers()
-    expect(handler).toHaveBeenCalledTimes(1)
+    expect(notifiedNames()).toEqual(["A"])
   })
 
   it("notifies when a hierarchy change turns a formula's values into an error", () => {
-    const formulaManager = new FormulaManager()
-    const handler = jest.fn<void, [IDataSet]>()
-    formulaManager.setDependentCasesHandler(handler)
-    const dataSet = createDataSet({
-      name: "D", attributes: [{ name: "x" }, { name: "y", formula: { display: "x" } }]
-    }, { formulaManager })
-    const xId = dataSet.attrFromName("x")!.id
-    const yId = dataSet.attrFromName("y")!.id
-    dataSet.addCases([{ __id__: "d1", [xId]: 1 }, { __id__: "d2", [xId]: 2 }])
-    formulaManager.addDataSet(dataSet)
-    formulaManager.addAdapters([new AttributeFormulaAdapter(formulaManager.getAdapterApi())])
+    const { dataSetA, notifiedNames } = setup({
+      attributes: [{ name: "x" }, { name: "y", formula: { display: "x" } }],
+      cases: [{ __id__: "a1", x: 1 }, { __id__: "a2", x: 2 }]
+    })
+    const yId = dataSetA.attrFromName("y")!.id
     jest.runAllTimers()
-    expect(handler).not.toHaveBeenCalled()
+    expect(notifiedNames()).toEqual([])
 
-    // y now sits in a parent collection above x, so its reference to x is an error
-    dataSet.moveAttributeToNewCollection(yId)
-    dataSet.validateCases()
+    // move y to a parent collection above x, so its reference to x is an error
+    dataSetA.moveAttributeToNewCollection(yId)
+    dataSetA.validateCases()
     jest.runAllTimers()
-    const parentCaseId = dataSet.collections[0].caseIds[0]
-    expect(dataSet.getStrValue(parentCaseId, yId)).toMatch(/x/)
-    expect(handler).toHaveBeenCalledTimes(1)
+    const parentCaseId = dataSetA.collections[0].caseIds[0]
+    expect(dataSetA.getStrValue(parentCaseId, yId)).toMatch(/x/)
+    expect(notifiedNames()).toEqual(["A"])
   })
 
   it("sends nothing when a hierarchy change forces a write that changes no values", () => {
-    const formulaManager = new FormulaManager()
-    const handler = jest.fn<void, [IDataSet]>()
-    formulaManager.setDependentCasesHandler(handler)
-    const dataSet = createDataSet({
-      name: "E", attributes: [{ name: "g" }, { name: "two", formula: { display: "2" } }]
-    }, { formulaManager })
-    const gId = dataSet.attrFromName("g")!.id
-    const twoId = dataSet.attrFromName("two")!.id
-    dataSet.addCases([{ __id__: "e1", [gId]: "a" }, { __id__: "e2", [gId]: "b" }])
-    const adapter = new AttributeFormulaAdapter(formulaManager.getAdapterApi())
-    formulaManager.addDataSet(dataSet)
-    formulaManager.addAdapters([adapter])
+    const { adapter, dataSetA, handler, notifiedNames } = setup({
+      attributes: [{ name: "g" }, { name: "two", formula: { display: "2" } }],
+      cases: [{ __id__: "a1", g: "a" }, { __id__: "a2", g: "b" }]
+    })
+    const gId = dataSetA.attrFromName("g")!.id
+    const twoId = dataSetA.attrFromName("two")!.id
     // moving the formula's own attribute clears its values, so that move does report a change
-    dataSet.moveAttributeToNewCollection(twoId)
-    dataSet.validateCases()
+    dataSetA.moveAttributeToNewCollection(twoId)
+    dataSetA.validateCases()
     jest.runAllTimers()
     handler.mockClear()
 
     // moving g into the formula's collection gives it new cases, which forces a write of unchanged values
     const spy = jest.spyOn(adapter, "recalculateFormula")
-    dataSet.moveAttribute(gId, { collection: dataSet.getCollectionForAttribute(twoId)!.id })
-    dataSet.validateCases()
+    dataSetA.moveAttribute(gId, { collection: dataSetA.getCollectionForAttribute(twoId)!.id })
+    dataSetA.validateCases()
     jest.runAllTimers()
     expect(spy.mock.calls.some(([, , , options]) => options?.forceWrite)).toBe(true)
-    expect(dataSet.getStrValue("e1", twoId)).toBe("2")
-    expect(handler).not.toHaveBeenCalled()
+    expect(dataSetA.getStrValue("a1", twoId)).toBe("2")
+    expect(notifiedNames()).toEqual([])
     spy.mockRestore()
   })
 
