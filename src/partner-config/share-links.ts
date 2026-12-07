@@ -65,13 +65,18 @@ export function readShareLink(value: string): IShareLink | undefined {
 }
 
 /*
- * A document link as changed from `previous`, with a link from the Share dialog that arrived whole (pasted,
- * dropped or filled in, not typed a character at a time, since part of a link can name another document)
- * replaced by the document's address.
+ * A document link as changed from `previous`, with a link from the Share dialog replaced by the document's
+ * address when the change inserted more than one character (a paste, drop or autofill). A link typed or deleted
+ * a character at a time is left alone, since part of a link can name another document.
  */
 export function documentLinkFromInput(value: string, previous: string) {
-  if (value.length <= previous.length + 1) return value
-  return readShareLink(value)?.url ?? value
+  const shorter = Math.min(value.length, previous.length)
+  let start = 0
+  while (start < shorter && value[start] === previous[start]) start++
+  let end = 0
+  while (end < shorter - start && value[value.length - 1 - end] === previous[previous.length - 1 - end]) end++
+  const inserted = value.length - start - end
+  return inserted > 1 ? readShareLink(value)?.url ?? value : value
 }
 
 // why a link from the Share dialog can't be a document link; undefined for any other link

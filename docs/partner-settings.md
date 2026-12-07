@@ -403,8 +403,8 @@ a link to CODAP (`https://codap.concord.org/app/?v=3#shared=<ref>`), not to the
 document, and CODAP fails to load it as one. When a link from the Share dialog (one on a
 `concord.org` host) is pasted into a document's link, the page replaces it with the
 document's file address (a link typed a character at a time is left alone, since
-part of one can name another document), read the way the cloud-file-manager reads it (`src/partner-config/share-links.ts`):
-`<ref>` is the file address (`https://cfm-shared.concord.org/<id>/file.json`), or for
+part of one can name another document), read the way the cloud-file-manager reads
+it (`src/partner-config/share-links.ts`): `<ref>` is the file address (`https://cfm-shared.concord.org/<id>/file.json`), or for
 documents shared before 2020 a numeric document-store id, which becomes the
 cloud-file-manager's own address for it,
 `https://models-resources.concord.org/legacy-document-store/<id>` (a redirect to the

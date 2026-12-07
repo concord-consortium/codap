@@ -91,7 +91,7 @@ describe("getCopyLinkUrl", () => {
   const production = pageAt("https://codap.concord.org/app/partner-config/")
   const staging = pageAt("https://codap.concord.org/app/partner-config-staging/")
 
-  it("gives Open's address for the latest CODAP", () => {
+  it("gives Open in CODAP's address for the latest CODAP", () => {
     expect(getCopyLinkUrl(production, kId)).toBe(`https://codap.concord.org/app/?partner=${kId}`)
     expect(getCopyLinkUrl(production, kId)).toBe(getOpenUrl(production, kId, "codap"))
   })

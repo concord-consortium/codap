@@ -77,7 +77,8 @@ describe("documentLinkFromInput", () => {
   it.each([
     ["pasted into an empty link", ""],
     ["pasted over another link", kFileUrl],
-    ["pasted after the start of one", "https://"]
+    ["pasted after the start of one", "https://"],
+    ["pasted over a longer link", `https://cfm-shared.concord.org/${"x".repeat(100)}/file.json`]
   ])("replaces a share link %s with its file address", (_, previous) => {
     expect(documentLinkFromInput(shareLink(kFileUrl), previous)).toBe(kFileUrl)
   })
@@ -88,6 +89,12 @@ describe("documentLinkFromInput", () => {
       expect(documentLinkFromInput(typed.slice(0, length), typed.slice(0, length - 1))).toBe(typed.slice(0, length))
     }
     expect(readShareLink(`${kCodap}#shared=https%3A%2F%2Fc`)).toEqual({ url: "https://c" })
+  })
+
+  it("leaves a share link as edited when a character is deleted or typed over a selection", () => {
+    const edited = `${kCodap}#shared=https%3A%2F%2Fc`
+    expect(documentLinkFromInput(edited, `${edited}x`)).toBe(edited)
+    expect(documentLinkFromInput(edited, `${kCodap}#shared=https%3A%2F%2Fxyz`)).toBe(edited)
   })
 
   it.each([kFileUrl, "https://codap.concord.org/app/#shared=", `${kCodap}#shared=https%3A%2F%2F`])(

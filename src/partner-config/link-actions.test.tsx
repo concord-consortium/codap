@@ -45,7 +45,7 @@ const copyLink = () => screen.getByRole("button", { name: "Copy link" })
 const versionField = () => screen.getByRole("textbox", { name: "CODAP version" })
 
 describe("LinkActions", () => {
-  it("on a staging page offers no version, and copies Open's address", async () => {
+  it("on a staging page offers no version, and copies Open in CODAP's address", async () => {
     render(<LinkActions location={kStaging} id={kId} settings={kSettings} dirty={false} />)
     expect(screen.queryByRole("textbox", { name: "CODAP version" })).toBeNull()
     expect(screen.getByRole("link", { name: "Open in CODAP" }))
@@ -237,7 +237,7 @@ describe("LinkActions", () => {
     expect(screen.getByRole("status")).toBeEmptyDOMElement()
   })
 
-  it("without the saved settings offers no version or mock LMS page, and copies Open's address", async () => {
+  it("without the saved settings offers no version or mock LMS page, and copies Open in CODAP's address", async () => {
     render(<LinkActions location={kProduction} id={kId} dirty={false} />)
     expect(screen.queryByRole("textbox", { name: "CODAP version" })).toBeNull()
     expect(screen.getByRole("link", { name: "Open in CODAP" })).toBeInTheDocument()
