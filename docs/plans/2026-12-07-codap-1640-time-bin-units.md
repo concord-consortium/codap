@@ -86,7 +86,10 @@ Code we can reuse:
 - **Existing documents:** keep their current bins, shown in seconds.
 - **Scope of the first step:** second, minute and hour only, plus a number input for the count. Custom alignment
   for date bins is left for later. Both the count and alignment must be kept in mind so later steps are additive.
-- **Default bins:** still under discussion (see below).
+- **Default bins (step 1):** the largest of hour / minute / second that fits, with the count rounded to 1, 2 or
+  5 × 10ⁿ. Large hour counts are acceptable (see below).
+- **Changing the unit (for now):** choosing a new unit without typing a number keeps the number and changes the
+  width, so "5 seconds" becomes "5 minutes". This may be revisited.
 
 ## Step 1 design: second / minute / hour
 
@@ -154,32 +157,34 @@ Keeping the unit in its own property now makes that change additive.
 - The legacy snapshot preprocessor in `graph-content-model.ts`: no change. Old snapshots have no unit, so they read
   as seconds.
 
-## Default bins (for discussion)
+## Default bins
 
-The current default reads as, for example, `500000 seconds` for a month of data. Proposal for step 1:
+The current default reads as, for example, `500000 seconds` for a month of data. Step 1 default for a date
+attribute:
 
 1. Target width = range / 4, as now.
 2. Choose the largest of hour, minute and second that the target width holds at least one of.
-3. Round the count to a nice number in that unit, so a month of data gives "200 hours".
+3. Round the count in that unit with the existing rule (1, 2 or 5 × 10ⁿ), so a month of data gives "200 hours".
+   We use the existing rule, which changes the code least, rather than numbers that suit each unit
+   (such as 1/2/3/4/6/12 hours or 1/2/5/10/15/30 minutes).
 4. Alignment: keep the current rule. It lands on the clock for seconds and minutes, and for hours in time zones whose
    offset is a whole number of hours. Calendar-aware alignment comes with the calendar units.
 
-Open questions:
-
-- Should the nice numbers fit each unit (1/2/3/4/6/12 hours, 1/2/5/10/15/30 minutes) rather than 1/2/5 × 10ⁿ?
-- Until days and weeks exist, wide ranges show large hour counts. Is that acceptable for step 1, or should the date
-  default wait for the calendar units?
-- Once calendar units exist: choose the largest unit that gives at least ~4 bins, aligned to the start of that unit
-  (local midnight, the locale's first day of the week, the 1st of the month, Jan 1, years divisible by 10)?
+Until the calendar units exist, wide ranges produce large hour counts (e.g. 2000 hours). That is acceptable for
+step 1.
 
 The rounding lives in `BinDetails.defaultBinWidth`. A date-unit path there (or beside it) keeps numeric attributes
 unaffected.
+
+Open question for a later step: once calendar units exist, should the default be the largest unit that gives at least
+~4 bins, aligned to the start of that unit (local midnight, the locale's first day of the week, the 1st of the month,
+Jan 1, years divisible by 10)?
 
 ## Files (step 1)
 
 - `src/components/graph/plots/binned-dot-plot/binned-dot-plot-model.ts`: `_binWidthUnit`, views, action,
   initialization
-- `src/components/graph/plots/binned-dot-plot/bin-details.ts`: date default width, if adopted
+- `src/components/graph/plots/binned-dot-plot/bin-details.ts`: date default width
 - `src/components/graph/components/inspector-panel/display-config-palette.tsx` and `.scss`: the unit select
 - `src/utilities/date-utils.ts`: reuse `durationUnitSeconds` and `getDateUnitLabel`
 - `src/utilities/translation/lang/en-US.json5`: the menu's aria-label
@@ -189,7 +194,7 @@ unaffected.
 - Jest:
   - `binned-dot-plot-model.test.ts`: the unit defaults to seconds; the count and the stored seconds agree; the
     snapshot round-trips; undo/redo of a width + unit change.
-  - `bin-details.test.ts`: the date default width, if implemented.
+  - `bin-details.test.ts`: the date default width picks the right unit and rounds the count to 1, 2 or 5 × 10ⁿ.
   - An inspector test: a typed number plus a chosen unit commits count × unit seconds; changing the unit alone keeps
     the count.
 - `npm run lint` and `npm run build:tsc`.
