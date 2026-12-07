@@ -1,6 +1,6 @@
 import type { IPartnerLogo } from "../models/partner-settings/partner-branding"
 import {
-  getCodapBesidePage, getPartnerEnvironment, isValidPartnerConfigId, kPartnerConfigTimeout, PartnerConfigId,
+  getPageBesidePage, getPartnerEnvironment, isValidPartnerConfigId, kPartnerConfigTimeout, PartnerConfigId,
   PartnerEnvironment, partnerConfigUrl, partnerLogoUrl, parsePartnerConfig
 } from "../models/partner-settings/partner-environment"
 import { PartnerDocumentItem, validatePartnerSettings } from "../models/partner-settings/partner-setting-values"
@@ -80,7 +80,7 @@ export async function startPartnerLmsDemo(
   if (!frame || !logo) return
 
   const id = getPartnerLmsDemoConfigId(location.search)
-  const codapUrl = getCodapBesidePage(location)
+  const codapUrl = getPageBesidePage(location, "codap")
   if (!id) {
     frame.src = getEmbeddedCodapSrc(codapUrl, undefined)
     return

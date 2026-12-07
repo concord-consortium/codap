@@ -49,12 +49,25 @@ describe("getOpenUrl", () => {
       `https://codap.concord.org/app/branch/main/index.html?partner=${kId}`],
     ["http://localhost:8080/partner-config.html", `http://localhost:8080/index.html?partner=${kId}`]
   ])("opens the CODAP beside %s", (page, url) => {
-    expect(getOpenUrl(pageAt(page), kId)).toBe(url)
+    expect(getOpenUrl(pageAt(page), kId, "codap")).toBe(url)
+  })
+
+  it.each([
+    ["https://codap.concord.org/app/partner-config/", `https://codap.concord.org/app/partner-lms-demo/?partner=${kId}`],
+    ["https://codap.concord.org/app/partner-config-staging/index.html",
+      `https://codap.concord.org/app/partner-lms-demo-staging/?partner=${kId}`],
+    ["https://codap.concord.org/app/branch/main/partner-config.html",
+      `https://codap.concord.org/app/branch/main/partner-lms-demo.html?partner=${kId}`],
+    ["http://localhost:8080/partner-config.html", `http://localhost:8080/partner-lms-demo.html?partner=${kId}`]
+  ])("opens the mock partner LMS page beside %s", (page, url) => {
+    expect(getOpenUrl(pageAt(page), kId, "partner-lms-demo")).toBe(url)
   })
 
   it("drops the page's own query", () => {
-    expect(getOpenUrl(pageAt("http://localhost:8080/partner-config.html?config=abc"), kId))
+    expect(getOpenUrl(pageAt("http://localhost:8080/partner-config.html?config=abc"), kId, "codap"))
       .toBe(`http://localhost:8080/index.html?partner=${kId}`)
+    expect(getOpenUrl(pageAt("http://localhost:8080/partner-config.html?config=abc"), kId, "partner-lms-demo"))
+      .toBe(`http://localhost:8080/partner-lms-demo.html?partner=${kId}`)
   })
 })
 
@@ -80,7 +93,7 @@ describe("getCopyLinkUrl", () => {
 
   it("gives Open's address for the latest CODAP", () => {
     expect(getCopyLinkUrl(production, kId)).toBe(`https://codap.concord.org/app/?partner=${kId}`)
-    expect(getCopyLinkUrl(production, kId)).toBe(getOpenUrl(production, kId))
+    expect(getCopyLinkUrl(production, kId)).toBe(getOpenUrl(production, kId, "codap"))
   })
 
   it("gives the pinned version's folder for a tag on the production page", () => {
@@ -89,7 +102,7 @@ describe("getCopyLinkUrl", () => {
   })
 
   it("ignores a tag on a staging page", () => {
-    expect(getCopyLinkUrl(staging, kId, "3.3.0")).toBe(getOpenUrl(staging, kId))
+    expect(getCopyLinkUrl(staging, kId, "3.3.0")).toBe(getOpenUrl(staging, kId, "codap"))
   })
 
   it("gives no link for an invalid tag on the production page", () => {

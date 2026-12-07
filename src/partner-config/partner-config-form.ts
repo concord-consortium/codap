@@ -5,6 +5,7 @@ import {
 import {
   isPartnerSettingName, kPartnerSettingNames, kPartnerSettings, PartnerSettingName
 } from "../models/partner-settings/partner-settings-registry"
+import { shareLinkReason } from "./share-links"
 
 // What the form edits: the known settings' values as found or typed, unchecked, and any settings this
 // build doesn't know, kept as they were.
@@ -97,7 +98,7 @@ function nameReason(item: Record<string, unknown>) {
 
 function linkReason(item: Record<string, unknown>) {
   if (typeof item.url !== "string" || !item.url) return "A link is required."
-  if (!isValidPartnerUrl(item.url)) return urlReason(item.url)
+  return shareLinkReason(item.url) ?? (isValidPartnerUrl(item.url) ? undefined : urlReason(item.url))
 }
 
 function itemReason(item: unknown, depth: number) {
@@ -129,8 +130,12 @@ export function getDocumentFlags(
     if (!isKept) {
       flags.set(path, itemReason(item, depth))
     }
-    else if (!isFolder && !isKeptPartnerDocumentItem(item, depth, fileNames)) {
-      flags.set(path, "CODAP keeps only the first document with this name.")
+    else if (!isFolder) {
+      // checked for every kept document, since it records the document's name
+      const isFirst = isKeptPartnerDocumentItem(item, depth, fileNames)
+      const reason = linkReason(item as Record<string, unknown>) ??
+        (isFirst ? undefined : "CODAP keeps only the first document with this name.")
+      if (reason) flags.set(path, reason)
     }
     if (isFolder) {
       // CODAP keeps nothing in a dropped folder, so its documents' names don't count

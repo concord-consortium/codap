@@ -25,10 +25,30 @@ function describe(warning: PinnedVersionWarning) {
   }
 }
 
+interface IOpenLinkProps {
+  href: string
+  dirty: boolean
+  testId: string
+  children: React.ReactNode
+}
+
+function OpenLink({ href, dirty, testId, children }: IOpenLinkProps) {
+  return dirty
+    // no href, so neither a click nor opening it in a new tab can open the saved config over the changes
+    ? <a className="button disabled" role="link" aria-disabled="true" tabIndex={0}
+        aria-describedby={kSaveNoteId} data-testid={testId}>
+        {children}
+      </a>
+    : <a className="button" href={href} target="_blank" rel="noopener noreferrer" data-testid={testId}>
+        {children}
+      </a>
+}
+
 interface IProps {
   location: PageLocation
   id: PartnerConfigId
-  // the saved config's settings; without them (a config the page can't read) no version can be checked
+  // the saved config's settings; without them (a config the page can't read) no version can be checked, and the mock
+  // partner LMS page, which would show nothing of the config, isn't offered
   settings?: Record<string, unknown>
   dirty: boolean
   // controls placed after Copy link, ahead of the notes line
@@ -81,16 +101,14 @@ export function LinkActions({ location, id, settings, dirty, after }: IProps) {
 
   return (
     <>
-      {dirty
-        // no href, so neither a click nor opening it in a new tab can open the saved config over the changes
-        ? <a className="button disabled" role="link" aria-disabled="true" tabIndex={0}
-            aria-describedby={kSaveNoteId} data-testid="partner-config-open">
-            Open in CODAP
-          </a>
-        : <a className="button" href={getOpenUrl(location, id)} target="_blank" rel="noopener noreferrer"
-            data-testid="partner-config-open">
-            Open in CODAP
-          </a>}
+      <OpenLink href={getOpenUrl(location, id, "codap")} dirty={dirty} testId="partner-config-open">
+        Open in CODAP
+      </OpenLink>
+      {settings !== undefined &&
+        <OpenLink href={getOpenUrl(location, id, "partner-lms-demo")} dirty={dirty}
+          testId="partner-config-open-lms-demo">
+          Open in mock LMS page
+        </OpenLink>}
       {pinnable &&
         <label className="version-field">CODAP version
           <input type="text" value={tag} placeholder="latest" data-testid="partner-config-version"

@@ -7,6 +7,7 @@ import {
 import { DocumentsField } from "./documents-field"
 import { getSettingFlag, kDemoStorageNote } from "./partner-config-form"
 import { LogoField } from "./logo-field"
+import { kDocumentLinkNote } from "./share-links"
 
 export interface IFieldProps {
   name: PartnerSettingName
@@ -28,9 +29,10 @@ export interface IFieldProps {
 const testIdName = (name: PartnerSettingName) => name.replace(/[A-Z]/g, letter => `-${letter.toLowerCase()}`)
 
 function BooleanField({ name, value, onChange, describedBy, testId }: IFieldProps) {
+  const id = `partner-config-setting-${name}`
   return (
-    <label className="field-checkbox">
-      <input type="checkbox" checked={value === true} aria-describedby={describedBy}
+    <label className="field-checkbox" htmlFor={id}>
+      <input id={id} type="checkbox" checked={value === true} aria-describedby={describedBy}
         data-testid={testId} onChange={e => onChange(e.target.checked)} />
       {kPartnerSettings[name].description}
     </label>
@@ -47,6 +49,12 @@ function TextField({ name, value, onChange, describedBy, invalid, testId }: IFie
         data-testid={testId} onChange={e => onChange(e.target.value)} />
     </>
   )
+}
+
+// a note shown under a setting, saying what it takes
+const kSettingNotes: Partial<Record<PartnerSettingName, string>> = {
+  partnerDocuments: kDocumentLinkNote,
+  partnerStorageDemoLabel: kDemoStorageNote
 }
 
 const kFieldComponents: Record<PartnerSettingType, (props: IFieldProps) => ReactElement> = {
@@ -73,7 +81,7 @@ export function SettingField({ ruleIds = [], ...props }: ISettingFieldProps) {
   const { name, value, onChange } = props
   const { type } = kPartnerSettings[name]
   const flag = getSettingFlag(name, value)
-  const note = name === "partnerStorageDemoLabel" ? kDemoStorageNote : undefined
+  const note = kSettingNotes[name]
   const flagId = `partner-config-flag-${name}`
   const noteId = `partner-config-note-${name}`
   const describedBy = [flag && flagId, note && noteId, ...ruleIds].filter(Boolean).join(" ") || undefined

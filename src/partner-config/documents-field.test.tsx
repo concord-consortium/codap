@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event"
 import { useState } from "react"
 import { PartnerConfigId } from "../models/partner-settings/partner-environment"
 import { SettingField } from "./setting-field"
+import { kDocumentLinkNote } from "./share-links"
 import { getFlag, getFlags, queryFlag } from "../test/partner-config-flags"
 
 const kId = "QrXXPTPCttyaWzII6app" as PartnerConfigId
@@ -223,6 +224,31 @@ describe("DocumentsField", () => {
     expect(byTestId("document-0-name")).toHaveAttribute("aria-invalid", "false")
     expect(byTestId("document-0-description")).toHaveAttribute("aria-invalid", "true")
     expect(screen.getByRole("group").getAttribute("aria-labelledby")).toContain("partnerDocuments")
+  })
+
+  it("replaces a pasted share link with its document's file address", async () => {
+    const fileUrl = "https://cfm-shared.concord.org/abc/file.json"
+    render(<Harness initial={[{ name: "Plate Tectonics", url: "" }]} />)
+    await userEvent.click(byTestId("document-0-url"))
+    await userEvent.paste(`https://codap.concord.org/app/?v=3#shared=${encodeURIComponent(fileUrl)}`)
+    expect(latest).toEqual([{ name: "Plate Tectonics", url: fileUrl }])
+    expect(byTestId("document-0-url")).toHaveValue(fileUrl)
+    expect(queryFlag()).toBeNull()
+  })
+
+  it("flags a loaded share link at its link without changing it", () => {
+    const share = "https://codap.concord.org/app/?v=3#shared=1234"
+    render(<Harness initial={[{ name: "Plate Tectonics", url: share }]} />)
+    expect(getFlag()).toHaveTextContent("This is a CODAP share link, which opens CODAP, not a document. Use the " +
+      "document's file address: https://models-resources.concord.org/legacy-document-store/1234")
+    expect(byTestId("document-0-url")).toHaveAttribute("aria-invalid", "true")
+    expect(byTestId("document-0-url")).toHaveValue(share)
+    expect(latest).toBeUndefined()
+  })
+
+  it("describes the list with a note saying what a document link is", () => {
+    render(<Harness />)
+    expect(screen.getByRole("group")).toHaveAccessibleDescription(kDocumentLinkNote)
   })
 
   it("marks only the name invalid for a name problem, even when the link is also wrong", () => {

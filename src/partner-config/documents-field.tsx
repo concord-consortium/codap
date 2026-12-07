@@ -3,6 +3,7 @@ import { isObject } from "../models/partner-settings/partner-setting-values"
 import { kPartnerSettings } from "../models/partner-settings/partner-settings-registry"
 import { getDocumentFlagInput, getDocumentFlags } from "./partner-config-form"
 import type { IFieldProps } from "./setting-field"
+import { documentLinkFromInput } from "./share-links"
 
 type Item = Record<string, unknown>
 type Update = (path: number[], fn: (list: unknown[], index: number) => unknown[]) => void
@@ -139,7 +140,7 @@ function ItemEditor(props: IItemProps) {
                   <input type="text" inputMode="url" placeholder="https://…" aria-label={`Link of ${label}`}
                     aria-describedby={flag ? flagId : undefined} aria-invalid={flagInput === "url"} value={text("url")}
                     data-testid={`${testIdPrefix}-${testKey}-url`}
-                    onChange={e => set({ url: e.target.value })} />
+                    onChange={e => set({ url: documentLinkFromInput(e.target.value) })} />
                   <input type="text" placeholder="Optional" aria-label={`Description of ${label}`}
                     aria-describedby={descriptionFlag ? descriptionFlagId : undefined}
                     aria-invalid={!!descriptionFlag} value={text("description")}
