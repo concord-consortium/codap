@@ -1,10 +1,5 @@
 import { isValidPartnerUrl } from "../models/partner-settings/partner-setting-values"
 
-/*
- * Links from CODAP's Share dialog name a shared document but return CODAP's page, not the document. A link
- * names the document by its file address or, for documents shared before 2020, by a numeric document-store id.
- */
-
 // where the cloud-file-manager loads a legacy document-store id from (its getLegacyUrl, in production)
 const kLegacyDocumentStoreUrl = "https://models-resources.concord.org/legacy-document-store/"
 
@@ -46,6 +41,8 @@ function findShareRef(value: string): string | undefined {
   catch {
     return undefined
   }
+  // the Share dialog's links all point at Concord's servers
+  if (!/(^|\.)concord\.org$/.test(url.hostname)) return undefined
   const shared = readParam(url.hash.slice(1), "shared")
   if (shared !== undefined) return shared
   const query = url.search.slice(1)
@@ -67,8 +64,13 @@ export function readShareLink(value: string): IShareLink | undefined {
   return ref === undefined ? undefined : readSharedRef(ref)
 }
 
-// a document link as typed or pasted, with a link from the Share dialog replaced by the document's address
-export function documentLinkFromInput(value: string) {
+/*
+ * A document link as changed from `previous`, with a link from the Share dialog that arrived whole (pasted,
+ * dropped or filled in, not typed a character at a time, since part of a link can name another document)
+ * replaced by the document's address.
+ */
+export function documentLinkFromInput(value: string, previous: string) {
+  if (value.length <= previous.length + 1) return value
   return readShareLink(value)?.url ?? value
 }
 

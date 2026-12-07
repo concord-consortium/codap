@@ -27,9 +27,10 @@ export interface IFieldProps {
 }
 
 const testIdName = (name: PartnerSettingName) => name.replace(/[A-Z]/g, letter => `-${letter.toLowerCase()}`)
+const fieldId = (name: PartnerSettingName) => `partner-config-setting-${name}`
 
 function BooleanField({ name, value, onChange, describedBy, testId }: IFieldProps) {
-  const id = `partner-config-setting-${name}`
+  const id = fieldId(name)
   return (
     <label className="field-checkbox" htmlFor={id}>
       <input id={id} type="checkbox" checked={value === true} aria-describedby={describedBy}
@@ -40,7 +41,7 @@ function BooleanField({ name, value, onChange, describedBy, testId }: IFieldProp
 }
 
 function TextField({ name, value, onChange, describedBy, invalid, testId }: IFieldProps) {
-  const id = `partner-config-setting-${name}`
+  const id = fieldId(name)
   return (
     <>
       <label htmlFor={id}>{kPartnerSettings[name].description}</label>
@@ -51,7 +52,6 @@ function TextField({ name, value, onChange, describedBy, invalid, testId }: IFie
   )
 }
 
-// a note shown under a setting, saying what it takes
 const kSettingNotes: Partial<Record<PartnerSettingName, string>> = {
   partnerDocuments: kDocumentLinkNote,
   partnerStorageDemoLabel: kDemoStorageNote

@@ -62,6 +62,10 @@ describe("readShareLink", () => {
     "https://example.org/doc.json#section=2",
     "https://codap.concord.org/app/#shar",
     "https://cfm-shared.concord.org/",
+    "https://example.org/viewer?documentId=17",
+    "https://example.org/doc.json#shared=x",
+    "https://example.org/full-screen/?wrappedInteractive=https%3A%2F%2Fcodap.concord.org%2Fapp%2F%3FdocumentId%3D1",
+    "https://notconcord.org/app/#shared=12",
     "not a link",
     ""
   ])("passes over %p", value => {
@@ -70,13 +74,25 @@ describe("readShareLink", () => {
 })
 
 describe("documentLinkFromInput", () => {
-  it("replaces a share link with its file address", () => {
-    expect(documentLinkFromInput(shareLink(kFileUrl))).toBe(kFileUrl)
+  it.each([
+    ["pasted into an empty link", ""],
+    ["pasted over another link", kFileUrl],
+    ["pasted after the start of one", "https://"]
+  ])("replaces a share link %s with its file address", (_, previous) => {
+    expect(documentLinkFromInput(shareLink(kFileUrl), previous)).toBe(kFileUrl)
   })
 
-  it.each([kFileUrl, "https://codap.concord.org/app/#shared=", `${kCodap}#shared=https%3A%2F%2F`, "https://cf"])(
-    "leaves %p as typed", value => {
-      expect(documentLinkFromInput(value)).toBe(value)
+  it("leaves a share link being typed as typed, even when part of it names another document", () => {
+    const typed = shareLink(kFileUrl)
+    for (let length = 1; length <= typed.length; length++) {
+      expect(documentLinkFromInput(typed.slice(0, length), typed.slice(0, length - 1))).toBe(typed.slice(0, length))
+    }
+    expect(readShareLink(`${kCodap}#shared=https%3A%2F%2Fc`)).toEqual({ url: "https://c" })
+  })
+
+  it.each([kFileUrl, "https://codap.concord.org/app/#shared=", `${kCodap}#shared=https%3A%2F%2F`])(
+    "leaves %p, which names no other document, as pasted", value => {
+      expect(documentLinkFromInput(value, "")).toBe(value)
     })
 })
 

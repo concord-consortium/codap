@@ -43,7 +43,9 @@ describe("SettingField", () => {
       <Harness name="hidePlugins" initial={undefined} />
       <Harness name="hideGoogleDrive" initial={undefined} />
            </>)
-    const labels = ["Hide the Plugins button on the tool shelf", "Hide Google Drive in the Open, Save and export dialogs"]
+    const labels = [
+      "Hide the Plugins button on the tool shelf", "Hide Google Drive in the Open, Save and export dialogs"
+    ]
     const boxes = labels.map(name => screen.getByRole("checkbox", { name }))
     expect(boxes[0].id).not.toBe(boxes[1].id)
     labels.forEach((label, i) => {
