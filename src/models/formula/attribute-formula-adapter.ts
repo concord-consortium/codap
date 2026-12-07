@@ -147,9 +147,7 @@ export class AttributeFormulaAdapter extends FormulaManagerAdapter {
       const itemIdsOf = (result: ICase) => caseInfoMap.get(result.__id__)?.childItemIds ?? [result.__id__]
 
       if (options?.forceWrite) {
-        // A forced write skips filtering: the filter only compares against a case's first item, so it can
-        // drop results for the other items of a case whose items hold differing stored values. Whether it
-        // changes anything is checked against every item, so that an unchanged forced write isn't reported.
+        // A forced write writes every result, but is reported only when it changes some item's value
         const isChanged = prf.measure("Formula.forcedWriteChanged", () =>
           allResults.some(result => itemIdsOf(result).some(itemId => differs(result, itemId)))
         )
@@ -161,9 +159,10 @@ export class AttributeFormulaAdapter extends FormulaManagerAdapter {
 
       // Filter to only cases whose computed value actually changed, to avoid unnecessary
       // downstream work (attribute change notifications, filtered case updates, cascading
-      // formula recalculations, tile re-renders).
+      // formula recalculations, tile re-renders). Every item of a case is checked, since a
+      // child newly added to an existing parent case has no value for the parent's formulas.
       const changedResults = prf.measure("Formula.filterChanged", () =>
-        allResults.filter(result => differs(result, itemIdsOf(result)[0]))
+        allResults.filter(result => itemIdsOf(result).some(itemId => differs(result, itemId)))
       )
       if (changedResults.length > 0) {
         prf.measure("Formula.setComputedCaseValues", () =>

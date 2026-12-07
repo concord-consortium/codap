@@ -151,6 +151,27 @@ describe("dependentCases notices from formula recalculation", () => {
     spy.mockRestore()
   })
 
+  it("fills a parent formula's value for a child added to an existing parent, and notifies", () => {
+    const { dataSetA, notifiedNames } = setup({
+      attributes: [{ name: "g" }, { name: "positive", formula: { display: "mu > 0" } }, { name: "c" }],
+      cases: [{ __id__: "a1", g: "a", c: 1 }]
+    })
+    const positiveId = dataSetA.attrFromName("positive")!.id
+    dataSetA.moveAttributeToNewCollection(dataSetA.attrFromName("g")!.id)
+    dataSetA.moveAttribute(positiveId, { collection: dataSetA.collections[0].id })
+    dataSetA.validateCases()
+    jest.runAllTimers()
+    expect(dataSetA.getStrValue("a1", positiveId)).toBe("true")
+    const notifiedBefore = notifiedNames().length
+
+    // as inserting a case in the table does, the new item gets the parent's non-formula values
+    dataSetA.addCases(toCanonical(dataSetA, [{ __id__: "a2", g: "a", c: 2 }]), { after: "a1" })
+    dataSetA.validateCases()
+    jest.runAllTimers()
+    expect(dataSetA.getStrValue("a2", positiveId)).toBe("true")
+    expect(notifiedNames().slice(notifiedBefore)).toEqual(["A"])
+  })
+
   it("notifies when a case edit changes the values of formulas that depend on it", () => {
     const { dataSetA, notifiedNames } = setup()
     const xId = dataSetA.attrFromName("x")!.id
