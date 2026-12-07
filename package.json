@@ -222,7 +222,7 @@
     "@codemirror/commands": "^6.11.1",
     "@codemirror/language": "^6.13.1",
     "@codemirror/view": "^6.43.15",
-    "@concord-consortium/cloud-file-manager": "2.4.0-pre.2",
+    "@concord-consortium/cloud-file-manager": "2.4.0-pre.3",
     "@concord-consortium/coachmarks": "0.0.1-pre.13",
     "@concord-consortium/log-monitor": "^1.0.0",
     "@concord-consortium/mobx-state-tree": "^6.0.0-cc.1",
