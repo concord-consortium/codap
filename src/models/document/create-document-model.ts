@@ -2,6 +2,7 @@ import { comparer, reaction } from "mobx"
 import { addDisposer, onAction } from "mobx-state-tree"
 import { sendNotice } from "../../data-interactive/notification-batch"
 import { Logger } from "../../lib/logger"
+import { dependentCasesNotification } from "../data/data-set-notifications"
 import { createFormulaAdapters } from "../formula/formula-adapter-registry"
 import { FormulaManager } from "../formula/formula-manager"
 import { ISharedDataSet, SharedDataSet, kSharedDataSetType } from "../shared/shared-data-set"
@@ -75,6 +76,13 @@ export const createDocumentModel = (snapshot?: IDocumentModelSnapshot) => {
   fullEnvironment.notify = function(message, callback, targetTileId, excludeTileId) {
     document.content?.broadcastMessage(message, callback, targetTileId, excludeTileId)
   }
+
+  // tell plugins when formula values change because something they depend on changed (see FormulaManager)
+  formulaManager.setDependentCasesHandler(dataSet => {
+    const { message, callback } = dependentCasesNotification(dataSet)
+    fullEnvironment.notify && sendNotice(fullEnvironment.notify, message, callback)
+  })
+  addDisposer(document, () => formulaManager.setDependentCasesHandler(undefined))
 
   historyService.setDependencies(fullEnvironment)
 
