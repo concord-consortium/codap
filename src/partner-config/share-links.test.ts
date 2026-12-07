@@ -97,6 +97,19 @@ describe("documentLinkFromInput", () => {
     expect(documentLinkFromInput(edited, `${kCodap}#shared=https%3A%2F%2Fxyz`)).toBe(edited)
   })
 
+  it("replaces a pasted, dropped or autofilled share link one character from the link it replaces", () => {
+    for (const inputType of ["insertFromPaste", "insertFromDrop", "insertReplacementText"]) {
+      expect(documentLinkFromInput(shareLink("1235"), shareLink("1234"), inputType))
+        .toBe("https://models-resources.concord.org/legacy-document-store/1235")
+    }
+  })
+
+  it("leaves a share link as typed or deleted when the input event says so, however much changed", () => {
+    expect(documentLinkFromInput(shareLink(kFileUrl), "", "insertText")).toBe(shareLink(kFileUrl))
+    expect(documentLinkFromInput(shareLink(kFileUrl), `${shareLink(kFileUrl)}xyz`, "deleteWordBackward"))
+      .toBe(shareLink(kFileUrl))
+  })
+
   it.each([kFileUrl, "https://codap.concord.org/app/#shared=", `${kCodap}#shared=https%3A%2F%2F`])(
     "leaves %p, which names no other document, as pasted", value => {
       expect(documentLinkFromInput(value, "")).toBe(value)

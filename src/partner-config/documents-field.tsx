@@ -140,7 +140,9 @@ function ItemEditor(props: IItemProps) {
                   <input type="text" inputMode="url" placeholder="https://…" aria-label={`Link of ${label}`}
                     aria-describedby={flag ? flagId : undefined} aria-invalid={flagInput === "url"} value={text("url")}
                     data-testid={`${testIdPrefix}-${testKey}-url`}
-                    onChange={e => set({ url: documentLinkFromInput(e.target.value, text("url")) })} />
+                    onChange={e => set({
+                      url: documentLinkFromInput(e.target.value, text("url"), (e.nativeEvent as InputEvent).inputType)
+                    })} />
                   <input type="text" placeholder="Optional" aria-label={`Description of ${label}`}
                     aria-describedby={descriptionFlag ? descriptionFlagId : undefined}
                     aria-invalid={!!descriptionFlag} value={text("description")}

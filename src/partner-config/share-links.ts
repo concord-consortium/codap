@@ -64,19 +64,27 @@ export function readShareLink(value: string): IShareLink | undefined {
   return ref === undefined ? undefined : readSharedRef(ref)
 }
 
-/*
- * A document link as changed from `previous`, with a link from the Share dialog replaced by the document's
- * address when the change inserted more than one character (a paste, drop or autofill). A link typed or deleted
- * a character at a time is left alone, since part of a link can name another document.
- */
-export function documentLinkFromInput(value: string, previous: string) {
+// how many characters a change from `previous` to `value` inserted, counting the span that differs
+function insertedLength(value: string, previous: string) {
   const shorter = Math.min(value.length, previous.length)
   let start = 0
   while (start < shorter && value[start] === previous[start]) start++
   let end = 0
   while (end < shorter - start && value[value.length - 1 - end] === previous[previous.length - 1 - end]) end++
-  const inserted = value.length - start - end
-  return inserted > 1 ? readShareLink(value)?.url ?? value : value
+  return value.length - start - end
+}
+
+/*
+ * A document link as changed from `previous`, with a link from the Share dialog replaced by the document's
+ * address when the change was a paste, drop or autofill. A link typed or deleted a character at a time is left
+ * alone, since part of a link can name another document. `inputType` is the input event's; without one, a change
+ * that inserted more than one character counts as a paste.
+ */
+export function documentLinkFromInput(value: string, previous: string, inputType?: string) {
+  const isWhole = inputType
+    ? inputType.startsWith("insertFrom") || inputType === "insertReplacementText"
+    : insertedLength(value, previous) > 1
+  return isWhole ? readShareLink(value)?.url ?? value : value
 }
 
 // why a link from the Share dialog can't be a document link; undefined for any other link
