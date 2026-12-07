@@ -34,6 +34,12 @@ describe("readShareLink", () => {
       .toEqual({ url: "https://cfm-shared.concord.org/a b/file.json" })
   })
 
+  it("reads a wrapped link's document address with its spaces and query intact", () => {
+    const fileUrl = "https://cfm-shared.concord.org/a%20b/file.json?token=one&other=two"
+    expect(readShareLink(wrappedLink(fileUrl)))
+      .toEqual({ url: "https://cfm-shared.concord.org/a b/file.json?token=one&other=two" })
+  })
+
   it("keeps an undecoded + in the address, as the cloud-file-manager does", () => {
     expect(readShareLink(`${kCodap}#shared=https://cfm-shared.concord.org/a+b/file.json`))
       .toEqual({ url: "https://cfm-shared.concord.org/a+b/file.json" })

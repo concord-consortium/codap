@@ -6,15 +6,18 @@ const kLegacyDocumentStoreUrl = "https://models-resources.concord.org/legacy-doc
 const kSharePasteHint = "Paste the document's file address (https://cfm-shared.concord.org/…/file.json) " +
   "or its CODAP share link."
 
-// a `key=value&…` parameter read the way the cloud-file-manager reads `#shared=`: undecoded `+` stays `+`
-function readParam(params: string, key: string) {
+/*
+ * A `key=value&…` parameter read the way the cloud-file-manager reads `#shared=`: undecoded `+` stays `+`, and a
+ * document reference is decoded until no encoded space or percent sign remains. A wrapped link is decoded `once`,
+ * so the encoding of the link inside it survives until that link is read.
+ */
+function readParam(params: string, key: string, once = false) {
   for (const pair of params.split("&")) {
     const [name, value = ""] = pair.split("=")
     if (name !== key) continue
     let decoded = value
     try {
-      // the cloud-file-manager decodes until no encoded space or percent sign remains
-      do { decoded = decodeURIComponent(decoded) } while (/%20|%25/.test(decoded))
+      do { decoded = decodeURIComponent(decoded) } while (!once && /%20|%25/.test(decoded))
     }
     catch {
       return ""
@@ -47,7 +50,7 @@ function findShareRef(value: string): string | undefined {
   if (shared !== undefined) return shared
   const query = url.search.slice(1)
   // the Interactive API link, when wrapped for full-screen scaling
-  const wrapped = readParam(query, "wrappedInteractive")
+  const wrapped = readParam(query, "wrappedInteractive", true)
   if (wrapped !== undefined) return findShareRef(wrapped) ?? ""
   // the LARA and Interactive API links
   return readParam(query, "documentId")
