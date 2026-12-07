@@ -116,7 +116,7 @@ v3.
 | `precision` | `number \| string \| null` | optional | `ICodapV2Attribute` |
 | `unit` | `string \| null` | optional | `ICodapV2Attribute` |
 | `decimals` | `string` | optional | `ICodapV2Attribute` |
-| `v3` | `{ categoryShapes?: Record<string, string> }` | optional | `ICodapV2Attribute` |
+| `v3` | `{ categoryShapes?: Record<string, string>; dateStyle?: DateStyle }` | optional | `ICodapV2Attribute` |
 | `deleteProtected` | `boolean` | optional | `DIAttribute` |
 | `renameProtected` | `boolean` | optional | `DIAttribute` |
 <!-- END GENERATED: values-write -->
