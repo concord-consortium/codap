@@ -1,3 +1,6 @@
+import {
+  getLegacyUrl
+} from "@concord-consortium/cloud-file-manager/dist/cjs/utils/s3-share-provider-token-service-helper"
 import { documentLinkFromInput, readShareLink, shareLinkReason } from "./share-links"
 
 const kFileUrl = "https://cfm-shared.concord.org/Abc-123_x/file.json"
@@ -42,6 +45,10 @@ describe("readShareLink", () => {
   ])("gives the legacy document store's address for a numeric id in %s", (_, link) => {
     expect(readShareLink(link))
       .toEqual({ url: "https://models-resources.concord.org/legacy-document-store/12345" })
+  })
+
+  it("gives the same legacy address as the cloud-file-manager", () => {
+    expect(readShareLink(shareLink("12345"))).toEqual({ url: getLegacyUrl("12345") })
   })
 
   it.each([

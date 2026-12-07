@@ -314,8 +314,8 @@ The production and staging release workflows promote `partner-lms-demo-top.html`
 
 `partner-config.html` is where Concord staff make and edit partner configs: sign in
 with the Learn Portal, pick one of your configs, edit it in a form built from the
-registry, open it in CODAP or in the mock partner LMS page, and copy a partner link. The code is in
-`src/partner-config/`, built as its own webpack entry with plain React, native
+registry, open it in CODAP or in the mock partner LMS page, and copy a partner
+link. The code is in `src/partner-config/`, built as its own webpack entry with plain React, native
 controls and its own styles (no Chakra or MobX), so it bundles none of CODAP. It
 imports only `partner-environment.ts`, `partner-setting-values.ts`,
 `partner-settings-manifest.ts` and the registry, never CODAP's app modules. It uses the token service and S3 client that
@@ -329,7 +329,7 @@ already lists them; a library only this page used would be added to it.
 | `/app/branch/<name>/partner-config.html`, the dev server | `learn.portal.staging.concord.org` | staging | that build's `index.html?partner=<id>` | that build's `partner-lms-demo.html?partner=<id>` |
 
 Both addresses come from `getPageBesidePage` in `partner-environment.ts`, which the
-mock page also uses to find its CODAP, so each page opens the copy deployed with it
+mock page also uses to find its CODAP, so each page opens the copy deployed with it,
 which reads the same environment's configs.
 
 The environment comes from `getPartnerEnvironment` on the page's own address, with
