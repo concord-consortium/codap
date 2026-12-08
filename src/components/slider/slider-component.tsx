@@ -27,9 +27,10 @@ import { SliderDropHighlight, useSliderAttributeDrop } from "./slider-drop-targe
 import { SliderAttributeMenu } from "./slider-attribute-menu"
 import { SliderAxisLayout } from "./slider-layout"
 import { isSliderModel } from "./slider-model"
-import { sliderEditLog, thumbDragLog } from "./slider-log-messages"
+import { beginAnimationLog, endAnimationLog, sliderEditLog, thumbDragLog } from "./slider-log-messages"
 import {
-  changeSliderValueNotification, sliderAxisBoundsNotification, sliderChangeNotices
+  changeSliderValueNotification, sendSliderEvent, sliderAnimationNotification, sliderAxisBoundsNotification,
+  sliderChangeNotices, SliderStopReason
 } from "./slider-notifications"
 import { getSliderState, ISliderState } from "./slider-state"
 import { isQuietSliderChange } from "./slider-quiet-change"
@@ -67,15 +68,21 @@ export const SliderComponent = observer(function SliderComponent({ tile } : ITil
     sliderRef(elt)
     setOverlayRef(elt)
   }, [setOverlayRef, sliderRef])
-  const [running, setRunning] = useState(false)
+  const [running, _setRunning] = useState(false)
+  // why playback last stopped, which its log entry and notice report
+  const stopReasonRef = useRef<SliderStopReason>("button")
+  const setRunning = useCallback((run: boolean, reason?: SliderStopReason) => {
+    if (!run && reason) stopReasonRef.current = reason
+    _setRunning(run)
+  }, [])
   // as a graph's attribute labels do, the attribute menu shows its caret while the tile is selected
   const { isTileSelected } = useTileSelectionContext()
   // The prompt replaces the thumb, which runs playback, so playback stops with it (and binding an attribute again
   // doesn't restart it).
   const isPrompting = !!sliderModel?.isRangeSlider && !sliderModel.attribute
   useEffect(() => {
-    if (isPrompting) setRunning(false)
-  }, [isPrompting])
+    if (isPrompting) setRunning(false, "unbound")
+  }, [isPrompting, setRunning])
   const [focusAttributeLabel, setFocusAttributeLabel] = useState(false)
   const clearFocusAttributeLabel = useCallback(() => setFocusAttributeLabel(false), [])
   const [statusMessage, setStatusMessage] = useState("")
@@ -136,7 +143,7 @@ export const SliderComponent = observer(function SliderComponent({ tile } : ITil
     if (!sliderModel) return
     // React Aria reports only the user's changes (a drag, a track click, a key), not playback's, and each stops
     // playback, which would otherwise move the thumb or range out from under the pointer
-    setRunning(false)
+    setRunning(false, "userChange")
     const ariaState = stateRef.current
     activeHandleRef.current = [0, 1].find(index => ariaState?.isThumbDragging(index))
     if (!rangeChangedRef.current) {
@@ -151,7 +158,7 @@ export const SliderComponent = observer(function SliderComponent({ tile } : ITil
       // the global value's observer sends `global[<name>]`
       { noDirty: true }
     )
-  }, [rangeForHandles, sliderModel])
+  }, [rangeForHandles, setRunning, sliderModel])
 
   const handleChangeEnd = useCallback((values: number[]) => {
     if (!sliderModel) return
@@ -217,6 +224,20 @@ export const SliderComponent = observer(function SliderComponent({ tile } : ITil
     trackRef
   )
 
+  // Log playback's start and stop, as V2 did, and tell plugins, with the slider's state. Each stop is logged, whatever
+  // its cause (see SliderStopReason), but not the slider's closing during playback.
+  const loggedRunningRef = useRef(false)
+  useEffect(() => {
+    if (!sliderModel || running === loggedRunningRef.current) return
+    loggedRunningRef.current = running
+    const sliderState = getSliderState(sliderModel)
+    const reason = stopReasonRef.current
+    sendSliderEvent(sliderModel, running
+      ? { log: beginAnimationLog(sliderModel), notify: () => sliderAnimationNotification(tile, "start", sliderState) }
+      : { log: endAnimationLog(sliderModel, reason),
+          notify: () => sliderAnimationNotification(tile, "stop", sliderState, reason) })
+  }, [running, sliderModel, tile])
+
   // Announce animation state changes to screen readers via the aria-live region
   useEffect(() => {
     if (prevRunningRef.current !== running) {
@@ -267,11 +288,11 @@ export const SliderComponent = observer(function SliderComponent({ tile } : ITil
         wasPaused = !owns
         if (!owns) {
           stoppedByPauseRef.current = true
-          setRunning(false)
+          setRunning(false, "paused")
         }
       }, { name: "SliderComponent [selection ownership]" }
     )
-  }, [sliderModel, showStatusMessage])
+  }, [sliderModel, showStatusMessage, setRunning])
 
   // Announce a change to the slider's type or attribute, whether made by a drop, by undo or redo, or by a plugin, but
   // not one chosen from a menu (see makeQuietSliderChange), or the slider's state when it appears. The attribute's
@@ -327,7 +348,7 @@ export const SliderComponent = observer(function SliderComponent({ tile } : ITil
     // Pressing play resumes a paused selection slider at its current range before it steps. (A click already has, by
     // its press; Enter or Space on the button hasn't.)
     if (!running) sliderModel?.resumeSelection()
-    setRunning(!running)
+    setRunning(!running, "button")
   }
 
   // Touching the slider resumes a paused selection slider, or re-selects for an active one. Capture runs before the

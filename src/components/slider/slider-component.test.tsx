@@ -1422,3 +1422,57 @@ describe("SliderComponent: logs and plugin notices of value changes", () => {
     })
   })
 })
+
+describe("SliderComponent: logs and plugin notices of playback", () => {
+  const playbackNotices = (notices: any[]) => notices.filter(values => /slider animation$/.test(values.operation))
+
+  it("logs play and stop from the button in V2's wording, and notifies plugins of each", async () => {
+    const { content, tile, slider } = await setupSliderAndData()
+    renderSlider(tile)
+    const events = spySliderEvents(content)
+    fireEvent.click(screen.getByTestId("slider-play-pause"))
+    fireEvent.click(screen.getByTestId("slider-play-pause"))
+    expect(events.logs()).toEqual([
+      expect.objectContaining({ message: `sliderBeginAnimation: ${slider.name}`,
+                                args: expect.objectContaining({ name: slider.name, value: expect.any(Number) }) }),
+      expect.objectContaining({ message: `sliderEndAnimation: ${slider.name}`,
+                                args: expect.objectContaining({ reason: "button" }) })
+    ])
+    expect(playbackNotices(events.notices())).toEqual([
+      expect.objectContaining({ operation: "start slider animation", state: expect.objectContaining({}) }),
+      expect.objectContaining({ operation: "stop slider animation", reason: "button" })
+    ])
+  })
+
+  it("logs the end of a once-only run", async () => {
+    const { content, tile, slider } = await setupSliderAndData()
+    slider.setAnimationMode("onceOnly")
+    slider.setAnimationRate(60)
+    slider.setValue(slider.axis.max - 0.5)
+    renderSlider(tile)
+    const events = spySliderEvents(content)
+    fireEvent.click(screen.getByTestId("slider-play-pause"))
+    // playback starts from the axis's min, as the slider is near its max
+    await waitFor(() => expect(screen.getByTestId("slider-play-pause")).toHaveClass("paused"), { timeout: 3000 })
+    expect(events.logs().filter(({ message }) => message.startsWith("sliderEndAnimation")))
+      .toEqual([expect.objectContaining({ args: expect.objectContaining({ reason: "end" }) })])
+  })
+
+  it("logs one stop when the user moves the thumb during playback", async () => {
+    const { content, tile, slider } = await setupSliderAndData()
+    renderSlider(tile)
+    fireEvent.click(screen.getByTestId("slider-play-pause"))
+    const events = spySliderEvents(content)
+    const thumb = screen.getByRole("slider")
+    fireEvent.keyDown(thumb, { key: "ArrowRight" })
+    fireEvent.keyDown(thumb, { key: "ArrowRight", repeat: true })
+    fireEvent.keyUp(thumb, { key: "ArrowRight" })
+    expect(events.logs().filter(({ message }) => message.startsWith("sliderEndAnimation")))
+      .toEqual([expect.objectContaining({
+        message: `sliderEndAnimation: ${slider.name}`, args: expect.objectContaining({ reason: "userChange" })
+      })])
+    expect(playbackNotices(events.notices())).toEqual([
+      expect.objectContaining({ operation: "stop slider animation", reason: "userChange" })
+    ])
+  })
+})

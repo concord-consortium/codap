@@ -8,6 +8,7 @@ import { t } from "../../utilities/translation/translate"
 import { useAxisLayoutContext } from "../axis/models/axis-layout-context"
 import { ISliderModel } from "./slider-model"
 import { formatSliderValue } from "./slider-utils"
+import { SliderStopReason } from "./slider-notifications"
 import { ThumbIcon } from "./thumb-icon"
 import { useSliderAnimation } from "./use-slider-animation"
 
@@ -16,7 +17,7 @@ import "./slider.scss"
 interface IProps {
   sliderModel: ISliderModel
   running: boolean
-  setRunning: (running: boolean) => void
+  setRunning: (running: boolean, reason?: SliderStopReason) => void
   state: SliderState
   trackRef: RefObject<HTMLDivElement | null>
 }

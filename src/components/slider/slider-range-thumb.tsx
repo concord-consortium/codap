@@ -9,6 +9,7 @@ import { t } from "../../utilities/translation/translate"
 import { useAxisLayoutContext } from "../axis/models/axis-layout-context"
 import { ITileModel } from "../../models/tiles/tile-model"
 import { ISliderModel } from "./slider-model"
+import { SliderStopReason } from "./slider-notifications"
 import { rangeChangeOptions } from "./slider-range-change"
 import { rangeForKey, rangesMatch } from "./slider-range-keyboard"
 import { getSliderState, ISliderState } from "./slider-state"
@@ -93,7 +94,7 @@ interface IProps {
   sliderModel: ISliderModel
   tile?: ITileModel
   running: boolean
-  setRunning: (running: boolean) => void
+  setRunning: (running: boolean, reason?: SliderStopReason) => void
   state: SliderState
   trackRef: RefObject<HTMLDivElement | null>
   step: number
@@ -172,7 +173,7 @@ export const SliderRangeThumb = observer(function SliderRangeThumb({
     // only the primary pointer's main button drags (not a right-click or a second finger)
     if (!e.isPrimary || e.button !== 0) return
     // as the keys do, grabbing the range stops playback, which would otherwise move it out from under the pointer
-    if (running) setRunning(false)
+    if (running) setRunning(false, "userChange")
     e.currentTarget.setPointerCapture(e.pointerId)
     // so the keys move the range once it's been dragged
     rangeRef.current?.focus({ preventScroll: true })
@@ -218,7 +219,7 @@ export const SliderRangeThumb = observer(function SliderRangeThumb({
     e.preventDefault()
     e.stopPropagation()
     // playback would move the range out from under the key
-    if (running) setRunning(false)
+    if (running) setRunning(false, "userChange")
     const burst = keyBurstRef.current ??=
       { startLow: low, startHigh: high, startState: getSliderState(sliderModel), heldKeys: new Set() }
     burst.heldKeys.add(e.key)

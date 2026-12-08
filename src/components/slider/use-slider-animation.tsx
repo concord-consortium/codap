@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef } from "react"
 import { prf } from "../../utilities/profiler"
 import { useAxisLayoutContext } from "../axis/models/axis-layout-context"
 import { ISliderModel } from "./slider-model"
+import { SliderStopReason } from "./slider-notifications"
 import { FixValueFn, kAnimationDefaults } from "./slider-types"
 
 // Uses requestAnimationFrame instead of setInterval to ensure each animation tick
@@ -46,7 +47,7 @@ export function playbackStartTestValue(sliderModel: ISliderModel, sign: 1 | -1) 
 interface IUseSliderAnimationProps {
   sliderModel?: ISliderModel
   running: boolean
-  setRunning: (running: boolean) => void
+  setRunning: (running: boolean, reason?: SliderStopReason) => void
 }
 
 export const useSliderAnimation = ({sliderModel, running, setRunning}: IUseSliderAnimationProps) => {
@@ -134,7 +135,7 @@ export const useSliderAnimation = ({sliderModel, running, setRunning}: IUseSlide
     const [axisMin, axisMax] = getAxisDomain()
     const aboveMax = (val: number) => {
       if (mode === "onceOnly") {
-        setRunning(false)
+        setRunning(false, "end")
         return axisMax
       } else {
         return resetSlider(newValue)
@@ -153,7 +154,7 @@ export const useSliderAnimation = ({sliderModel, running, setRunning}: IUseSlide
     }
     const belowMin = (val: number) => {
       if (mode === "onceOnly") {
-        setRunning(false)
+        setRunning(false, "end")
         return axisMin
       }
       else {
@@ -185,7 +186,7 @@ export const useSliderAnimation = ({sliderModel, running, setRunning}: IUseSlide
     }
 
     if (mode === "onceOnly" && maxMinHitsRef.current > 1 && reachedLimit) {
-      setRunning(false)
+      setRunning(false, "end")
       maxMinHitsRef.current = 0
     }
     updateSlider(newValue, belowMin, aboveMax)
