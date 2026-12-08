@@ -5,6 +5,7 @@ import { Root } from "react-dom/client"
 import { PartnerConfigId } from "../../models/partner-settings/partner-environment"
 import { partnerSettings } from "../../models/partner-settings/partner-settings"
 import { uiState } from "../../models/ui-state"
+import { theme } from "../../theme"
 import { LogMessage, Logger } from "../logger"
 import { gLocale } from "../../utilities/translation/locale"
 import { getFileMenuConfig, getMenuBar, getProviders, useCloudFileManager } from "./use-cloud-file-manager"
@@ -128,21 +129,21 @@ describe("useCloudFileManager", () => {
   })
 })
 
+async function initCfm() {
+  render(<div id="container-div" data-testid="container-div"/>)
+  let cfm: CloudFileManager | undefined
+  renderHook(() => { cfm = useCloudFileManager({ appOrMenuElemId: "container-div" }).cfm })
+  // eslint-disable-next-line testing-library/no-node-access
+  await waitFor(() => expect(document.querySelector(".menu-bar")).toBeInTheDocument())
+  return cfm!
+}
+
 // The hook registers its log listener only on its first render in this file, so this block stays after
 // the "useCloudFileManager" block, whose Logger forwarding test has to render it first.
 describe("useCloudFileManager partner settings", () => {
   afterEach(() => {
     partnerSettings.setSettings({})
   })
-
-  async function initCfm() {
-    render(<div id="container-div" data-testid="container-div"/>)
-    let cfm: CloudFileManager | undefined
-    renderHook(() => { cfm = useCloudFileManager({ appOrMenuElemId: "container-div" }).cfm })
-    // eslint-disable-next-line testing-library/no-node-access
-    await waitFor(() => expect(document.querySelector(".menu-bar")).toBeInTheDocument())
-    return cfm!
-  }
 
   it("shows the partner logo in the menu bar", async () => {
     partnerSettings.applyConfig("QrXXPTPCttyaWzII6app" as PartnerConfigId, {
@@ -177,6 +178,17 @@ describe("useCloudFileManager partner settings", () => {
   it("passes no import dialog option without a partner config", async () => {
     const cfm = await initCfm()
     expect(cfm.client.appOptions.ui?.importDialog).toBeUndefined()
+  })
+})
+
+describe("useCloudFileManager dialog layering", () => {
+  it("puts CFM's dialogs and alerts above CODAP's modals and below its popovers", async () => {
+    const cfm = await initCfm()
+    const { dialog, alert } = cfm.client.appOptions.ui?.modalZIndex ?? {}
+    const { modal, popover } = theme.zIndices as Record<string, number>
+    expect(dialog).toBeGreaterThan(modal)
+    expect(alert).toBeGreaterThan(dialog!)
+    expect(alert).toBeLessThan(popover)
   })
 })
 

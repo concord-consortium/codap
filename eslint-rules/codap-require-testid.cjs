@@ -1,5 +1,5 @@
 // ESLint rule: codap/require-testid
-// Requires data-testid on interactive / semantic UI elements under src/components/**.
+// Requires data-testid on interactive / semantic UI elements under src/components/** and src/partner-config/**.
 // Also validates shape (lowercase kebab-case) of statically-resolvable data-testid / data-role values.
 // Namespace imports (e.g. `import * as Chakra from "@chakra-ui/react"` + `<Chakra.MenuList>`)
 // are not currently handled — use named imports.

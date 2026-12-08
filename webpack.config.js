@@ -111,6 +111,13 @@ module.exports = (env, argv) => {
       favicon: 'src/public/favicon.ico',
       chunks: ['partner-lms-demo'],
     }),
+    // the partner config authoring page; see docs/partner-settings.md
+    new HtmlWebpackPlugin({
+      filename: 'partner-config.html',
+      template: 'src/partner-config/partner-config.html',
+      favicon: 'src/public/favicon.ico',
+      chunks: ['partner-config'],
+    }),
     ...(DEPLOY_PATH ? [new HtmlWebpackPlugin({
       filename: "index-top.html",
       template: "src/index.html",
@@ -125,6 +132,13 @@ module.exports = (env, argv) => {
       favicon: 'src/public/favicon.ico',
       publicPath: `../${DEPLOY_PATH}`,
       chunks: ['partner-lms-demo'],
+    }), new HtmlWebpackPlugin({
+      // released one folder below the top level, in partner-config/ and partner-config-staging/
+      filename: 'partner-config-top.html',
+      template: 'src/partner-config/partner-config.html',
+      favicon: 'src/public/favicon.ico',
+      publicPath: `../${DEPLOY_PATH}`,
+      chunks: ['partner-config'],
     })] : []),
     // Test harness for embedded mode - only included in dev builds
     ...(devMode ? [new HtmlWebpackPlugin({
@@ -224,6 +238,7 @@ module.exports = (env, argv) => {
     entry: {
       main: './src/index.tsx',
       'partner-lms-demo': './src/partner-lms-demo/partner-lms-demo.ts',
+      'partner-config': './src/partner-config/partner-config.tsx',
     },
     mode: 'development',
     output: {

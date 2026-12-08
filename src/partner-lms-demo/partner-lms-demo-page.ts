@@ -1,28 +1,15 @@
 import type { IPartnerLogo } from "../models/partner-settings/partner-branding"
 import {
-  getPartnerEnvironment, isValidPartnerConfigId, kPartnerConfigTimeout, PartnerConfigId, PartnerEnvironment,
-  partnerConfigUrl, partnerLogoUrl, parsePartnerConfig
+  getPageBesidePage, getPartnerEnvironment, isValidPartnerConfigId, kPartnerConfigTimeout, PartnerConfigId,
+  PartnerEnvironment, partnerConfigUrl, partnerLogoUrl, parsePartnerConfig
 } from "../models/partner-settings/partner-environment"
 import { PartnerDocumentItem, validatePartnerSettings } from "../models/partner-settings/partner-setting-values"
-
-// the release copies of this page, under `/app/`, or at the root of a host that serves the release folder there
-const kReleasedPage = /^(\/app)?\/partner-lms-demo(-staging)?\/(index\.html)?$/
 
 // the page's `partner` value, when it is a single valid config id
 export function getPartnerLmsDemoConfigId(search: string): PartnerConfigId | undefined {
   const values = new URLSearchParams(search).getAll("partner")
   const [id] = values
   return values.length === 1 && isValidPartnerConfigId(id) ? id : undefined
-}
-
-/*
- * The CODAP deployed beside the page: the released CODAP for a release copy (`staging`, since `staging/`
- * is a 404), otherwise the index.html in the page's own folder (versioned and branch builds, the dev server).
- */
-export function getEmbeddedCodapUrl(location: Pick<Location, "href" | "pathname">) {
-  const released = kReleasedPage.exec(location.pathname)
-  const path = released ? `${released[1] ?? ""}/${released[2] ? "staging" : ""}` : "index.html"
-  return new URL(path, location.href)
 }
 
 /*
@@ -93,7 +80,7 @@ export async function startPartnerLmsDemo(
   if (!frame || !logo) return
 
   const id = getPartnerLmsDemoConfigId(location.search)
-  const codapUrl = getEmbeddedCodapUrl(location)
+  const codapUrl = getPageBesidePage(location, "codap")
   if (!id) {
     frame.src = getEmbeddedCodapSrc(codapUrl, undefined)
     return

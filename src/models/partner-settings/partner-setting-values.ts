@@ -53,7 +53,7 @@ const kMarkupCharRegex = /[<>]/
 // folders nested deeper than this are dropped; cloud-file-manager's recursion overflows the stack on deep lists
 export const kMaxPartnerFolderDepth = 10
 
-function isPartnerText(value: unknown): value is string {
+export function isPartnerText(value: unknown): value is string {
   return typeof value === "string" && !kMarkupCharRegex.test(value)
 }
 
@@ -61,8 +61,12 @@ function isPartnerText(value: unknown): value is string {
  * The cloud-file-manager looks labels up in its plain-object string tables and calls `replace` on what it
  * finds, so a label naming a built-in object property ("constructor", "__proto__") crashes its dialogs.
  */
+export function isBuiltInPropertyName(value: string) {
+  return value in Object.prototype
+}
+
 function isNonBlankPartnerText(value: unknown): value is string {
-  return isPartnerText(value) && value.trim() !== "" && !(value in Object.prototype)
+  return isPartnerText(value) && value.trim() !== "" && !isBuiltInPropertyName(value)
 }
 
 export function isObject(value: unknown): value is Record<string, unknown> {
@@ -150,6 +154,15 @@ const kPartnerSettingValidators:
     documents: validateDocuments
   }
 
+export function isPartnerSettingType(type: string): type is PartnerSettingType {
+  return Object.prototype.hasOwnProperty.call(kPartnerSettingValidators, type)
+}
+
+// a value as CODAP would apply it to a setting of `type`, or undefined when CODAP drops it
+export function validatePartnerValue<T extends PartnerSettingType>(type: T, value: unknown) {
+  return kPartnerSettingValidators[type](value)
+}
+
 /*
  * Reduces a partner config's settings object to the values that pass their type's
  * checks. Each value stands alone: an invalid one is dropped and the rest still
@@ -160,8 +173,22 @@ export function validatePartnerSettings(settings: unknown): PartnerSettingValues
   if (!isObject(settings)) return values
   Object.entries(settings).forEach(([name, value]) => {
     if (!isPartnerSettingName(name)) return
-    const valid = kPartnerSettingValidators[kPartnerSettings[name].type](value)
+    const valid = validatePartnerSetting(name, value)
     if (valid !== undefined) Object.assign(values, { [name]: valid })
   })
   return values
+}
+
+// one setting's value as CODAP would apply it, or undefined when CODAP drops it
+export function validatePartnerSetting<N extends PartnerSettingName>(name: N, value: unknown) {
+  return validatePartnerValue(kPartnerSettings[name].type, value) as PartnerSettingValue<N> | undefined
+}
+
+/*
+ * Whether CODAP keeps a document list item (not its folder's contents) at `depth`, the top-level list being 1.
+ * For a document, `fileNames` holds the names of the documents CODAP kept before it, and gains its name when
+ * it is kept. A folder's check adds its contents' names too, so pass a folder none.
+ */
+export function isKeptPartnerDocumentItem(item: unknown, depth: number, fileNames = new Set<string>()) {
+  return validateItem(item, depth, fileNames).length > 0
 }

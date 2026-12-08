@@ -145,7 +145,7 @@ plugin watching one data set can filter on it.
 | `updateCases` | case values change |
 | `deleteCases` | cases are removed. `cases` lists the deleted cases. When items are deleted through an item resource, it lists every case that disappears, in every collection, including a parent case whose last shown item goes, and `caseIDs` lists the same cases' ids, as in v2. Deleting a case lists only that case, as in v2. Deleting all cases through [`allCases`](resources/all-cases.md#notifications) lists every case removed from view, in every collection, with no `caseIDs`, as in v2 |
 | `moveCases` | cases are reordered |
-| `dependentCases` | case values change as a consequence of another change: random values are rerandomized, or a join adds values |
+| `dependentCases` | case values change as a consequence of another change: formula values change because a global value (such as a slider), a case value, a looked-up data context, boundary data or the collection hierarchy changed; random values are rerandomized; or a join adds values |
 | `selectCases` | the selection changes |
 | `createCollection` | a collection is added |
 | `updateCollection` | a collection's properties change |
@@ -468,8 +468,8 @@ one notification for several of them, with one `createCases` for each collection
 cases and one `createItems`, covering them all. Read the ids these carry rather than counting
 notifications or changes.
 
-**Formula recalculation rarely sends `dependentCases`.** v2 sent `dependentCases` for formula
-attributes whose values had to be recalculated:
+**Formula recalculation sends `dependentCases` separately, and not after a formula edit.** v2 sent
+`dependentCases` for formula attributes whose values had to be recalculated:
 
 - after `updateCases`, for formulas that use the changed cases' values directly and for formulas
   that aggregate over them
@@ -477,8 +477,14 @@ attributes whose values had to be recalculated:
 - for every dependent formula when a global value changed, a formula was edited, or random values
   were rerandomized
 
-v3 sends it only when random values are rerandomized or a join adds values, so a plugin that relies
-on it to see recalculated values misses them. This is a known bug; the intended behavior is v2's.
+v3 sends it to a data context when a recalculation changes its formula values because a global
+value, a case value, a looked-up data context, boundary data or the collection hierarchy changed.
+It is sent on the next animation frame, in a notification of its own, after the notifications of
+the change that caused it, and at most once a frame for each data context, so dragging a slider
+doesn't send one for every small movement. It is sent after cases are created or deleted whenever a
+formula's values change, not only for aggregating formulas. It is not sent for formulas that depend
+on a formula that was edited; this is a known bug, and the intended behavior is v2's. Neither v2
+nor v3 says which attributes or cases changed: the notification's `result` is `{ success: true }`.
 
 **`resetCollections` is not sent.** v2 sent it when moving an attribute to another collection was
 undone. v3 sends no notification when that move is undone. This is a known bug; the intended

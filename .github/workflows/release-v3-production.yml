@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: The git tag for the version to use for index.html and the mock partner LMS page
+        description: The git tag for the version to use for index.html, the mock partner LMS page and the partner config authoring page
         required: true
 env:
   BUCKET: models-resources
@@ -34,6 +34,12 @@ jobs:
         run: >
           bash .github/scripts/release-top-page.sh ${{ env.BUCKET }} ${{ env.PREFIX }} "$VERSION"
           partner-lms-demo-top.html partner-lms-demo/index.html
+      - name: Release the partner config authoring page
+        env:
+          VERSION: ${{ github.event.inputs.version }}
+        run: >
+          bash .github/scripts/release-top-page.sh ${{ env.BUCKET }} ${{ env.PREFIX }} "$VERSION"
+          partner-config-top.html partner-config/index.html
   rollbar:
     needs: release
     permissions:

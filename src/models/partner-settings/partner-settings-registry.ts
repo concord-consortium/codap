@@ -10,53 +10,75 @@
  */
 export type PartnerSettingType = "boolean" | "string" | "url" | "image" | "documents"
 
+// the sections the partner config authoring page groups settings into, in page order
+export const kPartnerSettingGroups = {
+  branding: "Branding",
+  documents: "Documents",
+  storage: "File storage",
+  hidden: "Hidden features"
+} as const
+
+export type PartnerSettingGroup = keyof typeof kPartnerSettingGroups
+
 export interface IPartnerSettingInfo {
-  // what the setting controls, in a sentence
+  // what the setting controls, worded as its form label: "Hide …" for an on/off setting, a noun phrase otherwise
   description: string
   type: PartnerSettingType
+  group: PartnerSettingGroup
 }
 
 // Keep entries alphabetical.
 export const kPartnerSettings = {
   hideGoogleDrive: {
-    description: "Hides Google Drive in the Open, Save and export dialogs",
-    type: "boolean"
+    description: "Hide Google Drive in the Open, Save and export dialogs",
+    type: "boolean",
+    group: "storage"
   },
   hideLocalFile: {
-    description: "Hides local files in the file dialogs, the Import dialog and the graph's background image item",
-    type: "boolean"
+    description: "Hide local files in the file dialogs, the Import dialog and the graph's background image item",
+    type: "boolean",
+    group: "storage"
   },
   hidePlugins: {
-    description: "Hides the Plugins button on the tool shelf",
-    type: "boolean"
+    description: "Hide the Plugins button on the tool shelf",
+    type: "boolean",
+    group: "hidden"
   },
   hideShare: {
-    description: "Hides the File menu's Share entry with its items, and Revert to shared view",
-    type: "boolean"
+    description: "Hide the File menu's Share items and Revert to shared view",
+    type: "boolean",
+    group: "hidden"
   },
   partnerDocuments: {
-    description: "The partner's documents, listed in place of Example Documents",
-    type: "documents"
+    description: "Partner documents, listed in place of Example Documents",
+    type: "documents",
+    group: "documents"
   },
   partnerDocumentsLabel: {
-    description: "The label of the Open dialog tab holding the partner's documents",
-    type: "string"
+    description: "Label for the Open dialog's partner documents tab",
+    type: "string",
+    group: "documents"
   },
   partnerLogo: {
-    description: "The partner's logo and its alt text",
-    type: "image"
+    description: "Partner logo",
+    type: "image",
+    group: "branding"
   },
   partnerName: {
-    description: "The partner's name, shown in the About dialog",
-    type: "string"
+    description: "Partner name, shown in the About dialog",
+    type: "string",
+    group: "branding"
   },
+  // an empty or missing label means no demo storage tab
   partnerStorageDemoLabel: {
-    description: "The label of the demo storage tab in the file dialogs; empty means off",
-    type: "string"
+    description: "Label for the demo storage tab in the file dialogs",
+    type: "string",
+    group: "storage"
   },
   partnerTermsUrl: {
-    description: "A link to the partner's terms of use",
-    type: "url"
+    description: "Link to the partner's terms of use",
+    type: "url",
+    group: "branding"
   }
 } as const satisfies Record<string, IPartnerSettingInfo>
 

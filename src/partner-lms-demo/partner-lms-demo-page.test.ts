@@ -5,7 +5,7 @@ import {
 } from "../models/partner-settings/partner-environment"
 import { PartnerDocumentItem } from "../models/partner-settings/partner-setting-values"
 import {
-  getEmbeddedCodapSrc, getEmbeddedCodapUrl, getFirstPartnerDocumentName, getPartnerLmsDemoConfigId,
+  getEmbeddedCodapSrc, getFirstPartnerDocumentName, getPartnerLmsDemoConfigId,
   loadPartnerLmsDemoConfig, startPartnerLmsDemo
 } from "./partner-lms-demo-page"
 
@@ -53,30 +53,6 @@ describe("getPartnerLmsDemoConfigId", () => {
     ["not alphanumeric", "?partner=QrXXPTPCttyaWzII6ap%2F"]
   ])("ignores a %s value", (_case, search) => {
     expect(getPartnerLmsDemoConfigId(search)).toBeUndefined()
-  })
-})
-
-describe("getEmbeddedCodapUrl", () => {
-  it.each([
-    ["https://codap.concord.org/app/partner-lms-demo/", "https://codap.concord.org/app/"],
-    ["https://codap.concord.org/app/partner-lms-demo/index.html", "https://codap.concord.org/app/"],
-    ["https://codap.concord.org/app/partner-lms-demo-staging/", "https://codap.concord.org/app/staging"],
-    ["https://codap.concord.org/app/partner-lms-demo-staging/index.html", "https://codap.concord.org/app/staging"],
-    ["https://codap3.concord.org/partner-lms-demo/", "https://codap3.concord.org/"],
-    ["https://codap3.concord.org/partner-lms-demo/index.html", "https://codap3.concord.org/"],
-    ["https://codap3.concord.org/partner-lms-demo-staging/", "https://codap3.concord.org/staging"],
-    ["https://codap3.concord.org/partner-lms-demo-staging/index.html", "https://codap3.concord.org/staging"],
-    ["https://codap.concord.org/app/version/3.3.0/partner-lms-demo.html",
-      "https://codap.concord.org/app/version/3.3.0/index.html"],
-    ["https://codap.concord.org/app/branch/main/partner-lms-demo.html",
-      "https://codap.concord.org/app/branch/main/index.html"],
-    ["http://localhost:8080/partner-lms-demo.html", "http://localhost:8080/index.html"],
-    ["https://codap.concord.org/foo/app/partner-lms-demo/",
-      "https://codap.concord.org/foo/app/partner-lms-demo/index.html"],
-    ["https://codap.concord.org/app/partner-lms-demo/x/",
-      "https://codap.concord.org/app/partner-lms-demo/x/index.html"]
-  ])("embeds the CODAP beside %s", (page, codap) => {
-    expect(getEmbeddedCodapUrl(pageAt(page)).href).toBe(codap)
   })
 })
 
