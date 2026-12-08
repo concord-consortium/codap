@@ -217,6 +217,16 @@ export const NumericAxisDragRects = observer(
 
           select(this)
             .classed('dragging', false)
+          // a press that left the domain as it was (e.g. a click) changes nothing, so it isn't logged or undoable
+          const [dynamicLower, dynamicUpper] = axisModel.domain
+          if (dynamicLower === axisModel.min && dynamicUpper === axisModel.max) {
+            if (axisModel.isUpdatingDynamically) {
+              axisModel.applyModelChange(() => axisModel.cancelDynamicDomain(), { noDirty: true })
+            }
+            dragging = false
+            dilating = false
+            return
+          }
           // move "dynamic" values to model on drop
           axisModel.applyModelChange(
             () => axisModel.setDomain(...axisModel.domain), {

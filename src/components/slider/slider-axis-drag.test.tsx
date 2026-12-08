@@ -1,6 +1,8 @@
 import { act, fireEvent, render, screen } from "@testing-library/react"
 import { DndContext } from "@dnd-kit/core"
+import { Instance } from "mobx-state-tree"
 import { appState } from "../../models/app-state"
+import { TreeManager } from "../../models/history/tree-manager"
 import { DocumentContainerContext } from "../../hooks/use-document-container-context"
 import { TileModelContext } from "../../hooks/use-tile-model-context"
 import { ITileSelection, TileSelectionContext } from "../../hooks/use-tile-selection-context"
@@ -56,6 +58,28 @@ describe("dragging a slider's axis", () => {
       operation: "change axis bounds", newBounds: { lower: newLower, upper: newUpper },
       state: expect.objectContaining({ lowerBound: newLower, upperBound: newUpper })
     })])
+  })
+})
+
+describe("clicking a slider's axis without dragging it", () => {
+  it("logs nothing, notifies no plugin, and makes no undo entry", async () => {
+    const { content, tile, slider } = await setupSliderAndData()
+    renderSlider(tile)
+    await withSliderHistory(async settle => {
+      const events = spySliderEvents(content)
+      const domain = [...slider.axis.domain]
+      const undoStore = (appState.document.treeManagerAPI as Instance<typeof TreeManager>).undoStore
+      const undoLevels = undoStore.undoLevels
+      const rect = screen.getByTestId("axis-drag-rect-bottom-1")
+      fireEvent.mouseDown(rect, { button: 0, clientX: 300, clientY: 10, view: window })
+      fireEvent.mouseUp(window, { clientX: 300, clientY: 10, view: window })
+      await settle()
+      expect(slider.axis.domain).toEqual(domain)
+      expect(slider.axis.isUpdatingDynamically).toBe(false)
+      expect(events.logs()).toEqual([])
+      expect(events.notices()).toEqual([])
+      expect(undoStore.undoLevels).toBe(undoLevels)
+    })
   })
 })
 
