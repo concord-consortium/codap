@@ -66,6 +66,10 @@ export const SliderScalesPalette =
       })
     }
 
+    // Keeps the value within the new bounds as part of the change, as the model would once it ends, so the change's
+    // notice and its undo entry have the value the slider is left with.
+    const keepValueInBounds = () => sliderModel.setValue(sliderModel.value)
+
     const handleAcceptMinValue = () => {
       if (editedMin == null) return
       setEditedMin(undefined)
@@ -73,6 +77,7 @@ export const SliderScalesPalette =
       if (value == null || !isFinite(value)) return
       sliderModel.axis.applyModelChange(() => {
         sliderModel.axis.setMinimum(value)
+        keepValueInBounds()
       }, {
         ...axisBoundsNotices(),
         undoStringKey: "V3.Undo.slider.changeMinimum",
@@ -94,6 +99,7 @@ export const SliderScalesPalette =
       if (value == null || !isFinite(value)) return
       sliderModel.axis.applyModelChange(() => {
         sliderModel.axis.setMaximum(value)
+        keepValueInBounds()
       }, {
         ...axisBoundsNotices(),
         undoStringKey: "V3.Undo.slider.changeMaximum",

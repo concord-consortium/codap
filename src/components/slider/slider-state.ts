@@ -27,7 +27,8 @@ export function getSliderState(slider: ISliderModel): ISliderState {
   const { attribute, dataSet } = slider
   const state: ISliderState = {
     globalValueName: slider.name,
-    value: slider.globalValue.value,
+    // a range slider's value is its low end, which an axis change may limit before the limited value is saved
+    value: slider.isRangeSlider ? slider.rangeLow : slider.globalValue.value,
     sliderType: slider.sliderType,
     scaleType: slider.scaleType,
     lowerBound: slider.axis.min,

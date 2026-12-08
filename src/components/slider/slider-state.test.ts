@@ -41,4 +41,15 @@ describe("getSliderState", () => {
     slider.setAnimationMode("onceOnly")
     expect(getSliderState(slider)).toMatchObject({ animationDirection: 2, animationMode: 1 })
   })
+
+  it("gives a range slider's value as its low end, which the axis may limit before the value is saved", async () => {
+    const { dataSet, slider } = await setupSliderAndData()
+    slider.configureFromAttribute(dataSet, dataSet.attrFromName("a3")!.id)
+    const [lower, upper] = slider.axis.domain
+    slider.setRange(lower, lower + slider.width)
+    slider.axis.setDynamicDomain(lower + 1, upper + 1)
+    const state = getSliderState(slider)
+    expect(state.lowValue).toBe(lower + 1)
+    expect(state.value).toBe(state.lowValue)
+  })
 })
