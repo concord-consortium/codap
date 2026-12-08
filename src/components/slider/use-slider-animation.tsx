@@ -3,8 +3,7 @@ import { useCallback, useEffect, useRef } from "react"
 import { prf } from "../../utilities/profiler"
 import { useAxisLayoutContext } from "../axis/models/axis-layout-context"
 import { ISliderModel } from "./slider-model"
-import { SliderStopReason } from "./slider-notifications"
-import { FixValueFn, kAnimationDefaults } from "./slider-types"
+import { FixValueFn, kAnimationDefaults, SliderStopReason } from "./slider-types"
 
 // Uses requestAnimationFrame instead of setInterval to ensure each animation tick
 // aligns with a browser paint cycle. When the tick work takes longer than the

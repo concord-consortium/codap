@@ -2,8 +2,7 @@ import { LoggableObject, logMessageWithReplacement } from "../../lib/log-message
 import { DateUnit } from "../../utilities/date-utils"
 import { t } from "../../utilities/translation/translate"
 import { ISliderModel } from "./slider-model"
-import { SliderStopReason } from "./slider-notifications"
-import { AnimationDirection, AnimationMode, ISliderScaleType, SliderType } from "./slider-types"
+import { AnimationDirection, AnimationMode, ISliderScaleType, SliderStopReason, SliderType } from "./slider-types"
 
 // The log entries of the user's actions on a slider. Where V2 logged an action (apps/dg/components/slider/), the text
 // matches V2's; the others follow the same pattern, `<prefix>: { "name": "<name>", "<field>": <value> }`. The text

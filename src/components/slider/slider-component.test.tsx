@@ -1098,6 +1098,35 @@ describe("SliderComponent: resuming a selection slider", () => {
     expect(slider.ownsSelection).toBe(true)
   })
 
+  it("logs resuming and notifies plugins, but not for a press on a slider that isn't paused", async () => {
+    const { content, tile, dataSet, slider } = await setupPausedSelectionSlider()
+    renderSlider(tile)
+    const events = spySliderEvents(content)
+    fireEvent.pointerDown(screen.getByTestId("slider-range-body"))
+    expect(events.logs().map(({ message }) => message))
+      .toEqual([`sliderResumeSelection: { "name": "${slider.name}", "range": [2, 4] }`])
+    expect(events.notices()).toEqual([expect.objectContaining({
+      operation: "resume slider selection", state: expect.objectContaining({ lowValue: 2, highValue: 4 })
+    })])
+    expect(selectedA3(dataSet)).toEqual([2, 3, 4])
+    events.clear()
+    fireEvent.pointerDown(screen.getByTestId("slider-range-body"))
+    expect(events.logs()).toEqual([])
+    expect(events.notices()).toEqual([])
+  })
+
+  it("logs resuming before the playback that resumed it", async () => {
+    const { content, tile, slider } = await setupPausedSelectionSlider()
+    renderSlider(tile)
+    const events = spySliderEvents(content)
+    await userEvent.click(screen.getByTestId("slider-play-pause"))
+    expect(events.logs().map(({ message }) => message)).toEqual([
+      `sliderResumeSelection: { "name": "${slider.name}", "range": [2, 4] }`,
+      `sliderBeginAnimation: ${slider.name}`
+    ])
+    await userEvent.click(screen.getByTestId("slider-play-pause"))
+  })
+
   it("binding an attribute (as a drop or a menu choice does) selects the range", async () => {
     const { tile, dataSet, slider } = await setupSliderAndData()
     slider.setSliderType("selection")

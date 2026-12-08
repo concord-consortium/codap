@@ -3,16 +3,14 @@ import { IApplyModelChangeOptions } from "../../models/history/history-service"
 import { ITileModel } from "../../models/tiles/tile-model"
 import { updateTileNotification } from "../../models/tiles/tile-notifications"
 import { kSliderTileType } from "./slider-defs"
+import { resumeSelectionLog } from "./slider-log-messages"
 import { ISliderModel } from "./slider-model"
 import { getSliderState, ISliderState } from "./slider-state"
+import { SliderStopReason } from "./slider-types"
 
 // The settings a `change slider value` notification can name, by their `get component` keys
 export type SliderSettingKey =
   "multipleOf" | "animationRate" | "animationDirection" | "animationMode" | "scaleType" | "dateMultipleOfUnit"
-
-// why playback stopped: the play/stop button, a once-only run reaching its end, the user changing the value or
-// range, a selection slider pausing, or a range slider losing its attribute (its prompt replaces the thumb)
-export type SliderStopReason = "button" | "end" | "userChange" | "paused" | "unbound"
 
 // Every slider notification carries the slider's whole state (see ISliderState) as an additive `state` field, so a
 // plugin needn't ask CODAP for it. Each is a no-op for a tile that isn't a slider, so it's safe to call from generic
@@ -84,4 +82,14 @@ export function sliderChangeNotices(tile: Maybe<ITileModel>, notice: SliderNotic
 // dirtying the document.
 export function sendSliderEvent(slider: ISliderModel, options: Pick<IApplyModelChangeOptions, "log" | "notify">) {
   slider.applyModelChange(() => {}, { noDirty: true, ...options })
+}
+
+// Resumes a paused selection slider for a gesture of the user's on it, and logs and notifies plugins if it was paused.
+// (Binding an attribute or changing the type resumes it too, but as part of a change with its own log entry.)
+export function resumeSliderSelectionByUser(slider: ISliderModel, tile: Maybe<ITileModel>) {
+  if (!slider.resumeSelection()) return
+  sendSliderEvent(slider, {
+    log: resumeSelectionLog(slider.name, slider.rangeLow, slider.rangeHigh),
+    notify: () => resumeSliderSelectionNotification(tile, getSliderState(slider))
+  })
 }

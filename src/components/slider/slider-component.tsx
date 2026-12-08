@@ -29,8 +29,8 @@ import { SliderAxisLayout } from "./slider-layout"
 import { isSliderModel } from "./slider-model"
 import { beginAnimationLog, endAnimationLog, sliderEditLog, thumbDragLog } from "./slider-log-messages"
 import {
-  changeSliderValueNotification, sendSliderEvent, sliderAnimationNotification, sliderAxisBoundsNotification,
-  sliderChangeNotices, SliderStopReason
+  changeSliderValueNotification, resumeSliderSelectionByUser, sendSliderEvent, sliderAnimationNotification,
+  sliderAxisBoundsNotification, sliderChangeNotices
 } from "./slider-notifications"
 import { getSliderState, ISliderState } from "./slider-state"
 import { isQuietSliderChange } from "./slider-quiet-change"
@@ -38,7 +38,7 @@ import { rangeChangeOptions } from "./slider-range-change"
 import { SliderRangeThumb } from "./slider-range-thumb"
 import { SliderRangeValues } from "./slider-range-values"
 import { CodapSliderThumb } from "./slider-thumb"
-import { kNoSelectionResumeProps, kNoSelectionResumeSelector, kSliderClass } from "./slider-types"
+import { kNoSelectionResumeProps, kNoSelectionResumeSelector, kSliderClass, SliderStopReason } from "./slider-types"
 import { formatSliderValue, rangeFromHandles, sliderGroupLabel, sliderStep } from "./slider-utils"
 import { useSliderCountAnnouncement } from "./use-slider-count-announcement"
 import { useSliderFocusRestore } from "./use-slider-focus-restore"
@@ -347,13 +347,13 @@ export const SliderComponent = observer(function SliderComponent({ tile } : ITil
   const toggleRunning = () => {
     // Pressing play resumes a paused selection slider at its current range before it steps. (A click already has, by
     // its press; Enter or Space on the button hasn't.)
-    if (!running) sliderModel?.resumeSelection()
+    if (!running && sliderModel) resumeSliderSelectionByUser(sliderModel, tile)
     setRunning(!running, "button")
   }
 
   // Touching the slider resumes a paused selection slider, or re-selects for an active one. Capture runs before the
   // thumb and track stop the events from propagating.
-  const resumeSelection = () => sliderModel?.resumeSelection()
+  const resumeSelection = () => sliderModel && resumeSliderSelectionByUser(sliderModel, tile)
   // whether an event within the slider is a gesture on it, i.e. not in a marked element (see kNoSelectionResumeProps)
   // or a menu portaled out of the slider, whose events still reach it through React
   const isSelectionGesture = (e: React.SyntheticEvent) => {

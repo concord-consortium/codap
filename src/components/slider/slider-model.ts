@@ -516,9 +516,11 @@ export const SliderModel = TileContentModel
     }
   }))
   .actions(self => ({
-    // for the user's direct gestures on the slider, which resume a paused slider
+    // for the user's direct gestures on the slider, which resume a paused slider; returns whether it was paused
     resumeSelection() {
+      const wasPaused = self.isSelectionPaused
       self.applySelection()
+      return wasPaused
     }
   }))
   .actions(self => ({

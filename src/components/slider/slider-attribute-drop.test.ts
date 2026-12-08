@@ -175,3 +175,22 @@ describe("configureSliderFromAttribute logs and plugin notices", () => {
     })
   })
 })
+
+describe("configureSliderFromAttribute on a paused selection slider", () => {
+  afterEach(() => featureFlagManager.setServerConfig({}))
+
+  it("logs only the binding, not the resume that comes with it", async () => {
+    featureFlagManager.setServerConfig({ selectionSlider: "on" })
+    const { content, dataSet, tile, slider } = await setupSliderAndData()
+    slider.setSliderType("selection")
+    slider.configureFromAttribute(dataSet, dataSet.attrFromName("a3")!.id)
+    expect(slider.isSelectionPaused).toBe(true)
+    const events = spySliderEvents(content)
+    configureSliderFromAttribute(tile, dataSet, dataSet.attrFromName("a4")!.id)
+    expect(slider.ownsSelection).toBe(true)
+    expect(events.logs().map(({ message }) => message)).toEqual([
+      `sliderConfigureFromAttribute: { "name": "${slider.name}", "dataset": "${dataSet.name}", "attribute": "a4" }`
+    ])
+    expect(events.notices().map(({ operation }) => operation)).toEqual(["change slider attribute"])
+  })
+})
