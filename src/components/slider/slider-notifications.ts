@@ -52,8 +52,10 @@ export function changeSliderAttributeNotification(tile: Maybe<ITileModel>, state
 export function sliderAxisBoundsNotification(tile: Maybe<ITileModel>, state: ISliderState) {
   const newBounds = { lower: state.lowerBound, upper: state.upperBound }
   const slider = tile?.content
-  const value = isSliderModel(slider) ? slider.boundedValue : state.value
-  return sliderNotification(tile, "change axis bounds", { newBounds }, { ...state, value })
+  if (!isSliderModel(slider)) return sliderNotification(tile, "change axis bounds", { newBounds }, state)
+  const value = slider.boundedValue
+  const range = state.lowValue != null ? { lowValue: value, highValue: value + slider.width } : {}
+  return sliderNotification(tile, "change axis bounds", { newBounds }, { ...state, value, ...range })
 }
 
 export function sliderAnimationNotification(tile: Maybe<ITileModel>, op: "start" | "stop", state: ISliderState,

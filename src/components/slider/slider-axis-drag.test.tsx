@@ -11,7 +11,8 @@ import { zoomAxis } from "../axis/axis-utils"
 import { tileAxisDomainChangeNotices } from "../axis/models/axis-notifications"
 import { SliderComponent } from "./slider-component"
 import { sliderAxisBoundsNotification, sliderChangeNotices } from "./slider-notifications"
-import { setupSliderAndData, spySliderEvents, withSliderHistory } from "./slider-test-utils"
+import { DataSet } from "../../models/data/data-set"
+import { addDataSetCopy, setupSliderAndData, spySliderEvents, withSliderHistory } from "./slider-test-utils"
 
 // jsdom has no layout, so the slider is given a width, which gives its axis a length to drag
 jest.mock("react-resize-detector", () => ({
@@ -156,6 +157,27 @@ describe("zooming an axis", () => {
     expect(slider.value).toBe(6)
     expect(events.notices()).toEqual([expect.objectContaining({
       operation: "change axis bounds", state: expect.objectContaining({ value: 6 })
+    })])
+  })
+
+  it("reports a zero-width range snapped to the data, as the slider keeps it", async () => {
+    const { content, tile, slider } = await setupSliderAndData()
+    const source = DataSet.create({ name: "values", collections: [{ name: "Cases" }] })
+    source.addAttribute({ name: "x" })
+    source.addCases([{ x: 0 }, { x: 5 }], { canonicalize: true })
+    const values = addDataSetCopy(content, source)
+    slider.configureFromAttribute(values, values.attrFromName("x")!.id)
+    slider.axis.setMinimum(0)
+    slider.axis.setMaximum(10)
+    slider.setRange(0, 0)
+    const events = spySliderEvents(content)
+    zoomAxis(slider.axis, 4, 0.5, undefined,
+             () => sliderChangeNotices(tile, (state, sliderTile) => sliderAxisBoundsNotification(sliderTile, state)))
+    expect(slider.axis.domain).toEqual([2, 7])
+    // the nearest data value within the axis
+    expect([slider.rangeLow, slider.rangeHigh]).toEqual([5, 5])
+    expect(events.notices()).toEqual([expect.objectContaining({
+      operation: "change axis bounds", state: expect.objectContaining({ value: 5, lowValue: 5, highValue: 5 })
     })])
   })
 })
