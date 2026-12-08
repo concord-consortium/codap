@@ -9,7 +9,6 @@
 import { CloudFileManager } from "@concord-consortium/cloud-file-manager"
 import { action, autorun, computed, makeObservable, observable, reaction, flow } from "mobx"
 import { destroy, getSnapshot } from "mobx-state-tree"
-import { nanoid } from "nanoid"
 import { DEBUG_DOCUMENT } from "../lib/debug"
 import { Logger } from "../lib/logger"
 import { t } from "../utilities/translation/translate"
@@ -50,6 +49,11 @@ class AppState {
   private titleMonitorDisposer: (() => void) | undefined
   private featureFlagMonitorDisposer: (() => void) | undefined
   private pendingDirtyResetTimeout: ReturnType<typeof setTimeout> | undefined
+  // Counts changes that dirtyDocument reports, such as a plugin's notify interactiveFrame { dirty: true }.
+  private pluginRevisionId = 0
+  // pluginRevisionId when each snapshot from getDocumentSnapshot was taken. It is kept here rather than
+  // in the snapshot so it isn't saved with the document.
+  private snapshotPluginRevisionIds = new WeakMap<object, number>()
 
   constructor() {
     this.currentDocument = createCodapDocument()
@@ -77,30 +81,29 @@ class AppState {
   }
 
   /**
-   * Check if this revisionId is the same as the current document's revisionId
+   * Check if this snapshot's revisionId is the same as the current document's revisionId, and, for a
+   * snapshot from getDocumentSnapshot, that no plugin has reported a change to its state since it was taken
    *
-   * @param revisionId required but can be undefined
+   * @param snapshot its revisionId is required but can be undefined
    * @returns
    */
-  isCurrentRevision(revisionId: string | undefined) {
-    return revisionId === this.treeManager?.revisionId
-  }
-
-  /**
-   * Marks the document as changed for a change that records no history, such as a plugin's log message.
-   * A new revisionId dirties the document as a history entry's id does (see TreeManager.completeHistoryEntry).
-   */
-  dirtyDocument() {
-    this.treeManager?.setRevisionId(nanoid())
+  isCurrentRevision(snapshot: { revisionId?: string }) {
+    const pluginRevisionId = this.snapshotPluginRevisionIds.get(snapshot)
+    return snapshot.revisionId === this.treeManager?.revisionId &&
+      (pluginRevisionId == null || pluginRevisionId === this.pluginRevisionId)
   }
 
   async getDocumentSnapshot(): Promise<ISerializedDocument> {
+    // Read pluginRevisionId before serializing, since serializing asks plugins for their state,
+    // which can change while CODAP waits. Such a change then makes the snapshot out of date.
+    const pluginRevisionId = this.pluginRevisionId
     const snapshot = await serializeCodapDocument(this.currentDocument)
     const revisionId = this.treeManager?.revisionId
     if (revisionId) {
       snapshot.revisionId = revisionId
     }
     addFeatureFlagGrants(snapshot)
+    this.snapshotPluginRevisionIds.set(snapshot, pluginRevisionId)
 
     return snapshot
   }
@@ -261,6 +264,21 @@ class AppState {
 
   getVersion() {
     return this.version
+  }
+
+  /**
+   * Marks the document as changed for a change that records no history, such as a plugin's log message
+   * or a plugin's notify interactiveFrame { dirty: true }.
+   */
+  dirtyDocument() {
+    this.pluginRevisionId++
+    this.cfm?.client.dirty(true)
+  }
+
+  // Shows the CFM's dialog for saving a file that isn't the document, such as an exported image.
+  // content is the file's contents, e.g. base64-encoded image data without the "data:...;base64," prefix.
+  saveSecondaryFile(content: string, extension: string, mimeType: string) {
+    this.cfm?.client.saveSecondaryFileAsDialog(content, extension, mimeType, () => null)
   }
 
   @computed

@@ -96,8 +96,10 @@ export interface DIInteractiveFrame {
 }
 
 export interface DINotification {
-  request?: string
   cursorMode?: boolean | string
+  dirty?: boolean
+  image?: string
+  request?: string
 }
 export interface DIItemSearchNotify {
   itemOrder?: "first" | "last" | number | string | Array<number | string | null>
