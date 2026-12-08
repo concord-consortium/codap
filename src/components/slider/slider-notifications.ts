@@ -47,10 +47,13 @@ export function changeSliderAttributeNotification(tile: Maybe<ITileModel>, state
   return sliderNotification(tile, "change slider attribute", { dataContext, attribute }, state)
 }
 
-// V2 sent `change axis bounds` when a slider's axis was dragged (its axis view is the graph's)
+// V2 sent `change axis bounds` when a slider's axis was dragged (its axis view is the graph's). The notice is built
+// before the slider moves a value the new bounds leave out, so its state has the value the slider will keep.
 export function sliderAxisBoundsNotification(tile: Maybe<ITileModel>, state: ISliderState) {
   const newBounds = { lower: state.lowerBound, upper: state.upperBound }
-  return sliderNotification(tile, "change axis bounds", { newBounds }, state)
+  const slider = tile?.content
+  const value = isSliderModel(slider) ? slider.boundedValue : state.value
+  return sliderNotification(tile, "change axis bounds", { newBounds }, { ...state, value })
 }
 
 export function sliderAnimationNotification(tile: Maybe<ITileModel>, op: "start" | "stop", state: ISliderState,

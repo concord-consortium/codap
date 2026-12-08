@@ -141,4 +141,21 @@ describe("zooming an axis", () => {
       state: expect.objectContaining({ value: lower, lowerBound: lower, upperBound: upper })
     })])
   })
+
+  it("reports the value rounded to its multiple, as the slider keeps it", async () => {
+    const { content, tile, slider } = await setupSliderAndData()
+    slider.axis.setMinimum(0)
+    slider.axis.setMaximum(10)
+    slider.setMultipleOf(2)
+    slider.setValue(8)
+    const events = spySliderEvents(content)
+    zoomAxis(slider.axis, 4, 0.5, undefined,
+             () => sliderChangeNotices(tile, (state, sliderTile) => sliderAxisBoundsNotification(sliderTile, state)))
+    // the new maximum, 7, is off the multiple, so the value is the multiple below it
+    expect(slider.axis.domain).toEqual([2, 7])
+    expect(slider.value).toBe(6)
+    expect(events.notices()).toEqual([expect.objectContaining({
+      operation: "change axis bounds", state: expect.objectContaining({ value: 6 })
+    })])
+  })
 })

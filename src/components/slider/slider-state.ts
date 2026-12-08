@@ -23,22 +23,13 @@ export interface ISliderState {
   highValue?: number
 }
 
-// The value as the slider keeps it. A change to the axis's bounds moves the value within them, but only once the change
-// is over (in a reaction), after its notices are built. A range slider's value is its low end, which is limited as
-// it's read. (While the axis animates, the value is deliberately left outside its bounds.)
-function sliderValue(slider: ISliderModel) {
-  if (slider.isRangeSlider) return slider.rangeLow
-  const { value } = slider.globalValue
-  if (slider._isAxisAnimating) return value
-  const [min, max] = slider.valueDomain
-  return Math.min(max, Math.max(min, value))
-}
-
 export function getSliderState(slider: ISliderModel): ISliderState {
   const { attribute, dataSet } = slider
   const state: ISliderState = {
     globalValueName: slider.name,
-    value: sliderValue(slider),
+    // A range slider's value is its low end, which an axis change may limit before the limited value is saved. A
+    // variable slider's value is as stored, which a plugin may have put outside the axis.
+    value: slider.isRangeSlider ? slider.rangeLow : slider.globalValue.value,
     sliderType: slider.sliderType,
     scaleType: slider.scaleType,
     lowerBound: slider.axis.min,

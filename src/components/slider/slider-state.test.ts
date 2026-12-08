@@ -52,4 +52,11 @@ describe("getSliderState", () => {
     expect(state.lowValue).toBe(lower + 1)
     expect(state.value).toBe(state.lowValue)
   })
+
+  it("gives a variable slider's value as stored, even outside the axis, where a plugin may put it", async () => {
+    const { slider } = await setupSliderAndData()
+    slider.axis.setDomain(0, 50)
+    slider.globalValue.setValue(100)
+    expect(getSliderState(slider).value).toBe(100)
+  })
 })

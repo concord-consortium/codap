@@ -271,7 +271,7 @@ numeric axis, whose menu had none in v2.
 <!-- BEGIN GENERATED: notifications-component-axis -->
 | Operation | Fires when | `values` also carries |
 |---|---|---|
-| `change axis bounds` | the user finishes dragging or stretching a numeric axis, or option-clicks to zoom. Option-clicking the plot zooms both numeric axes and sends one notification for each. Rescaling the graph sends `rescaleGraph` instead. A slider's axis sends it too, from the slider, with the slider's `state`, as does changing a slider's minimum or maximum in its Scale palette | `newBounds`, `state`, … |
+| `change axis bounds` | the user finishes dragging or stretching a numeric axis, or option-clicks to zoom. Option-clicking the plot zooms both numeric axes and sends one notification for each. Rescaling the graph sends `rescaleGraph` instead. A slider's axis sends it too, from the slider, with the slider's `state`, as does changing a slider's minimum or maximum in its Scale palette. A slider's `state.value` is the value it keeps within the new bounds | `newBounds`, `state`, … |
 <!-- END GENERATED: notifications-component-axis -->
 
 ### Slider
