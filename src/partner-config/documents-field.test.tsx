@@ -251,41 +251,25 @@ describe("DocumentsField", () => {
     expect(byTestId("document-0-url")).toHaveValue(share)
     expect(getFlag()).toHaveTextContent("This is a CODAP share link")
     expect(byTestId("document-0-url")).toHaveAttribute("aria-invalid", "true")
+    // an announcement is set on the next tick
+    await act(() => new Promise(resolve => setTimeout(resolve)))
     expect(screen.getByRole("status")).toBeEmptyDOMElement()
-  })
-
-  it("announces a share link it replaces, naming the document", async () => {
-    const fileUrl = "https://cfm-shared.concord.org/abc/file.json"
-    render(<Harness initial={[{ name: "Plate Tectonics", url: "" }]} />)
-    expect(screen.getByRole("status")).toBeEmptyDOMElement()
-    await userEvent.click(byTestId("document-0-url"))
-    await userEvent.paste(`https://codap.concord.org/app/?v=3#shared=${encodeURIComponent(fileUrl)}`)
-    await waitFor(() => expect(screen.getByRole("status"))
-      .toHaveTextContent(`Replaced the share link of document 1 with its file address: ${fileUrl}`))
-  })
-
-  it("announces a share link pasted over itself that it replaces", async () => {
-    render(<Harness initial={[{ name: "Plate Tectonics", url: "https://codap.concord.org/app/?v=3#shared=1234" }]} />)
-    await userEvent.tripleClick(byTestId("document-0-url"))
-    await userEvent.paste("https://codap.concord.org/app/?v=3#shared=1234")
-    await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("Replaced the share link of document 1 " +
-      "with its file address: https://models-resources.concord.org/legacy-document-store/1234"))
   })
 
   it("announces each replacement, even one that repeats the last, and clears the status on the next edit",
   async () => {
-    const share = "https://codap.concord.org/app/?v=3#shared=1234"
-    const message = "Replaced the share link of document 1 with its file address: " +
-      "https://models-resources.concord.org/legacy-document-store/1234"
+    const fileUrl = "https://cfm-shared.concord.org/abc/file.json"
+    const share = `https://codap.concord.org/app/?v=3#shared=${encodeURIComponent(fileUrl)}`
+    const message = `Replaced the share link of document 1 with its file address: ${fileUrl}`
     const statusTexts: string[] = []
     render(<Harness initial={[{ name: "A", url: "" }, { name: "B", url: "" }]} />)
     const status = screen.getByRole("status")
+    expect(status).toBeEmptyDOMElement()
     const observer = new MutationObserver(() => statusTexts.push(status.textContent ?? ""))
     observer.observe(status, { childList: true, characterData: true, subtree: true })
     await userEvent.click(byTestId("document-0-url"))
     await userEvent.paste(share)
     await waitFor(() => expect(status).toHaveTextContent(message))
-    // the same replacement again, in the same row
     await userEvent.tripleClick(byTestId("document-0-url"))
     await userEvent.paste(share)
     await waitFor(() => expect(statusTexts.filter(text => text === message)).toHaveLength(2))
@@ -314,6 +298,8 @@ describe("DocumentsField", () => {
     await userEvent.paste(share)
     expect(byTestId("document-0-url")).toHaveValue("https://models-resources.concord.org/legacy-document-store/1234")
     expect(queryFlag()).toBeNull()
+    await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("Replaced the share link of document 1 " +
+      "with its file address: https://models-resources.concord.org/legacy-document-store/1234"))
   })
 
   it("leaves a link pasted over itself alone when it isn't a share link", async () => {
@@ -334,9 +320,13 @@ describe("DocumentsField", () => {
     expect(latest).toBeUndefined()
   })
 
-  it("describes the list with a note saying what a document link is", () => {
-    render(<Harness />)
+  it("describes the list with the note while it has no link input, and only the link inputs once it has", () => {
+    const { unmount } = render(<Harness initial={[{ name: "Unit", type: "folder", children: [] }]} />)
     expect(screen.getByRole("group")).toHaveAccessibleDescription(kDocumentLinkNote)
+    unmount()
+    render(<Harness initial={[{ name: "Unit", type: "folder", children: [{ name: "A", url: kDocUrl }] }]} />)
+    expect(screen.getByRole("group")).toHaveAccessibleDescription("")
+    expect(byTestId("document-0-0-url")).toHaveAccessibleDescription(kDocumentLinkNote)
   })
 
   it("marks only the name invalid for a name problem, even when the link is also wrong", () => {

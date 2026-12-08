@@ -37,6 +37,12 @@ function updateAt(items: unknown[], path: number[], fn: (list: unknown[], index:
     return keepItem(item, { ...item, children: updateAt(children, rest, fn) })
   })
 }
+// whether a list holds a document, whose link input the setting's note describes
+function hasDocument(items: unknown[]): boolean {
+  return items.some(item => isObject(item) &&
+    (item.type === "folder" ? Array.isArray(item.children) && hasDocument(item.children) : true))
+}
+
 const newDocument = (revealCount: number) => fresh({ name: "", url: "" }, revealCount)
 const newFolder = (revealCount: number) => fresh({ name: "", type: "folder", children: [] }, revealCount)
 
@@ -251,8 +257,12 @@ export function DocumentsField(
   }
   const append = (child: unknown) => update([items.length], list => [...list, child])
   const labelId = `partner-config-${name}-label`
+  // the note describes the link inputs once there are any, so it isn't read twice on entering one
+  const groupDescribedBy = hasDocument(items)
+    ? describedBy?.split(" ").filter(id => id !== noteId).join(" ") || undefined
+    : describedBy
   return (
-    <div className="documents-field" role="group" aria-labelledby={labelId} aria-describedby={describedBy}>
+    <div className="documents-field" role="group" aria-labelledby={labelId} aria-describedby={groupDescribedBy}>
       <p id={labelId} className="field-label">{kPartnerSettings[name].description}</p>
       {items.length > 0 && <div className="doc-row doc-header" aria-hidden="true">
         <span className="doc-kind" />
