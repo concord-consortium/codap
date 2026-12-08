@@ -201,10 +201,23 @@ export const SliderComponent = observer(function SliderComponent({ tile } : ITil
 
   const numberFormatter = useMemo(() => new Intl.NumberFormat(), [])
 
-  // as V2 did, dragging or zooming the axis sends `change axis bounds`, here with the slider's state; the state it
-  // restores on undo is the one when the change is committed, whose bounds are still the saved ones
+  // The slider's state as of the last change that wasn't a dynamic axis change. Dragging the axis limits a range
+  // slider's range as it's read, so the state undoing the drag restores is the one from before the drag began.
+  const committedStateRef = useRef<ISliderState>()
+  useEffect(() => {
+    if (!sliderModel) return
+    return reaction(
+      () => sliderModel.axis.isUpdatingDynamically ? undefined : getSliderState(sliderModel),
+      sliderState => { if (sliderState) committedStateRef.current = sliderState },
+      { fireImmediately: true, name: "SliderComponent [committed state]" }
+    )
+  }, [sliderModel])
+
+  // as V2 did, dragging or zooming the axis sends `change axis bounds`, here with the slider's state
   const axisDomainChangeNotices: AxisDomainChangeNotices = useCallback(
-    () => sliderChangeNotices(tile, sliderState => sliderAxisBoundsNotification(tile, sliderState)), [tile])
+    () => sliderChangeNotices(tile, sliderState => sliderAxisBoundsNotification(tile, sliderState),
+                              committedStateRef.current),
+    [tile])
 
   // React Aria slider state (controlled by sliderModel.value)
   const state = useSliderState({

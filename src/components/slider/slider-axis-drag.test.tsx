@@ -1,5 +1,6 @@
-import { fireEvent, render, screen } from "@testing-library/react"
+import { act, fireEvent, render, screen } from "@testing-library/react"
 import { DndContext } from "@dnd-kit/core"
+import { appState } from "../../models/app-state"
 import { DocumentContainerContext } from "../../hooks/use-document-container-context"
 import { TileModelContext } from "../../hooks/use-tile-model-context"
 import { ITileSelection, TileSelectionContext } from "../../hooks/use-tile-selection-context"
@@ -7,7 +8,7 @@ import { ITileModel } from "../../models/tiles/tile-model"
 import { zoomAxis } from "../axis/axis-utils"
 import { tileAxisDomainChangeNotices } from "../axis/models/axis-notifications"
 import { SliderComponent } from "./slider-component"
-import { setupSliderAndData, spySliderEvents } from "./slider-test-utils"
+import { setupSliderAndData, spySliderEvents, withSliderHistory } from "./slider-test-utils"
 
 // jsdom has no layout, so the slider is given a width, which gives its axis a length to drag
 jest.mock("react-resize-detector", () => ({
@@ -55,6 +56,36 @@ describe("dragging a slider's axis", () => {
       operation: "change axis bounds", newBounds: { lower: newLower, upper: newUpper },
       state: expect.objectContaining({ lowerBound: newLower, upperBound: newUpper })
     })])
+  })
+})
+
+describe("undoing a slider's axis drag", () => {
+  it("reports the range from before the drag, not the one the dragged axis limited it to", async () => {
+    const { content, dataSet, tile, slider } = await setupSliderAndData()
+    slider.configureFromAttribute(dataSet, dataSet.attrFromName("a3")!.id)
+    const [lower, upper] = slider.axis.domain
+    slider.setRange(lower, lower + slider.width)
+    const [low, high] = [slider.rangeLow, slider.rangeHigh]
+    renderSlider(tile)
+    await withSliderHistory(async settle => {
+      const events = spySliderEvents(content)
+      // dragging the axis to the left by a quarter of its length moves its lower bound above the range's low end
+      const rect = screen.getByTestId("axis-drag-rect-bottom-1")
+      fireEvent.mouseDown(rect, { button: 0, clientX: 300, clientY: 10, view: window })
+      fireEvent.mouseMove(window, { clientX: 175, clientY: 10, view: window })
+      fireEvent.mouseUp(window, { clientX: 175, clientY: 10, view: window })
+      await settle()
+      expect(slider.rangeLow).toBeGreaterThan(low)
+      events.clear()
+      act(() => appState.document.undoLastAction())
+      await act(() => settle())
+      expect(slider.axis.domain).toEqual([lower, upper])
+      expect([slider.rangeLow, slider.rangeHigh]).toEqual([low, high])
+      expect(events.notices()).toEqual([expect.objectContaining({
+        operation: "change axis bounds",
+        state: expect.objectContaining({ lowValue: low, highValue: high, lowerBound: lower })
+      })])
+    })
   })
 })
 
