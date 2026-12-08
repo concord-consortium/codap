@@ -1,3 +1,4 @@
+import { getSnapshot } from "mobx-state-tree"
 import { BinnedDotPlotModel } from "./binned-dot-plot-model"
 
 const kDefaultValueMap: Record<string, number> = { c1: 0.5, c2: 3.5 }
@@ -170,6 +171,59 @@ describe("BinnedDotPlotModel", () => {
 
       expect(m.binWidth).toBe(1)
       expect(m.binAlignment).toBe(0)
+    })
+  })
+  describe("bin width unit", () => {
+    const day = 24 * 60 * 60
+    function makeModel(primaryAttributeType: string, snap = {}) {
+      const m = BinnedDotPlotModel.create(snap)
+      m.setGraphContext({
+        primaryRole: "x",
+        primaryAttributeID: "attr1",
+        primaryAttributeType,
+        dataset: {} as any,
+        getCaseDataArray: () => [{ caseID: "c1" }, { caseID: "c2" }]
+      } as any)
+      return m
+    }
+    const respondOptions = {
+      axisProvider: { getNumericAxis: () => undefined } as any,
+      primaryPlace: "bottom" as const,
+      secondaryPlace: "left" as const,
+      primaryAttrChanged: true
+    }
+
+    afterEach(() => { mockValueMap = kDefaultValueMap })
+
+    it("defaults to seconds and round-trips through a snapshot", () => {
+      expect(BinnedDotPlotModel.create().binWidthUnit).toBe("second")
+      const m = BinnedDotPlotModel.create({ _binWidth: 7200, _binAlignment: 0, _binWidthUnit: "hour" })
+      expect(m.binWidthUnit).toBe("hour")
+      const snap = getSnapshot(m)
+      expect(snap._binWidthUnit).toBe("hour")
+      expect(BinnedDotPlotModel.create(snap)._binWidthUnit).toBe("hour")
+    })
+
+    it("sets and clears the unit", () => {
+      const m = BinnedDotPlotModel.create()
+      m.setBinWidthUnit("minute")
+      expect(m.binWidthUnit).toBe("minute")
+      m.setBinWidthUnit(undefined)
+      expect(m._binWidthUnit).toBeUndefined()
+    })
+
+    it("initializes a date attribute's bins in the default unit", () => {
+      mockValueMap = { c1: 0, c2: 30 * day }
+      const m = makeModel("date")
+      m.respondToPlotChange(respondOptions)
+      expect(m.binWidthUnit).toBe("hour")
+      expect(m.binWidth).toBe(100 * 3600)
+    })
+
+    it("clears the unit when a numeric attribute replaces a date", () => {
+      const m = makeModel("numeric", { _binWidth: 7200, _binAlignment: 0, _binWidthUnit: "hour" })
+      m.respondToPlotChange(respondOptions)
+      expect(m._binWidthUnit).toBeUndefined()
     })
   })
 })
