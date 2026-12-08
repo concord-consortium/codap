@@ -1,4 +1,4 @@
-import { BinDetails } from "./bin-details"
+import { BinDetails, isFixedBinWidthUnit } from "./bin-details"
 
 describe("BinDetails", () => {
   it("should create a valid BinDetails instance", () => {
@@ -112,5 +112,54 @@ describe("BinDetails", () => {
     expect(binDetails.getBinMidpoint(1)).toBe(15)
     expect(binDetails.getBinMidpoint(2)).toBe(25)
     expect(binDetails.getBinMidpoint(10)).toBe(105)
+  })
+  describe("default width for dates", () => {
+    const day = 24 * 60 * 60
+
+    it("uses the largest of hour, minute and second, with a 1, 2 or 5 × 10ⁿ count", () => {
+      // 30 days / 4 = 180 hours, rounded down to 100 hours
+      const month = new BinDetails(0, 30 * day, undefined, undefined, { isDate: true })
+      expect(month.defaultBinWidthUnit).toBe("hour")
+      expect(month.binWidth).toBe(100 * 3600)
+
+      // 1 hour / 4 = 15 minutes, rounded down to 10 minutes
+      const hour = new BinDetails(0, 3600, undefined, undefined, { isDate: true })
+      expect(hour.defaultBinWidthUnit).toBe("minute")
+      expect(hour.binWidth).toBe(600)
+
+      // 100 seconds / 4 = 25 seconds, rounded down to 20 seconds
+      const seconds = new BinDetails(0, 100, undefined, undefined, { isDate: true })
+      expect(seconds.defaultBinWidthUnit).toBe("second")
+      expect(seconds.binWidth).toBe(20)
+    })
+
+    it("uses fractions of a second for spans under four seconds", () => {
+      // 1.2 seconds / 4 = 0.3 seconds, rounded down to 0.2 (well away from a rounding boundary)
+      const binDetails = new BinDetails(0, 1.2, undefined, undefined, { isDate: true })
+      expect(binDetails.defaultBinWidthUnit).toBe("second")
+      expect(binDetails.binWidth).toBe(0.2)
+    })
+
+    it("keeps a given width and has no default unit", () => {
+      const binDetails = new BinDetails(0, 30 * day, 7200, 0, { isDate: true })
+      expect(binDetails.binWidth).toBe(7200)
+      expect(binDetails.defaultBinWidthUnit).toBeUndefined()
+    })
+
+    it("leaves numeric defaults unchanged", () => {
+      const binDetails = new BinDetails(0, 30 * day)
+      expect(binDetails.binWidth).toBe(500000)
+      expect(binDetails.defaultBinWidthUnit).toBeUndefined()
+    })
+  })
+
+  describe("isFixedBinWidthUnit", () => {
+    it("accepts only the fixed-length units", () => {
+      expect(["hour", "minute", "second"].every(isFixedBinWidthUnit)).toBe(true)
+      // calendar units, other units, non-strings
+      ;["day", "month", "millisecond", "fortnight", "", undefined, null, 3600].forEach(value => {
+        expect(isFixedBinWidthUnit(value)).toBe(false)
+      })
+    })
   })
 })
