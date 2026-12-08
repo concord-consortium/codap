@@ -99,7 +99,7 @@ describe("AppState", () => {
       const revisionId = treeManager.revisionId
       const snap = await appState.getDocumentSnapshot()
 
-      appState.markDocumentDirty()
+      appState.dirtyDocument()
       expect(treeManager.revisionId).toBe(revisionId)
       expect(appState.isCurrentRevision(snap)).toBe(false)
 
@@ -110,7 +110,7 @@ describe("AppState", () => {
     it("tracks each snapshot separately, and checking one doesn't affect the others", async () => {
       const first = await appState.getDocumentSnapshot()
       const second = await appState.getDocumentSnapshot()
-      appState.markDocumentDirty()
+      appState.dirtyDocument()
       const third = await appState.getDocumentSnapshot()
 
       // checking the first snapshot, as when its save completes, doesn't make the second look current
@@ -126,7 +126,7 @@ describe("AppState", () => {
     it("compares only the revisionId of a snapshot that didn't come from getDocumentSnapshot", async () => {
       const snap = await appState.getDocumentSnapshot()
       const copy = { ...snap }
-      appState.markDocumentDirty()
+      appState.dirtyDocument()
       expect(appState.isCurrentRevision(snap)).toBe(false)
       expect(appState.isCurrentRevision(copy)).toBe(true)
     })
@@ -138,7 +138,7 @@ describe("AppState", () => {
       webView.setDataInteractiveController({
         call(message: unknown, callback: (result: unknown) => void) {
           callback({ values: { step: 1 } })
-          appState.markDocumentDirty()
+          appState.dirtyDocument()
         }
       } as unknown as iframePhone.IframePhoneRpcEndpoint)
       try {
@@ -154,13 +154,13 @@ describe("AppState", () => {
     })
   })
 
-  it("markDocumentDirty tells the CFM the document is dirty", () => {
+  it("dirtyDocument tells the CFM the document is dirty", () => {
     // cfm is private, and appState is shared, so read the current CFM to restore it afterwards
     const { cfm } = appState as unknown as { cfm: CloudFileManager }
     const dirty = jest.fn()
     appState.setCFM({ client: { dirty } } as unknown as CloudFileManager)
     try {
-      appState.markDocumentDirty()
+      appState.dirtyDocument()
       expect(dirty).toHaveBeenCalledWith(true)
     } finally {
       appState.setCFM(cfm)

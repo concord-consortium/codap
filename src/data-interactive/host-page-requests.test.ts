@@ -92,12 +92,13 @@ describe("requests from the host page", () => {
       await waitForHistoryEntry()
       await notify("undoButtonPress")
       await waitForHistoryEntry()
-      const priorRevisionId = (appState as any).treeManager.revisionId
+      const snapshot = await appState.getDocumentSnapshot()
+      expect(appState.isCurrentRevision(snapshot)).toBe(true)
 
       await hostRequest({ action: "notify", resource: "logMessage", values: { formatStr: "hello" } })
       await waitForHistoryEntry()
 
-      expect(appState.isCurrentRevision({ revisionId: priorRevisionId })).toBe(false)
+      expect(appState.isCurrentRevision(snapshot)).toBe(false)
       expect(appState.document.canRedo).toBe(true)
     })
   })

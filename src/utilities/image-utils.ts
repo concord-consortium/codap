@@ -241,7 +241,7 @@ function isBase64(content: string) {
 // Any ;attribute=value parameters before ;base64 (e.g. ;name=chart.png) are allowed and ignored.
 // URL-safe base64 (- and _ in place of + and /) is accepted, as in v2, and the content returned
 // is converted to standard base64.
-// Returns undefined if the mime type isn't supported or the content isn't valid base64.
+// Returns undefined if the MIME type isn't supported or the content isn't valid base64.
 export function parseImageDataUri(dataUri: string) {
   const match = /^data:([^;,]+)(?:;[^;,=]+=[^;,]+)*;base64,(.+)$/.exec(dataUri)
   if (!match) return

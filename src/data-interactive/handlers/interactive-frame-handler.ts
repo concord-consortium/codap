@@ -69,7 +69,7 @@ export const diInteractiveFrameHandler: DIHandler = {
       appState.saveSecondaryFile(content, extension, mimeType)
     }
 
-    if (dirty) appState.markDocumentDirty()
+    if (dirty) appState.dirtyDocument()
 
     switch (request) {
       case "indicateBusy": {

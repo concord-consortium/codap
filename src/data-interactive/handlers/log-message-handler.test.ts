@@ -5,6 +5,7 @@ import { diLogMessageHandler } from "./log-message-handler"
 import { diLogMessageMonitorHandler } from "./log-message-monitor-handler"
 import { logMonitorManager } from "../log-monitor-manager"
 import { appState } from "../../models/app-state"
+import { TreeManagerType } from "../../models/history/tree-manager"
 import { kHostPageId } from "../../lib/embedded-mode/embedded-mode-registry"
 import { IWebViewModel } from "../../components/web-view/web-view-model"
 import { Logger } from "../../lib/logger"
@@ -45,11 +46,20 @@ describe("DataInteractive LogMessageHandler", () => {
     })
   })
 
-  it("dirties the document", () => {
+  it("dirties the document", async () => {
     const interactiveFrame = appState.document.content!.createOrShowTile(kWebViewTileType)!
-    const priorRevisionId = (appState as any).treeManager.revisionId
-    notify({ interactiveFrame }, { formatStr: "plugin state changed" })
-    expect(appState.isCurrentRevision({ revisionId: priorRevisionId })).toBe(false)
+    // An unedited document's revisionId is "", which snapshots leave out, so give it one
+    const treeManager = appState.document.treeManagerAPI as TreeManagerType
+    const originalRevisionId = treeManager.revisionId
+    treeManager.setRevisionId("saved-revision")
+    try {
+      const snapshot = await appState.getDocumentSnapshot()
+      expect(appState.isCurrentRevision(snapshot)).toBe(true)
+      notify({ interactiveFrame }, { formatStr: "plugin state changed" })
+      expect(appState.isCurrentRevision(snapshot)).toBe(false)
+    } finally {
+      treeManager.setRevisionId(originalRevisionId)
+    }
   })
 
   it("notifies a matching monitor once, with the format string, its values and the topic", () => {

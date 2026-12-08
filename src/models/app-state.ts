@@ -9,7 +9,6 @@
 import { CloudFileManager } from "@concord-consortium/cloud-file-manager"
 import { action, autorun, computed, makeObservable, observable, reaction, flow } from "mobx"
 import { destroy, getSnapshot } from "mobx-state-tree"
-import { nanoid } from "nanoid"
 import { DEBUG_DOCUMENT } from "../lib/debug"
 import { Logger } from "../lib/logger"
 import { t } from "../utilities/translation/translate"
@@ -50,7 +49,7 @@ class AppState {
   private titleMonitorDisposer: (() => void) | undefined
   private featureFlagMonitorDisposer: (() => void) | undefined
   private pendingDirtyResetTimeout: ReturnType<typeof setTimeout> | undefined
-  // Counts changes to plugin state that plugins report with notify interactiveFrame { dirty: true }.
+  // Counts changes that dirtyDocument reports, such as a plugin's notify interactiveFrame { dirty: true }.
   private pluginRevisionId = 0
   // pluginRevisionId when each snapshot from getDocumentSnapshot was taken. It is kept here rather than
   // in the snapshot so it isn't saved with the document.
@@ -92,14 +91,6 @@ class AppState {
     const pluginRevisionId = this.snapshotPluginRevisionIds.get(snapshot)
     return snapshot.revisionId === this.treeManager?.revisionId &&
       (pluginRevisionId == null || pluginRevisionId === this.pluginRevisionId)
-  }
-
-  /**
-   * Marks the document as changed for a change that records no history, such as a plugin's log message.
-   * A new revisionId dirties the document as a history entry's id does (see TreeManager.completeHistoryEntry).
-   */
-  dirtyDocument() {
-    this.treeManager?.setRevisionId(nanoid())
   }
 
   async getDocumentSnapshot(): Promise<ISerializedDocument> {
@@ -275,7 +266,11 @@ class AppState {
     return this.version
   }
 
-  markDocumentDirty() {
+  /**
+   * Marks the document as changed for a change that records no history, such as a plugin's log message
+   * or a plugin's notify interactiveFrame { dirty: true }.
+   */
+  dirtyDocument() {
     this.pluginRevisionId++
     this.cfm?.client.dirty(true)
   }
