@@ -159,19 +159,19 @@ context("CloudFileManager", () => {
   it("can toggle graphics acceleration", () => {
     visitEmptyCodap()
 
-    // The Settings menu has three items: Toolbar Position (.eq(0)),
-    // a separator (.eq(1)), and Graphics Acceleration (.eq(2)).
-    // The label and icon describe the result of clicking.
+    // The item's label and icon describe the result of clicking. It's found by its label, since its position
+    // depends on the items before it.
+    const graphicsAccelerationItem = () => cfm.getSettingsMenu().contains(".menuItem", "Graphics Acceleration")
     cfm.getSettingsMenuButton().click()
-    cfm.getSettingsMenuItems().eq(2).should("contain.text", "Graphics Acceleration: Turn off")
-    cfm.getSettingsMenuItems().eq(2).click()
+    graphicsAccelerationItem().should("contain.text", "Graphics Acceleration: Turn off")
+    graphicsAccelerationItem().click()
 
     cfm.getSettingsMenuButton().click()
-    cfm.getSettingsMenuItems().eq(2).should("contain.text", "Graphics Acceleration: Turn on")
-    cfm.getSettingsMenuItems().eq(2).click()
+    graphicsAccelerationItem().should("contain.text", "Graphics Acceleration: Turn on")
+    graphicsAccelerationItem().click()
 
     cfm.getSettingsMenuButton().click()
-    cfm.getSettingsMenuItems().eq(2).should("contain.text", "Graphics Acceleration: Turn off")
+    graphicsAccelerationItem().should("contain.text", "Graphics Acceleration: Turn off")
     cy.get('body').type('{esc}') // Close the menu
   })
   it("should display in the Activity Player", () => {
