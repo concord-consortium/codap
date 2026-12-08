@@ -93,8 +93,8 @@ Code we can reuse:
 
 ## Step 1 design: second / minute / hour
 
-These three units have fixed lengths, so bins stay uniform. `BinDetails`, the cell map, histogram geometry, dragging
-and the V2 import/export are unchanged.
+These three units have fixed lengths, so bins stay uniform. `BinDetails`, the cell map, histogram geometry and
+dragging are unchanged. The V2 import/export gains one `v3` field for the unit (see "V2 import/export").
 
 ### Model (`binned-dot-plot-model.ts`)
 
@@ -102,7 +102,8 @@ and the V2 import/export are unchanged.
   `kBinWidthUnits = ["second", "minute", "hour"] as const`.
   - A missing value means seconds, so existing documents keep their bins in seconds.
   - The calendar units are added to this list in a later step.
-- `_binWidth` keeps its meaning: **seconds**. Nothing downstream changes, and V2 export still writes seconds.
+- `_binWidth` keeps its meaning: **seconds**. Nothing downstream changes, and V2 export still writes the width in
+  seconds.
 - New views:
   - `binWidthUnit`, which falls back to `"second"`.
   - `binWidthUnitCount = binWidth / durationUnitSeconds(unit)`: the number shown in the field.
@@ -153,9 +154,29 @@ Keeping the unit in its own property now makes that change additive.
 
 - `enforceMinBinPixelWidth` and the end of a boundary drag (`use-bin-boundary-drag.ts`): keep the unit and allow a
   fractional count. Optional refinement: round a dragged width to a sensible precision in the chosen unit.
-- V2 import: there is no unit, so the width shows in seconds. V2 export: unchanged.
+- V2 import/export: see the next section.
 - The legacy snapshot preprocessor in `graph-content-model.ts`: no change. Old snapshots have no unit, so they read
   as seconds.
+
+### V2 import/export
+
+V3 can save a graph as a V2 document, and a later V3 import must restore the unit. This follows the pattern used for
+point shapes: V3-only properties go in the graph's `v3` extension namespace in `componentStorage`, and V2 ignores
+them.
+
+- **Export** (`v2-graph-exporter.ts`): pass the unit to `exportV3Properties` (`src/v2/codap-v2-type-utils.ts`), as
+  `pointShape` is passed. Write `v3.binWidthUnit` only when the plot is binned and a unit is set. `width` in
+  `plotModelStorage` stays in seconds, so V2 draws the same bins.
+- **Import** (`v2-graph-importer.ts`): read `v3?.binWidthUnit` and add it to the binned plot snapshot from
+  `v2PlotImporter` as `_binWidthUnit`. Ignore values that aren't valid units. Without it, the unit is seconds.
+- **Types** (`src/v2/codap-v2-types.ts`): add `binWidthUnit?: string` to the graph storage's `v3` block.
+- **No V2 changes.**
+- **Limit, the same as for point shapes:** a V2 save drops the unit. V2 opens the document and ignores the `v3`
+  block, which is fine. But V2 doesn't keep the block when it saves: `willSaveComponent` replaces `componentStorage`
+  with a freshly built `createComponentStorage()` that has no `v3` key. A document saved by V2 reopens in V3 with
+  the same width, shown in seconds. The point-shape importer documents the same behavior.
+- **Later, calendar units:** V2 can't draw calendar bins. V3 will export an approximate `width` in seconds for V2 to
+  draw, and put the unit and count in the `v3` block for V3 to restore.
 
 ## Default bins
 
@@ -188,6 +209,8 @@ Jan 1, years divisible by 10)?
 - `src/components/graph/components/inspector-panel/display-config-palette.tsx` and `.scss`: the unit select
 - `src/utilities/date-utils.ts`: reuse `durationUnitSeconds` and `getDateUnitLabel`
 - `src/utilities/translation/lang/en-US.json5`: the menu's aria-label
+- `src/components/graph/v2-graph-exporter.ts`, `src/components/graph/v2-graph-importer.ts`,
+  `src/v2/codap-v2-type-utils.ts`, `src/v2/codap-v2-types.ts`: `v3.binWidthUnit`
 
 ## Verification
 
@@ -197,10 +220,14 @@ Jan 1, years divisible by 10)?
   - `bin-details.test.ts`: the date default width picks the right unit and rounds the count to 1, 2 or 5 × 10ⁿ.
   - An inspector test: a typed number plus a chosen unit commits count × unit seconds; changing the unit alone keeps
     the count.
+  - V2 export/import tests (alongside the existing graph V2 round-trip and point-shape tests): `v3.binWidthUnit` is
+    written when set, omitted when not, and restored on import; a missing or invalid value gives seconds.
 - `npm run lint` and `npm run build:tsc`.
 - Manual: bin a date attribute.
   - The field and menu appear, and switching units re-bins.
   - Undo/redo works.
+  - Save as a V2 document with hours in V3, reopen in V3 → still hours. Open the same file in V2 → the same bins
+    are drawn.
   - An existing document opens showing its number + "seconds".
   - A numeric attribute shows no menu.
   - A histogram behaves the same as a binned dot plot.
