@@ -6,7 +6,7 @@ import { TreeManager } from "../../models/history/tree-manager"
 import { getTileDataSet } from "../../models/shared/shared-data-tile-utils"
 import { getTitle } from "../../models/tiles/tile-content-info"
 import { configureSliderFromAttribute, isSliderAttributeDropAllowed } from "./slider-attribute-drop"
-import { setupSliderAndData } from "./slider-test-utils"
+import { setupSliderAndData, spySliderEvents, withSliderHistory } from "./slider-test-utils"
 
 describe("isSliderAttributeDropAllowed", () => {
   afterEach(() => featureFlagManager.setServerConfig({}))
@@ -149,5 +149,29 @@ describe("configureSliderFromAttribute", () => {
     finally {
       appState.document.treeMonitor!.disableMonitoring()
     }
+  })
+})
+
+describe("configureSliderFromAttribute logs and plugin notices", () => {
+  it("logs the slider, dataset and attribute, and notifies plugins of the attribute and of its undo", async () => {
+    const { content, dataSet, tile, slider } = await setupSliderAndData()
+    await withSliderHistory(async settle => {
+      const events = spySliderEvents(content)
+      configureSliderFromAttribute(tile, dataSet, dataSet.attrFromName("a3")!.id)
+      await settle()
+      expect(events.logs().map(({ message }) => message)).toEqual([
+        `sliderConfigureFromAttribute: { "name": "${slider.name}", "dataset": "${dataSet.name}", "attribute": "a3" }`
+      ])
+      expect(events.notices()).toEqual([expect.objectContaining({
+        operation: "change slider attribute", dataContext: dataSet.name, attribute: "a3",
+        state: expect.objectContaining({ sliderType: "visibility", attribute: "a3" })
+      })])
+      events.clear()
+      appState.document.undoLastAction()
+      await settle()
+      expect(events.notices()).toEqual([expect.objectContaining({
+        operation: "change slider attribute", state: expect.objectContaining({ sliderType: "variable" })
+      })])
+    })
   })
 })

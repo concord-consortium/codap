@@ -82,6 +82,42 @@ describe("SliderConfigPalette", () => {
     expect(screen.getByTestId("slider-type-button")).toHaveTextContent("Visibility")
   })
 
+  it("logs a type change and notifies plugins of it, and of its undo", async () => {
+    const { content, slider } = await setupSliderAndData()
+    renderPalette(slider)
+    await withHistory(async settle => {
+      const events = spySliderEvents(content)
+      await chooseOption(screen.getByTestId("slider-type-button"), "Visibility")
+      await settle()
+      expect(events.logs()).toEqual([expect.objectContaining({
+        message: `sliderType: { "name": "${slider.name}", "to": "visibility" }`,
+        args: expect.objectContaining({ from: "variable" })
+      })])
+      expect(events.notices()).toEqual([expect.objectContaining({
+        operation: "change slider type", from: "variable", to: "visibility",
+        state: expect.objectContaining({ sliderType: "visibility" })
+      })])
+      events.clear()
+      act(() => appState.document.undoLastAction())
+      await settle()
+      expect(events.notices()).toEqual([expect.objectContaining({
+        operation: "change slider type", from: "visibility", to: "variable"
+      })])
+    })
+  })
+
+  it("sends only the type change when a switch to Variable unbinds the attribute", async () => {
+    const { content, slider } = await setupBoundSlider()
+    renderPalette(slider)
+    const events = spySliderEvents(content)
+    await chooseOption(screen.getByTestId("slider-type-button"), "Variable")
+    expect(slider.attributeId).toBeUndefined()
+    expect(events.notices()).toEqual([expect.objectContaining({
+      operation: "change slider type", from: "visibility", to: "variable"
+    })])
+    expect("attribute" in events.notices()[0].state).toBe(false)
+  })
+
   it("undoes a switch to Variable, restoring the binding, width and title", async () => {
     const { dataSet, tile, slider } = await setupSliderAndData()
     act(() => {

@@ -5,8 +5,8 @@ import {
   Button, ListBox, ListBoxItem, Popover, Select, SelectValue
 } from "react-aria-components"
 import ConfigurationIcon from "../../../assets/icons/inspector-panel/configuration-icon.svg"
-import { logStringifiedObjectMessage } from "../../../lib/log-message"
-import { rangeWidthLog } from "../slider-log-messages"
+import { rangeWidthLog, sliderTypeLog } from "../slider-log-messages"
+import { changeSliderTypeNotification, sliderChangeNotices } from "../slider-notifications"
 import { getTileModel } from "../../../models/tiles/tile-model"
 import { durationUnitSeconds, getDateUnitLabel } from "../../../utilities/date-utils"
 import { t } from "../../../utilities/translation/translate"
@@ -62,12 +62,15 @@ export const SliderConfigPalette =
     const handleTypeChange = (key: React.Key | null) => {
       if (key == null) return
       const newType = key as SliderType
+      const priorType = sliderModel.sliderType
+      const tile = getTileModel(sliderModel)
       makeQuietSliderChange(sliderModel, () => sliderModel.applyModelChange(() => {
         sliderModel.setSliderType(newType)
       }, {
+        ...sliderChangeNotices(tile, (state, prior) => changeSliderTypeNotification(tile, state, prior)),
         undoStringKey: "V3.Undo.slider.changeType",
         redoStringKey: "V3.Redo.slider.changeType",
-        log: logStringifiedObjectMessage("sliderType: %@", {name: sliderModel.name, sliderType: newType})
+        log: sliderTypeLog(sliderModel.name, newType, priorType)
       }))
       // choosing the type is a gesture on the slider, so a selection slider selects its range (quietly, as the menu
       // announces its own choice)
