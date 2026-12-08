@@ -1,5 +1,5 @@
 import {
-  dateOrderEvidence, fixYear, inferDateOrder, inferDatePrecision, isDateString, isNumericDateString,
+  dateOrderEvidence, fixYear, inferDateOrder, inferDatePrecision, isDateString, isNumericDateString, isNumericDateValue,
   isTimeOfDayString, isValidDateSpec, parseDate, parseTimeOfDay, parseTimeZoneOffset
 } from './date-parser'
 
@@ -557,5 +557,14 @@ describe("isNumericDateString", () => {
       expect(isNumericDateString(value)).toBe(false)
     }
     expect(isNumericDateString(undefined as any)).toBe(false)
+  })
+})
+
+describe("isNumericDateValue", () => {
+  it.each(["3/4/2026", "14.03.2026", "3/4/2026 10:00 GMT", "14/03/2026 10:00"])("accepts %s", value => {
+    expect(isNumericDateValue(value)).toBe(true)
+  })
+  it.each(["Room 5", "5/6 is a ratio", "31/31/2026 10:00", "3/4/2026 banana", ""])("rejects %s", value => {
+    expect(isNumericDateValue(value)).toBe(false)
   })
 })
