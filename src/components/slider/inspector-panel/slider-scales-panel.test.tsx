@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { convertToDate } from "../../../utilities/date-utils"
 import { ISliderModel } from "../slider-model"
-import { addDates, setupSliderAndData } from "../slider-test-utils"
+import { addDates, setupSliderAndData, spySliderEvents } from "../slider-test-utils"
 import { SliderScalesPalette } from "./slider-scales-panel"
 
 const seconds = (date: string) => convertToDate(date)!.valueOf() / 1000
@@ -94,5 +94,43 @@ describe("SliderScalesPalette", () => {
     renderPalette(slider)
     expect(screen.queryByTestId("slider-minimum-units")).toBeNull()
     expect(screen.queryByTestId("slider-maximum-units")).toBeNull()
+  })
+})
+
+describe("SliderScalesPalette logs and plugin notices", () => {
+  it("logs a scale type change and sends `change slider value` naming the setting", async () => {
+    const { content, slider } = await setupSliderAndData()
+    renderPalette(slider)
+    const events = spySliderEvents(content)
+    await userEvent.click(screen.getByTestId("slider-scale-type-button"))
+    await userEvent.click(screen.getByTestId("slider-scale-date"))
+    expect(events.logs().map(entry => entry.message))
+      .toEqual([`sliderScaleType: { "name": "${slider.name}", "to": "date" }`])
+    expect(events.notices()).toEqual([expect.objectContaining({
+      operation: "change slider value", to: slider.value, setting: "scaleType", settingValue: "date"
+    })])
+  })
+
+  it("logs a minimum and a maximum and sends `change axis bounds` with the new bounds", async () => {
+    const { content, slider } = await setupSliderAndData()
+    renderPalette(slider)
+    const events = spySliderEvents(content)
+    const min = screen.getByTestId("slider-minimum")
+    await userEvent.clear(min)
+    await userEvent.type(min, "-1{Enter}")
+    const max = screen.getByTestId("slider-maximum")
+    await userEvent.clear(max)
+    await userEvent.type(max, "20{Enter}")
+    expect(events.logs().map(entry => entry.message)).toEqual([
+      `sliderChangeMinimum: { "name": "${slider.name}", "to": -1 }`,
+      `sliderChangeMaximum: { "name": "${slider.name}", "to": 20 }`
+    ])
+    expect(events.notices()).toEqual([
+      expect.objectContaining({ operation: "change axis bounds", newBounds: { lower: -1, upper: expect.any(Number) } }),
+      expect.objectContaining({
+        operation: "change axis bounds", newBounds: { lower: -1, upper: 20 },
+        state: expect.objectContaining({ lowerBound: -1, upperBound: 20 })
+      })
+    ])
   })
 })
