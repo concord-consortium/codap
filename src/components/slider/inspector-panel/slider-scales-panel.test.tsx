@@ -64,6 +64,35 @@ describe("SliderScalesPalette", () => {
     expect(slider.axis.max).toBe(seconds("2026-01-01"))
   })
 
+  // A date picker's calendar changes the field (an input event) as the user moves through it from the keyboard, and
+  // reports a date picked (a change event) only when one is.
+  it("keeps the dates the calendar moves through pending, until one is picked", async () => {
+    const slider = await setupDateSlider()
+    renderPalette(slider)
+    const input = screen.getByTestId("slider-minimum")
+    fireEvent.keyDown(input, { key: "ArrowDown", altKey: true })
+    for (const date of ["2020-03-16", "2020-03-17", "2020-03-18"]) {
+      fireEvent.input(input, { target: { value: date } })
+    }
+    expect(input).toHaveValue("2020-03-18")
+    expect(slider.axis.min).toBe(seconds("2020-03-15"))
+    fireEvent.change(input, { target: { value: "2020-03-18" } })
+    expect(slider.axis.min).toBe(seconds("2020-03-18"))
+  })
+
+  it("leaves a boundary alone, time of day and all, when the calendar returns to its date", async () => {
+    const slider = await setupDateSlider()
+    const min = seconds("2020-03-15T07:30")
+    slider.setAxisMin(min)
+    renderPalette(slider)
+    const input = screen.getByTestId("slider-minimum")
+    fireEvent.input(input, { target: { value: "2020-03-16" } })
+    // Escape closes the calendar, restoring the field's date
+    fireEvent.input(input, { target: { value: "2020-03-15" } })
+    fireEvent.blur(input)
+    expect(slider.axis.min).toBe(min)
+  })
+
   it("sets a date typed into the field on Enter, not as each digit changes it", async () => {
     const slider = await setupDateSlider()
     renderPalette(slider)
