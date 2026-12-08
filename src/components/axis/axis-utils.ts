@@ -7,11 +7,10 @@ import { IDataDisplayContentModel } from "../data-display/models/data-display-co
 import { axisPlaceToAttrRole, kDataDisplayFont, transitionDuration } from "../data-display/data-display-types"
 import {measureText, measureTextExtent} from "../../hooks/use-measure-text"
 import { determineLevels } from "../../utilities/date-utils"
-import { ITileModel } from "../../models/tiles/tile-model"
 import { kAxisGap, kAxisTickLength, kDefaultFontHeight } from "./axis-constants"
 import {AxisPlace, labelPaddingX, labelPaddingY} from "./axis-types"
 import { IAxisLayout } from "./models/axis-layout-context"
-import { updateAxisNotification } from "./models/axis-notifications"
+import { AxisDomainChangeNotices } from "./models/axis-notifications"
 import { IBaseNumericAxisModel } from "./models/base-numeric-axis-model"
 
 import vars from "../vars.scss"
@@ -332,7 +331,7 @@ export function zoomAxis(
   fixedValue: number,
   factor: number,
   displayModel?: IDataDisplayContentModel,
-  tileModel?: ITileModel
+  domainChangeNotices?: AxisDomainChangeNotices
 ) {
   const [lower, upper] = axisModel.domain
 
@@ -357,9 +356,7 @@ export function zoomAxis(
   axisModel.applyModelChange(
     () => axisModel.setDomain(newLower, newUpper),
     {
-      notify: tileModel
-        ? updateAxisNotification("change axis bounds", [newLower, newUpper], tileModel)
-        : undefined,
+      ...domainChangeNotices?.([newLower, newUpper]),
       undoStringKey: "DG.Undo.axisDilate",
       redoStringKey: "DG.Redo.axisDilate",
       log: logMessageWithReplacement("Axis zoom: lower: %@, upper: %@",

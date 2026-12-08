@@ -5,7 +5,8 @@ import {
   Button, ListBox, ListBoxItem, Popover, Select, SelectValue
 } from "react-aria-components"
 import ConfigurationIcon from "../../../assets/icons/inspector-panel/configuration-icon.svg"
-import { logStringifiedObjectMessage } from "../../../lib/log-message"
+import { rangeWidthLog, sliderTypeLog } from "../slider-log-messages"
+import { changeSliderTypeNotification, sliderChangeNotices } from "../slider-notifications"
 import { getTileModel } from "../../../models/tiles/tile-model"
 import { durationUnitSeconds, getDateUnitLabel } from "../../../utilities/date-utils"
 import { t } from "../../../utilities/translation/translate"
@@ -61,12 +62,17 @@ export const SliderConfigPalette =
     const handleTypeChange = (key: React.Key | null) => {
       if (key == null) return
       const newType = key as SliderType
+      const priorType = sliderModel.sliderType
+      const tile = getTileModel(sliderModel)
       makeQuietSliderChange(sliderModel, () => sliderModel.applyModelChange(() => {
         sliderModel.setSliderType(newType)
       }, {
+        // after an undo the slider has the prior type, and was changed from the new one
+        ...sliderChangeNotices(tile, (sliderTile, state) =>
+          changeSliderTypeNotification(sliderTile, state, state.sliderType === newType ? priorType : newType)),
         undoStringKey: "V3.Undo.slider.changeType",
         redoStringKey: "V3.Redo.slider.changeType",
-        log: logStringifiedObjectMessage("sliderType: %@", {name: sliderModel.name, sliderType: newType})
+        log: sliderTypeLog(sliderModel.name, newType, priorType)
       }))
       // choosing the type is a gesture on the slider, so a selection slider selects its range (quietly, as the menu
       // announces its own choice)
@@ -87,7 +93,7 @@ export const SliderConfigPalette =
         // the slider's value can change: a width of zero snaps the range to the data, and a wider width can move the
         // range to keep it on the axis
         ...rangeChangeOptions(sliderModel, getTileModel(sliderModel)),
-        log: logStringifiedObjectMessage("sliderRangeWidth: %@", {name: sliderModel.name, rangeWidth})
+        log: rangeWidthLog(sliderModel.name, rangeWidth)
       })
     }
 

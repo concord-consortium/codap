@@ -3,6 +3,7 @@ import {range} from "d3"
 import {AxisPlace} from "../axis-types"
 import {useAxis} from "../hooks/use-axis"
 import {useAxisLayoutContext} from "../models/axis-layout-context"
+import {AxisDomainChangeNotices} from "../models/axis-notifications"
 import {SubAxis} from "./sub-axis"
 
 import "./axis.scss"
@@ -11,10 +12,11 @@ interface IProps {
   axisPlace: AxisPlace
   showScatterPlotGridLines?: boolean
   showZeroAxisLine?: boolean
+  domainChangeNotices?: AxisDomainChangeNotices
 }
 
 export const Axis = observer(function Axis ({
-                       axisPlace, showScatterPlotGridLines = false, showZeroAxisLine = false,
+                       axisPlace, showScatterPlotGridLines = false, showZeroAxisLine = false, domainChangeNotices
                      }: IProps) {
   const layout = useAxisLayoutContext()
 
@@ -29,6 +31,7 @@ export const Axis = observer(function Axis ({
                       axisPlace={axisPlace}
                       showScatterPlotGridLines={showScatterPlotGridLines}
                       showZeroAxisLine={showZeroAxisLine}
+                      domainChangeNotices={domainChangeNotices}
       />
     })
   }
