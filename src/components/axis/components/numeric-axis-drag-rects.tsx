@@ -4,14 +4,13 @@ import { comparer, reaction } from "mobx"
 import { drag, DragBehavior, ScaleContinuousNumeric, select, SubjectPosition } from "d3"
 import { isKeyDown } from "../../../hooks/use-key-states"
 import { logMessageWithReplacement } from "../../../lib/log-message"
-import { getTileModel } from "../../../models/tiles/tile-model"
 import { t } from "../../../utilities/translation/translate"
 import {isVertical} from "../../axis-graph-shared"
 import { useDataDisplayModelContextMaybe } from "../../data-display/hooks/use-data-display-model"
 import {placeTestId, RectIndices, selectDragRects} from "../axis-types"
 import { getDomainExtentForPixelWidth, kZoomInFactor, kZoomOutFactor, zoomAxis } from "../axis-utils"
 import {useAxisLayoutContext} from "../models/axis-layout-context"
-import { updateAxisNotification } from "../models/axis-notifications"
+import { AxisDomainChangeNotices } from "../models/axis-notifications"
 import { IBaseNumericAxisModel } from "../models/base-numeric-axis-model"
 import {MultiScale} from "../models/multi-scale"
 
@@ -22,6 +21,8 @@ interface IProps {
   axisWrapperElt: SVGGElement | null
   numSubAxes?: number
   subAxisIndex?: number
+  // the notices of a change to the domain, which the axis's owner supplies
+  domainChangeNotices?: AxisDomainChangeNotices
 }
 
 type D3Handler = (this: Element, event: any, d: any) => void
@@ -31,7 +32,9 @@ const axisDragHints = [t("DG.CellLinearAxisView.lowerPanelTooltip"),
   t("DG.CellLinearAxisView.upperPanelTooltip")]
 
 export const NumericAxisDragRects = observer(
-  function NumericAxisDragRects({axisModel, axisWrapperElt, numSubAxes = 1, subAxisIndex = 0}: IProps) {
+  function NumericAxisDragRects({
+    axisModel, axisWrapperElt, numSubAxes = 1, subAxisIndex = 0, domainChangeNotices
+  }: IProps) {
     const rectRef = useRef() as React.RefObject<SVGGElement>,
       isHoveredRef = useRef(false),
       { lockZero, place } = axisModel,
@@ -83,14 +86,11 @@ export const NumericAxisDragRects = observer(
       // Determine zoom factor
       const factor = event.shiftKey ? kZoomOutFactor : kZoomInFactor
 
-      // Get tile model for undo/redo notifications
-      const tileModel = displayModel && getTileModel(displayModel)
-
       // Perform the zoom
-      zoomAxis(axisModel, fixedValue, factor, displayModel ?? undefined, tileModel)
+      zoomAxis(axisModel, fixedValue, factor, displayModel ?? undefined, domainChangeNotices)
 
       return true
-    }, [axisModel, displayModel, place])
+    }, [axisModel, displayModel, domainChangeNotices, place])
 
     useEffect(function createRects() {
       const rectElement = rectRef.current // Copy the ref value to a local variable
@@ -217,13 +217,10 @@ export const NumericAxisDragRects = observer(
 
           select(this)
             .classed('dragging', false)
-          const tileModel = displayModel && getTileModel(displayModel)
           // move "dynamic" values to model on drop
           axisModel.applyModelChange(
             () => axisModel.setDomain(...axisModel.domain), {
-              notify: tileModel
-                ? updateAxisNotification("change axis bounds", axisModel.domain, tileModel)
-                : undefined,
+              ...domainChangeNotices?.(axisModel.domain),
               undoStringKey: dilating ? "DG.Undo.axisDilate" : "DG.Undo.axisDrag",
               redoStringKey: dilating ? "DG.Redo.axisDilate" : "DG.Redo.axisDrag",
               log: logMessageWithReplacement("Axis domain change: lower: %@, upper: %@",
@@ -337,7 +334,7 @@ export const NumericAxisDragRects = observer(
         dragBehaviors.forEach((behavior) => behavior.on("start", null).on("drag", null).on("end", null))
       }
     }, [axisModel, place, layout, numSubAxes, subAxisIndex, lockZero, displayModel, updateCursor,
-        handleOptionClickZoom])
+        handleOptionClickZoom, domainChangeNotices])
 
     // update layout of axis drag rects when axis bounds change
     useEffect(() => {

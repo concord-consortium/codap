@@ -13,6 +13,7 @@ import {defaultBackgroundColor} from "../../../utilities/color-utils"
 import { mstReaction } from "../../../utilities/mst-reaction"
 import { useGraphLayoutContext } from "../../graph/hooks/use-graph-layout-context"
 import { kZoomInFactor, kZoomOutFactor, zoomAxis } from "../../axis/axis-utils"
+import { tileAxisDomainChangeNotices } from "../../axis/models/axis-notifications"
 import { isAnyNumericAxisModel } from "../../axis/models/numeric-axis-models"
 import {rTreeRect} from "../data-display-types"
 import {CaseObject, getCasesForDelta, rectNormalize, RTree} from "../data-display-utils"
@@ -214,8 +215,8 @@ export const Background = forwardRef<SVGGElement | HTMLDivElement, IProps>((prop
     // Determine zoom factor
     const factor = event.shiftKey ? kZoomOutFactor : kZoomInFactor
 
-    // Get tile model for undo/redo notifications
-    const tileModel = getTileModel(dataDisplayModel)
+    // as dragging the axes does, a zoom is announced on the tile
+    const domainChangeNotices = tileAxisDomainChangeNotices(getTileModel(dataDisplayModel))
 
     // Zoom the x-axis if numeric
     const xAxisModel = dataDisplayModel.getAxis('bottom')
@@ -223,7 +224,7 @@ export const Background = forwardRef<SVGGElement | HTMLDivElement, IProps>((prop
       const xScale = graphLayout.getNumericScale('bottom')
       if (xScale) {
         const fixedValue = xScale.invert(svgX)
-        zoomAxis(xAxisModel, fixedValue, factor, dataDisplayModel, tileModel)
+        zoomAxis(xAxisModel, fixedValue, factor, dataDisplayModel, domainChangeNotices)
       }
     }
 
@@ -233,7 +234,7 @@ export const Background = forwardRef<SVGGElement | HTMLDivElement, IProps>((prop
       const yScale = graphLayout.getNumericScale('left')
       if (yScale) {
         const fixedValue = yScale.invert(svgY)
-        zoomAxis(yAxisModel, fixedValue, factor, dataDisplayModel, tileModel)
+        zoomAxis(yAxisModel, fixedValue, factor, dataDisplayModel, domainChangeNotices)
       }
     }
 

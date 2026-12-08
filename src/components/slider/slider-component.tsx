@@ -17,6 +17,7 @@ import { getNumberOfLevelsForDateAxis } from "../axis/axis-utils"
 import { Axis } from "../axis/components/axis"
 import { AxisProviderContext } from "../axis/hooks/use-axis-provider-context"
 import { AxisLayoutContext } from "../axis/models/axis-layout-context"
+import { AxisDomainChangeNotices } from "../axis/models/axis-notifications"
 import { isDateAxisModel } from "../axis/models/numeric-axis-models"
 import { If } from "../common/if"
 import { ITileBaseProps } from "../tiles/tile-base-props"
@@ -27,7 +28,9 @@ import { SliderAttributeMenu } from "./slider-attribute-menu"
 import { SliderAxisLayout } from "./slider-layout"
 import { isSliderModel } from "./slider-model"
 import { sliderEditLog, thumbDragLog } from "./slider-log-messages"
-import { changeSliderValueNotification, sliderChangeNotices } from "./slider-notifications"
+import {
+  changeSliderValueNotification, sliderAxisBoundsNotification, sliderChangeNotices
+} from "./slider-notifications"
 import { getSliderState, ISliderState } from "./slider-state"
 import { isQuietSliderChange } from "./slider-quiet-change"
 import { rangeChangeOptions } from "./slider-range-change"
@@ -190,6 +193,11 @@ export const SliderComponent = observer(function SliderComponent({ tile } : ITil
   }, [rangeForHandles, sliderModel, tile])
 
   const numberFormatter = useMemo(() => new Intl.NumberFormat(), [])
+
+  // as V2 did, dragging or zooming the axis sends `change axis bounds`, here with the slider's state; the state it
+  // restores on undo is the one when the change is committed, whose bounds are still the saved ones
+  const axisDomainChangeNotices: AxisDomainChangeNotices = useCallback(
+    () => sliderChangeNotices(tile, sliderState => sliderAxisBoundsNotification(tile, sliderState)), [tile])
 
   // React Aria slider state (controlled by sliderModel.value)
   const state = useSliderState({
@@ -450,6 +458,7 @@ export const SliderComponent = observer(function SliderComponent({ tile } : ITil
                   <svg className="slider-axis" data-testid="slider-axis">
                     <Axis
                       axisPlace={"bottom"}
+                      domainChangeNotices={axisDomainChangeNotices}
                     />
                   </svg>
                   <div className="axis-end max"/>
