@@ -8,6 +8,7 @@ import { CodapV2DataSetImporter, getCaseDataFromV2ContextGuid } from "../../v2/c
 import { CodapV2Document } from "../../v2/codap-v2-document"
 import { ICodapV2DocumentJson, ICodapV2GraphComponent, isV2GraphComponent } from "../../v2/codap-v2-types"
 import { isGraphContentModel } from "./models/graph-content-model"
+import { IBinnedDotPlotModel } from "./plots/binned-dot-plot/binned-dot-plot-model"
 import { v2GraphExporter } from "./v2-graph-exporter"
 import { v2GraphImporter } from "./v2-graph-importer"
 import "./graph-registration"
@@ -462,5 +463,55 @@ describe("V2 graph point shape round-trip", () => {
     })
     const content = isGraphContentModel(tile?.content) ? tile.content : undefined
     expect(content?.pointDescription.pointShape).toBe("circle")
+  })
+})
+
+describe("V2 graph bin width unit round-trip", () => {
+  beforeEach(() => resetMocks())
+
+  function binnedGraphComponent() {
+    const { v2Document } = loadCodapDocument("mammals-dot-plots.codap")
+    const v2GraphTile = v2Document.components.find(c => c.type === "DG.GraphView" &&
+      (c.componentStorage as any).plotModels?.[0]?.plotClass === "DG.BinnedPlotModel") as ICodapV2GraphComponent
+    return { v2Document, v2GraphTile }
+  }
+
+  function importGraph(v2Component: ICodapV2GraphComponent, v2Document: CodapV2Document) {
+    const tile = v2GraphImporter({ v2Component, v2Document, ...mockImporterArgs })
+    const content = isGraphContentModel(tile?.content) ? tile.content : undefined
+    return { tile: tile!, plot: content!.plot as IBinnedDotPlotModel }
+  }
+
+  function withV3(v2GraphTile: ICodapV2GraphComponent, v3: Record<string, unknown>) {
+    return { ...v2GraphTile, componentStorage: { ...v2GraphTile.componentStorage, v3 } } as ICodapV2GraphComponent
+  }
+
+  it("writes no v3 binWidthUnit when no unit is set", () => {
+    const { v2Document, v2GraphTile } = binnedGraphComponent()
+    const { tile } = importGraph(v2GraphTile, v2Document)
+    const out = v2GraphExporter({ tile })
+    expect((out?.componentStorage as any)?.v3?.binWidthUnit).toBeUndefined()
+  })
+
+  it("exports the unit into the v3 namespace and keeps the width in seconds", () => {
+    const { v2Document, v2GraphTile } = binnedGraphComponent()
+    const { tile, plot } = importGraph(v2GraphTile, v2Document)
+    plot.setBinWidth(7200)
+    plot.setBinWidthUnit("hour")
+    const storage = v2GraphExporter({ tile })?.componentStorage as any
+    expect(storage.v3.binWidthUnit).toBe("hour")
+    expect(storage.plotModels[0].plotModelStorage.width).toBe(7200)
+  })
+
+  it("imports a unit written by v3", () => {
+    const { v2Document, v2GraphTile } = binnedGraphComponent()
+    const { plot } = importGraph(withV3(v2GraphTile, { binWidthUnit: "minute" }), v2Document)
+    expect(plot.binWidthUnit).toBe("minute")
+  })
+
+  it("ignores units that aren't units", () => {
+    const { v2Document, v2GraphTile } = binnedGraphComponent()
+    const { plot } = importGraph(withV3(v2GraphTile, { binWidthUnit: "fortnight" }), v2Document)
+    expect(plot._binWidthUnit).toBeUndefined()
   })
 })
