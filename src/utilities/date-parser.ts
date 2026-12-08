@@ -488,6 +488,26 @@ export function isNumericDateString(value: string) {
   return matchNumericDate(trimmed, "mdy") != null || matchNumericDate(trimmed, "dmy") != null
 }
 
+// Whether a value that starts with a numeric date followed by something only the built-in parser reads, e.g.
+// "14/03/2026 10:00 GMT", reads as a date in the order. The leading date must be valid in the order (prepareLooseValue
+// checks it), and the value rewritten month-first must be one the built-in parser reads. This skips patterns that could
+// match a different date later in the value, and doesn't depend on the viewer's time zone.
+function suffixedNumericDateReadsAs(trimmed: string, order: DateOrder) {
+  const prepared = prepareLooseValue(trimmed, order)
+  return prepared != null && parseDateV3(prepared) != null
+}
+
+/**
+ * Returns true if the value is a numeric date (e.g. "1/2/2003"), or one followed by a time or zone
+ * (e.g. "1/2/2003 10:00 GMT"), in at least one date order.
+ */
+export function isNumericDateValue(value: string) {
+  if (isNumericDateString(value)) return true
+  if (typeof value !== "string" || !hasNumericDatePrefix(value)) return false
+  const trimmed = value.trim()
+  return suffixedNumericDateReadsAs(trimmed, "mdy") || suffixedNumericDateReadsAs(trimmed, "dmy")
+}
+
 /**
  * Returns the date order that a numeric date such as "14/03/2026" can only be read in, or undefined if
  * the value is not a numeric date or can be read either way. A value with a "." separator that
@@ -510,15 +530,8 @@ export function dateOrderEvidence(value: string): DateOrder | undefined {
     // a numeric date followed by something only the built-in parser reads, e.g. "14/03/2026 10:00 GMT"
     const prefix = trimmed.match(numericDatePrefixRE)
     if (!prefix) return
-    // The leading date must be valid in the order (prepareLooseValue checks it), and the value rewritten month-first
-    // must be one the built-in parser reads. This skips patterns that could match a different date later in the
-    // value, and doesn't depend on the viewer's time zone.
-    const readsAs = (order: DateOrder) => {
-      const prepared = prepareLooseValue(trimmed, order)
-      return prepared != null && parseDateV3(prepared) != null
-    }
-    isMdy = readsAs("mdy")
-    isDmy = readsAs("dmy")
+    isMdy = suffixedNumericDateReadsAs(trimmed, "mdy")
+    isDmy = suffixedNumericDateReadsAs(trimmed, "dmy")
     separator = prefix[2]
   }
   if (isMdy && isDmy) return separator === "." ? "dmy" : undefined

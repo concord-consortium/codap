@@ -31,7 +31,7 @@ import { kAttrIdPrefix, typeV3Id } from "../../utilities/codap-utils"
 import { parseColor } from "../../utilities/color-utils"
 import { formatStdISODateString, isStdISODateString } from "../../utilities/date-iso-utils"
 import {
-  hasNumericDatePrefix, inferDateOrder, isDateString, isNumericDateString, parseDate
+  hasNumericDatePrefix, inferDateOrder, isDateString, isNumericDateString, isNumericDateValue, parseDate
 } from "../../utilities/date-parser"
 import { DateStyle, kDateStyles } from "../../utilities/date-format"
 import { DateOrder, getDisplayDateOrder } from "../../utilities/date-order"
@@ -505,8 +505,8 @@ export const Attribute = V2Model.named("Attribute").props({
      */
     assumeDateOrderFor(newValues: readonly unknown[]): DateOrder | undefined {
       if (self.assumedDateOrder) return
-      if (!newValues.some(value => typeof value === "string" && isNumericDateString(value))) return
-      const order = self.strValues.some(value => isNumericDateString(value)) ? self.dateOrder : getDisplayDateOrder()
+      if (!newValues.some(value => typeof value === "string" && isNumericDateValue(value))) return
+      const order = self.strValues.some(value => isNumericDateValue(value)) ? self.dateOrder : getDisplayDateOrder()
       self.assumedDateOrder = order
       return order
     },

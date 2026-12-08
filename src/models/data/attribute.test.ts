@@ -903,6 +903,15 @@ describe("Attribute", () => {
       expect(attr.assumeDateOrderFor(["5/6/2026"])).toBe("dmy")
     })
 
+    it("assumes an order for numeric dates followed by a time or zone, but not for other text", () => {
+      const attr = Attribute.create({ name: "d", values: [] })
+      expect(attr.assumeDateOrderFor(["Room 5", "5/6 is a ratio"])).toBeUndefined()
+      expect(attr.assumeDateOrderFor(["3/4/2026 10:00 GMT"])).toBe("mdy")
+      // existing values with a suffix give their order too
+      const dmyAttr = Attribute.create({ name: "d", values: ["14/3/2026 10:00 GMT"] })
+      expect(dmyAttr.assumeDateOrderFor(["5/6/2026"])).toBe("dmy")
+    })
+
     it("keeps an existing assumption", () => {
       const attr = Attribute.create({ name: "d", values: [], assumedDateOrder: "dmy" })
       expect(attr.assumeDateOrderFor(["3/4/2026"])).toBeUndefined()
