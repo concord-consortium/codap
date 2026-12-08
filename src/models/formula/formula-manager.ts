@@ -12,8 +12,8 @@ import {
 } from "./formula-manager-types"
 import { IFormulaAdapterApi } from "./formula-manager-adapter"
 import {
-  observeBoundaries, observeDateFormat, observeDateOrders, observeGlobalValues, observeLocalAttributes,
-  observeLookupDependencies, observeSymbolNameChanges
+  observeBoundaries, observeDateOrders, observeGlobalValues, observeLocalAttributes, observeLookupDependencies,
+  observeSymbolNameChanges
 } from "./formula-observers"
 import { canonicalToDisplay, displayToCanonical, preprocessDisplayFormula } from "./utils/canonicalization-utils"
 import { getAggregateAndOrderSensitivity, getFormulaDependencies } from "./utils/formula-dependency-utils"
@@ -21,7 +21,6 @@ import {
   getAffectedFormulas, getDataSetHierarchyStructureKey, getHierarchySnapshot, HierarchySnapshot, IAffectedFormula,
   IHierarchyFormulaInfo
 } from "./utils/hierarchy-change-utils"
-import { getDateTextCount } from "./utils/date-text-counter"
 import { formulaError, isRandomFunctionPresent } from "./utils/misc"
 import { getCanonicalNameMap, getDisplayNameMap } from "./utils/name-mapping-utils"
 
@@ -50,10 +49,6 @@ export class FormulaManager implements IFormulaManager {
   // cycle-safe (selfReferenceAllowed) edges where recalculateDownstreamFormulas could
   // otherwise propagate back into a formula that is already higher in the call stack.
   recalculatingFormulas = new Set<string>()
-
-  // Formulas whose results include a date as text in the reader's numeric date format, which are recalculated when
-  // that format changes. Few formulas do this, and a WeakSet lets them go with their formulas.
-  formulasThatFormatDates = new WeakSet<IFormula>()
 
   @observable
   areAdaptersInitialized = false
@@ -236,8 +231,7 @@ export class FormulaManager implements IFormulaManager {
     this.recalculatingFormulas.add(formulaId)
     try {
       const extraMetadata = this.getExtraMetadata(formulaId)
-      this.trackDateText(formulaContext.formula, casesToRecalculate, () =>
-        adapter.recalculateFormula(formulaContext, extraMetadata, casesToRecalculate))
+      adapter.recalculateFormula(formulaContext, extraMetadata, casesToRecalculate)
 
       // After evaluating, recalculate any downstream formulas that depend on this formula's
       // output attribute. This replaces the reactive onAnyAction cascade for formula-to-formula
@@ -245,18 +239,6 @@ export class FormulaManager implements IFormulaManager {
       this.recalculateDownstreamFormulas(formulaId)
     } finally {
       this.recalculatingFormulas.delete(formulaId)
-    }
-  }
-
-  // Records whether a recalculation turned a date into text. Recalculating some cases can only add the formula, since
-  // the other cases may still hold such text; recalculating all of them decides it.
-  trackDateText(formula: IFormula, casesToRecalculate: ICase[] | "ALL_CASES" | undefined, recalculate: () => void) {
-    const before = getDateTextCount()
-    recalculate()
-    if (getDateTextCount() > before) {
-      this.formulasThatFormatDates.add(formula)
-    } else if (casesToRecalculate == null || casesToRecalculate === "ALL_CASES") {
-      this.formulasThatFormatDates.delete(formula)
     }
   }
 
@@ -424,8 +406,7 @@ export class FormulaManager implements IFormulaManager {
       const casesToRecalculate = cases === "ALL_CASES" ? cases : cases.map(__id__ => ({ __id__ }))
       this.recalculatingFormulas.add(formulaId)
       try {
-        this.trackDateText(formulaContext.formula, casesToRecalculate, () =>
-          formulaContext.adapter.recalculateFormula(formulaContext, extraMetadata, casesToRecalculate, { forceWrite }))
+        formulaContext.adapter.recalculateFormula(formulaContext, extraMetadata, casesToRecalculate, { forceWrite })
       } finally {
         this.recalculatingFormulas.delete(formulaId)
       }
@@ -640,8 +621,6 @@ export class FormulaManager implements IFormulaManager {
     const disposeGlobalValueObservers = observeGlobalValues(dependencies, this.globalValueManager, recalculate)
     const disposeLookupObservers = observeLookupDependencies(dependencies, this.dataSets, recalculate, dataSet.id)
     const disposeDateOrderObservers = observeDateOrders(dependencies, this.dataSets, dataSet, recalculate)
-    const disposeDateFormatObserver =
-      observeDateFormat(dataSet, () => this.formulasThatFormatDates.has(formula), recalculate)
     const disposeNameChangeObservers = observeSymbolNameChanges(this.dataSets, this.globalValueManager, updateDisplay)
     const disposeAdapterSpecificObservers = adapter.setupFormulaObservers?.(formulaContext, extraMetadata)
 
@@ -653,7 +632,6 @@ export class FormulaManager implements IFormulaManager {
         disposeGlobalValueObservers()
         disposeLookupObservers()
         disposeDateOrderObservers()
-        disposeDateFormatObserver()
         disposeNameChangeObservers()
         disposeAdapterSpecificObservers?.()
       }

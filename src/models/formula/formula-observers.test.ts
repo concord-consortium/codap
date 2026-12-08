@@ -5,13 +5,11 @@ import {
 } from "./formula-types"
 import {
   getLocalAttrCasesToRecalculate, getLookupCasesToRecalculate, isAttrDefined,
-  observeDateFormat, observeDateOrders, observeGlobalValues, observeLocalAttributes, observeLookupDependencies,
-  observeSymbolNameChanges
+  observeDateOrders, observeGlobalValues, observeLocalAttributes, observeLookupDependencies, observeSymbolNameChanges
 } from "./formula-observers"
-import { DataSet, IDataSet } from "../data/data-set"
+import { DataSet } from "../data/data-set"
 import { GlobalValueManager } from "../global/global-value-manager"
 import { GlobalValue } from "../global/global-value"
-import { persistentState } from "../persistent-state"
 
 describe("isAttrDefined", () => {
   const dataSetCase: ICase = { __id__: "1", attr1: 1, attr2: 2 }
@@ -366,45 +364,6 @@ describe("observeDateOrders", () => {
     const dispose = observeDateOrders([{ type: "localAttribute", attrId: "text" }], new Map(), dataSet, callback)
     dataSet.setCaseValues([{ __id__: "c0", text: "14/3/2026" }])
     expect(callback).not.toHaveBeenCalled()
-    dispose()
-  })
-})
-
-describe("observeDateFormat", () => {
-  beforeEach(() => jest.useFakeTimers())
-  afterEach(() => {
-    jest.useRealTimers()
-    persistentState.setDateFormat("auto")
-  })
-
-  it("recalculates all cases of a formula that formats dates after the numeric date format changes", () => {
-    persistentState.setDateFormat("MM/DD/YYYY")
-    const applyModelChange = jest.fn((change: () => void) => change())
-    const dataSet = { applyModelChange } as unknown as IDataSet
-    const callback = jest.fn()
-    const dispose = observeDateFormat(dataSet, () => true, callback)
-    persistentState.setDateFormat("DD/MM/YYYY")
-    expect(callback).not.toHaveBeenCalled()
-    jest.runAllTimers()
-    expect(callback).toHaveBeenCalledTimes(1)
-    expect(callback).toHaveBeenCalledWith("ALL_CASES")
-    expect(applyModelChange).toHaveBeenCalledWith(expect.any(Function), { noDirty: true })
-    dispose()
-    persistentState.setDateFormat("YYYY-MM-DD")
-    jest.runAllTimers()
-    expect(callback).toHaveBeenCalledTimes(1)
-  })
-
-  it("leaves formulas that don't format dates alone", () => {
-    persistentState.setDateFormat("MM/DD/YYYY")
-    const applyModelChange = jest.fn((change: () => void) => change())
-    const dataSet = { applyModelChange } as unknown as IDataSet
-    const callback = jest.fn()
-    const dispose = observeDateFormat(dataSet, () => false, callback)
-    persistentState.setDateFormat("DD/MM/YYYY")
-    jest.runAllTimers()
-    expect(callback).not.toHaveBeenCalled()
-    expect(applyModelChange).not.toHaveBeenCalled()
     dispose()
   })
 })

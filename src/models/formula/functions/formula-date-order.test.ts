@@ -1,3 +1,7 @@
+import { createDataSet } from "../../data/data-set-conversion"
+import { persistentState } from "../../persistent-state"
+import { AttributeFormulaAdapter } from "../attribute-formula-adapter"
+import { FormulaManager } from "../formula-manager"
 import { evaluate as evaluateFormula, evaluateForAllCases } from "../test-utils/formula-test-utils"
 
 let mockDisplayOrder: "mdy" | "dmy" = "mdy"
@@ -68,5 +72,33 @@ describe("formulas and date attributes", () => {
       expect(evaluateFormula("lookupByKey('Cats', 'PadColor', 'Name', lookupByIndex('Cats', 'Name', 2))",
         undefined, undefined, prepareEnv)).toMatch(/^2026-04-03/)
     })
+  })
+})
+
+describe("a date joined with text by a formula", () => {
+  afterEach(() => persistentState.setDateFormat("auto"))
+
+  it("reads back as the same date, whatever the reader's date format", () => {
+    persistentState.setDateFormat("DD/MM/YYYY")
+    const formulaManager = new FormulaManager()
+    const dataSet = createDataSet({
+      attributes: [
+        { name: "when", userType: "date", assumedDateOrder: "dmy" },
+        { name: "copy", formula: { display: `when + ""` } }
+      ]
+    }, { formulaManager })
+    const whenId = dataSet.attrIDFromName("when")!
+    const copyId = dataSet.attrIDFromName("copy")!
+    // every value is ambiguous; the attribute reads them day-first
+    dataSet.addCases([{ __id__: "c1", [whenId]: "4/3/2026" }, { __id__: "c2", [whenId]: "5/6/2026" }])
+    formulaManager.addDataSet(dataSet)
+    formulaManager.addAdapters([new AttributeFormulaAdapter(formulaManager.getAdapterApi())])
+    expect(dataSet.getStrValue("c1", copyId)).toBe("2026-03-04")
+    expect(dataSet.getStrValue("c2", copyId)).toBe("2026-06-05")
+    expect(dataSet.getAttribute(copyId)?.isInferredDateType()).toBe(true)
+
+    // the output doesn't change with the reader's format
+    persistentState.setDateFormat("MM/DD/YYYY")
+    expect(dataSet.getStrValue("c1", copyId)).toBe("2026-03-04")
   })
 })

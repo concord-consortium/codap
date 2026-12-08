@@ -1,5 +1,6 @@
 import { displayToCanonical } from "../utils/canonicalization-utils"
 import { math } from "./math"
+import { persistentState } from "../../persistent-state"
 
 describe("= operator", () => {
   it("compares dates for equality", () => {
@@ -268,11 +269,13 @@ describe("+ operator", () => {
     expect(fn4.evaluate()).toEqual(new Date(2020, 0, 2))
   })
 
-  it("concatenates dates and strings", () => {
-    const fn = math.compile("'1/1/2020' + ' is a date'")
-    expect(fn.evaluate()).toEqual("1/1/2020 is a date")
-    const fn1 = math.compile("'Date: ' + '1/1/2020'")
-    expect(fn1.evaluate()).toEqual("Date: 1/1/2020")
+  it("concatenates dates and strings, writing the date as ISO whatever the reader's date format", () => {
+    persistentState.setDateFormat("DD/MM/YYYY")
+    const fn = math.compile("'1/2/2020' + ' is a date'")
+    expect(fn.evaluate()).toEqual("2020-01-02 is a date")
+    const fn1 = math.compile("'Date: ' + '1/2/2020 13:05'")
+    expect(fn1.evaluate()).toEqual("Date: 2020-01-02 13:05")
+    persistentState.setDateFormat("auto")
   })
 
   it("concatenates strings", () => {

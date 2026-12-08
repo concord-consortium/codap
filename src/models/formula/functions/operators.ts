@@ -1,6 +1,5 @@
 import { checkDate, formatDate } from '../../../utilities/date-utils'
 import { checkNumber, isValueEmpty } from '../../../utilities/math-utils'
-import { countDateText } from '../utils/date-text-counter'
 import { equal, toBoolean, UNDEF_RESULT } from './function-utils'
 
 function addError(a: any, b: any) {
@@ -118,14 +117,13 @@ export const operators = {
         return new Date(aNumber * 1000 + bDate.valueOf())
       }
 
-      // concatenate a date with a string, in the reader's date format
+      // concatenate a date with a string, writing the date as ISO: the result is data, so it mustn't depend on the
+      // reader's date format, and it must read back as the same date wherever it is used
       if (isADate && typeof b === "string") {
-        countDateText()
-        return formatDate(aDate) + b
+        return formatDate(aDate, undefined, "iso") + b
       }
       if (typeof a === "string" && isBDate) {
-        countDateText()
-        return a + formatDate(bDate)
+        return a + formatDate(bDate, undefined, "iso")
       }
 
       // Numbers
