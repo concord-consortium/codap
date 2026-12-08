@@ -34,6 +34,8 @@ export const EditableSliderValue = observer(function EditableSliderValue({slider
       // trigger update on domain change
       // eslint-disable-next-line @typescript-eslint/no-unused-vars
       const domain = sliderModel.domain
+      // the value shown replaces what the user typed, so it isn't an edit
+      editedRef.current = false
       setCandidate(formatSliderValue(sliderModel, multiScale, sliderModel.value))
     })
   }, [multiScale, sliderModel])

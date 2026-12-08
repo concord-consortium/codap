@@ -1438,6 +1438,19 @@ describe("SliderComponent: logs and plugin notices of value changes", () => {
     expect(slider.value).toBe(Number(shown))
   })
 
+  it("doesn't submit the value shown when the value changes from elsewhere after typing", async () => {
+    const { content, tile, slider } = await setupSliderAndData()
+    renderSlider(tile)
+    const events = spySliderEvents(content)
+    const input = screen.getByTestId("slider-variable-value-text-input")
+    fireEvent.change(input, { target: { value: "5" } })
+    // e.g. a plugin sets the value
+    act(() => slider.globalValue.setValue(3.14159))
+    fireEvent.blur(input)
+    expect(slider.value).toBe(3.14159)
+    expect(events.logs()).toEqual([])
+  })
+
   it("logs a date slider's unreadable entry as a failure and leaves its value alone", async () => {
     const { content, tile, slider } = await setupSliderAndData()
     slider.setScaleType("date")
