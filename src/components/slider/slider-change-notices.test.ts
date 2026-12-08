@@ -1,0 +1,90 @@
+import { appState } from "../../models/app-state"
+import {
+  changeSliderAttributeNotification, changeSliderTypeNotification, changeSliderValueNotification,
+  resumeSliderSelectionNotification, sendSliderEvent, sliderAnimationNotification, sliderAxisBoundsNotification,
+  sliderChangeNotices
+} from "./slider-notifications"
+import { getSliderState } from "./slider-state"
+import { setupSliderAndData, spySliderEvents, withSliderHistory } from "./slider-test-utils"
+
+describe("slider notices", () => {
+  it("carry the slider's state, and `to` is always the slider's value", async () => {
+    const { tile, slider } = await setupSliderAndData()
+    slider.setAnimationRate(20)
+    const values = changeSliderValueNotification(tile, getSliderState(slider), "animationRate")!.message.values
+    expect(values).toMatchObject({
+      operation: "change slider value", to: slider.value, setting: "animationRate", settingValue: 20,
+      state: getSliderState(slider), type: "DG.SliderView"
+    })
+  })
+
+  it("leave the setting out of a value change", async () => {
+    const { tile, slider } = await setupSliderAndData()
+    const values = changeSliderValueNotification(tile, getSliderState(slider))!.message.values
+    expect("setting" in values).toBe(false)
+  })
+
+  it("describe type, attribute, axis bounds, animation and resume", async () => {
+    const { dataSet, tile, slider } = await setupSliderAndData()
+    const prior = getSliderState(slider)
+    slider.configureFromAttribute(dataSet, dataSet.attrFromName("a3")!.id)
+    const state = getSliderState(slider)
+    const values = (notice: any) => notice.message.values
+    expect(values(changeSliderTypeNotification(tile, state, prior)))
+      .toMatchObject({ operation: "change slider type", from: "variable", to: "visibility", state })
+    expect(values(changeSliderAttributeNotification(tile, state)))
+      .toMatchObject({ operation: "change slider attribute", dataContext: dataSet.name, attribute: "a3", state })
+    expect(values(sliderAxisBoundsNotification(tile, state))).toMatchObject({
+      operation: "change axis bounds", newBounds: { lower: state.lowerBound, upper: state.upperBound }, state
+    })
+    expect(values(sliderAnimationNotification(tile, "start", state)))
+      .toMatchObject({ operation: "start slider animation", state })
+    expect(values(sliderAnimationNotification(tile, "stop", state, "end")))
+      .toMatchObject({ operation: "stop slider animation", reason: "end", state })
+    expect(values(resumeSliderSelectionNotification(tile, state)))
+      .toMatchObject({ operation: "resume slider selection", state })
+  })
+
+  it("are sent when a change is made, and describe the restored state when it's undone or redone", async () => {
+    const { content, tile, slider } = await setupSliderAndData()
+    const events = spySliderEvents(content)
+    await withSliderHistory(async settle => {
+      slider.applyModelChange(() => slider.setSliderType("visibility"), {
+        undoStringKey: "V3.Undo.slider.changeType", redoStringKey: "V3.Redo.slider.changeType",
+        ...sliderChangeNotices(tile, (state, prior) => changeSliderTypeNotification(tile, state, prior))
+      })
+      await settle()
+      expect(events.notices()).toEqual([expect.objectContaining({
+        operation: "change slider type", from: "variable", to: "visibility",
+        state: expect.objectContaining({ sliderType: "visibility" })
+      })])
+
+      events.clear()
+      appState.document.undoLastAction()
+      await settle()
+      expect(events.notices()).toContainEqual(expect.objectContaining({
+        operation: "change slider type", from: "visibility", to: "variable",
+        state: expect.objectContaining({ sliderType: "variable" })
+      }))
+
+      events.clear()
+      appState.document.redoLastAction()
+      await settle()
+      expect(events.notices()).toContainEqual(expect.objectContaining({
+        operation: "change slider type", from: "variable", to: "visibility"
+      }))
+    })
+  })
+
+  it("send an event the model doesn't record, with its log entry", async () => {
+    const { content, tile, slider } = await setupSliderAndData()
+    const events = spySliderEvents(content)
+    sendSliderEvent(slider, {
+      log: { message: "sliderBeginAnimation: v1" },
+      notify: () => sliderAnimationNotification(tile, "start", getSliderState(slider))
+    })
+    expect(events.logs().map(({ message }) => message)).toEqual(["sliderBeginAnimation: v1"])
+    expect(events.notices()).toEqual([expect.objectContaining({ operation: "start slider animation" })])
+    expect(appState.document.canUndo).toBe(false)
+  })
+})

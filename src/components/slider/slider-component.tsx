@@ -28,6 +28,7 @@ import { SliderAttributeMenu } from "./slider-attribute-menu"
 import { SliderAxisLayout } from "./slider-layout"
 import { isSliderModel } from "./slider-model"
 import { changeSliderValueNotification } from "./slider-notifications"
+import { getSliderState } from "./slider-state"
 import { isQuietSliderChange } from "./slider-quiet-change"
 import { rangeChangeOptions } from "./slider-range-change"
 import { SliderRangeThumb } from "./slider-range-thumb"
@@ -170,7 +171,7 @@ export const SliderComponent = observer(function SliderComponent({ tile } : ITil
         // Mirror that here. The global value's observer (global-value-notifications.ts) sends
         // `global[<name>]` on each change during the drag, as V2's model observer does; the
         // component-resource notification fires only on drag completion.
-        notify: () => changeSliderValueNotification(tile, values[0]),
+        notify: () => changeSliderValueNotification(tile, getSliderState(sliderModel)),
         undoStringKey: "DG.Undo.slider.change",
         redoStringKey: "DG.Redo.slider.change",
         log: logMessageWithReplacement("sliderThumbDrag: { name: %@ = value: %@ }",

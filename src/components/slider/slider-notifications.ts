@@ -1,18 +1,87 @@
+import { ICoreNotification } from "../../data-interactive/notification-core-types"
+import { IApplyModelChangeOptions } from "../../models/history/history-service"
 import { ITileModel } from "../../models/tiles/tile-model"
 import { updateTileNotification } from "../../models/tiles/tile-notifications"
 import { kSliderTileType } from "./slider-defs"
+import { ISliderModel } from "./slider-model"
+import { getSliderState, ISliderState } from "./slider-state"
 
-// V2 emits `change slider value` on the component resource from two sites:
-//   - apps/dg/components/slider/slider_controller.js (~:225) when the editable value is set
-//   - apps/dg/components/slider/slider_view.js (~:330) on `mouseUp` after thumb drag
-// V2's payload is bare ({ operation, type:'DG.SliderView' }) — no value, no name. V3 adds
-// the new value as an additive `to` field (same discriminator pattern as `expand/collapse
-// all` and PR #2592's background-image notifications), so V3-aware plugins don't have to
-// make a separate API request just to read the resulting value. V2 plugins ignore the
-// extra field. V2 also emits the global `global[<name>]` notification from the model
-// observer; V3 mirrors that with its own observer in models/global/global-value-notifications.ts.
-// No-ops for non-slider tiles so it's safe to call from generic notify callbacks.
-export function changeSliderValueNotification(sliderTile?: ITileModel, value?: number) {
-  if (sliderTile?.content.type !== kSliderTileType) return
-  return updateTileNotification("change slider value", value != null ? { to: value } : {}, sliderTile)
+// The settings a `change slider value` notification can name, by their `get component` keys
+export type SliderSettingKey =
+  "multipleOf" | "animationRate" | "animationDirection" | "animationMode" | "scaleType" | "dateMultipleOfUnit"
+
+// why playback stopped: the play/stop button, a once-only run reaching its end, the user changing the value or
+// range, a selection slider pausing, or a range slider losing its attribute (its prompt replaces the thumb)
+export type SliderStopReason = "button" | "end" | "userChange" | "paused" | "unbound"
+
+// Every slider notification carries the slider's whole state (see ISliderState) as an additive `state` field, so a
+// plugin needn't ask CODAP for it. Each is a no-op for a tile that isn't a slider, so it's safe to call from generic
+// notify callbacks.
+function sliderNotification(tile: Maybe<ITileModel>, operation: string, values: Record<string, unknown>,
+                            state: ISliderState) {
+  if (tile?.content.type !== kSliderTileType) return
+  return updateTileNotification(operation, { ...values, state }, tile)
+}
+
+// V2 emits `change slider value` on the component resource when the editable value is set, on `mouseUp` after a
+// thumb drag (apps/dg/components/slider/slider_controller.js ~:225, slider_view.js ~:330), and when any of the
+// Settings options (multiples, speed, direction, repetition) changes, since those share the value's command
+// (slider_controller.js:220). V2's payload is bare ({ operation, type:'DG.SliderView' }). V3 adds `to`, which is
+// always the slider's value (a range slider's is its low end), and, for a setting, the additive `setting` (its
+// `get component` key) and `settingValue`, so V2 plugins hear what they did and V3-aware plugins learn what changed.
+// V2 also emits the global `global[<name>]` notification from the model observer; V3 mirrors that with its own
+// observer in models/global/global-value-notifications.ts.
+export function changeSliderValueNotification(tile: Maybe<ITileModel>, state: ISliderState,
+                                              setting?: SliderSettingKey) {
+  const values = setting ? { to: state.value, setting, settingValue: state[setting] } : { to: state.value }
+  return sliderNotification(tile, "change slider value", values, state)
+}
+
+export function changeSliderTypeNotification(tile: Maybe<ITileModel>, state: ISliderState, prior: ISliderState) {
+  return sliderNotification(tile, "change slider type", { from: prior.sliderType, to: state.sliderType }, state)
+}
+
+export function changeSliderAttributeNotification(tile: Maybe<ITileModel>, state: ISliderState) {
+  const { dataContext, attribute } = state
+  return sliderNotification(tile, "change slider attribute", { dataContext, attribute }, state)
+}
+
+// V2 sent `change axis bounds` when a slider's axis was dragged (its axis view is the graph's)
+export function sliderAxisBoundsNotification(tile: Maybe<ITileModel>, state: ISliderState) {
+  const newBounds = { lower: state.lowerBound, upper: state.upperBound }
+  return sliderNotification(tile, "change axis bounds", { newBounds }, state)
+}
+
+export function sliderAnimationNotification(tile: Maybe<ITileModel>, op: "start" | "stop", state: ISliderState,
+                                            reason?: SliderStopReason) {
+  return sliderNotification(tile, `${op} slider animation`, reason ? { reason } : {}, state)
+}
+
+export function resumeSliderSelectionNotification(tile: Maybe<ITileModel>, state: ISliderState) {
+  return sliderNotification(tile, "resume slider selection", {}, state)
+}
+
+export type SliderNoticeFn = (state: ISliderState, prior: ISliderState) => Maybe<ICoreNotification>
+
+// The notices of an undoable slider change, to spread into its applyModelChange options; call it before the change.
+// `notify` and `redoNotify` describe the state after the change, and `undoNotify` the state it restores: `prior`,
+// which defaults to the state now. (Pass `prior` when the change began earlier, e.g. at the press of a drag.)
+export function sliderChangeNotices(tile: Maybe<ITileModel>, notice: SliderNoticeFn, prior?: ISliderState):
+    Pick<IApplyModelChangeOptions, "notify" | "undoNotify" | "redoNotify"> {
+  const slider = tile?.content
+  if (slider?.type !== kSliderTileType) return {}
+  const before = prior ?? getSliderState(slider as ISliderModel)
+  // the history service resolves all three just after the change
+  const after = () => getSliderState(slider as ISliderModel)
+  return {
+    notify: () => notice(after(), before),
+    redoNotify: () => notice(after(), before),
+    undoNotify: () => notice(before, after())
+  }
+}
+
+// Logs and notifies an action the model doesn't record, such as starting playback, without an undo entry or
+// dirtying the document.
+export function sendSliderEvent(slider: ISliderModel, options: Pick<IApplyModelChangeOptions, "log" | "notify">) {
+  slider.applyModelChange(() => {}, { noDirty: true, ...options })
 }

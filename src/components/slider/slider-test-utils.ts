@@ -1,10 +1,12 @@
-import { getSnapshot } from "mobx-state-tree"
+import { when as mobxWhen } from "mobx"
+import { getSnapshot, Instance } from "mobx-state-tree"
 import { DIComponentInfo } from "../../data-interactive/data-interactive-types"
 import { diComponentHandler } from "../../data-interactive/handlers/component-handler"
 import { Logger } from "../../lib/logger"
 import { appState } from "../../models/app-state"
 import { DataSet, IDataSet } from "../../models/data/data-set"
 import { IDocumentContentModel } from "../../models/document/document-content"
+import { TreeManager } from "../../models/history/tree-manager"
 import { setupTestDataset } from "../../test/dataset-test-utils"
 import { toV3Id } from "../../utilities/codap-utils"
 import { ISliderModel, isSliderModel } from "./slider-model"
@@ -39,4 +41,45 @@ export async function setupSliderAndData() {
   const slider = tile.content as ISliderModel
   if (!isSliderModel(slider)) throw new Error("expected a slider tile")
   return { content, dataSet, tile, slider }
+}
+
+export interface ILoggedSliderEntry {
+  message: string
+  args?: Record<string, unknown>
+  formatStr?: string
+}
+
+// Records the log entries and the component notices (their `values`) sent from now on.
+export function spySliderEvents(content: IDocumentContentModel) {
+  const logSpy = jest.spyOn(Logger, "log")
+  const noticeSpy = jest.spyOn(content, "broadcastMessage")
+  // a spy already installed by an earlier call keeps that call's records
+  logSpy.mockClear()
+  noticeSpy.mockClear()
+  return {
+    logs: (): ILoggedSliderEntry[] => logSpy.mock.calls.map(([message, args, , options]) => ({
+      message, args,
+      formatStr: (options as any)?.details?.formatStr
+    })),
+    notices: (): any[] => noticeSpy.mock.calls.filter(([message]) => message.resource === "component")
+                                             .map(([message]) => message.values),
+    clear: () => {
+      logSpy.mockClear()
+      noticeSpy.mockClear()
+    }
+  }
+}
+
+// Runs the test with the undo history recording; `settle` waits until the changes so far are in the history.
+export async function withSliderHistory(test: (settle: () => Promise<void>) => Promise<void>) {
+  const manager = appState.document.treeManagerAPI as Instance<typeof TreeManager>
+  const settle = () => mobxWhen(() => manager.activeHistoryEntries.length === 0, { timeout: 500 })
+  appState.document.treeMonitor!.enableMonitoring()
+  try {
+    await settle()
+    await test(settle)
+  }
+  finally {
+    appState.document.treeMonitor!.disableMonitoring()
+  }
 }

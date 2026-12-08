@@ -9,6 +9,7 @@ import { t } from "../../utilities/translation/translate"
 import { MultiScale } from "../axis/models/multi-scale"
 import { ISliderModel } from "./slider-model"
 import { changeSliderValueNotification } from "./slider-notifications"
+import { getSliderState } from "./slider-state"
 import { formatSliderValue } from "./slider-utils"
 import { useSliderAxisAnimation } from "./use-slider-axis-animation"
 
@@ -63,7 +64,7 @@ export const EditableSliderValue = observer(function EditableSliderValue({slider
     const inputValue = parseValue(e.target.value)
     if (isFinite(inputValue)) {
       animateAxisToEncompass(inputValue, {
-        notify: () => changeSliderValueNotification(tile, sliderModel.value),
+        notify: () => changeSliderValueNotification(tile, getSliderState(sliderModel)),
         undoStringKey: "DG.Undo.slider.change",
         redoStringKey: "DG.Redo.slider.change",
         log: logMessageWithReplacement("sliderEdit: { expression: %@ = %@ }",
