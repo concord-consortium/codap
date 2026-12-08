@@ -438,7 +438,10 @@ export const Attribute = V2Model.named("Attribute").props({
       return self.strValues.length
     },
     get type() {
-      if (self.userType) return self.userType
+      return self.userType ?? this.inferredType
+    },
+    // the type inferred from the values, ignoring any type the user set
+    get inferredType(): AttributeType | undefined {
       self.changeCount  // eslint-disable-line @typescript-eslint/no-unused-expressions
       if (this.length === 0) return
 

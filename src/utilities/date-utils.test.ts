@@ -4,6 +4,7 @@ import {
   checkDate, convertToDate, createDate, DatePrecision, dateUnits, durationUnits, durationUnitSeconds, formatDate,
   getDateUnitLabel, offsetDateSeconds, stringValuesToDateSeconds, unitsStringToMilliseconds
 } from "./date-utils"
+import { parseDate } from "./date-parser"
 import { gLocale } from "./translation/locale"
 
 describe('createDate', () => {
@@ -225,6 +226,15 @@ describe("formatDate by style and format", () => {
     expect(result?.startsWith("03/04/2026 ")).toBe(true)
     expect(result).toContain("3:05")
   })
+
+  it.each([["DD.MM.YYYY", "04.03.2026 15:00"], ["auto", "4.3.2026, 15:00"]])(
+    "shows the hour with minutes in the %s format, so it parses back", (format, expected) => {
+      jest.spyOn(navigator, "languages", "get").mockReturnValue(["de-DE"])
+      persistentState.setDateFormat(format as NumericDateFormat)
+      const shown = formatDate(new Date(2026, 2, 4, 15), "hour")
+      expect(shown).toBe(expected)
+      expect(parseDate(shown!, true, "dmy")).toEqual(new Date(2026, 2, 4, 15))
+    })
 
   it("defaults the precision from the presence of a time", () => {
     persistentState.setDateFormat("DD.MM.YYYY")

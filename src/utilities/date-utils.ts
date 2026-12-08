@@ -206,7 +206,8 @@ const kDateFormatOptions: Partial<Record<DatePrecision, Intl.DateTimeFormatOptio
   year: { year: 'numeric' },
   month: { year: 'numeric', month: 'numeric' },
   day: { year: 'numeric', month: 'numeric', day: 'numeric' },
-  hour: { year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric' },
+  // the hour is shown with minutes: an hour alone takes a locale's word for it ("15 Uhr"), which doesn't parse back
+  hour: { year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: '2-digit' },
   minute: { year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric' },
   second: { year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric',
     second: 'numeric' },
@@ -215,7 +216,7 @@ const kDateFormatOptions: Partial<Record<DatePrecision, Intl.DateTimeFormatOptio
 }
 
 const kTimeOnlyOptions: Partial<Record<DatePrecision, Intl.DateTimeFormatOptions>> = {
-  hour: { hour: 'numeric' },
+  hour: { hour: 'numeric', minute: '2-digit' },
   minute: { hour: 'numeric', minute: 'numeric' },
   second: { hour: 'numeric', minute: 'numeric', second: 'numeric' },
   millisecond: { hour: 'numeric', minute: 'numeric', second: 'numeric',

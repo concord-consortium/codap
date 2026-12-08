@@ -6,7 +6,7 @@ import { t } from "../../../utilities/translation/translate"
 import { EditAttributePropertiesModal } from "./edit-attribute-properties-modal"
 
 describe("EditAttributePropertiesModal date format", () => {
-  const setup = (userType?: "date" | "numeric") => {
+  const setup = (userType?: "date" | "numeric" | "categorical") => {
     const data = DataSet.create({ name: "data" })
     data.addAttribute({ id: "aId", name: "a", userType })
     data.addCases([{ __id__: "c1", aId: "2024-05-01" }])
@@ -44,6 +44,20 @@ describe("EditAttributePropertiesModal date format", () => {
     await userEvent.click(options.find(o => o.textContent === t("DG.CaseTable.attribute.type.numeric"))!)
     expect(screen.queryByTestId("attr-date-style-select")).not.toBeInTheDocument()
     expect(screen.getByTestId("attr-unit-input")).toBeInTheDocument()
+  })
+
+  it("applies the style when choosing no type makes the attribute an inferred date", async () => {
+    const { attribute } = setup("categorical")
+    expect(screen.queryByTestId("attr-date-style-select")).not.toBeInTheDocument()
+    await userEvent.click(screen.getByTestId("attr-type-select"))
+    const options = screen.getAllByTestId("attr-type-option")
+    await userEvent.click(options.find(o => o.textContent === t("DG.CaseTable.attribute.type.none"))!)
+    await userEvent.click(screen.getByTestId("attr-date-style-select"))
+    await userEvent.click(screen.getByTestId("attr-date-style-option-long"))
+    await apply()
+    expect(attribute.userType).toBeUndefined()
+    expect(attribute.type).toBe("date")
+    expect(attribute.dateStyle).toBe("long")
   })
 
   it("shows no Format menu for a numeric attribute", () => {

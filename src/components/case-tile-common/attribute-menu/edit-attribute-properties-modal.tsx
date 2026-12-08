@@ -61,7 +61,8 @@ export const EditAttributePropertiesModal = ({ attributeId, finalFocusRef, isOpe
     hasChosenBlankDatePrecision.current = false
   }, [attribute, attributeId, isOpen, metadata])
 
-  const isDateAttribute = userType === "date" || (userType === "none" && attribute?.type === "date")
+  // the type the attribute will have once the dialog's choices are applied
+  const isDateAttribute = userType === "date" || (userType === "none" && attribute?.inferredType === "date")
 
   const applyChanges = () => {
     if (attribute && attributeId) {
