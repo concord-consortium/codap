@@ -215,7 +215,6 @@ export const Background = forwardRef<SVGGElement | HTMLDivElement, IProps>((prop
     // Determine zoom factor
     const factor = event.shiftKey ? kZoomOutFactor : kZoomInFactor
 
-    // as dragging the axes does, a zoom is announced on the tile
     const domainChangeNotices = tileAxisDomainChangeNotices(getTileModel(dataDisplayModel))
 
     // Zoom the x-axis if numeric

@@ -133,7 +133,7 @@ describe("zooming an axis", () => {
     slider.setValue(0.5)
     const events = spySliderEvents(content)
     zoomAxis(slider.axis, 6, 0.5, undefined,
-             () => sliderChangeNotices(tile, (state, sliderTile) => sliderAxisBoundsNotification(sliderTile, state)))
+             () => sliderChangeNotices(tile, sliderAxisBoundsNotification))
     const [lower, upper] = slider.axis.domain
     expect(lower).toBeGreaterThan(0.5)
     expect(slider.value).toBe(lower)
@@ -151,7 +151,7 @@ describe("zooming an axis", () => {
     slider.setValue(8)
     const events = spySliderEvents(content)
     zoomAxis(slider.axis, 4, 0.5, undefined,
-             () => sliderChangeNotices(tile, (state, sliderTile) => sliderAxisBoundsNotification(sliderTile, state)))
+             () => sliderChangeNotices(tile, sliderAxisBoundsNotification))
     // the new maximum, 7, is off the multiple, so the value is the multiple below it
     expect(slider.axis.domain).toEqual([2, 7])
     expect(slider.value).toBe(6)
@@ -172,7 +172,7 @@ describe("zooming an axis", () => {
     slider.setRange(0, 0)
     const events = spySliderEvents(content)
     zoomAxis(slider.axis, 4, 0.5, undefined,
-             () => sliderChangeNotices(tile, (state, sliderTile) => sliderAxisBoundsNotification(sliderTile, state)))
+             () => sliderChangeNotices(tile, sliderAxisBoundsNotification))
     expect(slider.axis.domain).toEqual([2, 7])
     // the nearest data value within the axis
     expect([slider.rangeLow, slider.rangeHigh]).toEqual([5, 5])

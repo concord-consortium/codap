@@ -144,13 +144,18 @@ describe("SliderComponent", () => {
   })
 
   it("stops playback when the prompt replaces the controls, so binding again doesn't restart it", async () => {
-    const { tile, dataSet, slider } = await setupSliderAndData()
+    const { content, tile, dataSet, slider } = await setupSliderAndData()
     slider.configureFromAttribute(dataSet, dataSet.attrFromName("a3")!.id)
     renderSlider(tile)
     fireEvent.click(screen.getByTestId("slider-play-pause"))
     expect(screen.getByTestId("slider-play-pause")).toHaveClass("running")
+    const events = spySliderEvents(content)
     act(() => dataSet.removeAttribute(dataSet.attrFromName("a3")!.id))
     expect(screen.getByTestId("slider-attribute-prompt")).toBeInTheDocument()
+    expect(events.logs().filter(({ message }) => message.startsWith("sliderEndAnimation")))
+      .toEqual([expect.objectContaining({ args: expect.objectContaining({ reason: "unbound" }) })])
+    expect(events.notices().filter(({ operation }) => operation === "stop slider animation"))
+      .toEqual([expect.objectContaining({ reason: "unbound" })])
     act(() => { slider.configureFromAttribute(dataSet, dataSet.attrFromName("a4")!.id) })
     expect(screen.getByTestId("slider-play-pause")).toHaveClass("paused")
   })
@@ -1166,9 +1171,14 @@ describe("SliderComponent: resuming a selection slider", () => {
       renderSlider(tile)
       await userEvent.click(screen.getByTestId("slider-play-pause"))
       expect(screen.getByTestId("slider-play-pause")).toHaveAccessibleName("Pause slider")
+      const events = spySliderEvents(appState.document.content!)
       act(() => setSelectedCases([dataSet.itemIds[0]], dataSet))
       expect(slider.ownsSelection).toBe(false)
       expect(screen.getByTestId("slider-play-pause")).toHaveAccessibleName("Play slider")
+      expect(events.logs().filter(({ message }) => message.startsWith("sliderEndAnimation")))
+        .toEqual([expect.objectContaining({ args: expect.objectContaining({ reason: "paused" }) })])
+      expect(events.notices().filter(({ operation }) => operation === "stop slider animation"))
+        .toEqual([expect.objectContaining({ reason: "paused" })])
       // the stop is added to the pause's announcement rather than replacing it
       expect(status()).toHaveTextContent("Selection paused. Slider animation stopped")
     })
@@ -1413,6 +1423,33 @@ describe("SliderComponent: logs and plugin notices of value changes", () => {
     const events = spySliderEvents(content)
     fireEvent.blur(screen.getByTestId("slider-variable-value-text-input"))
     expect(events.logs()).toEqual([])
+    expect(events.notices()).toEqual([])
+  })
+
+  it("sets the value shown when it's typed again, though the value it shows was rounded", async () => {
+    const { tile, slider } = await setupSliderAndData()
+    act(() => slider.globalValue.setValue(3.14159))
+    renderSlider(tile)
+    const input = screen.getByTestId<HTMLInputElement>("slider-variable-value-text-input")
+    const shown = input.value
+    expect(Number(shown)).not.toBe(3.14159)
+    await userEvent.clear(input)
+    await userEvent.type(input, `${shown}{Enter}`)
+    expect(slider.value).toBe(Number(shown))
+  })
+
+  it("logs a date slider's unreadable entry as a failure and leaves its value alone", async () => {
+    const { content, tile, slider } = await setupSliderAndData()
+    slider.setScaleType("date")
+    renderSlider(tile)
+    const before = slider.value
+    const events = spySliderEvents(content)
+    const input = screen.getByTestId("slider-variable-value-text-input")
+    fireEvent.change(input, { target: { value: "abc" } })
+    fireEvent.blur(input)
+    expect(slider.value).toBe(before)
+    expect(events.logs().map(({ message }) => message))
+      .toEqual([`sliderEdit: { expression: '${slider.name} = abc', result: failure }`])
     expect(events.notices()).toEqual([])
   })
 

@@ -22,7 +22,7 @@ import "./slider-settings-panel.scss"
 // V2 sent `change slider value` when a setting changed; see changeSliderValueNotification
 function settingNotices(slider: ISliderModel, setting: SliderSettingKey) {
   const tile = getTileModel(slider)
-  return sliderChangeNotices(tile, (state, sliderTile) => changeSliderValueNotification(sliderTile, state, setting))
+  return sliderChangeNotices(tile, (sliderTile, state) => changeSliderValueNotification(sliderTile, state, setting))
 }
 
 interface IProps {

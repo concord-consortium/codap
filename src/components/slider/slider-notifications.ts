@@ -58,17 +58,21 @@ export function sliderAxisBoundsNotification(tile: Maybe<ITileModel>, state: ISl
   return sliderNotification(tile, "change axis bounds", { newBounds }, { ...state, value, ...range })
 }
 
-export function sliderAnimationNotification(tile: Maybe<ITileModel>, op: "start" | "stop", state: ISliderState,
-                                            reason?: SliderStopReason) {
-  return sliderNotification(tile, `${op} slider animation`, reason ? { reason } : {}, state)
+export function startSliderAnimationNotification(tile: Maybe<ITileModel>, state: ISliderState) {
+  return sliderNotification(tile, "start slider animation", {}, state)
+}
+
+export function stopSliderAnimationNotification(tile: Maybe<ITileModel>, state: ISliderState,
+                                                reason?: SliderStopReason) {
+  return sliderNotification(tile, "stop slider animation", reason ? { reason } : {}, state)
 }
 
 export function resumeSliderSelectionNotification(tile: Maybe<ITileModel>, state: ISliderState) {
   return sliderNotification(tile, "resume slider selection", {}, state)
 }
 
-// builds a slider notice from its state and its tile, as they are when the notice is sent
-export type SliderNoticeFn = (state: ISliderState, tile: ITileModel) => Maybe<ICoreNotification>
+// builds a slider notice from its tile and its state, as they are when the notice is sent
+export type SliderNoticeFn = (tile: ITileModel, state: ISliderState) => Maybe<ICoreNotification>
 
 // The notices of an undoable slider change, to spread into its applyModelChange options. Each describes the slider
 // as it is when the notice is sent: after the change, or after its undo or redo, which may differ from the state the
@@ -82,7 +86,7 @@ export function sliderChangeNotices(tile: Maybe<ITileModel>, notice: SliderNotic
   const current = () => {
     const liveTile = content && isAlive(content) ? content.getTile(tileId) : isAlive(tile) ? tile : undefined
     const slider = liveTile?.content
-    return isSliderModel(slider) && liveTile ? notice(getSliderState(slider), liveTile) : undefined
+    return isSliderModel(slider) && liveTile ? notice(liveTile, getSliderState(slider)) : undefined
   }
   return { notify: current, undoNotifyWhenSent: current, redoNotifyWhenSent: current }
 }

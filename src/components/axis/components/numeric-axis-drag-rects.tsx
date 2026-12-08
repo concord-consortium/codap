@@ -21,7 +21,6 @@ interface IProps {
   axisWrapperElt: SVGGElement | null
   numSubAxes?: number
   subAxisIndex?: number
-  // the notices of a change to the domain, which the axis's owner supplies
   domainChangeNotices?: AxisDomainChangeNotices
 }
 

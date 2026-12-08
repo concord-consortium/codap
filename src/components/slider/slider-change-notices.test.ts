@@ -1,8 +1,8 @@
 import { appState } from "../../models/app-state"
 import {
   changeSliderAttributeNotification, changeSliderTypeNotification, changeSliderValueNotification,
-  resumeSliderSelectionNotification, sendSliderEvent, sliderAnimationNotification, sliderAxisBoundsNotification,
-  sliderChangeNotices
+  resumeSliderSelectionNotification, sendSliderEvent, sliderAxisBoundsNotification, sliderChangeNotices,
+  startSliderAnimationNotification, stopSliderAnimationNotification
 } from "./slider-notifications"
 import { ISliderModel } from "./slider-model"
 import { getSliderState } from "./slider-state"
@@ -37,9 +37,9 @@ describe("slider notices", () => {
     expect(values(sliderAxisBoundsNotification(tile, state))).toMatchObject({
       operation: "change axis bounds", newBounds: { lower: state.lowerBound, upper: state.upperBound }, state
     })
-    expect(values(sliderAnimationNotification(tile, "start", state)))
+    expect(values(startSliderAnimationNotification(tile, state)))
       .toMatchObject({ operation: "start slider animation", state })
-    expect(values(sliderAnimationNotification(tile, "stop", state, "end")))
+    expect(values(stopSliderAnimationNotification(tile, state, "end")))
       .toMatchObject({ operation: "stop slider animation", reason: "end", state })
     expect(values(resumeSliderSelectionNotification(tile, state)))
       .toMatchObject({ operation: "resume slider selection", state })
@@ -51,7 +51,7 @@ describe("slider notices", () => {
     await withSliderHistory(async settle => {
       slider.applyModelChange(() => slider.setSliderType("visibility"), {
         undoStringKey: "V3.Undo.slider.changeType", redoStringKey: "V3.Redo.slider.changeType",
-        ...sliderChangeNotices(tile, (state, sliderTile) => changeSliderTypeNotification(
+        ...sliderChangeNotices(tile, (sliderTile, state) => changeSliderTypeNotification(
           sliderTile, state, state.sliderType === "visibility" ? "variable" : "visibility"))
       })
       await settle()
@@ -84,7 +84,7 @@ describe("slider notices", () => {
     await withSliderHistory(async settle => {
       slider.applyModelChange(() => slider.setAnimationRate(30), {
         undoStringKey: "DG.Undo.slider.changeSpeed", redoStringKey: "DG.Redo.slider.changeSpeed",
-        ...sliderChangeNotices(tile, (state, sliderTile) =>
+        ...sliderChangeNotices(tile, (sliderTile, state) =>
           changeSliderValueNotification(sliderTile, state, "animationRate"))
       })
       await settle()
@@ -117,7 +117,7 @@ describe("slider notices", () => {
     await withSliderHistory(async settle => {
       slider.applyModelChange(() => slider.setAnimationRate(30), {
         undoStringKey: "DG.Undo.slider.changeSpeed", redoStringKey: "DG.Redo.slider.changeSpeed",
-        ...sliderChangeNotices(tile, (state, sliderTile) =>
+        ...sliderChangeNotices(tile, (sliderTile, state) =>
           changeSliderValueNotification(sliderTile, state, "animationRate"))
       })
       await settle()
@@ -145,7 +145,7 @@ describe("slider notices", () => {
     const events = spySliderEvents(content)
     sendSliderEvent(slider, {
       log: { message: "sliderBeginAnimation: v1" },
-      notify: () => sliderAnimationNotification(tile, "start", getSliderState(slider))
+      notify: () => startSliderAnimationNotification(tile, getSliderState(slider))
     })
     expect(events.logs().map(({ message }) => message)).toEqual(["sliderBeginAnimation: v1"])
     expect(events.notices()).toEqual([expect.objectContaining({ operation: "start slider animation" })])

@@ -29,8 +29,8 @@ import { SliderAxisLayout } from "./slider-layout"
 import { isSliderModel } from "./slider-model"
 import { beginAnimationLog, endAnimationLog, sliderEditLog, thumbDragLog } from "./slider-log-messages"
 import {
-  changeSliderValueNotification, resumeSliderSelectionByUser, sendSliderEvent, sliderAnimationNotification,
-  sliderAxisBoundsNotification, sliderChangeNotices
+  changeSliderValueNotification, resumeSliderSelectionByUser, sendSliderEvent, sliderAxisBoundsNotification,
+  sliderChangeNotices, startSliderAnimationNotification, stopSliderAnimationNotification
 } from "./slider-notifications"
 import { getSliderState } from "./slider-state"
 import { isQuietSliderChange } from "./slider-quiet-change"
@@ -187,8 +187,7 @@ export const SliderComponent = observer(function SliderComponent({ tile } : ITil
         // Mirror that here. The global value's observer (global-value-notifications.ts) sends
         // `global[<name>]` on each change during the drag, as V2's model observer does; the
         // component-resource notification fires only on drag completion.
-        ...sliderChangeNotices(tile, (sliderState, sliderTile) =>
-          changeSliderValueNotification(sliderTile, sliderState)),
+        ...sliderChangeNotices(tile, changeSliderValueNotification),
         undoStringKey: "DG.Undo.slider.change",
         redoStringKey: "DG.Redo.slider.change",
         log: () => thumbDragLog(sliderModel.name, sliderModel.value)
@@ -200,7 +199,7 @@ export const SliderComponent = observer(function SliderComponent({ tile } : ITil
 
   // as V2 did, dragging or zooming the axis sends `change axis bounds`, here with the slider's state
   const axisDomainChangeNotices: AxisDomainChangeNotices = useCallback(
-    () => sliderChangeNotices(tile, (sliderState, sliderTile) => sliderAxisBoundsNotification(sliderTile, sliderState)),
+    () => sliderChangeNotices(tile, sliderAxisBoundsNotification),
     [tile])
 
   // React Aria slider state (controlled by sliderModel.value)
@@ -230,9 +229,9 @@ export const SliderComponent = observer(function SliderComponent({ tile } : ITil
     const sliderState = getSliderState(sliderModel)
     const reason = stopReasonRef.current
     sendSliderEvent(sliderModel, running
-      ? { log: beginAnimationLog(sliderModel), notify: () => sliderAnimationNotification(tile, "start", sliderState) }
+      ? { log: beginAnimationLog(sliderModel), notify: () => startSliderAnimationNotification(tile, sliderState) }
       : { log: endAnimationLog(sliderModel, reason),
-          notify: () => sliderAnimationNotification(tile, "stop", sliderState, reason) })
+          notify: () => stopSliderAnimationNotification(tile, sliderState, reason) })
   }, [running, sliderModel, tile])
 
   // Announce animation state changes to screen readers via the aria-live region

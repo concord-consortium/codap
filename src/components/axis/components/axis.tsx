@@ -12,7 +12,6 @@ interface IProps {
   axisPlace: AxisPlace
   showScatterPlotGridLines?: boolean
   showZeroAxisLine?: boolean
-  // the notices of a change to a numeric axis's domain, e.g. by dragging it
   domainChangeNotices?: AxisDomainChangeNotices
 }
 

@@ -68,7 +68,7 @@ export const SliderConfigPalette =
         sliderModel.setSliderType(newType)
       }, {
         // after an undo the slider has the prior type, and was changed from the new one
-        ...sliderChangeNotices(tile, (state, sliderTile) =>
+        ...sliderChangeNotices(tile, (sliderTile, state) =>
           changeSliderTypeNotification(sliderTile, state, state.sliderType === newType ? priorType : newType)),
         undoStringKey: "V3.Undo.slider.changeType",
         redoStringKey: "V3.Redo.slider.changeType",
