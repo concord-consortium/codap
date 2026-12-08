@@ -160,7 +160,7 @@ export function renderAttributeValue(str = "", num = NaN, attr?: IAttribute, opt
   // Note: CODAP v3 stores all case values as strings, so we check string patterns rather than Date instances.
   const isInferredDate = attr?.isInferredDateType?.()
   if (isStdISODateString(str) || (userType === "date" || isInferredDate) && str !== "") {
-    const date = parseDate(str, true)
+    const date = parseDate(str, true, attr?.dateOrder)
     if (date) {
       const formattedDate = formatDate(date, datePrecision)
       return {

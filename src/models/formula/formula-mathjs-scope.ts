@@ -9,6 +9,7 @@ import { FValue } from "./formula-types"
 import {
   boundaryValueIdToCanonical, CASE_INDEX_FAKE_ATTR_ID, globalValueIdToCanonical, localAttrIdToCanonical
 } from "./utils/name-mapping-utils"
+import { getFormulaValue } from "./utils/formula-value-utils"
 
 const CACHE_ENABLED = true
 
@@ -198,9 +199,9 @@ export class FormulaMathJsScope {
       }
       return undefined as any
     }
-    return attrId === CASE_INDEX_FAKE_ATTR_ID
-      ? this.getCaseIndex(caseId)
-      : this.context.localDataSet.getValue(caseId, attrId)
+    if (attrId === CASE_INDEX_FAKE_ATTR_ID) return this.getCaseIndex(caseId)
+    // formulas see date attribute values in ISO form, independent of how they were typed
+    return getFormulaValue(this.context.localDataSet, attrId, this.context.localDataSet.getValue(caseId, attrId))
   }
 
   // Note that case index is what user sees in the table: 1-based index that respects grouping.

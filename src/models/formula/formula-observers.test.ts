@@ -5,7 +5,7 @@ import {
 } from "./formula-types"
 import {
   getLocalAttrCasesToRecalculate, getLookupCasesToRecalculate, isAttrDefined,
-  observeGlobalValues, observeLocalAttributes, observeLookupDependencies, observeSymbolNameChanges
+  observeDateOrders, observeGlobalValues, observeLocalAttributes, observeLookupDependencies, observeSymbolNameChanges
 } from "./formula-observers"
 import { DataSet } from "../data/data-set"
 import { GlobalValueManager } from "../global/global-value-manager"
@@ -319,5 +319,51 @@ describe("observeSymbolNameChanges", () => {
     dataSet.removeAttribute("attr2_id")
     expect(nameUpdateCallback).toHaveBeenCalledTimes(2)
 
+  })
+})
+
+describe("observeDateOrders", () => {
+  const makeDataSet = (id: string, values: string[]) => {
+    const dataSet = DataSet.create({ id })
+    dataSet.addAttribute({ id: "date", name: "date", userType: "date" })
+    dataSet.addCases(values.map((v, i) => ({ __id__: `${id}${i}`, date: v })))
+    return dataSet
+  }
+
+  it("recalculates all cases when typing a day-first value flips the order of a local attribute", () => {
+    const dataSet = makeDataSet("ds1", ["3/4/2026", "3/5/2026", "6/7/2026"])
+    const callback = jest.fn()
+    const dispose = observeDateOrders([{ type: "localAttribute", attrId: "date" }], new Map(), dataSet, callback)
+    dataSet.setCaseValues([{ __id__: "ds10", date: "4/5/2026" }])
+    expect(callback).not.toHaveBeenCalled()
+    dataSet.setCaseValues([{ __id__: "ds12", date: "14/3/2026" }])
+    expect(callback).toHaveBeenCalledTimes(1)
+    expect(callback).toHaveBeenCalledWith("ALL_CASES")
+    dispose()
+    dataSet.setCaseValues([{ __id__: "ds12", date: "3/3/2026" }, { __id__: "ds11", date: "25/12/2026" }])
+    dataSet.setCaseValues([{ __id__: "ds11", date: "3/4/2026" }])
+    expect(callback).toHaveBeenCalledTimes(1)
+  })
+
+  it("recalculates when the assumed order of a lookup attribute changes", () => {
+    const local = makeDataSet("local", ["1/2/2026"])
+    const other = makeDataSet("other", ["3/4/2026"])
+    const callback = jest.fn()
+    const dispose = observeDateOrders(
+      [{ type: "lookup", dataSetId: "other", attrId: "date" }], new Map([["other", other]]), local, callback)
+    other.getAttribute("date")!.setAssumedDateOrder("dmy")
+    expect(callback).toHaveBeenCalledWith("ALL_CASES")
+    dispose()
+  })
+
+  it("ignores attributes that are not dates", () => {
+    const dataSet = DataSet.create({ id: "ds" })
+    dataSet.addAttribute({ id: "text", name: "text", userType: "categorical" })
+    dataSet.addCases([{ __id__: "c0", text: "hello" }])
+    const callback = jest.fn()
+    const dispose = observeDateOrders([{ type: "localAttribute", attrId: "text" }], new Map(), dataSet, callback)
+    dataSet.setCaseValues([{ __id__: "c0", text: "14/3/2026" }])
+    expect(callback).not.toHaveBeenCalled()
+    dispose()
   })
 })

@@ -12,7 +12,8 @@ import {
 } from "./formula-manager-types"
 import { IFormulaAdapterApi } from "./formula-manager-adapter"
 import {
-  observeBoundaries, observeGlobalValues, observeLocalAttributes, observeLookupDependencies, observeSymbolNameChanges
+  observeBoundaries, observeDateOrders, observeGlobalValues, observeLocalAttributes, observeLookupDependencies,
+  observeSymbolNameChanges
 } from "./formula-observers"
 import { canonicalToDisplay, displayToCanonical, preprocessDisplayFormula } from "./utils/canonicalization-utils"
 import { getAggregateAndOrderSensitivity, getFormulaDependencies } from "./utils/formula-dependency-utils"
@@ -674,6 +675,7 @@ export class FormulaManager implements IFormulaManager {
     const disposeBoundaryObservers = observeBoundaries(dependencies, this.boundaryManager, recalculate)
     const disposeGlobalValueObservers = observeGlobalValues(dependencies, this.globalValueManager, recalculate)
     const disposeLookupObservers = observeLookupDependencies(dependencies, this.dataSets, recalculate, dataSet.id)
+    const disposeDateOrderObservers = observeDateOrders(dependencies, this.dataSets, dataSet, recalculate)
     const disposeNameChangeObservers = observeSymbolNameChanges(this.dataSets, this.globalValueManager, updateDisplay)
     const disposeAdapterSpecificObservers = adapter.setupFormulaObservers?.(formulaContext, extraMetadata)
 
@@ -684,6 +686,7 @@ export class FormulaManager implements IFormulaManager {
         disposeBoundaryObservers()
         disposeGlobalValueObservers()
         disposeLookupObservers()
+        disposeDateOrderObservers()
         disposeNameChangeObservers()
         disposeAdapterSpecificObservers?.()
       }

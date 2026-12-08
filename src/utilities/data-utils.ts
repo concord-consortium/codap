@@ -1,3 +1,4 @@
+import type { DateOrder } from "./date-order"
 import { isDateString, parseDate } from "./date-parser"
 import { isDate } from "./date-utils"
 
@@ -55,10 +56,10 @@ export const
   // kTypeSimpleMap = 8, // e.g. boundaries
   kTypeUnknown = 9
 
-export function typeCode(value: any) {
+export function typeCode(value: any, order: DateOrder = "mdy") {
   if (value == null) return kTypeNull
   if (value instanceof Error) return kTypeError
-  if (isDate(value) || isDateString(value)) return kTypeDate
+  if (isDate(value) || isDateString(value, false, order)) return kTypeDate
   // if (value instanceof DG.SimpleMap) return kTypeSimpleMap;
   switch (typeof value) {
     case 'number': return isNaN(value) ? kTypeNaN : kTypeNumber
@@ -69,8 +70,8 @@ export function typeCode(value: any) {
   }
 }
 
-export function sortableValue(value: any) {
-  const type = typeCode(value)
+export function sortableValue(value: any, order: DateOrder = "mdy") {
+  const type = typeCode(value, order)
   let num = type === kTypeNumber ? value : NaN
   // strings convertible to numbers are treated numerically
   if (type === kTypeString && value.length) {
@@ -83,7 +84,7 @@ export function sortableValue(value: any) {
   }
   // dates are treated numerically
   else if (type === kTypeDate) {
-    const date = isDate(value) ? value : parseDate(value)
+    const date = isDate(value) ? value : parseDate(value, false, order)
     if (!date) return { type: kTypeNull, value: null }
     return { type: kTypeNumber, value: date.getTime() / 1000 }
   }
@@ -92,9 +93,11 @@ export function sortableValue(value: any) {
 }
 
 // Ascending comparator; negate the result for descending
-export function compareValues(value1: any, value2: any, strCompare: (a: string, b: string) => number) {
-  const v1 = sortableValue(value1)
-  const v2 = sortableValue(value2)
+export function compareValues(
+  value1: any, value2: any, strCompare: (a: string, b: string) => number, order: DateOrder = "mdy"
+) {
+  const v1 = sortableValue(value1, order)
+  const v2 = sortableValue(value2, order)
 
   // if types differ, then sort by type
   if (v1.type !== v2.type) return v1.type - v2.type

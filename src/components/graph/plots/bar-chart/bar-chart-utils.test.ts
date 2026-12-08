@@ -25,6 +25,14 @@ describe("sortLegendCategories", () => {
     expect(original).toEqual(snapshot)
   })
 
+  it("sorts date legend categories in the given date order", () => {
+    const cats = ["1/5/2026", "3/4/2026", "2/4/2026"]
+    // day-first: 1 May, 3 April, 2 April
+    expect(sortLegendCategories(cats, "date", "dmy")).toEqual(["1/5/2026", "3/4/2026", "2/4/2026"])
+    // month-first: March 4, February 4, January 5
+    expect(sortLegendCategories(cats, "date", "mdy")).toEqual(["3/4/2026", "2/4/2026", "1/5/2026"])
+  })
+
   it("sorts numeric legend categories in descending order", () => {
     expect(sortLegendCategories(["1", "3", "2", "10"], "numeric")).toEqual(["10", "3", "2", "1"])
   })

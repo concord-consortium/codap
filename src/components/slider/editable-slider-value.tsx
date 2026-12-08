@@ -3,6 +3,7 @@ import { observer } from "mobx-react-lite"
 import { isAlive } from "mobx-state-tree"
 import React, { useState, useEffect } from "react"
 import { useTileModelContext } from "../../hooks/use-tile-model-context"
+import { getDisplayDateOrder } from "../../utilities/date-order"
 import { convertToDate } from "../../utilities/date-utils"
 import { logMessageWithReplacement } from "../../lib/log-message"
 import { t } from "../../utilities/translation/translate"
@@ -40,8 +41,9 @@ export const EditableSliderValue = observer(function EditableSliderValue({slider
     if (sliderModel.scaleType === 'numeric') {
       return parseFloat(value)
     }
-    const dateValue = convertToDate(value)
-    return (dateValue?.valueOf() ?? 0) / 1000
+    // some locales display dates as "3. 4. 2026"; without the spaces it reads as a numeric date in the display order
+    const dateValue = convertToDate(value.replace(/(\d)\.\s+(?=\d)/g, "$1."), getDisplayDateOrder())
+    return dateValue ? dateValue.valueOf() / 1000 : NaN
   }
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
@@ -60,6 +62,9 @@ export const EditableSliderValue = observer(function EditableSliderValue({slider
   }
 
   const handleSubmitValue = (e: React.FocusEvent<HTMLInputElement>) => {
+    // Unedited text is left alone: a date displayed in some locales (e.g. Thai, with Buddhist-era years) doesn't
+    // read back as the same date.
+    if (sliderModel.scaleType !== "numeric" && e.target.value === formatCurrentValue()) return
     const inputValue = parseValue(e.target.value)
     if (isFinite(inputValue)) {
       animateAxisToEncompass(inputValue, {

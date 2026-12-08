@@ -10,6 +10,15 @@ function createCategoryMap(order: string[], colorMap: CodapV2ColorMap): ICodapV2
 }
 
 describe("importV2CategorySet", () => {
+  it("compares dates in the attribute's date order", () => {
+    // day-first evidence: 1 February, 2 January, 13 January
+    const attribute = Attribute.create({ id: "dates", name: "Dates", values: ["1/2/2026", "2/1/2026", "13/1/2026"] })
+    expect(attribute.dateOrder).toBe("dmy")
+    const _categoryMap = createCategoryMap(["2/1/2026", "13/1/2026", "1/2/2026"], {})
+    const result = importV2CategorySet(attribute, _categoryMap)
+    expect(result?.moves ?? []).toEqual([])
+  })
+
   it("works with Age_Group attribute from roller coasters", () => {
     const attribute = Attribute.create({
       id: "age_group",

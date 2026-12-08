@@ -89,9 +89,12 @@ export const BarChart = observer(function BarChart({ abovePointsGroupRef, render
         : []
       const primCatsCount = primCatsArray.length
       const legendCats = dataConfig.categorySetForAttrRole("legend")?.values ?? []
+      const legendAttribute = dataConfig.dataset?.getAttribute(dataConfig.attributeID("legend"))
       // sortLegendCategories returns a sorted copy so we don't mutate the categories array
       // returned by the CategorySet (which is a readonly memoized computed value).
-      const sortedLegendCats = sortLegendCategories(legendCats, dataConfig.attributeType("legend"))
+      const sortedLegendCats = sortLegendCategories(
+        legendCats, dataConfig.attributeType("legend"), legendAttribute?.dateOrder
+      )
       Object.entries(catMap).forEach(([primeCat, secCats]) => {
         Object.entries(secCats).forEach(([secCat, primSplitCats]) => {
           Object.entries(primSplitCats).forEach(([primeSplitCat, secSplitCats]) => {

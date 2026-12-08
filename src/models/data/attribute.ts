@@ -29,7 +29,12 @@ import { reaction } from "mobx"
 import { addDisposer, Instance, SnapshotIn, types } from "mobx-state-tree"
 import { kAttrIdPrefix, typeV3Id } from "../../utilities/codap-utils"
 import { parseColor } from "../../utilities/color-utils"
-import { isDateString } from "../../utilities/date-parser"
+import { formatStdISODateString, isStdISODateString } from "../../utilities/date-iso-utils"
+import {
+  hasNumericDatePrefix, inferDateOrder, isDateString, isNumericDateString, isNumericDateValue, parseDate,
+  reorderNumericDate
+} from "../../utilities/date-parser"
+import { DateOrder, getDisplayDateOrder } from "../../utilities/date-order"
 import { DatePrecision, datePrecisions } from "../../utilities/date-utils"
 import { hashString } from "../../utilities/js-utils"
 import { extractNumeric } from "../../utilities/math-utils"
@@ -75,6 +80,8 @@ export const Attribute = V2Model.named("Attribute").props({
   // Clients should generally use `numPrecision`, `datePrecision`, or `effectivePrecision` instead,
   // which apply defaults (e.g. numeric attributes default to kDefaultNumPrecision).
   precision: types.maybe(types.union(types.number, types.enumeration(datePrecisions))),
+  // the day/month order assumed for ambiguous numeric dates when the values give no evidence
+  assumedDateOrder: types.maybe(types.enumeration<DateOrder>(["mdy", "dmy"])),
   formula: types.maybe(Formula),
   // simple array -- _not_ MST all the way down to the array elements
   // due to its frozen nature, clients should _not_ use `values` directly
@@ -142,6 +149,39 @@ export const Attribute = V2Model.named("Attribute").props({
       }
     }
   })
+  .views(self => ({
+    // the order implied by the values themselves (undefined if there is no clear evidence)
+    inferredDateOrder: cachedFnFactory<DateOrder | undefined>(() => inferDateOrder(self.strValues))
+  }))
+  .views(self => ({
+    // evidence from the values beats the stored assumption; without either, numeric dates read month-first
+    get dateOrder(): DateOrder {
+      // this is a MobX computed value, so like `type` it depends on changeCount to know when the values changed
+      void self.changeCount
+      return self.inferredDateOrder() ?? self.assumedDateOrder ?? "mdy"
+    }
+  }))
+  .volatile(() => ({
+    // memoized results of formulaDateValue for each date order; cleared whenever the values change
+    formulaDateCaches: { mdy: new Map<string, string>(), dmy: new Map<string, string>() }
+  }))
+  .views(self => ({
+    // The ISO form of a value that reads as a date in this attribute's order, otherwise the value unchanged. A value
+    // that starts with a numeric date is read as leniently as the table reads it (e.g. "3/4/2026 10:00 GMT"); other
+    // text is read strictly, so the built-in parser doesn't turn text like "Room 5" into a date. Values already in
+    // CODAP's ISO form are returned as they are.
+    formulaDateValue(value: string): string {
+      if (isStdISODateString(value)) return value
+      const order = self.dateOrder
+      const cache = self.formulaDateCaches[order]
+      const cached = cache.get(value)
+      if (cached != null) return cached
+      const date = parseDate(value, hasNumericDatePrefix(value), order)
+      const result = date && isFinite(date.getTime()) ? formatStdISODateString(date) : value
+      cache.set(value, result)
+      return result
+    }
+  }))
   .views(self => ({
     importValue(value: IValueType) {
       // may eventually want to do something more sophisticated here, like convert
@@ -219,11 +259,13 @@ export const Attribute = V2Model.named("Attribute").props({
       })
       return colorCount > 0 && isEveryValueColorOrEmpty
     }),
+    // A numeric date that reads as a date in either order counts, so a value that doesn't fit the column's
+    // order leaves it a date column (where that value is shown in quotes). The type doesn't depend on the order.
     isInferredDateType: cachedFnFactory<boolean>(() => {
       let dateCount = 0
       const isEveryValueDateOrEmpty = self.strValues.every((strValue, index) => {
         if (strValue == null || strValue === "") return true
-        if (isDateString(strValue)) {
+        if (isNumericDateString(strValue) || isDateString(strValue)) {
           ++dateCount
           return true
         }
@@ -262,7 +304,10 @@ export const Attribute = V2Model.named("Attribute").props({
       self.isInferredYearType.invalidate()
       self.isInferredColorType.invalidate()
       self.isInferredBoundaryType.invalidate()
+      self.inferredDateOrder.invalidate()
       self.isInferredDateType.invalidate()
+      self.formulaDateCaches.mdy.clear()
+      self.formulaDateCaches.dmy.clear()
       ++self.changeCount
     },
     setCid(cid?: string) {
@@ -373,9 +418,27 @@ export const Attribute = V2Model.named("Attribute").props({
     },
     afterApplySnapshot() {
       self.initializeVolatileState()
+      // the values may have changed, so invalidate the inferred types and date order and notify observers
+      self.incChangeCount()
     }
   }))
   .views(self => ({
+    /**
+     * Returns a value typed where no stored text was in view (a new case, an empty cell), so written in the display
+     * order, rewritten in the order this attribute reads numeric dates in when the two differ. Other values are
+     * returned unchanged.
+     */
+    typedValueInAttributeOrder(value: string) {
+      const displayOrder = getDisplayDateOrder()
+      const order = this.orderForTypedDates
+      return order === displayOrder ? value : reorderNumericDate(value, displayOrder, order) ?? value
+    },
+    // The order numeric dates typed into this attribute are read in: its current order once it has an assumption
+    // or holds numeric dates, otherwise the display order, which typing one records (see assumeDateOrderFor).
+    get orderForTypedDates(): DateOrder {
+      const hasOrder = !!self.assumedDateOrder || self.strValues.some(value => isNumericDateValue(value))
+      return hasOrder ? self.dateOrder : getDisplayDateOrder()
+    },
     get length() {
       self.changeCount  // eslint-disable-line @typescript-eslint/no-unused-expressions
       return self.strValues.length
@@ -431,6 +494,21 @@ export const Attribute = V2Model.named("Attribute").props({
     },
     setDescription(description?: string) {
       self.description = description
+    },
+    setAssumedDateOrder(order?: DateOrder) {
+      self.assumedDateOrder = order
+    },
+    /**
+     * Records the order assumed for numeric dates about to be added, if the attribute has no assumption yet:
+     * the order the attribute already reads in if it holds numeric dates, otherwise the display order.
+     * Returns the recorded order, or undefined if nothing was recorded.
+     */
+    assumeDateOrderFor(newValues: readonly unknown[]): DateOrder | undefined {
+      if (self.assumedDateOrder) return
+      if (!newValues.some(value => typeof value === "string" && isNumericDateValue(value))) return
+      const order = self.orderForTypedDates
+      self.assumedDateOrder = order
+      return order
     },
     setUserType(type?: AttributeType) {
       self.userType = type

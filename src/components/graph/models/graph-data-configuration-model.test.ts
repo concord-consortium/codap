@@ -237,6 +237,38 @@ describe("DataConfigurationModel", () => {
     ])
   })
 
+  it("checks every case again when an edit changes a plotted date attribute's order", () => {
+    const config = tree.config
+    tree.data.addAttribute({ id: "dId", name: "d", assumedDateOrder: "mdy" })
+    // tied evidence, so the assumption reads the column month-first: 13/3/2026 isn't a date
+    tree.data.setCaseValues([{ __id__: "c1", dId: "3/4/2026" }, { __id__: "c2", dId: "3/14/2026" },
+      { __id__: "c3", dId: "13/3/2026" }])
+    config.setDataset(tree.data, tree.metadata)
+    config.setAttribute("x", { attributeID: "dId" })
+    const plotted = () => config.getCaseDataArray(0).map(({ caseID }) => caseID)
+    expect(plotted()).toEqual(caseIdsFromItemIds(["c1", "c2"]))
+    // a second day-first value makes the column day-first, so 3/14/2026 is no longer a date and 13/3/2026 is
+    tree.data.setCaseValues([{ __id__: caseIdFromItemId("c1")!, dId: "15/3/2026" }], ["dId"])
+    expect(tree.data.attrFromID("dId")!.dateOrder).toBe("dmy")
+    expect(plotted()).toEqual(caseIdsFromItemIds(["c1", "c3"]))
+  })
+
+  it("checks every case again when an edit changes the order of an additional y attribute", () => {
+    const config = tree.config
+    tree.data.addAttribute({ id: "dId", name: "d", assumedDateOrder: "mdy" })
+    tree.data.setCaseValues([{ __id__: "c1", dId: "3/4/2026" }, { __id__: "c2", dId: "3/14/2026" },
+      { __id__: "c3", dId: "13/3/2026" }])
+    tree.data.setCaseValues([{ __id__: "c3", xId: 3 }])
+    config.setDataset(tree.data, tree.metadata)
+    config.setAttribute("x", { attributeID: "xId" })
+    config.setAttribute("y", { attributeID: "xId" })
+    config.addYAttribute({ attributeID: "dId" })
+    const plotted = () => config.getCaseDataArray(1).map(({ caseID }) => caseID)
+    expect(plotted()).toEqual(caseIdsFromItemIds(["c1", "c2"]))
+    tree.data.setCaseValues([{ __id__: caseIdFromItemId("c1")!, dId: "15/3/2026" }], ["dId"])
+    expect(plotted()).toEqual(caseIdsFromItemIds(["c1", "c3"]))
+  })
+
   it("behaves as expected with dot plot on x axis", () => {
     const config = tree.config
     config.setDataset(tree.data, tree.metadata)
@@ -2053,6 +2085,14 @@ describe("GraphDataConfigurationModel locked legend", () => {
       t.data.addCases(toCanonical(t.data, [{ __id__: "later", leg: "2030-06-15" }]))
       expect(t.config.getLegendColorForCase(caseIdOf(t, "later"))).toBe(missingColor)
       expect(t.config.getLegendColorForCase(caseIdOf(t, "c5"))).not.toBe(missingColor)
+      expect(t.config.getLegendColorForCase(caseIdOf(t, "c0"))).not.toBe(missingColor)
+    })
+
+    it("gives a date that doesn't fit its column's order the missing color", () => {
+      const t = makeTree(["14/3/2026", "15/3/2026", "16/3/2026", "3/17/2026"])
+      expect(t.config.attributeType("legend")).toBe("date")
+      expect(t.data.attrFromName("leg")!.dateOrder).toBe("dmy")
+      expect(t.config.getLegendColorForCase(caseIdOf(t, "c3"))).toBe(missingColor)
       expect(t.config.getLegendColorForCase(caseIdOf(t, "c0"))).not.toBe(missingColor)
     })
 

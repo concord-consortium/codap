@@ -5,6 +5,7 @@ import {
   getNumFormatter, getNumFormatterForAttribute, renderAttributeValue, findLongestContentWidth
 } from "./attribute-format-utils"
 import { IAttribute } from "../../models/data/attribute"
+import { parseDate } from "../../utilities/date-parser"
 import { kDefaultRowHeight } from "../case-table/case-table-types"
 
 // Mock dependencies
@@ -372,6 +373,13 @@ describe("attribute-format-utils", () => {
         const result = renderAttributeValue("2024-01-15", NaN, attr as IAttribute)
 
         expect(result.value).toBe("01/15/2024")
+      })
+
+      it("should read the value in the attribute's date order", () => {
+        const attr = createMockAttribute({ userType: "date", dateOrder: "dmy" })
+        renderAttributeValue("3/4/2026", NaN, attr as IAttribute)
+
+        expect(parseDate).toHaveBeenCalledWith("3/4/2026", true, "dmy")
       })
 
       it("should wrap invalid dates in quotes", () => {

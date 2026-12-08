@@ -314,6 +314,29 @@ describe("FormulaManager", () => {
       expect(dataSet.getNumeric("c1", zId)).toBe(22)
     })
 
+    it("recalculates when the date order of a referenced attribute changes", () => {
+      const formulaManager = new FormulaManager()
+      const dataSet = createDataSet({
+        attributes: [
+          { name: "d", userType: "date" },
+          { name: "m", formula: { display: "month(d)" } }
+        ]
+      }, { formulaManager })
+      dataSet.addCases([{ __id__: "c1" }])
+      const adapter = new AttributeFormulaAdapter(formulaManager.getAdapterApi())
+      formulaManager.addDataSet(dataSet)
+      formulaManager.addAdapters([adapter])
+
+      const d = dataSet.attrFromName("d")!
+      const mId = dataSet.attrFromName("m")!.id
+      dataSet.setCaseValues([{ __id__: "c1", [d.id]: "3/4/2026" }])
+      expect(dataSet.getNumeric("c1", mId)).toBe(3)
+
+      // changing only the assumption changes no values, so just the date order observer recalculates
+      d.setAssumedDateOrder("dmy")
+      expect(dataSet.getNumeric("c1", mId)).toBe(4)
+    })
+
     it("does not recalculate non-dependent formulas", () => {
       const formulaManager = new FormulaManager()
       const dataSet = createDataSet({

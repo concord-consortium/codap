@@ -167,7 +167,7 @@ export const CategorySet = types.model("CategorySet", {
     // eslint-disable-next-line @typescript-eslint/no-unused-expressions
     attr.changeCount
     const sorted = uniq(attr.strValues.filter(v => v != null && v !== ""))
-                    .sort((a, b) => compareValues(a, b, gLocale.compareStrings))
+                    .sort((a, b) => compareValues(a, b, gLocale.compareStrings, attr.dateOrder))
     const reordered = applyMoves(sorted, self.moves)
     return self.dragCategory != null
       ? applyDrag(reordered, self.dragCategory, self.dragCategoryIndex)

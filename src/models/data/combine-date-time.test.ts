@@ -4,6 +4,7 @@ import {
   getCombineDateTimePartners, getCombineDateTimePreview, getDateTimeRoles, hasTimeOfDay, isDateOrTimeAttribute,
   isTimeOnlyAttribute
 } from "./combine-date-time"
+import { formatDate } from "../../utilities/date-utils"
 import { DataSet, IDataSet, toCanonical } from "./data-set"
 
 function createData() {
@@ -249,5 +250,57 @@ describe("combine date/time", () => {
       data.setCaseValues(data.items.map(item => ({ __id__: item.__id__, time: "" })))
       expect(getCombineDateTimePreview(getDateTimeRoles(attr(data, "day"), attr(data, "time")))).toBeUndefined()
     })
+  })
+})
+
+describe("combine date/time with a day-first attribute", () => {
+  it("previews the date part in the attribute's date order", () => {
+    const data = DataSet.create({ name: "data" })
+    data.addAttribute({ id: "day", name: "day", assumedDateOrder: "dmy" })
+    data.addAttribute({ id: "time", name: "time" })
+    data.addCases(toCanonical(data, [{ day: "3/4/2026", time: "13:45" }]))
+    const preview = getCombineDateTimePreview({ dateAttr: attr(data, "day"), timeAttr: attr(data, "time") })
+    expect(preview?.result).toBe(formatDate(new Date(2026, 3, 3, 13, 45), "minute"))
+  })
+
+  it("reads seconds from values that only parse in the attribute's order", () => {
+    const data = DataSet.create({ name: "data" })
+    data.addAttribute({ id: "stamp", name: "stamp", assumedDateOrder: "dmy" })
+    data.addCases(toCanonical(data, [{ stamp: "13/4/2026 08:30:15" }]))
+    expect(hasTimeOfDay(attr(data, "stamp"))).toBe(true)
+    expect(getCombinedDatePrecision(attr(data, "stamp"))).toBe("second")
+  })
+
+  it("updates the seconds when an assumption change flips the order", () => {
+    const data = DataSet.create({ name: "data" })
+    // tied evidence, so the assumption decides the order
+    data.addAttribute({ id: "stamp", name: "stamp", assumedDateOrder: "dmy" })
+    data.addCases(toCanonical(data, [{ stamp: "13/4/2026 08:30:15" }, { stamp: "4/13/2026" }]))
+    expect(getCombinedDatePrecision(attr(data, "stamp"))).toBe("second")
+    attr(data, "stamp").setAssumedDateOrder("mdy")
+    expect(getCombinedDatePrecision(attr(data, "stamp"))).toBe("minute")
+  })
+
+  it("shows no preview for a date that isn't a date in the attribute's order", () => {
+    const data = DataSet.create({ name: "data" })
+    data.addAttribute({ id: "day", name: "day" })
+    data.addAttribute({ id: "time", name: "time" })
+    data.addCases(toCanonical(data, [
+      { day: "3/16/2026", time: "13:45" }, { day: "14/3/2026", time: "" }, { day: "15/3/2026", time: "" }
+    ]))
+    expect(attr(data, "day").dateOrder).toBe("dmy")
+    expect(getCombineDateTimePreview({ dateAttr: attr(data, "day"), timeAttr: attr(data, "time") })).toBeUndefined()
+  })
+
+  it("previews the first case whose date is a date in the attribute's order", () => {
+    const data = DataSet.create({ name: "data" })
+    data.addAttribute({ id: "day", name: "day" })
+    data.addAttribute({ id: "time", name: "time" })
+    data.addCases(toCanonical(data, [
+      { day: "3/16/2026", time: "13:45" }, { day: "14/3/2026", time: "13:45" }, { day: "15/3/2026", time: "13:45" }
+    ]))
+    const preview = getCombineDateTimePreview({ dateAttr: attr(data, "day"), timeAttr: attr(data, "time") })
+    expect(preview?.dateValue).toBe("14/3/2026")
+    expect(preview?.result).toBe(formatDate(new Date(2026, 2, 14, 13, 45), "minute"))
   })
 })
