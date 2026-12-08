@@ -8,7 +8,7 @@ import ConfigurationIcon from "../../../assets/icons/inspector-panel/configurati
 import { rangeWidthLog, sliderTypeLog } from "../slider-log-messages"
 import { changeSliderTypeNotification, sliderChangeNotices } from "../slider-notifications"
 import { getTileModel } from "../../../models/tiles/tile-model"
-import { durationUnitSeconds, getDateUnitLabel } from "../../../utilities/date-utils"
+import { durationUnitSeconds, getDateUnitLabel, MenuDurationUnit } from "../../../utilities/date-utils"
 import { t } from "../../../utilities/translation/translate"
 import { If } from "../../common/if"
 import { InspectorPalette } from "../../inspector-panel"
@@ -17,7 +17,7 @@ import { makeQuietSliderChange } from "../slider-quiet-change"
 import { rangeChangeOptions } from "../slider-range-change"
 import { SliderType, SliderTypes } from "../slider-types"
 import {
-  formatSliderWidth, getSliderWidthUnitChoices, isSliderTypeAvailable, SliderWidthUnit
+  formatSliderWidth, getSliderWidthUnitChoices, isSliderTypeAvailable
 } from "../slider-utils"
 
 import "./slider-settings-panel.scss"
@@ -41,7 +41,7 @@ export const SliderConfigPalette =
     // The unit is derived from the span rather than saved; a choice of another lasts while the palette is open and
     // the menu still offers it.
     const unitChoices = getSliderWidthUnitChoices(sliderModel.widthUnitSpan)
-    const [chosenUnit, setChosenUnit] = useState<SliderWidthUnit>()
+    const [chosenUnit, setChosenUnit] = useState<MenuDurationUnit>()
     const unit = chosenUnit && unitChoices.includes(chosenUnit) ? chosenUnit : unitChoices[0]
     const unitSeconds = isDate ? durationUnitSeconds(unit) : 1
     const displayWidth = sliderModel.width / unitSeconds
@@ -130,7 +130,7 @@ export const SliderConfigPalette =
     // into the menu's popover), and is committed when focus leaves both.
     const handleUnitChange = (key: React.Key | null) => {
       if (key == null) return
-      const newUnit = key as SliderWidthUnit
+      const newUnit = key as MenuDurationUnit
       setChosenUnit(newUnit)
       handleAcceptWidth(durationUnitSeconds(newUnit))
     }

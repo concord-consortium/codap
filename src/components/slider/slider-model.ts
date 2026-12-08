@@ -12,7 +12,7 @@ import { ITileContentModel, TileContentModel } from "../../models/tiles/tile-con
 import { getTileModel } from "../../models/tiles/tile-model"
 import { getSharedModelManager } from "../../models/tiles/tile-environment"
 import {
-  DateUnit, dateUnits, determineLevels, offsetDateSeconds, unitsStringToMilliseconds
+  DateUnit, dateUnits, determineLevels, durationUnitSeconds, offsetDateSeconds
 } from "../../utilities/date-utils"
 import { AxisPlace } from "../axis/axis-types"
 import { AxisHelper } from "../axis/helper-models/axis-helper"
@@ -103,7 +103,7 @@ export const SliderModel = TileContentModel
       }
       // date
       const multipleOf = self.multipleOf,
-        multiplier = unitsStringToMilliseconds(self.dateMultipleOfUnit) / 1000
+        multiplier = durationUnitSeconds(self.dateMultipleOfUnit)
       return multipleOf ? multipleOf * multiplier : undefined
     },
     get animationRate() {
@@ -385,7 +385,7 @@ export const SliderModel = TileContentModel
       if (min < max) return extent
       // a single value still needs an axis with width
       // half a day (in seconds) for dates
-      const pad = attrType === "date" ? unitsStringToMilliseconds("day") / 1000 / 2 : 0.5
+      const pad = attrType === "date" ? durationUnitSeconds("day") / 2 : 0.5
       return [min - pad, max + pad]
     }
   }))

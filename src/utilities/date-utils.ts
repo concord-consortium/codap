@@ -12,18 +12,24 @@ export enum EDateTimeLevel {
   eYear = 5
 }
 
-// note that these strings should match the order of strings in DG.CaseTable.attributeEditor.datePrecisionOptions
-export const dateUnits = ["year", "month", "day", "hour", "minute", "second", "millisecond"] as const
-export type DateUnit = typeof dateUnits[number]
+// Units of a length of time, largest first. Unlike the date units, these include week, which is a duration but
+// not a precision a date can be shown to.
+export const durationUnits = ["year", "month", "week", "day", "hour", "minute", "second", "millisecond"] as const
+export type DurationUnit = typeof durationUnits[number]
+
+// Units a date can be shown to (its precision): the duration units but week, in the same order. Note that this
+// order should match the order of strings in DG.CaseTable.attributeEditor.datePrecisionOptions.
+export type DateUnit = Exclude<DurationUnit, "week">
+export const dateUnits: readonly DateUnit[] = durationUnits.filter((unit): unit is DateUnit => unit !== "week")
 
 export function isDateUnit(value: any): value is DateUnit {
   return typeof value === "string"  && (dateUnits as readonly string[]).includes(value)
 }
 
-// Units of a length of time, largest first. Unlike the date units, these include week, which is a duration but
-// not a precision a date can be shown to.
-export const durationUnits = ["year", "month", "week", "day", "hour", "minute", "second", "millisecond"] as const
-export type DurationUnit = typeof durationUnits[number]
+// Units offered by menus of durations, such as a slider's range width or a graph's bin width
+export type MenuDurationUnit = Exclude<DurationUnit, "millisecond">
+export const menuDurationUnits: readonly MenuDurationUnit[] =
+  durationUnits.filter((unit): unit is MenuDurationUnit => unit !== "millisecond")
 
 export const kDatePrecisionNone = ""
 export const datePrecisions = [kDatePrecisionNone, ...dateUnits] as const
@@ -46,39 +52,27 @@ export function getDateUnitLabel(unit: DurationUnit, count = 1) {
   return translate(`V3.dateUnit.${unit}.${normalizedCategory}`)
 }
 
-// Constants for converting between units of time and milliseconds
-export const secondsConverter = {
-  kSecond: 1000,
-  kMinute: 1000 * 60,
-  kHour: ((1000) * 60) * 60,
-  kDay: (((1000) * 60) * 60) * 24,
-  kWeek: ((((1000) * 60) * 60) * 24) * 7,
-  kMonth: ((((1000) * 60) * 60) * 24) * 30,
-  kYear: ((((1000) * 60) * 60) * 24) * 365
+const kMsPerDay = 24 * 60 * 60 * 1000
+// The length of each unit as a fixed duration: 24-hour days, 30-day months and 365-day years. These are
+// approximations for anything calendar-aligned; offsetDateSeconds steps whole months and years on the calendar
+// instead, but uses these lengths for every other offset.
+const kDurationUnitMilliseconds: Record<DurationUnit, number> = {
+  year: 365 * kMsPerDay,
+  month: 30 * kMsPerDay,
+  week: 7 * kMsPerDay,
+  day: kMsPerDay,
+  hour: 60 * 60 * 1000,
+  minute: 60 * 1000,
+  second: 1000,
+  millisecond: 1
 }
 
-export const unitsStringToMilliseconds = (unitString: DurationUnit) => {
-  switch (unitString.toLowerCase()) {
-    case 'millisecond':
-      return 1
-    case 'second':
-      return secondsConverter.kSecond
-    case 'minute':
-      return secondsConverter.kMinute
-    case 'hour':
-      return secondsConverter.kHour
-    case 'day':
-      return secondsConverter.kDay
-    case 'week':
-      return secondsConverter.kWeek
-    case 'month':
-      return secondsConverter.kMonth
-    case 'year':
-      return secondsConverter.kYear
-    default:
-      return 0
-  }
+export function durationUnitMilliseconds(unit: DurationUnit) {
+  return kDurationUnitMilliseconds[unit]
+}
 
+export function durationUnitSeconds(unit: DurationUnit) {
+  return kDurationUnitMilliseconds[unit] / 1000
 }
 
 // A date, in seconds, offset by a number of date units. Whole months and years are calendar months and years in local
@@ -87,7 +81,7 @@ export const unitsStringToMilliseconds = (unitString: DurationUnit) => {
 export function offsetDateSeconds(seconds: number, count: number, unit: DateUnit) {
   const months = unit === "month" ? count : unit === "year" ? 12 * count : undefined
   if (months == null || !Number.isInteger(months)) {
-    return seconds + count * unitsStringToMilliseconds(unit) / 1000
+    return seconds + count * durationUnitSeconds(unit)
   }
   const date = new Date(seconds * 1000)
   const day = date.getDate()
@@ -96,10 +90,6 @@ export function offsetDateSeconds(seconds: number, count: number, unit: DateUnit
   const daysInMonth = new Date(date.getFullYear(), date.getMonth() + 1, 0).getDate()
   date.setDate(Math.min(day, daysInMonth))
   return date.getTime() / 1000
-}
-
-export function durationUnitSeconds(unit: DurationUnit) {
-  return unitsStringToMilliseconds(unit) / 1000
 }
 
 export const shortMonthNames = [
@@ -134,25 +124,25 @@ export function determineLevels(iMinDate: number, iMaxDate: number) {
   let tOuterLevel
   let tInnerLevel
 
-  if (tDateDiff < 3 * secondsConverter.kMinute) {
+  if (tDateDiff < 3 * durationUnitMilliseconds("minute")) {
     tOuterLevel = EDateTimeLevel.eDay
     tInnerLevel = EDateTimeLevel.eSecond
-  } else if (tDateDiff < 3 * secondsConverter.kHour) {
+  } else if (tDateDiff < 3 * durationUnitMilliseconds("hour")) {
     tOuterLevel = EDateTimeLevel.eDay
     tInnerLevel = EDateTimeLevel.eMinute
-  } else if (tDateDiff < 3 * secondsConverter.kDay) {
+  } else if (tDateDiff < 3 * durationUnitMilliseconds("day")) {
     tOuterLevel = EDateTimeLevel.eDay
     tInnerLevel = EDateTimeLevel.eHour
-  } else if (tDateDiff < 3 * secondsConverter.kMonth) {
+  } else if (tDateDiff < 3 * durationUnitMilliseconds("month")) {
     tOuterLevel = EDateTimeLevel.eMonth
     tInnerLevel = EDateTimeLevel.eDay
-  } else if (tDateDiff < 3 * secondsConverter.kYear) {
+  } else if (tDateDiff < 3 * durationUnitMilliseconds("year")) {
     tOuterLevel = EDateTimeLevel.eYear
     tInnerLevel = EDateTimeLevel.eMonth
   } else {
     tOuterLevel = EDateTimeLevel.eYear
     tInnerLevel = EDateTimeLevel.eYear
-    tIncrement = Math.max(1, goodTickValue(0, tDateDiff / (secondsConverter.kYear * 5)))
+    tIncrement = Math.max(1, goodTickValue(0, tDateDiff / (durationUnitMilliseconds("year") * 5)))
   }
   return {
     increment: tIncrement,

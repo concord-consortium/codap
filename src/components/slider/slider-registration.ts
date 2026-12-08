@@ -6,7 +6,7 @@ import { registerTileComponentInfo } from "../../models/tiles/tile-component-inf
 import { ITileLikeModel, registerTileContentInfo } from "../../models/tiles/tile-content-info"
 import { ITileModelSnapshotIn } from "../../models/tiles/tile-model"
 import { toV2Id, toV3AttrId, toV3DataSetId, toV3GlobalId, toV3Id } from "../../utilities/codap-utils"
-import { DateUnit, unitsStringToMilliseconds } from "../../utilities/date-utils"
+import { DateUnit, durationUnitSeconds } from "../../utilities/date-utils"
 import { isFiniteNumber } from "../../utilities/math-utils"
 import { isAliveSafe } from "../../utilities/mst-utils"
 import { t } from "../../utilities/translation/translate"
@@ -107,7 +107,7 @@ registerV2TileExporter(kSliderTileType, ({ tile }) => {
   }
   // v2 doesn't support date-time sliders; convert to seconds instead
   const restrictToMultiplesOf = scaleType === "date" && multipleOf != null
-                                  ? multipleOf * unitsStringToMilliseconds(dateMultipleOfUnit) / 1000
+                                  ? multipleOf * durationUnitSeconds(dateMultipleOfUnit)
                                   : multipleOf
   // v3 extensions: ignored by v2, but allows full round-trip for v3 save/restore. V2 has no range sliders,
   // so a range slider is a variable slider at its low end there, with its type, binding and width here.
