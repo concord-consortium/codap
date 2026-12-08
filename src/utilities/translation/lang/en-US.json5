@@ -1633,6 +1633,8 @@
     "V3.Slider.selectedValues": "selected value(s)",
     "V3.Undo.slider.changeRange": "Undo slider range change",
     "V3.Redo.slider.changeRange": "Redo slider range change",
+    "V3.Undo.slider.changeRangeWidthUnit": "Undo slider width unit change",
+    "V3.Redo.slider.changeRangeWidthUnit": "Redo slider width unit change",
     "V3.Undo.slider.rename": "Undo slider rename",
     "V3.Redo.slider.rename": "Redo slider rename",
 

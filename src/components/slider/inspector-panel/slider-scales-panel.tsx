@@ -1,5 +1,5 @@
 import { observer } from "mobx-react-lite"
-import React, { useState } from "react"
+import React, { useEffect, useRef, useState } from "react"
 import {
   Button, ListBox, ListBoxItem, Popover, Select, SelectValue
 } from "react-aria-components"
@@ -29,11 +29,14 @@ interface IProps {
 export const SliderScalesPalette =
   observer(function SliderScalesPalette({id, sliderModel, panelRect, buttonRect, setShowPalette}: IProps) {
     const scaleType = sliderModel.scaleType
-    // Each field shows the user's edit until it's committed (on Enter or blur), and otherwise the boundary: exactly,
-    // for a date (to the day, which a date field holds), rather than as rounded for display. Only an edit is
-    // committed, so leaving a field doesn't move its boundary to what the field shows.
+    // Each field shows the user's edit until it's committed (on Enter or blur, or for a date picked from a date
+    // picker, as it's picked), and otherwise the boundary: exactly, for a date (to the day, which a date field holds),
+    // rather than as rounded for display. Only an edit is committed, so leaving a field doesn't move its boundary to
+    // what the field shows, and a date edited back to the one shown isn't an edit.
     const [editedMin, setEditedMin] = useState<string>()
     const [editedMax, setEditedMax] = useState<string>()
+    // whether a date field's pending edit was typed (see handleDateKey)
+    const isTypingDateRef = useRef(false)
     const boundaryForInput = (value: number, display: string) =>
       scaleType === "date" ? formatDateForInput(createDateFromEpochSeconds(value)) : display
     const minInputValue = editedMin ?? boundaryForInput(sliderModel.axis.min, sliderModel.axis.minDisplay)
@@ -74,10 +77,13 @@ export const SliderScalesPalette =
       if (boundedValue !== sliderModel.value) sliderModel.setValue(boundedValue)
     }
 
-    const handleAcceptMinValue = () => {
-      if (editedMin == null) return
+    // commits a pending edit, or the given text, which a field's change passes before its state is set
+    const handleAcceptMinValue = (text = editedMin) => {
+      isTypingDateRef.current = false
+      if (text == null) return
       setEditedMin(undefined)
-      const value = parseValue(editedMin)
+      if (scaleType === "date" && text === boundaryForInput(sliderModel.axis.min, "")) return
+      const value = parseValue(text)
       if (value == null || !isFinite(value) || value === sliderModel.axis.min) return
       sliderModel.axis.applyModelChange(() => {
         sliderModel.axis.setMinimum(value)
@@ -90,16 +96,63 @@ export const SliderScalesPalette =
       })
     }
 
+    // A date field reports a date picked from its picker with a change event, which is committed at once. Its input
+    // events, which also come as the user moves through the picker's calendar from the keyboard (and back to the
+    // original date on Escape), only update the edit. A typed date waits for Enter or blur, though the field sends
+    // change events as each part is typed (e.g. to the year 2 on the way to 2021). A key that edits the field marks
+    // its edit as typed. Opening the picker, with Space, Alt+Up or Alt+Down, or a press on the field, clears the mark
+    // (a press on a part of the date, to type into it, is followed by a key that sets it again).
+    const handleDatePointerDown = () => {
+      isTypingDateRef.current = false
+    }
+    const handleDateKey = (event: React.KeyboardEvent<HTMLInputElement>) => {
+      const { key, altKey } = event
+      const isArrow = key === "ArrowUp" || key === "ArrowDown"
+      if (key === " " || (altKey && isArrow)) {
+        isTypingDateRef.current = false
+      }
+      else if (key.length === 1 || isArrow || key === "Backspace" || key === "Delete") {
+        isTypingDateRef.current = true
+      }
+    }
+    const isPickedDate = (event: Event) =>
+      event.type === "change" && scaleType === "date" && !isTypingDateRef.current
+    // React's onChange follows input events, and a change event only when it changes the value, so a pick that ends
+    // a move through the calendar comes only to a listener of the field's own.
+    const minimumRef = useRef<HTMLInputElement>(null)
+    const maximumRef = useRef<HTMLInputElement>(null)
+    const handlePickRef = useRef<(event: Event) => void>(() => undefined)
+    handlePickRef.current = (event: Event) => {
+      if (!isPickedDate(event)) return
+      if (event.target === minimumRef.current) handleAcceptMinValue(minimumRef.current?.value)
+      if (event.target === maximumRef.current) handleAcceptMaxValue(maximumRef.current?.value)
+    }
+    useEffect(() => {
+      const fields = [minimumRef.current, maximumRef.current]
+      const handlePick = (event: Event) => handlePickRef.current(event)
+      fields.forEach(field => field?.addEventListener("change", handlePick))
+      return () => fields.forEach(field => field?.removeEventListener("change", handlePick))
+    }, [])
+    // a picked date's change event, which the field's own listener (above) has committed, isn't an edit
+    const handleFieldChange = (e: React.ChangeEvent<HTMLInputElement>, setEdited: (text: string) => void) => {
+      if (!isPickedDate(e.nativeEvent)) setEdited(e.target.value)
+    }
+
     const handleMinimumKeyDown = (event: React.KeyboardEvent<HTMLInputElement>) => {
       if (event.key === 'Enter') {
         handleAcceptMinValue()
       }
+      else {
+        handleDateKey(event)
+      }
     }
 
-    const handleAcceptMaxValue = () => {
-      if (editedMax == null) return
+    const handleAcceptMaxValue = (text = editedMax) => {
+      isTypingDateRef.current = false
+      if (text == null) return
       setEditedMax(undefined)
-      const value = parseValue(editedMax)
+      if (scaleType === "date" && text === boundaryForInput(sliderModel.axis.max, "")) return
+      const value = parseValue(text)
       if (value == null || !isFinite(value) || value === sliderModel.axis.max) return
       sliderModel.axis.applyModelChange(() => {
         sliderModel.axis.setMaximum(value)
@@ -116,6 +169,9 @@ export const SliderScalesPalette =
       if (event.key === 'Enter') {
         handleAcceptMaxValue()
       }
+      else {
+        handleDateKey(event)
+      }
     }
 
     const handleSelectOnFocus = (e: React.FocusEvent<HTMLInputElement>) => {
@@ -131,9 +187,10 @@ export const SliderScalesPalette =
               value={displayValue}
               size={scaleType === "numeric" ? Math.max(1, displayValue.length) : undefined}
               type={scaleType === "date" ? "date" : "text"}
-              onChange={(e) => setEditedMin(e.target.value)}
-              onFocus={handleSelectOnFocus}
-              onBlur={handleAcceptMinValue} onKeyDown={handleMinimumKeyDown} data-testid="slider-minimum"
+              ref={minimumRef}
+              onChange={(e) => handleFieldChange(e, setEditedMin)}
+              onFocus={handleSelectOnFocus} onPointerDown={handleDatePointerDown}
+              onBlur={() => handleAcceptMinValue()} onKeyDown={handleMinimumKeyDown} data-testid="slider-minimum"
               // the units, if any, read with the value
               aria-describedby={units ? "slider-minimum-units" : undefined}
              />
@@ -146,9 +203,10 @@ export const SliderScalesPalette =
               value={displayValue}
               size={scaleType === "numeric" ? Math.max(1, displayValue.length) : undefined}
               type={scaleType === "date" ? "date" : "text"}
-              onChange={(e) => setEditedMax(e.target.value)}
-              onFocus={handleSelectOnFocus}
-              onBlur={handleAcceptMaxValue} onKeyDown={handleMaximumKeyDown} data-testid="slider-maximum"
+              ref={maximumRef}
+              onChange={(e) => handleFieldChange(e, setEditedMax)}
+              onFocus={handleSelectOnFocus} onPointerDown={handleDatePointerDown}
+              onBlur={() => handleAcceptMaxValue()} onKeyDown={handleMaximumKeyDown} data-testid="slider-maximum"
               // the units, if any, read with the value
               aria-describedby={units ? "slider-maximum-units" : undefined}
              />

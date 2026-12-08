@@ -1,5 +1,6 @@
 import { getSliderState } from "./slider-state"
 import { setupSliderAndData } from "./slider-test-utils"
+import { getSliderWidthUnitChoices } from "./slider-utils"
 
 describe("getSliderState", () => {
   it("describes a variable slider without range or attribute keys", async () => {
@@ -33,6 +34,22 @@ describe("getSliderState", () => {
     expect(state.sliderType).toBe("visibility")
     expect("lowValue" in state).toBe(false)
     expect("attribute" in state).toBe(false)
+  })
+
+  it("gives a date range slider's width unit, as shown, and no unit for other sliders", async () => {
+    const { slider } = await setupSliderAndData()
+    expect("rangeWidthUnit" in getSliderState(slider)).toBe(false)
+    slider.setSliderType("visibility")
+    expect("rangeWidthUnit" in getSliderState(slider)).toBe(false)
+    slider.setScaleType("date")
+    expect(getSliderState(slider).rangeWidthUnit).toBe(slider.widthUnit)
+    // the next unit the span offers
+    const unit = getSliderWidthUnitChoices(slider.widthUnitSpan)[1]
+    slider.setRangeWidthUnit(unit)
+    expect(getSliderState(slider).rangeWidthUnit).toBe(unit)
+    // a unit the span doesn't offer gives way to the largest one it does
+    slider.setRangeWidthUnit("second")
+    expect(getSliderState(slider).rangeWidthUnit).toBe(getSliderWidthUnitChoices(slider.widthUnitSpan)[0])
   })
 
   it("encodes direction and mode as indexes, as get component does", async () => {
