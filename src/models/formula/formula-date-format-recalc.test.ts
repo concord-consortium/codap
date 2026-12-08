@@ -26,20 +26,25 @@ describe("formulas that join a date with text", () => {
     const source = DataSet.create({ name: "dates", collections: [{ name: "Events" }] })
     source.addAttribute({ name: "when", userType: "date" })
     source.addAttribute({ name: "label", formula: { display: `when + " x"` } })
-    source.addCases([{ when: "2026-03-14" }], { canonicalize: true })
+    source.addAttribute({ name: "draw", formula: { display: "random()" } })
+    // formats a date only for some cases
+    source.addAttribute({ name: "maybe", formula: { display: `if(when = "", "none", when + "")` } })
+    source.addCases([{ when: "2026-03-14" }, { when: "" }], { canonicalize: true })
     source.prepareSnapshot()
     const snapshot = getSnapshot(source)
     source.completeSnapshot()
     const dataSet = appState.document.content!.createDataSet(snapshot).sharedDataSet.dataSet
     const manager = appState.document.treeManagerAPI as Instance<typeof TreeManager>
     const settle = () => when(() => manager.activeHistoryEntries.length === 0, { timeout: 500 })
-    const label = () => dataSet.getStrValueAtFullItemIndex(0, dataSet.attrIDFromName("label")!)
+    const valueOf = (name: string, index = 0) =>
+      dataSet.getStrValueAtFullItemIndex(index, dataSet.attrIDFromName(name)!)
+    const label = () => valueOf("label")
     await waitFor(() => label() !== "")
-    return { dataSet, manager, settle, label }
+    return { dataSet, manager, settle, label, valueOf }
   }
 
   it("are recalculated in the new format without an undo step, a document change or losing redo", async () => {
-    const { dataSet, manager, settle, label } = await setup()
+    const { dataSet, manager, settle, label, valueOf } = await setup()
     expect(label()).toBe("03/14/2026 x")
     appState.document.treeMonitor!.enableMonitoring()
     try {
@@ -54,9 +59,16 @@ describe("formulas that join a date with text", () => {
       const { undoLevels } = manager.undoStore
       const { revisionId } = manager
 
+      const draws = [valueOf("draw", 0), valueOf("draw", 1)]
+      expect(valueOf("maybe", 0)).toBe("03/14/2026")
+      expect(valueOf("maybe", 1)).toBe("none")
+
       persistentState.setDateFormat("DD.MM.YYYY")
       await waitFor(() => label() === "14.03.2026 x")
       await settle()
+      expect(valueOf("maybe", 0)).toBe("14.03.2026")
+      // recalculating would draw new values
+      expect([valueOf("draw", 0), valueOf("draw", 1)]).toEqual(draws)
       expect(manager.undoStore.undoLevels).toBe(undoLevels)
       expect(manager.undoStore.redoLevels).toBe(1)
       expect(manager.revisionId).toBe(revisionId)

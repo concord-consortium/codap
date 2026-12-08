@@ -10,6 +10,7 @@ import {
   CASE_INDEX_FAKE_ATTR_ID, globalValueIdToCanonical, idToCanonical, localAttrIdToCanonical
 } from "./utils/name-mapping-utils"
 import { AttributeFormulaAdapter } from "./attribute-formula-adapter"
+import { countDateText } from "./utils/date-text-counter"
 
 const formulaDisplay = "1 + 2 + foo"
 
@@ -679,5 +680,19 @@ describe("FormulaManager", () => {
         [localAttrIdToCanonical(attrId)]: "foo"
       })
     })
+  })
+
+  it("tracks which formulas turn dates into text", () => {
+    const manager = new FormulaManager()
+    const formula = Formula.create({ display: "x" })
+    manager.trackDateText(formula, "ALL_CASES", countDateText)
+    expect(manager.formulasThatFormatDates.has(formula)).toBe(true)
+    // the cases that weren't recalculated may still hold dates as text
+    manager.trackDateText(formula, [{ __id__: "c1" }], () => undefined)
+    expect(manager.formulasThatFormatDates.has(formula)).toBe(true)
+    manager.trackDateText(formula, undefined, () => undefined)
+    expect(manager.formulasThatFormatDates.has(formula)).toBe(false)
+    manager.trackDateText(formula, [{ __id__: "c1" }], countDateText)
+    expect(manager.formulasThatFormatDates.has(formula)).toBe(true)
   })
 })

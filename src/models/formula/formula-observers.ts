@@ -130,13 +130,19 @@ export const observeDateOrders = (formulaDependencies: IFormulaDependency[], dat
 }
 
 // A formula that joins a date with text produces the date in the reader's numeric date format, so results computed
-// before the format changed would otherwise stay in the old format while newly computed ones use the new one. The
-// format is a personal preference, so the recalculation can't be undone and doesn't clear the redo list. The format
-// changes inside an action, and noDirty only applies to a top-level action, so the recalculation runs afterwards.
-export const observeDateFormat = (dataSet: IDataSet, recalculateCallback: (casesToRecalculate: CaseList) => void) =>
+// before the format changed would otherwise stay in the old format while newly computed ones use the new one. Only
+// such formulas are recalculated, since recalculating draws new values from random functions. The format is a
+// personal preference, so the recalculation can't be undone and doesn't clear the redo list. The format changes
+// inside an action, and noDirty only applies to a top-level action, so the recalculation runs afterwards.
+export const observeDateFormat = (dataSet: IDataSet, formatsDates: () => boolean,
+  recalculateCallback: (casesToRecalculate: CaseList) => void) =>
   reaction(
     () => getNumericDateFormat(),
-    () => dataSet.applyModelChange(() => recalculateCallback("ALL_CASES"), { noDirty: true }),
+    () => {
+      if (formatsDates()) {
+        dataSet.applyModelChange(() => recalculateCallback("ALL_CASES"), { noDirty: true })
+      }
+    },
     { name: "FormulaObservers.dateFormatReaction", scheduler: run => setTimeout(run) }
   )
 

@@ -112,10 +112,9 @@ export const DataDisplayContentModel = TileContentModel
             return `${value}${unitsString}`
           }
           case 'date': {
-            const datePrecision = attribute.datePrecision
-            // parse the way the case table does
-            const date = value && datePrecision ? parseDate(String(value), true, attribute.dateOrder) : null
-            return date ? formatDate(date, datePrecision, attribute.effectiveDateStyle) ?? value : value
+            // parse and format the way the case table does
+            const date = value ? parseDate(String(value), true, attribute.dateOrder) : null
+            return date ? formatDate(date, attribute.datePrecision, attribute.effectiveDateStyle) ?? value : value
           }
           default:
             return value

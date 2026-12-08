@@ -44,9 +44,10 @@ const kExplicitHints: Record<Exclude<NumericDateFormat, "auto">, string> = {
   "YYYY-MM-DD": "yyyy-mm-dd"
 }
 
-function autoDateHint(locale: string) {
-  const parts = new Intl.DateTimeFormat(locale, { year: "numeric", month: "numeric", day: "numeric" })
-    .formatToParts(new Date(2000, 0, 1))
+function autoDateHint(locale: string, withDay: boolean) {
+  const options: Intl.DateTimeFormatOptions =
+    { year: "numeric", month: "numeric", ...(withDay ? { day: "numeric" } : {}) }
+  const parts = new Intl.DateTimeFormat(locale, options).formatToParts(new Date(2000, 0, 1))
   const tokens: Record<string, string> = { day: "dd", month: "mm", year: "yyyy" }
   return parts.map(part => tokens[part.type] ?? part.value).join("")
 }
@@ -56,9 +57,11 @@ function autoDateHint(locale: string) {
  * precision: `yyyy` at year precision, month and year at month precision, else the full date.
  */
 export function dateFormatHint(precision: DatePrecision): string {
-  const format = getNumericDateFormat()
-  const full = format === "auto" ? autoDateHint(getBrowserLocale()) : kExplicitHints[format]
   if (precision === "year") return "yyyy"
+  const format = getNumericDateFormat()
+  // a locale's month-and-year pattern can differ from its full date without the day (de: 4.3.2026 but 3/2026)
+  if (format === "auto") return autoDateHint(getBrowserLocale(), precision !== "month")
+  const full = kExplicitHints[format]
   if (precision === "month") {
     return full.replace(/dd[^a-z]|[^a-z]dd$/, "").replace(/^[^a-z]+|[^a-z]+$/g, "")
   }

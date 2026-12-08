@@ -290,6 +290,13 @@ describe("formatDate by style and format", () => {
     expect(dateFormatHint("day")).toBe("dd.mm.yyyy")
   })
 
+  it.each([["de-DE", "mm/yyyy"], ["en-GB", "mm/yyyy"], ["ja-JP", "yyyy/mm"]])(
+    "hints the automatic %s month-and-year pattern that month precision displays", (locale, expected) => {
+      jest.spyOn(navigator, "languages", "get").mockReturnValue([locale])
+      expect(dateFormatHint("month")).toBe(expected)
+      expect(formatDate(new Date(2026, 2, 4), "month")).toMatch(/^\d{1,4}\/\d{1,4}$/)
+    })
+
   it("keeps year-only strings unchanged in every style", () => {
     kDateStyles.forEach(style => expect(formatDate("2026", "year", style)).toBe("2026"))
   })
