@@ -62,20 +62,20 @@ export function sliderTypeLog(name: string, to: SliderType, from: SliderType) {
 }
 
 export function scaleTypeLog(name: string, scaleType: ISliderScaleType) {
-  return logMessageWithReplacement('sliderScaleType: { "name": "%@", "to": "%@" }', { name, scaleType }, kCategory)
+  return logMessageWithReplacement('sliderScaleType: { "name": "%@", "to": "%@" }', { name, to: scaleType }, kCategory)
 }
 
 export function minimumLog(name: string, min: number) {
-  return logMessageWithReplacement('sliderChangeMinimum: { "name": "%@", "to": %@ }', { name, min }, kCategory)
+  return logMessageWithReplacement('sliderChangeMinimum: { "name": "%@", "to": %@ }', { name, to: min }, kCategory)
 }
 
 export function maximumLog(name: string, max: number) {
-  return logMessageWithReplacement('sliderChangeMaximum: { "name": "%@", "to": %@ }', { name, max }, kCategory)
+  return logMessageWithReplacement('sliderChangeMaximum: { "name": "%@", "to": %@ }', { name, to: max }, kCategory)
 }
 
 export function dateUnitLog(name: string, dateMultipleOfUnit: DateUnit) {
   return logMessageWithReplacement('sliderDateMultipleOfUnit: { "name": "%@", "to": "%@" }',
-                                   { name, dateMultipleOfUnit }, kCategory)
+                                   { name, to: dateMultipleOfUnit }, kCategory)
 }
 
 export function configureFromAttributeLog(name: string, dataset: string, attribute: string) {
@@ -89,7 +89,7 @@ export function rangeChangeLog(name: string, [low, high]: [number, number], [fro
 }
 
 export function rangeWidthLog(name: string, rangeWidth: number) {
-  return logMessageWithReplacement('sliderRangeWidth: { "name": "%@", "to": %@ }', { name, rangeWidth }, kCategory)
+  return logMessageWithReplacement('sliderRangeWidth: { "name": "%@", "to": %@ }', { name, to: rangeWidth }, kCategory)
 }
 
 export function resumeSelectionLog(name: string, low: number, high: number) {

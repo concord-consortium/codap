@@ -282,8 +282,8 @@ now refused as a whole.
 | `value` | `number` | optional | `V2Slider` |
 <!-- END GENERATED: values-slider -->
 
-`get` returns three more properties, which describe what the slider is configured to do and are
-read only: `create` and `update` ignore them. `sliderType` is `variable`, `visibility` or
+`get` also returns properties that describe what the slider is configured to do, which are read
+only: `create` and `update` ignore them. `sliderType` is `variable`, `visibility` or
 `selection`. While the slider is bound to an attribute, `dataContext` and `attribute` name it, and a
 visibility or selection slider adds its range as `lowValue` and `highValue`. Its notifications
 carry the same properties, without `type`, as `state`; see

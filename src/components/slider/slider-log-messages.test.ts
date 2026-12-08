@@ -51,17 +51,27 @@ describe("slider log messages", () => {
       message: 'sliderType: { "name": "v1", "to": "visibility" }',
       args: { name: "v1", to: "visibility", from: "variable" }
     })
-    expect(scaleTypeLog("v1", "date").message).toBe('sliderScaleType: { "name": "v1", "to": "date" }')
-    expect(minimumLog("v1", 0).message).toBe('sliderChangeMinimum: { "name": "v1", "to": 0 }')
-    expect(maximumLog("v1", 12).message).toBe('sliderChangeMaximum: { "name": "v1", "to": 12 }')
-    expect(dateUnitLog("v1", "day").message).toBe('sliderDateMultipleOfUnit: { "name": "v1", "to": "day" }')
+    expect(scaleTypeLog("v1", "date")).toMatchObject({
+      message: 'sliderScaleType: { "name": "v1", "to": "date" }', args: { name: "v1", to: "date" }
+    })
+    expect(minimumLog("v1", 0)).toMatchObject({
+      message: 'sliderChangeMinimum: { "name": "v1", "to": 0 }', args: { name: "v1", to: 0 }
+    })
+    expect(maximumLog("v1", 12)).toMatchObject({
+      message: 'sliderChangeMaximum: { "name": "v1", "to": 12 }', args: { name: "v1", to: 12 }
+    })
+    expect(dateUnitLog("v1", "day")).toMatchObject({
+      message: 'sliderDateMultipleOfUnit: { "name": "v1", "to": "day" }', args: { name: "v1", to: "day" }
+    })
     expect(configureFromAttributeLog("v1", "Mammals", "Height").message)
       .toBe('sliderConfigureFromAttribute: { "name": "v1", "dataset": "Mammals", "attribute": "Height" }')
     expect(rangeChangeLog("v1", [2, 5], [1, 4])).toMatchObject({
       message: 'sliderRangeChange: { "name": "v1", "to": [2, 5] }',
       args: { name: "v1", low: 2, high: 5, fromLow: 1, fromHigh: 4 }
     })
-    expect(rangeWidthLog("v1", 3).message).toBe('sliderRangeWidth: { "name": "v1", "to": 3 }')
+    expect(rangeWidthLog("v1", 3)).toMatchObject({
+      message: 'sliderRangeWidth: { "name": "v1", "to": 3 }', args: { name: "v1", to: 3 }
+    })
     expect(resumeSelectionLog("v1", 2, 5).message).toBe('sliderResumeSelection: { "name": "v1", "range": [2, 5] }')
   })
 })
