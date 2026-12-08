@@ -533,6 +533,23 @@ describe("SliderComponent: the range's keyboard stop", () => {
     }
   })
 
+  it("reports the range from before the keys when their change is undone", async () => {
+    const { content, tile, slider } = await setupRange()
+    renderSlider(tile)
+    const range = screen.getByRole("slider")
+    await withSliderHistory(async settle => {
+      fireEvent.keyDown(range, { key: "ArrowRight" })
+      fireEvent.keyUp(range, { key: "ArrowRight" })
+      await act(() => settle())
+      const events = spySliderEvents(content)
+      act(() => appState.document.undoLastAction())
+      await act(() => settle())
+      expect([slider.rangeLow, slider.rangeHigh]).toEqual([2, 3])
+      expect(events.notices().filter(values => values.operation === "change slider value"))
+        .toEqual([expect.objectContaining({ to: 2, state: expect.objectContaining({ lowValue: 2, highValue: 3 }) })])
+    })
+  })
+
   it("doesn't commit keys that end where they began, so neither plugins nor the log hear of a change", async () => {
     const { tile, slider } = await setupRange()
     renderSlider(tile)
@@ -1386,7 +1403,7 @@ describe("SliderComponent: logs and plugin notices of value changes", () => {
   it("logs a rename as V2's expression, as one undoable change, without a component notice", async () => {
     const { content, tile, slider } = await setupSliderAndData()
     renderSlider(tile)
-    const shown = (screen.getByTestId("slider-variable-value-text-input")).value
+    const shown = screen.getByTestId<HTMLInputElement>("slider-variable-value-text-input").value
     const oldName = slider.name
     await withSliderHistory(async settle => {
       const events = spySliderEvents(content)

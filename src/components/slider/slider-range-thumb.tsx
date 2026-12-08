@@ -11,6 +11,7 @@ import { ITileModel } from "../../models/tiles/tile-model"
 import { ISliderModel } from "./slider-model"
 import { rangeChangeOptions } from "./slider-range-change"
 import { rangeForKey, rangesMatch } from "./slider-range-keyboard"
+import { getSliderState, ISliderState } from "./slider-state"
 import { formatSliderValue } from "./slider-utils"
 import { useSliderAnimation } from "./use-slider-animation"
 
@@ -105,6 +106,8 @@ interface IProps {
 interface IKeyBurst {
   startLow: number
   startHigh: number
+  // the state the burst began from, which undoing its change restores
+  startState: ISliderState
   heldKeys: Set<string>
 }
 
@@ -118,7 +121,7 @@ export const SliderRangeThumb = observer(function SliderRangeThumb({
   const sliderModel = isAliveSafe(_sliderModel) ? _sliderModel : undefined
   const layout = useAxisLayoutContext()
   const scale = layout.getAxisMultiScale("bottom")
-  const dragRef = useRef<{ startX: number, startLow: number, moved: boolean } | null>(null)
+  const dragRef = useRef<{ startX: number, startLow: number, moved: boolean, startState: ISliderState } | null>(null)
   const rangeRef = useRef<HTMLDivElement | null>(null)
   const keyBurstRef = useRef<IKeyBurst | null>(null)
   const { isFocusVisible, focusProps } = useFocusRing()
@@ -173,7 +176,8 @@ export const SliderRangeThumb = observer(function SliderRangeThumb({
     e.currentTarget.setPointerCapture(e.pointerId)
     // so the keys move the range once it's been dragged
     rangeRef.current?.focus({ preventScroll: true })
-    dragRef.current = { startX: e.clientX, startLow: sliderModel.rangeLow, moved: false }
+    dragRef.current = { startX: e.clientX, startLow: sliderModel.rangeLow, moved: false,
+                        startState: getSliderState(sliderModel) }
   }
   const lowForPointer = (clientX: number) => {
     const drag = dragRef.current!
@@ -198,7 +202,8 @@ export const SliderRangeThumb = observer(function SliderRangeThumb({
     if (!drag?.moved) return
     // commit where the last move left the range
     const low = sliderModel.rangeLow
-    sliderModel.applyModelChange(() => sliderModel.moveRange(low), rangeChangeOptions(sliderModel, tile))
+    sliderModel.applyModelChange(() => sliderModel.moveRange(low),
+                                 rangeChangeOptions(sliderModel, tile, drag.startState))
   }
   // Keys change the range dynamically, as a drag does, and the change is committed when the last of the range's keys
   // is released or focus leaves, so holding a key down makes one undoable change.
@@ -214,7 +219,8 @@ export const SliderRangeThumb = observer(function SliderRangeThumb({
     e.stopPropagation()
     // playback would move the range out from under the key
     if (running) setRunning(false)
-    const burst = keyBurstRef.current ??= { startLow: low, startHigh: high, heldKeys: new Set() }
+    const burst = keyBurstRef.current ??=
+      { startLow: low, startHigh: high, startState: getSliderState(sliderModel), heldKeys: new Set() }
     burst.heldKeys.add(e.key)
     sliderModel.applyModelChange(
       () => change.kind === "move"
@@ -243,7 +249,8 @@ export const SliderRangeThumb = observer(function SliderRangeThumb({
       return
     }
     // commits the dynamic width, too
-    sliderModel.applyModelChange(() => sliderModel.moveRange(low), rangeChangeOptions(sliderModel, tile))
+    sliderModel.applyModelChange(() => sliderModel.moveRange(low),
+                                 rangeChangeOptions(sliderModel, tile, burst.startState))
   }
   // the range's value is its low end, which stops short of the axis's max by the width
   const [lowMin, lowMax] = sliderModel.valueDomain

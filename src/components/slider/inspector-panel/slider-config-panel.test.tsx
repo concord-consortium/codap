@@ -8,7 +8,7 @@ import { featureFlagManager } from "../../../models/feature-flags/feature-flag-m
 import { TreeManager } from "../../../models/history/tree-manager"
 import { getTitle } from "../../../models/tiles/tile-content-info"
 import { ISliderModel } from "../slider-model"
-import { addDates, setupSliderAndData } from "../slider-test-utils"
+import { addDates, setupSliderAndData, spySliderEvents } from "../slider-test-utils"
 import { durationUnitSeconds } from "../../../utilities/date-utils"
 import { SliderConfigPalette } from "./slider-config-panel"
 
@@ -122,6 +122,21 @@ describe("SliderConfigPalette", () => {
     expect(input).toHaveValue("2.3")
     await userEvent.tab()
     expect(slider.rangeWidth).toBe(2.345)
+  })
+
+  it("logs a width in the slider entries' style and notifies plugins with the range", async () => {
+    const { content, slider } = await setupBoundSlider()
+    renderPalette(slider)
+    const events = spySliderEvents(content)
+    const input = screen.getByTestId("slider-range-width-input")
+    await userEvent.clear(input)
+    await userEvent.type(input, "2{Enter}")
+    expect(events.logs().map(({ message }) => message))
+      .toEqual([`sliderRangeWidth: { "name": "${slider.name}", "to": 2 }`])
+    expect(events.notices()).toEqual([expect.objectContaining({
+      operation: "change slider value",
+      state: expect.objectContaining({ lowValue: slider.rangeLow, highValue: slider.rangeHigh })
+    })])
   })
 
   it("ignores an empty width", async () => {

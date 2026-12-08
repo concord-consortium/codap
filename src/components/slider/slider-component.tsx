@@ -166,7 +166,7 @@ export const SliderComponent = observer(function SliderComponent({ tile } : ITil
       // a press that changed nothing shouldn't round the range to the step or create an undo entry
       if (rangeChangedRef.current) {
         sliderModel.applyModelChange(() => sliderModel.setRange(...rangeForHandles(values)),
-                                     rangeChangeOptions(sliderModel, tile))
+                                     rangeChangeOptions(sliderModel, tile, pressStartState))
       }
       endPress()
       return

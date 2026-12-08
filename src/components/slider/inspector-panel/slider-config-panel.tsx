@@ -6,6 +6,7 @@ import {
 } from "react-aria-components"
 import ConfigurationIcon from "../../../assets/icons/inspector-panel/configuration-icon.svg"
 import { logStringifiedObjectMessage } from "../../../lib/log-message"
+import { rangeWidthLog } from "../slider-log-messages"
 import { getTileModel } from "../../../models/tiles/tile-model"
 import { durationUnitSeconds, getDateUnitLabel } from "../../../utilities/date-utils"
 import { t } from "../../../utilities/translation/translate"
@@ -87,7 +88,7 @@ export const SliderConfigPalette =
         // the slider's value can change: a width of zero snaps the range to the data, and a wider width can move the
         // range to keep it on the axis
         ...rangeChangeOptions(sliderModel, getTileModel(sliderModel)),
-        log: logStringifiedObjectMessage("sliderRangeWidth: %@", {name: sliderModel.name, rangeWidth})
+        log: rangeWidthLog(sliderModel.name, rangeWidth)
       })
     }
 
