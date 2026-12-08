@@ -91,7 +91,13 @@ checked only the new collection's own attributes.)
 
 `create` replies with an array of `{ id, name }`, one for each collection object that had a
 name. If a collection with that name already exists, no new collection is made, and the reply
-gives the existing collection's id; see [Known limitations](#known-limitations).
+gives the existing collection's id. As in v2, the request then updates that collection's
+attributes: each attribute it describes that the collection has is updated, as `update` on
+[`attribute`](attribute.md) would, and each it lacks is created. Those attributes are then put
+first, in the order the request lists them, ahead of the collection's other attributes. An
+attribute whose name another collection uses is neither created nor moved; v2 moved an attribute
+given with its `id` and `collection` into this collection. `parent`, `title` and `labels` are
+ignored.
 
 A collection object without a `name` is skipped and does not appear in the reply. (v2 created a
 collection with no name.)
@@ -113,17 +119,27 @@ optional.
 
 | Property | Type | Notes |
 |---|---|---|
+| `name` | String | The new name, as in v2. An empty name is ignored. Another collection may already have the name; as in v2, nothing checks |
 | `title` | String | The new title. An empty title is ignored. (v2 cleared the title, so the name was shown instead) |
 | `labels` | Object | Labels to set, as above. New in v3: v2 accepted labels only on `create` |
 
-Other properties are ignored, including `name` and `parent`; see
-[Known limitations](#known-limitations) for `name`. `update` replies `{ "success": true }`,
+Other properties are ignored, including `parent`. `update` replies `{ "success": true }`,
 including when `values` is missing.
 
 ### What `delete` does
 
-`delete` removes the collection and its attributes. The cases of the remaining collections are
-regrouped, and no item is deleted. The reply carries the deleted collection's id:
+`delete` removes the collection and its attributes, and the cases of the remaining collections
+are regrouped. As in v2, a data context's only collection cannot be deleted.
+
+When the collection deleted is the last one, the collection above it becomes the last, and each of
+its cases should then stand for one item. As in v2, the extra items are deleted to make that so:
+each case of the new last collection keeps its first item. Unlike v2, items that aren't shown —
+set aside, or hidden by the filter formula or a slider — are kept; v2 deleted set-aside items
+too. Deleting any other collection
+deletes no items. Deleting the last collection's last attribute, through
+[`attribute`](attribute.md) or in the case table, deletes the collection the same way.
+
+The reply carries the deleted collection's id:
 
 ```json
 { "success": true, "values": { "collections": [ 36 ] } }
@@ -268,34 +284,12 @@ collection.
 { "success": true, "values": { "collections": [ 35 ] } }
 ```
 
-## Known limitations
-
-**`delete` removes the only collection.** v2 refused to delete a data context's last remaining
-collection and replied with an error. v3 deletes it, with its attributes, and leaves a data
-context with no collections and no attributes. This is a known bug. Until it is fixed, do not
-delete a collection unless the data context has another.
-
-**Deleting the last collection keeps every item.** When the collection deleted is the last one,
-the collection above it becomes the last, and each of its cases should then stand for one item.
-v2 deleted the extra items to make that so, keeping one item for each case of the new last
-collection. v3 keeps every item, so the new last collection shows one case per item, with
-repeated values. This is a known bug.
-
-**`create` with an existing name ignores the attributes.** When a collection with the name
-already exists, v2 added to it any attributes the request described that it did not have,
-updated the ones it did have, and put them in the request's order. v3
-adds none; it only replies with the existing collection's id. This is a known bug. Until it is
-fixed, add attributes to an existing collection with `create` on
-[`attribute`](attribute.md).
-
-**`update` does not rename a collection.** v2 changed the collection's name when `update`
-included `name`, which is also how v2's own case table renamed collections. v3 ignores `name`.
-This is a known bug. Until it is fixed, a plugin cannot rename a collection.
-
 ## Notifications
 
 `create` notifies the plugins listening to the data context with `createCollection` on
-`dataContextChangeNotice[<context>]`, one for each collection created. `update` and `delete` send
+`dataContextChangeNotice[<context>]`, one for each collection created. A collection that already
+existed sends `createAttributes` for the attributes the request added to it and `updateAttributes`
+for the ones it updated, rather than `createCollection`. `update` and `delete` send
 `updateCollection` and `deleteCollection`. `collectionList` sends none. See
 [the notification catalog](../notifications.md#data-changes--datacontextchangenoticecontext) for
 what each carries.
@@ -307,9 +301,10 @@ what each carries.
 | `DataContext not found` | the selector's data context does not resolve |
 | `Collection not found` | `get`, `update` or `delete` whose `collection` segment is missing or names no collection |
 | `A values object is required for this request.` | `create` with no `values` |
+| `Cannot delete a data context's only collection` | `delete` on a data context's only collection |
 
 v2 reported a data context that does not exist as an error saying it could not resolve the data
-context, and a `delete` that failed as "Delete failed".
+context, and a `delete` that failed, including one on the only collection, as "Delete failed".
 
 ## See also
 

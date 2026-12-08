@@ -8,11 +8,11 @@ import { t } from "../utilities/translation/translate"
 import { isV2CaseTableComponent } from "./data-interactive-component-types"
 import { getDIHandler } from "./data-interactive-handler"
 import {
-  DIAction, DIHandlerFnResult, DIRequest, DIRequestCallback, DIRequestResponse
+  DIAction, DIHandlerFnResult, DIRequest, DIRequestCallback, DIRequestResponse, DIResources, DIResourceSelector
 } from "./data-interactive-types"
 import { IDefaultDataContextLink } from "./default-data-context-link"
 import { createItemsInSegments } from "./handlers/item-handler"
-import { errorResult } from "./handlers/di-results"
+import { collectionNotFoundResult, errorResult } from "./handlers/di-results"
 import { withNoticeBatch } from "./notification-batch"
 import { withNotificationRequester } from "./notification-requester"
 import { RequestWorkUnit, takeNextWorkUnit, workUnitSize } from "./request-coalescer"
@@ -51,6 +51,7 @@ export async function processAction(
   const resourceSelector = parseResourceSelector(action.resource)
   const resources = resolveResources(resourceSelector, action.action, tile, cfm, hostPageDataContextLink)
   const type = resourceSelector.type ?? ""
+  if (isUnresolvedNumericCollection(resourceSelector, resources)) return collectionNotFoundResult
   const a = action.action
   const func = getDIHandler(type)?.[a]
   if (!func) return errorResult(t("V3.DI.Error.unsupportedAction", { vars: [a, type] }))
@@ -59,6 +60,15 @@ export async function processAction(
   const actionResult = await withNotificationRequester(tile?.id ?? requesterId,
                                                        () => withNoticeBatch(() => func(resources, action.values)))
   return actionResult ?? errorResult(t("V3.DI.Error.undefinedResponse"))
+}
+
+// A numeric collection segment that matches no collection fails the request, as in V2, which couldn't resolve
+// it (data_interactive_phone_handler.js:302-306, 372-375). V2 ignored a name that matched none, and so does
+// CODAP. A collection request's handler reports a missing collection itself.
+function isUnresolvedNumericCollection(resourceSelector: DIResourceSelector, resources: DIResources) {
+  const { collection, type } = resourceSelector
+  return !!collection && !isNaN(Number(collection)) && !!resources.dataContext && !resources.collection &&
+    type !== "collection"
 }
 
 /**
@@ -208,14 +218,15 @@ export function setupRequestQueueProcessor(
   async function processCoalescedRun(unit: Extract<RequestWorkUnit<RequestPair>, { type: "coalesced" }>) {
     const { resource, members, segments } = unit
 
-    const { dataContext } = resolveResources(
-      parseResourceSelector(resource), "create", processOptions.tile, processOptions.cfm,
-      processOptions.hostPageDataContextLink)
+    const resourceSelector = parseResourceSelector(resource)
+    const resources = resolveResources(
+      resourceSelector, "create", processOptions.tile, processOptions.cfm, processOptions.hostPageDataContextLink)
+    const { dataContext } = resources
 
-    // When the dataContext can't be resolved, the batched create never runs and nothing is
-    // mutated, so it's safe to process the members individually for exact per-request semantics
-    // (each gets its own dataContextNotFoundResult).
-    if (!dataContext) {
+    // When the dataContext can't be resolved, or a numeric collection segment matches none, the batched
+    // create never runs and nothing is mutated, so it's safe to process the members individually for exact
+    // per-request semantics (each gets its own error).
+    if (!dataContext || isUnresolvedNumericCollection(resourceSelector, resources)) {
       let tableModified = false
       for (const member of members) {
         tableModified = (await processSingleRequest(member)) || tableModified

@@ -26,6 +26,11 @@ describe("DataInteractive AttributeLocationHandler", () => {
     expect(handler.update?.(
       resources, { collection: "parent", position: 0 }
     ).success).toBe(false)
+    // A destination collection that doesn't exist moves nothing, as in V2
+    expect(handler.update?.(resources, { collection: "nowhere", position: 1 }))
+      .toEqual({ success: false, values: { error: "Collection not found" } })
+    expect(handler.update?.(resources, { collection: 999, position: 1 }).success).toBe(false)
+    expect(collectionAttributes(c1)?.[0]?.id).toBe(a1.id)
 
     // Move attribute within the ungrouped collection
     // Indexes snap to the end of the array
