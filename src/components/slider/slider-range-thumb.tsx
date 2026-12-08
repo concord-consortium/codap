@@ -8,6 +8,7 @@ import { isAliveSafe } from "../../utilities/mst-utils"
 import { t } from "../../utilities/translation/translate"
 import { useAxisLayoutContext } from "../axis/models/axis-layout-context"
 import { ITileModel } from "../../models/tiles/tile-model"
+import { SliderStopReason } from "./slider-types"
 import { ISliderModel } from "./slider-model"
 import { rangeChangeOptions } from "./slider-range-change"
 import { rangeForKey, rangesMatch } from "./slider-range-keyboard"
@@ -92,7 +93,7 @@ interface IProps {
   sliderModel: ISliderModel
   tile?: ITileModel
   running: boolean
-  setRunning: (running: boolean) => void
+  setRunning: (running: boolean, reason?: SliderStopReason) => void
   state: SliderState
   trackRef: RefObject<HTMLDivElement | null>
   step: number
@@ -118,7 +119,7 @@ export const SliderRangeThumb = observer(function SliderRangeThumb({
   const sliderModel = isAliveSafe(_sliderModel) ? _sliderModel : undefined
   const layout = useAxisLayoutContext()
   const scale = layout.getAxisMultiScale("bottom")
-  const dragRef = useRef<{ startX: number, startLow: number, moved: boolean } | null>(null)
+  const dragRef = useRef<{ startX: number, startLow: number, startHigh: number, moved: boolean } | null>(null)
   const rangeRef = useRef<HTMLDivElement | null>(null)
   const keyBurstRef = useRef<IKeyBurst | null>(null)
   const { isFocusVisible, focusProps } = useFocusRing()
@@ -169,11 +170,12 @@ export const SliderRangeThumb = observer(function SliderRangeThumb({
     // only the primary pointer's main button drags (not a right-click or a second finger)
     if (!e.isPrimary || e.button !== 0) return
     // as the keys do, grabbing the range stops playback, which would otherwise move it out from under the pointer
-    if (running) setRunning(false)
+    if (running) setRunning(false, "userChange")
     e.currentTarget.setPointerCapture(e.pointerId)
     // so the keys move the range once it's been dragged
     rangeRef.current?.focus({ preventScroll: true })
-    dragRef.current = { startX: e.clientX, startLow: sliderModel.rangeLow, moved: false }
+    dragRef.current = { startX: e.clientX, startLow: sliderModel.rangeLow, startHigh: sliderModel.rangeHigh,
+                        moved: false }
   }
   const lowForPointer = (clientX: number) => {
     const drag = dragRef.current!
@@ -198,7 +200,8 @@ export const SliderRangeThumb = observer(function SliderRangeThumb({
     if (!drag?.moved) return
     // commit where the last move left the range
     const low = sliderModel.rangeLow
-    sliderModel.applyModelChange(() => sliderModel.moveRange(low), rangeChangeOptions(sliderModel, tile))
+    sliderModel.applyModelChange(() => sliderModel.moveRange(low),
+                                 rangeChangeOptions(sliderModel, tile, [drag.startLow, drag.startHigh]))
   }
   // Keys change the range dynamically, as a drag does, and the change is committed when the last of the range's keys
   // is released or focus leaves, so holding a key down makes one undoable change.
@@ -213,8 +216,9 @@ export const SliderRangeThumb = observer(function SliderRangeThumb({
     e.preventDefault()
     e.stopPropagation()
     // playback would move the range out from under the key
-    if (running) setRunning(false)
-    const burst = keyBurstRef.current ??= { startLow: low, startHigh: high, heldKeys: new Set() }
+    if (running) setRunning(false, "userChange")
+    const burst = keyBurstRef.current ??=
+      { startLow: low, startHigh: high, heldKeys: new Set() }
     burst.heldKeys.add(e.key)
     sliderModel.applyModelChange(
       () => change.kind === "move"
@@ -243,7 +247,8 @@ export const SliderRangeThumb = observer(function SliderRangeThumb({
       return
     }
     // commits the dynamic width, too
-    sliderModel.applyModelChange(() => sliderModel.moveRange(low), rangeChangeOptions(sliderModel, tile))
+    sliderModel.applyModelChange(() => sliderModel.moveRange(low),
+                                 rangeChangeOptions(sliderModel, tile, [burst.startLow, burst.startHigh]))
   }
   // the range's value is its low end, which stops short of the axis's max by the width
   const [lowMin, lowMax] = sliderModel.valueDomain

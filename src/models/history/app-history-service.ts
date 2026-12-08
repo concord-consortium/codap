@@ -25,11 +25,14 @@ function resolveNotifications(notify?: INotify): ICoreNotification[] {
     .filter(_notification => !!_notification)
 }
 
+// a notice kept for an undo or redo, or a function that builds it when it's sent
+type IEntryNotice = ICoreNotification | (() => Maybe<ICoreNotification>)
+
 export class AppHistoryService implements IHistoryService {
   tileEnv?: IDependencies
   // the notices to send when a history entry is undone or redone, by entry id. They hold callbacks, so they
   // can't be kept on the (MST) history entry itself.
-  private entryNotices = new Map<string, { undo: ICoreNotification[], redo: ICoreNotification[] }>()
+  private entryNotices = new Map<string, { undo: IEntryNotice[], redo: IEntryNotice[] }>()
 
   setDependencies(dependencies: IDependencies) {
     this.tileEnv = dependencies
@@ -57,14 +60,18 @@ export class AppHistoryService implements IHistoryService {
     }
 
     // Keep the notices to send when this change is undone or redone
-    const { undoNotify, redoNotify } = options || {}
-    const historyEntryId = (undoNotify || redoNotify) && getRunningActionCall()?.env?.historyEntryId
+    const { undoNotify, redoNotify, undoNotifyWhenSent, redoNotifyWhenSent } = options || {}
+    const historyEntryId = (undoNotify || redoNotify || undoNotifyWhenSent || redoNotifyWhenSent) &&
+                           getRunningActionCall()?.env?.historyEntryId
     if (historyEntryId) {
       // several changes in one entry: undo reverses them, so their undo notices go out last change first
       const prior = this.entryNotices.get(historyEntryId)
+      const whenSent = (notice?: () => Maybe<ICoreNotification>) => notice ? [notice] : []
+      const undo: IEntryNotice[] = [...resolveNotifications(undoNotify), ...whenSent(undoNotifyWhenSent)]
+      const redo: IEntryNotice[] = [...resolveNotifications(redoNotify), ...whenSent(redoNotifyWhenSent)]
       this.entryNotices.set(historyEntryId, {
-        undo: [...resolveNotifications(undoNotify), ...(prior?.undo ?? [])],
-        redo: [...(prior?.redo ?? []), ...resolveNotifications(redoNotify)]
+        undo: [...undo, ...(prior?.undo ?? [])],
+        redo: [...(prior?.redo ?? []), ...redo]
       })
     }
 
@@ -102,7 +109,10 @@ export class AppHistoryService implements IHistoryService {
   // Send every plugin the notices kept for a history entry that was just undone or redone. Nobody requested
   // the undo or redo, so nobody is left out.
   sendUndoRedoNotices(historyEntryId: string | undefined, operation: "undo" | "redo") {
-    const notices = historyEntryId ? this.entryNotices.get(historyEntryId)?.[operation] : undefined
+    const entryNotices = historyEntryId ? this.entryNotices.get(historyEntryId)?.[operation] : undefined
+    // those built when sent are built now, after the undo or redo has run
+    const notices = entryNotices?.map(notice => typeof notice === "function" ? notice() : notice)
+      .filter(notice => !!notice)
     // held with the document notice that precedes them, while a batch is open (see notification-batch.ts)
     const notify = this.tileEnv?.notify
     if (notify) notices?.forEach(({ message, callback }) => sendNotice(notify, message, callback ?? (() => null)))

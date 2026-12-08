@@ -45,7 +45,7 @@ const copyLink = () => screen.getByRole("button", { name: "Copy link" })
 const versionField = () => screen.getByRole("textbox", { name: "CODAP version" })
 
 describe("LinkActions", () => {
-  it("on a staging page offers no version, and copies Open's address", async () => {
+  it("on a staging page offers no version, and copies Open in CODAP's address", async () => {
     render(<LinkActions location={kStaging} id={kId} settings={kSettings} dirty={false} />)
     expect(screen.queryByRole("textbox", { name: "CODAP version" })).toBeNull()
     expect(screen.getByRole("link", { name: "Open in CODAP" }))
@@ -164,9 +164,18 @@ describe("LinkActions", () => {
     expect(versionField()).toHaveAttribute("aria-describedby", flag.id)
   })
 
-  it("disables Open and Copy link while there are unsaved changes", () => {
+  it("opens the saved config in the mock partner LMS page beside the authoring page", () => {
+    render(<LinkActions location={kStaging} id={kId} settings={kSettings} dirty={false} />)
+    const open = screen.getByRole("link", { name: "Open in mock LMS page" })
+    expect(open).toHaveAttribute("href", `https://codap.concord.org/app/partner-lms-demo-staging/?partner=${kId}`)
+    expect(open).toHaveAttribute("target", "_blank")
+    expect(open).toHaveAttribute("rel", "noopener noreferrer")
+  })
+
+  it.each(["Open in CODAP", "Open in mock LMS page"])("disables %s and Copy link while there are unsaved changes",
+  name => {
     render(<LinkActions location={kProduction} id={kId} settings={kSettings} dirty={true} />)
-    const open = screen.getByRole("link", { name: "Open in CODAP" })
+    const open = screen.getByRole("link", { name })
     expect(open).not.toHaveAttribute("href")
     expect(open).toHaveAttribute("aria-disabled", "true")
     expect(open).toHaveAttribute("tabindex", "0")
@@ -228,9 +237,11 @@ describe("LinkActions", () => {
     expect(screen.getByRole("status")).toBeEmptyDOMElement()
   })
 
-  it("without the saved settings offers no version and copies Open's address", async () => {
+  it("without the saved settings offers no version or mock LMS page, and copies Open in CODAP's address", async () => {
     render(<LinkActions location={kProduction} id={kId} dirty={false} />)
     expect(screen.queryByRole("textbox", { name: "CODAP version" })).toBeNull()
+    expect(screen.getByRole("link", { name: "Open in CODAP" })).toBeInTheDocument()
+    expect(screen.queryByRole("link", { name: "Open in mock LMS page" })).toBeNull()
     await userEvent.click(copyLink())
     expect(writeText).toHaveBeenCalledWith(`https://codap.concord.org/app/?partner=${kId}`)
   })

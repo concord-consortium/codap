@@ -4,12 +4,16 @@ import {
   Button, ListBox, ListBoxItem, Popover, Select, SelectValue
 } from "react-aria-components"
 import ScaleIcon from "../../../assets/icons/inspector-panel/data-icon.svg"
-import { logStringifiedObjectMessage } from "../../../lib/log-message"
+import { getTileModel } from "../../../models/tiles/tile-model"
 import { convertToDate, createDateFromEpochSeconds, formatDateForInput } from "../../../utilities/date-utils"
 import { t } from "../../../utilities/translation/translate"
 import { If } from "../../common/if"
 import { InspectorPalette } from "../../inspector-panel"
+import { maximumLog, minimumLog, scaleTypeLog } from "../slider-log-messages"
 import { ISliderModel } from "../slider-model"
+import {
+  changeSliderValueNotification, sliderAxisBoundsNotification, sliderChangeNotices
+} from "../slider-notifications"
 import { ISliderScaleType, SliderScaleTypes } from "../slider-types"
 
 import "./slider-settings-panel.scss"
@@ -44,31 +48,45 @@ export const SliderScalesPalette =
         : (dateValue?.valueOf() ?? 0) / 1000
     }
 
+    const tile = getTileModel(sliderModel)
+    // the `change axis bounds` notice an axis drag sends
+    const axisBoundsNotices = () => sliderChangeNotices(tile, sliderAxisBoundsNotification)
+
     const handleScaleTypeChange = (key: React.Key | null) => {
       if (key == null) return
       const value = key as ISliderScaleType
       sliderModel.applyModelChange(() => {
         sliderModel.setScaleType(value)
       }, {
+        // a setting, like the Settings palette's; see changeSliderValueNotification
+        ...sliderChangeNotices(tile, (sliderTile, state) =>
+          changeSliderValueNotification(sliderTile, state, "scaleType")),
         undoStringKey: "V3.Undo.slider.changeScaleType",
         redoStringKey: "V3.Redo.slider.changeScaleType",
-        log: logStringifiedObjectMessage("sliderScaleType: %@",
-          {name: sliderModel.name, scaleType: value})
+        log: scaleTypeLog(sliderModel.name, value)
       })
+    }
+
+    // Moves a value the new bounds leave out as part of the change, as the model would once it ends, so the change's
+    // undo entry has the value the slider is left with. A value they contain stays as it is.
+    const keepValueInBounds = () => {
+      const { boundedValue } = sliderModel
+      if (boundedValue !== sliderModel.value) sliderModel.setValue(boundedValue)
     }
 
     const handleAcceptMinValue = () => {
       if (editedMin == null) return
       setEditedMin(undefined)
       const value = parseValue(editedMin)
-      if (value == null || !isFinite(value)) return
+      if (value == null || !isFinite(value) || value === sliderModel.axis.min) return
       sliderModel.axis.applyModelChange(() => {
         sliderModel.axis.setMinimum(value)
+        keepValueInBounds()
       }, {
+        ...axisBoundsNotices(),
         undoStringKey: "V3.Undo.slider.changeMinimum",
         redoStringKey: "V3.Redo.slider.changeMinimum",
-        log: logStringifiedObjectMessage("sliderChangeMinimum: %@",
-          {name: sliderModel.name, min: value})
+        log: minimumLog(sliderModel.name, value)
       })
     }
 
@@ -82,14 +100,15 @@ export const SliderScalesPalette =
       if (editedMax == null) return
       setEditedMax(undefined)
       const value = parseValue(editedMax)
-      if (value == null || !isFinite(value)) return
+      if (value == null || !isFinite(value) || value === sliderModel.axis.max) return
       sliderModel.axis.applyModelChange(() => {
         sliderModel.axis.setMaximum(value)
+        keepValueInBounds()
       }, {
+        ...axisBoundsNotices(),
         undoStringKey: "V3.Undo.slider.changeMaximum",
         redoStringKey: "V3.Redo.slider.changeMaximum",
-        log: logStringifiedObjectMessage("sliderChangeMaximum: %@",
-          {name: sliderModel.name, max: value})
+        log: maximumLog(sliderModel.name, value)
       })
     }
 

@@ -277,6 +277,16 @@ export const SliderModel = TileContentModel
       }
       return keepValueInBounds(value)
     },
+    // The value (a range slider's low end) the slider keeps once a change to its axis is over: the valueDomain
+    // reaction moves a value outside its domain to the nearer bound, constrained as setValue constrains it (e.g. to a
+    // multiple, or for a zero-width range, to the data).
+    get boundedValue(): number {
+      // (while the axis animates, the value is deliberately left outside its bounds)
+      if (self._isAxisAnimating) return self.rangeLow
+      const [min, max] = self.valueDomain
+      if (self.value >= min && self.value <= max) return self.value
+      return this.constrainValue(self.value < min ? min : max)
+    },
     // the value one playback step further
     nextAnimationValue(sign: 1 | -1, fallbackIncrement: number) {
       const { increment, multipleOf } = self
@@ -516,9 +526,11 @@ export const SliderModel = TileContentModel
     }
   }))
   .actions(self => ({
-    // for the user's direct gestures on the slider, which resume a paused slider
+    // for the user's direct gestures on the slider, which resume a paused slider; returns whether it was paused
     resumeSelection() {
+      const wasPaused = self.isSelectionPaused
       self.applySelection()
+      return wasPaused
     }
   }))
   .actions(self => ({

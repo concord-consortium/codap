@@ -163,6 +163,7 @@ the string is what reaches your plugin.
 | `DataSetMetadata not found for <value>` | — |
 | `Document content not found` | — |
 | `Failed to download and import CSV: <url>` | — |
+| `Failed to parse image data uri: <value>` | — |
 | `Global not found: <value>` | — |
 | `Interactive Frame not found` | `noInteractiveFrameResult` |
 | `Interactive frame content not found` | — |

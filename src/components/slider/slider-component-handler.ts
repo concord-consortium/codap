@@ -12,6 +12,7 @@ import { isDateUnit } from "../../utilities/date-utils"
 import { t } from "../../utilities/translation/translate"
 import { kSliderTileType, kV2SliderType } from "./slider-defs"
 import { ISliderModel, ISliderSnapshot, isSliderModel } from "./slider-model"
+import { getSliderState } from "./slider-state"
 import { AnimationDirections, AnimationModes, isSliderScaleType } from "./slider-types"
 
 function validateInput(values: DIValues | undefined, sliderModel?: ISliderModel):
@@ -155,21 +156,7 @@ export const sliderComponentHandler: DIComponentHandler = {
   },
   get(content) {
     if (isSliderModel(content)) {
-      const animationDirection = AnimationDirections.findIndex(value => value === content.animationDirection)
-      const animationMode = AnimationModes.findIndex(value => value === content.animationMode)
-      return {
-        type: kV2SliderType,
-        animationDirection,
-        animationMode,
-        animationRate: content.animationRate,
-        multipleOf: content.multipleOf,
-        dateMultipleOfUnit: content.dateMultipleOfUnit,
-        scaleType: content.scaleType,
-        globalValueName: content.globalValue.name,
-        lowerBound: content.axis.min,
-        upperBound: content.axis.max,
-        value: content.globalValue.value
-      }
+      return { type: kV2SliderType, ...getSliderState(content) }
     }
   },
 
