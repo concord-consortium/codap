@@ -96,12 +96,46 @@ Code we can reuse:
 These three units have fixed lengths, so bins stay uniform. `BinDetails`, the cell map, histogram geometry and
 dragging are unchanged. The V2 import/export gains one `v3` field for the unit (see "V2 import/export").
 
+### Preparatory refactor: one list of time units (`src/utilities/date-utils.ts`)
+
+There are several overlapping unit lists today:
+
+| List | Contents | Used for |
+|---|---|---|
+| `dateUnits` / `DateUnit` | year … millisecond (no week) | Date *precision*: case table, slider's "multiple of" unit. Order matches V2's precision menu strings |
+| `durationUnits` / `DurationUnit` | `dateUnits` + week | Lengths of time: unit labels, seconds conversion |
+| `SliderWidthUnit` (`slider-utils.ts`) | `durationUnits` − millisecond | Slider range-width menu |
+| `secondsConverter`, `unitsStringToMilliseconds`, `durationUnitSeconds` | — | Three ways to get a unit's length |
+
+Before the bin work, as its own commit with no change in behavior:
+
+1. **`durationUnits` is the master list**, largest first. Derive `dateUnits` from it by removing `"week"`, which
+   keeps the V2 order. `type DateUnit = Exclude<DurationUnit, "week">`. `isDateUnit`, `DatePrecision` and the
+   slider's `types.enumeration([...dateUnits])` keep working.
+2. **One table of unit lengths**, `Record<DurationUnit, number>` in seconds, replaces `secondsConverter` and
+   `unitsStringToMilliseconds`. `durationUnitSeconds` reads from it; current callers of the other two move to it.
+   The values stay the same (month = 30 days, year = 365 days).
+3. **One type for the duration menus**:
+   - `type MenuDurationUnit = Exclude<DurationUnit, "millisecond">`, with a matching `menuDurationUnits` array.
+   - It replaces `SliderWidthUnit` and `kSliderWidthUnits` in `slider-utils.ts` and is reused for the bin width
+     unit.
+
+Left alone:
+- **Precision and duration stay separate types.** A date isn't shown "to the week", so deriving one from the other
+  states the relationship without merging the two ideas.
+- **`EDateTimeLevel`**, the date axis's numeric levels, is an axis refactor that isn't needed here.
+- **`dateTimeDurationUnit` in `graph-utils.ts`** uses 365.25 days per year, where the table uses 365. That
+  inconsistency is noted but not changed here.
+- **`decade`** is decided in the calendar step. Adding it to the master list would also add it to the slider's
+  width menu for very long spans, and it needs new translated strings.
+
 ### Model (`binned-dot-plot-model.ts`)
 
-- Add a persisted prop `_binWidthUnit: types.maybe(types.enumeration([...kBinWidthUnits]))`, where
-  `kBinWidthUnits = ["second", "minute", "hour"] as const`.
+- Add a persisted prop `_binWidthUnit: types.maybe(types.enumeration([...menuDurationUnits]))`.
+  - The model accepts the full set of units from step 1. The **menu** offers only the fixed-length units (hour,
+    minute, second) for now, so adding calendar units later changes the menu, not the document format.
   - A missing value means seconds, so existing documents keep their bins in seconds.
-  - The calendar units are added to this list in a later step.
+  - Until calendar bins exist, treat a calendar unit coming from a document or plugin as seconds, or reject it.
 - `_binWidth` keeps its meaning: **seconds**. Nothing downstream changes, and V2 export still writes the width in
   seconds.
 - New views:
@@ -128,8 +162,9 @@ Keeping the unit in its own property now makes that change additive.
 
 ### Inspector (`display-config-palette.tsx`)
 
-- When `dataConfiguration.primaryAttributeType === "date"`, put a unit `Select` next to the bin-width `Input`, built
-  the same way as the slider's width control:
+- When `dataConfiguration.primaryAttributeType === "date"`, put a unit `Select` next to the bin-width `Input`. In
+  step 1 it offers hours, minutes and seconds (a subset of `menuDurationUnits`). It is built the same way as the
+  slider's width control:
   - react-aria `Select` / `Button` / `Popover` / `ListBox`
   - `getDateUnitLabel(unit, count)` for labels
   - the field and the menu act as one control: a unit chosen while an edit is pending applies to that edit, so
@@ -207,7 +242,10 @@ Jan 1, years divisible by 10)?
   initialization
 - `src/components/graph/plots/binned-dot-plot/bin-details.ts`: date default width
 - `src/components/graph/components/inspector-panel/display-config-palette.tsx` and `.scss`: the unit select
-- `src/utilities/date-utils.ts`: reuse `durationUnitSeconds` and `getDateUnitLabel`
+- `src/utilities/date-utils.ts`: the unit-list refactor (master `durationUnits`, derived `dateUnits`, one
+  seconds table, `MenuDurationUnit`); reuse `getDateUnitLabel`
+- `src/components/slider/slider-utils.ts` and slider callers of `secondsConverter` / `unitsStringToMilliseconds`:
+  switch to the shared type and table
 - `src/utilities/translation/lang/en-US.json5`: the menu's aria-label
 - `src/components/graph/v2-graph-exporter.ts`, `src/components/graph/v2-graph-importer.ts`,
   `src/v2/codap-v2-type-utils.ts`, `src/v2/codap-v2-types.ts`: `v3.binWidthUnit`
@@ -215,6 +253,8 @@ Jan 1, years divisible by 10)?
 ## Verification
 
 - Jest:
+  - Unit-list refactor: existing `date-utils`, slider and graph tests pass unchanged; add a test that `dateUnits`
+    equals `durationUnits` without week, in the original order, and that the seconds table matches the old values.
   - `binned-dot-plot-model.test.ts`: the unit defaults to seconds; the count and the stored seconds agree; the
     snapshot round-trips; undo/redo of a width + unit change.
   - `bin-details.test.ts`: the date default width picks the right unit and rounds the count to 1, 2 or 5 × 10ⁿ.
