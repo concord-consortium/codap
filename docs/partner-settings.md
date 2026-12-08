@@ -406,9 +406,10 @@ accepts a share link as a valid https link.
 
 When a link from the Share dialog is pasted, dropped or autofilled into a
 document's link, the page replaces it with the document's file address and
-announces the change. A link counts when it is on a `concord.org` host, or is the
-Share dialog's embed code with such a link as its iframe's `src`; embed code for
-another page gets the ordinary message for a link that isn't one. A link typed a
+announces the change. A link counts when it is on a `concord.org` host and carries
+a `#shared=`, `documentId` or `wrappedInteractive` parameter, or is embed code whose
+iframe `src` is such a link; embed code for any other page gets the ordinary
+message for a link that isn't one. A link typed a
 character at a time is left alone, since part of one can name another document.
 
 The page reads `<ref>` the way the cloud-file-manager does. It is either the file

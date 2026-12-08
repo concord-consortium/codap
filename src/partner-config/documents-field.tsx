@@ -54,7 +54,7 @@ interface IItemProps {
   onSettled: () => void
   // the id of the setting's note, which says what a document link is
   noteId?: string
-  onLinkReplaced: (url: string) => void
+  onLinkReplaced: (label: string, url: string) => void
 }
 
 function ItemEditor(props: IItemProps) {
@@ -151,7 +151,7 @@ function ItemEditor(props: IItemProps) {
                       const { value } = e.target
                       const url = documentLinkFromInput(value, text("url"), (e.nativeEvent as InputEvent).inputType)
                       set({ url })
-                      if (url !== value) onLinkReplaced(url)
+                      if (url !== value) onLinkReplaced(label, url)
                     }}
                     onPaste={e => {
                       // a paste that leaves the link as it was fires no change, so a share link pasted over itself
@@ -163,7 +163,7 @@ function ItemEditor(props: IItemProps) {
                       if (url) {
                         e.preventDefault()
                         set({ url })
-                        onLinkReplaced(url)
+                        onLinkReplaced(label, url)
                       }
                     }} />
                   <input type="text" placeholder="Optional" aria-label={`Description of ${label}`}
@@ -215,7 +215,7 @@ interface IListProps {
   revealCount: number
   onSettled: () => void
   noteId?: string
-  onLinkReplaced: (url: string) => void
+  onLinkReplaced: (label: string, url: string) => void
 }
 
 function ItemList(props: IListProps) {
@@ -238,11 +238,17 @@ export function DocumentsField(
 ) {
   const [, setSettled] = useState(0)
   const [status, setStatus] = useState("")
-  const onLinkReplaced = (url: string) => setStatus(`Replaced the share link with its file address: ${url}`)
+  // any edit clears the status; a replacement then sets it on the next tick, so a repeated message is announced
+  const onLinkReplaced = (label: string, url: string) => {
+    setTimeout(() => setStatus(`Replaced the share link of ${label} with its file address: ${url}`))
+  }
   const onSettled = () => setSettled(n => n + 1)
   const items = Array.isArray(value) ? value : []
   const flags = getDocumentFlags(items)
-  const update: Update = (path, fn) => onChange(updateAt(items, path, fn))
+  const update: Update = (path, fn) => {
+    setStatus("")
+    onChange(updateAt(items, path, fn))
+  }
   const append = (child: unknown) => update([items.length], list => [...list, child])
   const labelId = `partner-config-${name}-label`
   return (
