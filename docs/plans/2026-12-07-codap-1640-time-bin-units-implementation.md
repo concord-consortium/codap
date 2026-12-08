@@ -255,12 +255,25 @@ Append to `bin-details.test.ts`, inside the top-level `describe`:
       expect(binDetails.defaultBinWidthUnit).toBeUndefined()
     })
   })
+
+  describe("isFixedBinWidthUnit", () => {
+    it("accepts only the fixed-length units", () => {
+      expect(["hour", "minute", "second"].every(isFixedBinWidthUnit)).toBe(true)
+      // calendar units, other units, non-strings
+      ;["day", "month", "millisecond", "fortnight", "", undefined, null, 3600].forEach(value => {
+        expect(isFixedBinWidthUnit(value)).toBe(false)
+      })
+    })
+  })
 ```
+
+Change the test file's import to `import { BinDetails, isFixedBinWidthUnit } from "./bin-details"`.
 
 **Step 2: Run the tests and confirm they fail**
 
 Run: `npm test -- bin-details`
-Expected: FAIL (TypeScript error: constructor takes 4 args / `defaultBinWidthUnit` doesn't exist).
+Expected: FAIL (TypeScript errors: the constructor takes 4 arguments, and `defaultBinWidthUnit` and
+`isFixedBinWidthUnit` don't exist).
 
 **Step 3: Implement**
 
@@ -274,6 +287,10 @@ const kDefaultNumberOfBins = 4
 
 // The units offered for a date bin width until calendar bins exist: those of fixed length, largest first
 export const kFixedBinWidthUnits: readonly MenuDurationUnit[] = ["hour", "minute", "second"]
+
+export function isFixedBinWidthUnit(value: unknown): value is MenuDurationUnit {
+  return typeof value === "string" && (kFixedBinWidthUnits as readonly string[]).includes(value)
+}
 
 // A "nice" size no larger than the given one: 1, 2 or 5 × 10ⁿ
 function niceBinSize(size: number) {
@@ -576,7 +593,7 @@ still pass.
 - `v2-plot-importer.ts`:
 
   ```ts
-  import { kFixedBinWidthUnits } from "./plots/binned-dot-plot/bin-details"
+  import { isFixedBinWidthUnit } from "./plots/binned-dot-plot/bin-details"
 
   interface IV2PlotImporterOptions {
     // from the graph's v3 namespace; only units bins can use are kept
@@ -587,7 +604,8 @@ still pass.
     ...
       case "DG.BinnedPlotModel": {
         const { dotsAreFused, alignment: _binAlignment, width: _binWidth } = plotModel.plotModelStorage
-        const _binWidthUnit = kFixedBinWidthUnits.find(unit => unit === options?.binWidthUnit)
+        const binWidthUnit = options?.binWidthUnit
+        const _binWidthUnit = isFixedBinWidthUnit(binWidthUnit) ? binWidthUnit : undefined
         return { type: dotsAreFused ? "histogram" : "binnedDotPlot", _binAlignment, _binWidth, _binWidthUnit }
       }
   ```
@@ -709,8 +727,8 @@ Expected: the new tests FAIL (no unit menu; the field shows `7200`). The existin
 `display-config-palette.tsx`:
 - Imports:
   - add `Button, ListBox, ListBoxItem, Popover, Select, SelectValue` to the `react-aria-components` import
-  - `import { durationUnitSeconds, getDateUnitLabel, MenuDurationUnit } from "../../../../utilities/date-utils"`
-  - `import { kFixedBinWidthUnits } from "../../plots/binned-dot-plot/bin-details"`
+  - `import { durationUnitSeconds, getDateUnitLabel } from "../../../../utilities/date-utils"`
+  - `import { isFixedBinWidthUnit, kFixedBinWidthUnits } from "../../plots/binned-dot-plot/bin-details"`
 - After `const binDetails = ...`, add:
 
   ```ts
@@ -739,10 +757,9 @@ Expected: the new tests FAIL (no unit menu; the field shows `7200`). The existin
 
   ```ts
     // Changing the unit keeps the field's number, so 5 seconds becomes 5 minutes
-    const handleBinWidthUnitChange = (key: React.Key | null) => {
-      const newUnit = key as Maybe<MenuDurationUnit>
+    const handleBinWidthUnitChange = (newUnit: React.Key | null) => {
       const count = Number(binWidthInput)
-      if (!binnedPlot || !newUnit || newUnit === binWidthUnit || !(count > 0)) return
+      if (!binnedPlot || !isFixedBinWidthUnit(newUnit) || newUnit === binWidthUnit || !(count > 0)) return
       graphModel?.applyModelChange(() => {
         binnedPlot.setBinWidthUnit(newUnit)
         binnedPlot.setBinWidth(count * durationUnitSeconds(newUnit))
