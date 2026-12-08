@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { convertToDate } from "../../../utilities/date-utils"
 import { ISliderModel } from "../slider-model"
-import { addDates, setupSliderAndData } from "../slider-test-utils"
+import { addDates, setupSliderAndData, spySliderEvents } from "../slider-test-utils"
 import { SliderScalesPalette } from "./slider-scales-panel"
 
 const seconds = (date: string) => convertToDate(date)!.valueOf() / 1000
@@ -94,5 +94,98 @@ describe("SliderScalesPalette", () => {
     renderPalette(slider)
     expect(screen.queryByTestId("slider-minimum-units")).toBeNull()
     expect(screen.queryByTestId("slider-maximum-units")).toBeNull()
+  })
+})
+
+describe("SliderScalesPalette logs and plugin notices", () => {
+  it("logs a scale type change and sends `change slider value` naming the setting", async () => {
+    const { content, slider } = await setupSliderAndData()
+    renderPalette(slider)
+    const events = spySliderEvents(content)
+    await userEvent.click(screen.getByTestId("slider-scale-type-button"))
+    await userEvent.click(screen.getByTestId("slider-scale-date"))
+    expect(events.logs().map(entry => entry.message))
+      .toEqual([`sliderScaleType: { "name": "${slider.name}", "to": "date" }`])
+    expect(events.notices()).toEqual([expect.objectContaining({
+      operation: "change slider value", to: slider.value, setting: "scaleType", settingValue: "date"
+    })])
+  })
+
+  it("logs a minimum and a maximum and sends `change axis bounds` with the new bounds", async () => {
+    const { content, slider } = await setupSliderAndData()
+    renderPalette(slider)
+    const events = spySliderEvents(content)
+    const min = screen.getByTestId("slider-minimum")
+    await userEvent.clear(min)
+    await userEvent.type(min, "-1{Enter}")
+    const max = screen.getByTestId("slider-maximum")
+    await userEvent.clear(max)
+    await userEvent.type(max, "20{Enter}")
+    expect(events.logs().map(entry => entry.message)).toEqual([
+      `sliderChangeMinimum: { "name": "${slider.name}", "to": -1 }`,
+      `sliderChangeMaximum: { "name": "${slider.name}", "to": 20 }`
+    ])
+    expect(events.notices()).toEqual([
+      expect.objectContaining({ operation: "change axis bounds", newBounds: { lower: -1, upper: expect.any(Number) } }),
+      expect.objectContaining({
+        operation: "change axis bounds", newBounds: { lower: -1, upper: 20 },
+        state: expect.objectContaining({ lowerBound: -1, upperBound: 20 })
+      })
+    ])
+  })
+
+  it("reports the value a new minimum or maximum moves, as the model keeps it", async () => {
+    const { content, slider } = await setupSliderAndData()
+    act(() => slider.setValue(2))
+    renderPalette(slider)
+    const events = spySliderEvents(content)
+    const min = screen.getByTestId("slider-minimum")
+    await userEvent.clear(min)
+    await userEvent.type(min, "5{Enter}")
+    expect(slider.value).toBe(5)
+    await userEvent.clear(min)
+    await userEvent.type(min, "0{Enter}")
+    const max = screen.getByTestId("slider-maximum")
+    await userEvent.clear(max)
+    await userEvent.type(max, "4{Enter}")
+    expect(slider.value).toBe(4)
+    expect(events.notices().map(({ to, state }) => [to, state.value, state.lowerBound, state.upperBound]))
+      .toEqual([[undefined, 5, 5, expect.any(Number)], [undefined, 5, 0, expect.any(Number)], [undefined, 4, 0, 4]])
+  })
+
+  it("leaves a value the new bounds still contain where it is, off its multiple or not", async () => {
+    const { slider } = await setupSliderAndData()
+    act(() => {
+      slider.axis.setMinimum(0)
+      slider.axis.setMaximum(10)
+      slider.setMultipleOf(2)
+      slider.globalValue.setValue(1.5)
+    })
+    renderPalette(slider)
+    const max = screen.getByTestId("slider-maximum")
+    await userEvent.clear(max)
+    await userEvent.type(max, "20{Enter}")
+    expect(slider.axis.max).toBe(20)
+    expect(slider.value).toBe(1.5)
+  })
+
+  it("makes no change for a minimum or maximum entered as it was", async () => {
+    const { content, slider } = await setupSliderAndData()
+    act(() => {
+      slider.axis.setMinimum(0)
+      slider.axis.setMaximum(10)
+    })
+    renderPalette(slider)
+    const events = spySliderEvents(content)
+    const applyModelChange = jest.spyOn(slider.axis, "applyModelChange")
+    for (const [bound, value] of [["minimum", "0"], ["maximum", "10"]]) {
+      const input = screen.getByTestId(`slider-${bound}`)
+      await userEvent.clear(input)
+      await userEvent.type(input, `${value}{Enter}`)
+    }
+    expect(slider.axis.domain).toEqual([0, 10])
+    expect(applyModelChange).not.toHaveBeenCalled()
+    expect(events.logs()).toEqual([])
+    expect(events.notices()).toEqual([])
   })
 })

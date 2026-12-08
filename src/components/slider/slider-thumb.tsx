@@ -6,6 +6,7 @@ import type { SliderState } from "@react-stately/slider"
 import { isAliveSafe } from "../../utilities/mst-utils"
 import { t } from "../../utilities/translation/translate"
 import { useAxisLayoutContext } from "../axis/models/axis-layout-context"
+import { SliderStopReason } from "./slider-types"
 import { ISliderModel } from "./slider-model"
 import { formatSliderValue } from "./slider-utils"
 import { ThumbIcon } from "./thumb-icon"
@@ -16,7 +17,7 @@ import "./slider.scss"
 interface IProps {
   sliderModel: ISliderModel
   running: boolean
-  setRunning: (running: boolean) => void
+  setRunning: (running: boolean, reason?: SliderStopReason) => void
   state: SliderState
   trackRef: RefObject<HTMLDivElement | null>
 }

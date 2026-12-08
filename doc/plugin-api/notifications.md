@@ -271,16 +271,35 @@ numeric axis, whose menu had none in v2.
 <!-- BEGIN GENERATED: notifications-component-axis -->
 | Operation | Fires when | `values` also carries |
 |---|---|---|
-| `change axis bounds` | the user finishes dragging or stretching a numeric axis, or option-clicks to zoom. Option-clicking the plot zooms both numeric axes and sends one notification for each. Rescaling the graph sends `rescaleGraph` instead | `newBounds` |
+| `change axis bounds` | the user finishes dragging or stretching a numeric axis, or option-clicks to zoom. Option-clicking the plot zooms both numeric axes and sends one notification for each. Rescaling the graph sends `rescaleGraph` instead. A slider's axis sends it too, from the slider, with the slider's `state`, as does changing a slider's minimum or maximum in its Scale palette. A slider's `state.value` is the value it keeps within the new bounds | `newBounds`, `state`, … |
 <!-- END GENERATED: notifications-component-axis -->
 
 ### Slider
 
 <!-- BEGIN GENERATED: notifications-component-slider -->
-| Operation | Fires when | `values` also carries |
-|---|---|---|
-| `change slider value` | the user finishes changing a slider's value: releasing the thumb, entering a value, or using the arrow keys. While the thumb is being dragged, and while the slider animates, only the value notice on `global[<name>]` is sent; see [Everything else](#everything-else). For an entered value, the value notice follows this one; for the thumb and the arrow keys, it comes first | _not readable from the code_ |
+| Operation | Fires when |
+|---|---|
+| `change slider value` | the user finishes changing a slider's value: releasing the thumb, entering a value, or using the arrow keys. While the thumb is being dragged, and while the slider animates, only the value notice on `global[<name>]` is sent; see [Everything else](#everything-else). For an entered value, the value notice follows this one; for the thumb and the arrow keys, it comes first. A range slider sends it when the user finishes moving or resizing its range, or changes its width in the Configuration palette. As in v2, it is also sent when the user changes a setting in the slider's palettes (multiples, speed, direction, repetition, scale type or date unit), with `setting` naming the setting and `settingValue` its new value. `to` is the value |
+| `change slider attribute` | the user binds a slider to an attribute, by dropping it on the slider or choosing it from the slider's menu. `dataContext` and `attribute` name it |
+| `change slider type` | the user changes a slider's type (Variable, Visibility or Selection) in its Configuration palette. `from` and `to` are the types |
+| `resume slider selection` | the user touches a paused selection slider, or its inspector, or presses play, and it selects its range again |
+| `start slider animation` | the slider starts playing |
+| `stop slider animation` | the slider stops playing. `reason` says why: `button` (the play/stop button), `end` (a once-only run reaches its end), `userChange` (the user moves the slider), `paused` (a selection slider pauses because the user selected elsewhere) or `unbound` (a range slider loses its attribute) |
+
+Every one carries `state`, … in `values`.
 <!-- END GENERATED: notifications-component-slider -->
+
+Each one's `state` is the slider's state after the change, with the properties
+[`get component`](resources/component.md#slider) returns for a slider, apart from `type`. CODAP
+sends the notice again when the user undoes or redoes the change, with the slider's state after the
+undo or redo, so a plugin that keeps a copy of the slider's state can replace it from each notice.
+That state is read when the notice is sent: a value that playback or a plugin moved since the
+change, which the undo doesn't restore, is reported as it is. Playback and resuming a selection
+slider aren't undoable, so they are sent only once. A range slider's `value` is its low end.
+
+Renaming a slider sends no component notice, as in v2, though it can be undone. A plugin that keeps
+a copy of the slider's state should read its `globalValueName` with `get component` when it needs
+the current name.
 
 ### Map
 

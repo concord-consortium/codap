@@ -11,13 +11,13 @@ import PauseIcon from "../../assets/icons/icon-pause.svg"
 import { InstanceIdContext, useNextInstanceId } from "../../hooks/use-instance-id-context"
 import { useTileSelectionContext } from "../../hooks/use-tile-selection-context"
 import { registerTileCollisionDetection } from "../../lib/dnd-kit/dnd-detect-collision"
-import { logMessageWithReplacement } from "../../lib/log-message"
 import { isAliveSafe } from "../../utilities/mst-utils"
 import { t } from "../../utilities/translation/translate"
 import { getNumberOfLevelsForDateAxis } from "../axis/axis-utils"
 import { Axis } from "../axis/components/axis"
 import { AxisProviderContext } from "../axis/hooks/use-axis-provider-context"
 import { AxisLayoutContext } from "../axis/models/axis-layout-context"
+import { AxisDomainChangeNotices } from "../axis/models/axis-notifications"
 import { isDateAxisModel } from "../axis/models/numeric-axis-models"
 import { If } from "../common/if"
 import { ITileBaseProps } from "../tiles/tile-base-props"
@@ -27,14 +27,19 @@ import { SliderDropHighlight, useSliderAttributeDrop } from "./slider-drop-targe
 import { SliderAttributeMenu } from "./slider-attribute-menu"
 import { SliderAxisLayout } from "./slider-layout"
 import { isSliderModel } from "./slider-model"
-import { changeSliderValueNotification } from "./slider-notifications"
+import { beginAnimationLog, endAnimationLog, sliderEditLog, thumbDragLog } from "./slider-log-messages"
+import {
+  changeSliderValueNotification, resumeSliderSelectionByUser, sendSliderEvent, sliderAxisBoundsNotification,
+  sliderChangeNotices, startSliderAnimationNotification, stopSliderAnimationNotification
+} from "./slider-notifications"
+import { getSliderState } from "./slider-state"
 import { isQuietSliderChange } from "./slider-quiet-change"
 import { rangeChangeOptions } from "./slider-range-change"
 import { SliderRangeThumb } from "./slider-range-thumb"
 import { SliderRangeValues } from "./slider-range-values"
 import { CodapSliderThumb } from "./slider-thumb"
-import { kNoSelectionResumeProps, kNoSelectionResumeSelector, kSliderClass } from "./slider-types"
-import { rangeFromHandles, sliderGroupLabel, sliderStep } from "./slider-utils"
+import { kNoSelectionResumeProps, kNoSelectionResumeSelector, kSliderClass, SliderStopReason } from "./slider-types"
+import { formatSliderValue, rangeFromHandles, sliderGroupLabel, sliderStep } from "./slider-utils"
 import { useSliderCountAnnouncement } from "./use-slider-count-announcement"
 import { useSliderFocusRestore } from "./use-slider-focus-restore"
 
@@ -63,15 +68,21 @@ export const SliderComponent = observer(function SliderComponent({ tile } : ITil
     sliderRef(elt)
     setOverlayRef(elt)
   }, [setOverlayRef, sliderRef])
-  const [running, setRunning] = useState(false)
+  const [running, _setRunning] = useState(false)
+  // why playback last stopped, which its log entry and notice report
+  const stopReasonRef = useRef<SliderStopReason>("button")
+  const setRunning = useCallback((run: boolean, reason?: SliderStopReason) => {
+    if (!run && reason) stopReasonRef.current = reason
+    _setRunning(run)
+  }, [])
   // as a graph's attribute labels do, the attribute menu shows its caret while the tile is selected
   const { isTileSelected } = useTileSelectionContext()
   // The prompt replaces the thumb, which runs playback, so playback stops with it (and binding an attribute again
   // doesn't restart it).
   const isPrompting = !!sliderModel?.isRangeSlider && !sliderModel.attribute
   useEffect(() => {
-    if (isPrompting) setRunning(false)
-  }, [isPrompting])
+    if (isPrompting) setRunning(false, "unbound")
+  }, [isPrompting, setRunning])
   const [focusAttributeLabel, setFocusAttributeLabel] = useState(false)
   const clearFocusAttributeLabel = useCallback(() => setFocusAttributeLabel(false), [])
   const [statusMessage, setStatusMessage] = useState("")
@@ -130,10 +141,12 @@ export const SliderComponent = observer(function SliderComponent({ tile } : ITil
     if (!sliderModel) return
     // React Aria reports only the user's changes (a drag, a track click, a key), not playback's, and each stops
     // playback, which would otherwise move the thumb or range out from under the pointer
-    setRunning(false)
+    setRunning(false, "userChange")
     const ariaState = stateRef.current
     activeHandleRef.current = [0, 1].find(index => ariaState?.isThumbDragging(index))
-    if (!rangeChangedRef.current) pressStartRangeRef.current = [sliderModel.rangeLow, sliderModel.rangeHigh]
+    if (!rangeChangedRef.current) {
+      pressStartRangeRef.current = [sliderModel.rangeLow, sliderModel.rangeHigh]
+    }
     rangeChangedRef.current = true
     sliderModel.applyModelChange(
       () => sliderModel.isRangeSlider
@@ -142,12 +155,14 @@ export const SliderComponent = observer(function SliderComponent({ tile } : ITil
       // the global value's observer sends `global[<name>]`
       { noDirty: true }
     )
-  }, [rangeForHandles, sliderModel])
+  }, [rangeForHandles, setRunning, sliderModel])
 
   const handleChangeEnd = useCallback((values: number[]) => {
     if (!sliderModel) return
     // the press is over, whatever the slider's type, so the next one (perhaps after the slider becomes a range
     // slider) starts afresh
+    const changed = rangeChangedRef.current
+    const pressStartRange = pressStartRangeRef.current
     const endPress = () => {
       rangeChangedRef.current = false
       pressStartRangeRef.current = undefined
@@ -157,12 +172,14 @@ export const SliderComponent = observer(function SliderComponent({ tile } : ITil
       // a press that changed nothing shouldn't round the range to the step or create an undo entry
       if (rangeChangedRef.current) {
         sliderModel.applyModelChange(() => sliderModel.setRange(...rangeForHandles(values)),
-                                     rangeChangeOptions(sliderModel, tile))
+                                     rangeChangeOptions(sliderModel, tile, pressStartRange))
       }
       endPress()
       return
     }
     endPress()
+    // a press that changed nothing shouldn't create an undo entry or be logged
+    if (!changed) return
     sliderModel.applyModelChange(
       () => sliderModel.setValue(values[0]),
       {
@@ -170,16 +187,20 @@ export const SliderComponent = observer(function SliderComponent({ tile } : ITil
         // Mirror that here. The global value's observer (global-value-notifications.ts) sends
         // `global[<name>]` on each change during the drag, as V2's model observer does; the
         // component-resource notification fires only on drag completion.
-        notify: () => changeSliderValueNotification(tile, values[0]),
+        ...sliderChangeNotices(tile, changeSliderValueNotification),
         undoStringKey: "DG.Undo.slider.change",
         redoStringKey: "DG.Redo.slider.change",
-        log: logMessageWithReplacement("sliderThumbDrag: { name: %@ = value: %@ }",
-              { name: sliderModel.name, value: values[0] }, "slider")
+        log: () => thumbDragLog(sliderModel.name, sliderModel.value)
       }
     )
   }, [rangeForHandles, sliderModel, tile])
 
   const numberFormatter = useMemo(() => new Intl.NumberFormat(), [])
+
+  // as V2 did, dragging or zooming the axis sends `change axis bounds`, here with the slider's state
+  const axisDomainChangeNotices: AxisDomainChangeNotices = useCallback(
+    () => sliderChangeNotices(tile, sliderAxisBoundsNotification),
+    [tile])
 
   // React Aria slider state (controlled by sliderModel.value)
   const state = useSliderState({
@@ -198,6 +219,20 @@ export const SliderComponent = observer(function SliderComponent({ tile } : ITil
     state,
     trackRef
   )
+
+  // Log playback's start and stop, as V2 did, and tell plugins, with the slider's state. Each stop is logged, whatever
+  // its cause (see SliderStopReason), but not the slider's closing during playback.
+  const loggedRunningRef = useRef(false)
+  useEffect(() => {
+    if (!sliderModel || running === loggedRunningRef.current) return
+    loggedRunningRef.current = running
+    const sliderState = getSliderState(sliderModel)
+    const reason = stopReasonRef.current
+    sendSliderEvent(sliderModel, running
+      ? { log: beginAnimationLog(sliderModel), notify: () => startSliderAnimationNotification(tile, sliderState) }
+      : { log: endAnimationLog(sliderModel, reason),
+          notify: () => stopSliderAnimationNotification(tile, sliderState, reason) })
+  }, [running, sliderModel, tile])
 
   // Announce animation state changes to screen readers via the aria-live region
   useEffect(() => {
@@ -249,11 +284,11 @@ export const SliderComponent = observer(function SliderComponent({ tile } : ITil
         wasPaused = !owns
         if (!owns) {
           stoppedByPauseRef.current = true
-          setRunning(false)
+          setRunning(false, "paused")
         }
       }, { name: "SliderComponent [selection ownership]" }
     )
-  }, [sliderModel, showStatusMessage])
+  }, [sliderModel, showStatusMessage, setRunning])
 
   // Announce a change to the slider's type or attribute, whether made by a drop, by undo or redo, or by a plugin, but
   // not one chosen from a menu (see makeQuietSliderChange), or the slider's state when it appears. The attribute's
@@ -308,13 +343,13 @@ export const SliderComponent = observer(function SliderComponent({ tile } : ITil
   const toggleRunning = () => {
     // Pressing play resumes a paused selection slider at its current range before it steps. (A click already has, by
     // its press; Enter or Space on the button hasn't.)
-    if (!running) sliderModel?.resumeSelection()
-    setRunning(!running)
+    if (!running && sliderModel) resumeSliderSelectionByUser(sliderModel, tile)
+    setRunning(!running, "button")
   }
 
   // Touching the slider resumes a paused selection slider, or re-selects for an active one. Capture runs before the
   // thumb and track stop the events from propagating.
-  const resumeSelection = () => sliderModel?.resumeSelection()
+  const resumeSelection = () => sliderModel && resumeSliderSelectionByUser(sliderModel, tile)
   // whether an event within the slider is a gesture on it, i.e. not in a marked element (see kNoSelectionResumeProps)
   // or a menu portaled out of the slider, whose events still reach it through React
   const isSelectionGesture = (e: React.SyntheticEvent) => {
@@ -344,7 +379,13 @@ export const SliderComponent = observer(function SliderComponent({ tile } : ITil
       return
     }
     if (nameInput !== sliderModel.name) {
-      sliderModel.setName(nameInput)
+      // V2 renamed a slider by editing its expression, e.g. "speed = 3", and logged that expression
+      const shownValue = formatSliderValue(sliderModel, multiScale, sliderModel.value)
+      sliderModel.applyModelChange(() => sliderModel.setName(nameInput), {
+        undoStringKey: "V3.Undo.slider.rename",
+        redoStringKey: "V3.Redo.slider.rename",
+        log: sliderEditLog(`${nameInput} = ${shownValue}`, true)
+      })
       showStatusMessage(t("DG.SliderView.sliderRenamed", { vars: [nameInput] }))
     }
   }
@@ -434,6 +475,7 @@ export const SliderComponent = observer(function SliderComponent({ tile } : ITil
                   <svg className="slider-axis" data-testid="slider-axis">
                     <Axis
                       axisPlace={"bottom"}
+                      domainChangeNotices={axisDomainChangeNotices}
                     />
                   </svg>
                   <div className="axis-end max"/>

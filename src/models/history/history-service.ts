@@ -14,6 +14,10 @@ export interface IApplyModelChangeOptions {
   // notice. They are built when the change is made, so a tile the undo removes can still be described.
   undoNotify?: INotify
   redoNotify?: INotify
+  // notices built when the undo or redo is sent, after it has run, so they describe the state it leaves, including
+  // changes made since without undo (playback, plugin requests)
+  undoNotifyWhenSent?: () => Maybe<ICoreNotification>
+  redoNotifyWhenSent?: () => Maybe<ICoreNotification>
   notifyTileId?: string
   // tile to exclude from broadcast — e.g. the source plugin shouldn't get an echo of its own action
   excludeTileId?: string

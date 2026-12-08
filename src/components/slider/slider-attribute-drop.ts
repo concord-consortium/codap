@@ -1,7 +1,8 @@
-import { logMessageWithReplacement } from "../../lib/log-message"
 import { IDataSet } from "../../models/data/data-set"
 import { ITileModel } from "../../models/tiles/tile-model"
+import { configureFromAttributeLog } from "./slider-log-messages"
 import { ISliderModel, isSliderModel } from "./slider-model"
+import { changeSliderAttributeNotification, sliderChangeNotices } from "./slider-notifications"
 import { isSliderTypeAvailable } from "./slider-utils"
 
 // Whether the attribute can configure the slider: only a numeric/date attribute with values can. Flag-gated by the
@@ -34,14 +35,14 @@ export function configureSliderFromAttribute(tile: ITileModel, dataSet: IDataSet
   if (!isSliderModel(slider) || isBoundTo(slider, dataSet, attrId) || !slider.configurationExtent(dataSet, attrId)) {
     return false
   }
-  const attrName = dataSet.getAttribute(attrId)?.name
+  const attrName = dataSet.getAttribute(attrId)?.name ?? ""
   tile.applyModelChange(() => {
     slider.configureFromAttribute(dataSet, attrId)
   }, {
+    ...sliderChangeNotices(tile, changeSliderAttributeNotification),
     undoStringKey: "V3.Undo.slider.configureFromAttribute",
     redoStringKey: "V3.Redo.slider.configureFromAttribute",
-    log: logMessageWithReplacement("sliderConfigureFromAttribute: { attribute: %@ }",
-          { attribute: attrName }, "slider")
+    log: configureFromAttributeLog(slider.name, dataSet.name, attrName)
   })
   // binding an attribute is a gesture on the slider, so a selection slider selects its range
   slider.resumeSelection()

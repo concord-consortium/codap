@@ -422,6 +422,36 @@ describe("undo and redo notices", () => {
     })
   })
 
+  describe("notices built when an undo or redo is sent", () => {
+    it("are built then, after the document's notice, from what the undo or redo left", async () => {
+      let shown = "at the change"
+      const notice = (operation: string) => (): ICoreNotification => {
+        const result = { shown, value: global.value }
+        return { message: { action: "notify", resource: "component", values: { operation, result } } }
+      }
+      document.content!.applyModelChange(() => global.setValue(5), {
+        undoStringKey: "DG.Undo.slider.change", redoStringKey: "DG.Redo.slider.change",
+        undoNotifyWhenSent: notice("undone"), redoNotifyWhenSent: notice("redone")
+      })
+      await historySettled()
+      shown = "at the undo"
+      broadcastSpy.mockClear()
+      await undo()
+      expect(notices("document", "component").map(([resource, values]) => [resource, values.operation])).toEqual([
+        ["document", "undo"], ["component", "undone"]
+      ])
+      expect(notices("component")).toEqual([
+        ["component", { operation: "undone", result: { shown: "at the undo", value: global.value } }]
+      ])
+      shown = "at the redo"
+      broadcastSpy.mockClear()
+      await redo()
+      expect(notices("component")).toEqual([
+        ["component", { operation: "redone", result: { shown: "at the redo", value: 5 } }]
+      ])
+    })
+  })
+
   describe("undoing or redoing a component's creation or deletion", () => {
     const componentNotices = () => notices("component", "document")
       .map(([resource, values]) => resource === "component"
