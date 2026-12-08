@@ -510,6 +510,7 @@ describe("SliderConfigPalette", () => {
       })])
     })
 
+    // (the unit menu reports only a change of unit)
     it("makes no change when the unit shown is chosen", async () => {
       const { content, slider } = await setupDateSlider(2 * year, 2 * week)
       const events = spySliderEvents(content)

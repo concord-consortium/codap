@@ -30,9 +30,9 @@ export const SliderScalesPalette =
   observer(function SliderScalesPalette({id, sliderModel, panelRect, buttonRect, setShowPalette}: IProps) {
     const scaleType = sliderModel.scaleType
     // Each field shows the user's edit until it's committed (on Enter or blur, or for a date picked from a date
-    // picker, as it's picked), and otherwise the boundary: exactly,
-    // for a date (to the day, which a date field holds), rather than as rounded for display. Only an edit is
-    // committed, so leaving a field doesn't move its boundary to what the field shows.
+    // picker, as it's picked), and otherwise the boundary: exactly, for a date (to the day, which a date field holds),
+    // rather than as rounded for display. Only an edit is committed, so leaving a field doesn't move its boundary to
+    // what the field shows.
     const [editedMin, setEditedMin] = useState<string>()
     const [editedMax, setEditedMax] = useState<string>()
     // whether a date field's pending edit was typed (see handleFieldChange)
@@ -95,9 +95,8 @@ export const SliderScalesPalette =
       })
     }
 
-    // A date field changes both when a date is picked from its date picker and as each part of a date is typed (e.g.
-    // to the year 2 on the way to 2021), so a picked date is committed as it's picked, and a typed one, like a number,
-    // on Enter or blur. A key that edits the field marks its edit as typed. Opening the picker, with Space, Alt+Up or
+    // A typed date waits for Enter or blur because the field changes as each part is typed (e.g. to the year 2 on the
+    // way to 2021). A key that edits the field marks its edit as typed. Opening the picker, with Space, Alt+Up or
     // Alt+Down, or a press on the field, clears the mark (a press on a part of the date, to type into it, is followed
     // by a key that sets it again).
     const handleDatePointerDown = () => {

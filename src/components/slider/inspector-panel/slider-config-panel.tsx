@@ -123,20 +123,19 @@ export const SliderConfigPalette =
     // A unit chosen while an edit is pending applies to the edit, so typing "2" and choosing days means 2 days. So the
     // field and its unit menu act as one control: an edit stays pending while focus moves between them (including
     // into the menu's popover), and is committed when focus leaves both.
-    // The unit is a setting of the slider's, with its own undo entry; a pending edit is then committed in it.
+    // The unit is a setting of the slider's: its change is its own undo entry, followed by the pending width's. The
+    // menu reports only a unit other than the one shown.
     const handleUnitChange = (key: React.Key | null) => {
       if (key == null) return
       const newUnit = key as SliderWidthUnit
-      if (newUnit !== unit) {
-        sliderModel.applyModelChange(() => {
-          sliderModel.setRangeWidthUnit(newUnit)
-        }, {
-          ...sliderSettingNotices(sliderModel, "rangeWidthUnit"),
-          undoStringKey: "V3.Undo.slider.changeRangeWidthUnit",
-          redoStringKey: "V3.Redo.slider.changeRangeWidthUnit",
-          log: rangeWidthUnitLog(sliderModel.name, newUnit)
-        })
-      }
+      sliderModel.applyModelChange(() => {
+        sliderModel.setRangeWidthUnit(newUnit)
+      }, {
+        ...sliderSettingNotices(sliderModel, "rangeWidthUnit"),
+        undoStringKey: "V3.Undo.slider.changeRangeWidthUnit",
+        redoStringKey: "V3.Redo.slider.changeRangeWidthUnit",
+        log: rangeWidthUnitLog(sliderModel.name, newUnit)
+      })
       handleAcceptWidth(durationUnitSeconds(newUnit))
     }
 
