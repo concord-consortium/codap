@@ -34,7 +34,7 @@ import {
   hasNumericDatePrefix, inferDateOrder, isDateString, isNumericDateString, isNumericDateValue, parseDate,
   reorderNumericDate
 } from "../../utilities/date-parser"
-import { DateStyle, kDateStyles } from "../../utilities/date-format"
+import { DateStyle, kDateStyles, storedDateStyle } from "../../utilities/date-format"
 import { DateOrder, getDisplayDateOrder } from "../../utilities/date-order"
 import { DatePrecision, datePrecisions } from "../../utilities/date-utils"
 import { hashString } from "../../utilities/js-utils"
@@ -113,8 +113,7 @@ export const Attribute = V2Model.named("Attribute").props({
     }
     // convert null precision to undefined (null can occur from JSON serialization)
     const precision = inPrecision === null ? undefined : inPrecision
-    // a style this version doesn't know (e.g. from a newer version) must not prevent the document from loading
-    const dateStyle = kDateStyles.includes(inDateStyle as DateStyle) ? inDateStyle : undefined
+    const dateStyle = storedDateStyle(inDateStyle)
     return {formula, values, precision, dateStyle, ...others, _title}
   })
   .postProcessSnapshot(snapshot => {
@@ -161,7 +160,6 @@ export const Attribute = V2Model.named("Attribute").props({
     inferredDateOrder: cachedFnFactory<DateOrder | undefined>(() => inferDateOrder(self.strValues))
   }))
   .views(self => ({
-    // undefined dateStyle means numeric
     get effectiveDateStyle(): DateStyle {
       return self.dateStyle ?? "numeric"
     },
@@ -457,13 +455,18 @@ export const Attribute = V2Model.named("Attribute").props({
     get type() {
       return self.userType ?? this.inferredType
     },
-    // the type inferred from the values, ignoring any type the user set
+    // the type the values imply, ignoring any type the user set (the attribute's name can still make it a boundary)
     get inferredType(): AttributeType | undefined {
       self.changeCount  // eslint-disable-line @typescript-eslint/no-unused-expressions
       if (this.length === 0) return
 
-      // only infer numeric if all non-empty values are numeric (CODAP2)
-      if (self.isInferredNumericType()) return "numeric"
+      // Only infer numeric if all non-empty values are numeric (CODAP2). With the numeric type set, the numeric
+      // values come from extractNumeric, which reads "2024-05-01" as 2024, so the inference reads the text instead.
+      const isNumeric = self.userType === "numeric"
+        ? self.strValues.some(value => value !== "") &&
+          self.strValues.every(value => value === "" || isFinite(Number(value)))
+        : self.isInferredNumericType()
+      if (isNumeric) return "numeric"
 
       // only infer date if all non-empty values are dates
       if (self.isInferredDateType()) return "date"
@@ -510,7 +513,7 @@ export const Attribute = V2Model.named("Attribute").props({
       self.description = description
     },
     setDateStyle(style?: DateStyle) {
-      self.dateStyle = style === "numeric" ? undefined : style
+      self.dateStyle = storedDateStyle(style)
     },
     setAssumedDateOrder(order?: DateOrder) {
       self.assumedDateOrder = order

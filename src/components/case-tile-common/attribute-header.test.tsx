@@ -127,9 +127,15 @@ describe("AttributeHeader suffix", () => {
     expect(buttonText()).toBe("When")
   })
 
-  it("shows the hint rather than the units for a date attribute", () => {
-    renderHeader({ values: dateValues, units: "days" })
-    expect(buttonText()).toBe("When (mm/dd/yyyy)")
+  it("shows the hint and then the units of a date attribute, including to screen readers", () => {
+    renderHeader({ values: dateValues, units: "UTC" })
+    expect(buttonText()).toBe("When (mm/dd/yyyy, UTC)")
+    expect(screen.getByRole("button", { name: "Attribute When (mm/dd/yyyy, UTC), open menu" })).toBeInTheDocument()
+  })
+
+  it("shows only the units of a date attribute in another style", () => {
+    renderHeader({ values: dateValues, units: "UTC", dateStyle: "long" })
+    expect(buttonText()).toBe("When (UTC)")
   })
 
   it("still shows the hint when a value is not a valid date", () => {

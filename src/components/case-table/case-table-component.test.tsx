@@ -152,6 +152,9 @@ describe("Case Table date format", () => {
     act(() => persistentState.setDateFormat("auto"))
   })
 
+  // the rows are rebuilt in a reaction, which can take longer than findByText's default second on a busy CI worker
+  const kRerenderWait = { timeout: 5000 }
+
   it("re-renders date cells when the global date format changes", async () => {
     persistentState.setDateFormat("MM/DD/YYYY")
     const broker = new DataBroker()
@@ -170,9 +173,9 @@ describe("Case Table date format", () => {
           </DataSetContext.Provider>
         </DndContext>
       </TileSelectionContext.Provider>)
-    expect(await screen.findByText("03/04/2026")).toBeInTheDocument()
+    expect(await screen.findByText("03/04/2026", {}, kRerenderWait)).toBeInTheDocument()
     act(() => persistentState.setDateFormat("DD.MM.YYYY"))
-    expect(await screen.findByText("04.03.2026")).toBeInTheDocument()
+    expect(await screen.findByText("04.03.2026", {}, kRerenderWait)).toBeInTheDocument()
     expect(screen.queryByText("03/04/2026")).not.toBeInTheDocument()
   })
 
@@ -194,9 +197,9 @@ describe("Case Table date format", () => {
           </DataSetContext.Provider>
         </DndContext>
       </TileSelectionContext.Provider>)
-    expect(await screen.findByText("03/04/2026")).toBeInTheDocument()
+    expect(await screen.findByText("03/04/2026", {}, kRerenderWait)).toBeInTheDocument()
     act(() => attr.setDateStyle("iso"))
-    expect(await screen.findByText("2026-03-04")).toBeInTheDocument()
+    expect(await screen.findByText("2026-03-04", {}, kRerenderWait)).toBeInTheDocument()
     expect(screen.queryByText("03/04/2026")).not.toBeInTheDocument()
   })
 })

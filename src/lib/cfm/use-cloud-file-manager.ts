@@ -10,9 +10,11 @@ import { appState } from "../../models/app-state"
 import { isCodapDocument } from "../../models/codap/create-codap-document"
 import { getPartnerLogo, getPartnerTerms } from "../../models/partner-settings/partner-branding"
 import { getPartnerSetting } from "../../models/partner-settings/partner-settings"
-import { kNumericDateFormats, NumericDateFormat, persistentState } from "../../models/persistent-state"
+import { persistentState } from "../../models/persistent-state"
 import { uiState } from "../../models/ui-state"
-import { getNumericDateFormat, hasDateFormatUrlOverride } from "../../utilities/date-format"
+import {
+  getNumericDateFormat, hasDateFormatUrlOverride, kNumericDateFormats, NumericDateFormat
+} from "../../utilities/date-format"
 import { gLocale } from "../../utilities/translation/locale"
 import { t } from "../../utilities/translation/translate"
 import { hasInteractiveApiContext, removeDevUrlParams } from "../../utilities/url-params"
@@ -319,7 +321,6 @@ export function getMenuBar(cfm: CloudFileManager) {
             // a valid URL parameter overrides the preference, so choosing a format would have no effect
             enabled: !isDateFormatOverridden,
             action() {
-              // the refreshMenuBarOnPersistentStateChange reaction rebuilds the menu bar
               persistentState.setDateFormat(format)
             }
           })),

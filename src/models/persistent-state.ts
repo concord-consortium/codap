@@ -56,7 +56,17 @@ function getSavedSnapshot() {
   } catch (e) {
     //
   }
-  return storedState ? JSON.parse(storedState) : {}
+  let saved: unknown = {}
+  try {
+    saved = storedState ? JSON.parse(storedState) : {}
+  } catch (e) {
+    //
+  }
+  // Keep only values this build accepts: browser storage is shared by every build served from the same origin, so a
+  // value saved by another one (e.g. a date format added later) must not stop CODAP from loading.
+  const properties: Record<string, { is(value: unknown): boolean }> = PersistentState.properties
+  return Object.fromEntries(Object.entries(saved && typeof saved === "object" ? saved : {})
+    .filter(([key, value]) => properties[key]?.is(value)))
 }
 
 export const persistentState = PersistentState.create(getSavedSnapshot())

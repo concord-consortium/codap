@@ -1,5 +1,5 @@
 import { persistentState } from "../models/persistent-state"
-import { dateFormatHint, kDateStyles, NumericDateFormat } from "./date-format"
+import { dateFormatHint, DateStyle, kDateStyles, NumericDateFormat } from "./date-format"
 import {
   checkDate, convertToDate, createDate, DatePrecision, dateUnits, durationUnits, durationUnitSeconds, formatDate,
   getDateUnitLabel, offsetDateSeconds, stringValuesToDateSeconds, unitsStringToMilliseconds
@@ -225,6 +225,29 @@ describe("formatDate by style and format", () => {
     const result = formatDate(d, "minute")
     expect(result?.startsWith("03/04/2026 ")).toBe(true)
     expect(result).toContain("3:05")
+  })
+
+  it.each([
+    ["auto", "numeric", "3/4/2026, 3:00 PM"], ["DD.MM.YYYY", "numeric", "04.03.2026 3:00 PM"],
+    ["auto", "iso", "2026-03-04 15:00"], ["auto", "medium", "Mar 4, 2026, 3:00 PM"]
+  ])("shows an hour-precision time within the hour as the start of the hour (%s, %s)", (format, style, expected) => {
+    persistentState.setDateFormat(format as NumericDateFormat)
+    expect(formatDate(new Date(2026, 2, 4, 15, 59, 30), "hour", style as DateStyle)).toBe(expected)
+  })
+
+  it.each([
+    ["th-TH", "auto", "day", "4/3/2026"], ["ar-EG", "auto", "day", "4/3/2026"],
+    ["fa-IR", "auto", "day", "2026/3/4"], ["ar-EG", "MM/DD/YYYY", "minute", "03/04/2026 3:47 م"]
+  ])("shows %s dates under %s in the Gregorian calendar with Latin digits", (locale, format, precision, expected) => {
+    jest.spyOn(navigator, "languages", "get").mockReturnValue([locale])
+    persistentState.setDateFormat(format as NumericDateFormat)
+    expect(formatDate(new Date(2026, 2, 4, 15, 47), precision as DatePrecision)?.replace(/[\u200e\u200f\u061c]/g, ""))
+      .toBe(expected)
+  })
+
+  it("shows medium and long dates in the Gregorian calendar", () => {
+    gLocale.setCurrent("fa")
+    expect(formatDate(new Date(2026, 2, 4), "year", "long")).toMatch(/[۲2][۰0][۲2][۶6]/)
   })
 
   it.each([["DD.MM.YYYY", "04.03.2026 15:00"], ["auto", "4.3.2026, 15:00"]])(

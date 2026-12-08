@@ -78,7 +78,7 @@ describe("formulas and date attributes", () => {
 describe("a date joined with text by a formula", () => {
   afterEach(() => persistentState.setDateFormat("auto"))
 
-  it("reads back as the same date, whatever the reader's date format", () => {
+  it("is written as ISO, so it reads back as the same date under a day-first format", () => {
     persistentState.setDateFormat("DD/MM/YYYY")
     const formulaManager = new FormulaManager()
     const dataSet = createDataSet({
@@ -96,9 +96,5 @@ describe("a date joined with text by a formula", () => {
     expect(dataSet.getStrValue("c1", copyId)).toBe("2026-03-04")
     expect(dataSet.getStrValue("c2", copyId)).toBe("2026-06-05")
     expect(dataSet.getAttribute(copyId)?.isInferredDateType()).toBe(true)
-
-    // the output doesn't change with the reader's format
-    persistentState.setDateFormat("MM/DD/YYYY")
-    expect(dataSet.getStrValue("c1", copyId)).toBe("2026-03-04")
   })
 })

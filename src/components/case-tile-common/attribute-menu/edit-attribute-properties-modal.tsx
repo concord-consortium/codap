@@ -61,7 +61,7 @@ export const EditAttributePropertiesModal = ({ attributeId, finalFocusRef, isOpe
     hasChosenBlankDatePrecision.current = false
   }, [attribute, attributeId, isOpen, metadata])
 
-  // the type the attribute will have once the dialog's choices are applied
+  // whether the attribute will be a date once the dialog's choices are applied
   const isDateAttribute = userType === "date" || (userType === "none" && attribute?.inferredType === "date")
 
   const applyChanges = () => {
@@ -92,7 +92,8 @@ export const EditAttributePropertiesModal = ({ attributeId, finalFocusRef, isOpe
           metadata?.setIsEditProtected(attributeId, editable === "no")
         }
       }, {
-        notify: updateAttributesNotification([attribute], data),
+        // a function, so the notice reports the attribute after the change
+        notify: () => updateAttributesNotification([attribute], data),
         undoStringKey: "DG.Undo.caseTable.editAttribute",
         redoStringKey: "DG.Redo.caseTable.editAttribute",
         log: logMessageWithReplacement("Edit attribute: %@", { name: attribute.name })
@@ -278,31 +279,32 @@ export const EditAttributePropertiesModal = ({ attributeId, finalFocusRef, isOpe
               </MenuList>
             </Menu>
           </FormLabel>
-          {isDateAttribute
-            ? <FormLabel mr={5} className="edit-attribute-form-row">{t("V3.CaseTable.attributeEditor.dateStyle")}
-                <Menu>
-                  <MenuButton as={Button} className="attr-menu-select" ml={5} data-testid="attr-date-style-select"
-                      rightIcon={<ChevronDownIcon />}>
-                    {dateStyleLabel(dateStyle)}
-                  </MenuButton>
-                  <MenuList data-testid="attr-date-style-menu-list">
-                    <MenuOptionGroup type="radio" value={dateStyle}
-                        onChange={(value) => setDateStyle(value as DateStyle)}>
-                      {kDateStyles.map(style => (
-                        <MenuItemOption key={style} value={style} data-testid={`attr-date-style-option-${style}`}>
-                          {dateStyleLabel(style)}
-                        </MenuItemOption>
-                      ))}
-                    </MenuOptionGroup>
-                  </MenuList>
-                </Menu>
-              </FormLabel>
-            : <FormLabel className="edit-attribute-form-row">{t("DG.CaseTable.attributeEditor.unit")}
-                <Input size="xs" placeholder="unit" ml={5} value={units} onFocus={(e) => e.target.select()}
-                  onChange={event => setUnits(event.target.value)} data-testid="attr-unit-input"
-                  onKeyDown={handleKeyDown}
-                />
-              </FormLabel>
+          <FormLabel className="edit-attribute-form-row">{t("DG.CaseTable.attributeEditor.unit")}
+            <Input size="xs" placeholder="unit" ml={5} value={units} onFocus={(e) => e.target.select()}
+              onChange={event => setUnits(event.target.value)} data-testid="attr-unit-input"
+              onKeyDown={handleKeyDown}
+            />
+          </FormLabel>
+          {isDateAttribute &&
+            <FormLabel mr={5} className="edit-attribute-form-row">{t("V3.CaseTable.attributeEditor.dateStyle")}
+              <Menu>
+                <MenuButton as={Button} className="attr-menu-select" ml={5} data-testid="attr-date-style-select"
+                    rightIcon={<ChevronDownIcon />}
+                    aria-label={`${t("V3.CaseTable.attributeEditor.dateStyle")} ${dateStyleLabel(dateStyle)}`}>
+                  {dateStyleLabel(dateStyle)}
+                </MenuButton>
+                <MenuList data-testid="attr-date-style-menu-list">
+                  <MenuOptionGroup type="radio" value={dateStyle}
+                      onChange={(value) => setDateStyle(value as DateStyle)}>
+                    {kDateStyles.map(style => (
+                      <MenuItemOption key={style} value={style} data-testid={`attr-date-style-option-${style}`}>
+                        {dateStyleLabel(style)}
+                      </MenuItemOption>
+                    ))}
+                  </MenuOptionGroup>
+                </MenuList>
+              </Menu>
+            </FormLabel>
           }
           <FormLabel className="edit-attribute-form-row" mr={5}>{t("DG.CaseTable.attributeEditor.precision")}
             {getPrecisionMenu()}

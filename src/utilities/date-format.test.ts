@@ -24,6 +24,17 @@ describe("numeric date format", () => {
     expect(getBrowserLocale()).toBe("en-US")
   })
 
+  it("skips locale tags Intl rejects, and uses navigator.language when navigator.languages is empty", () => {
+    jest.spyOn(navigator, "languages", "get").mockReturnValue(["en_US", "de-DE"])
+    expect(getBrowserLocale()).toBe("de-DE")
+    jest.spyOn(navigator, "languages", "get").mockReturnValue([])
+    jest.spyOn(navigator, "language", "get").mockReturnValue("fr-FR")
+    expect(getBrowserLocale()).toBe("fr-FR")
+    jest.spyOn(navigator, "languages", "get").mockReturnValue(["en_US"])
+    jest.spyOn(navigator, "language", "get").mockReturnValue("en_US")
+    expect(getBrowserLocale()).toBe("en-US")
+  })
+
   it("prefers a valid URL parameter, then the saved choice", () => {
     persistentState.setDateFormat("DD.MM.YYYY")
     expect(getNumericDateFormat()).toBe("DD.MM.YYYY")

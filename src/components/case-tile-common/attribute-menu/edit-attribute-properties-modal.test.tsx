@@ -2,6 +2,8 @@ import { render, screen } from "@testing-library/react"
 import { userEvent } from "@testing-library/user-event"
 import { DataSetContext } from "../../../hooks/use-data-set-context"
 import { DataSet } from "../../../models/data/data-set"
+import { setDataSetNotificationAdapter } from "../../../models/data/data-set-notification-adapter"
+import { V2DataSetNotificationAdapter } from "../../../models/data/data-set-notification-adapter-v2"
 import { t } from "../../../utilities/translation/translate"
 import { EditAttributePropertiesModal } from "./edit-attribute-properties-modal"
 
@@ -21,10 +23,10 @@ describe("EditAttributePropertiesModal date format", () => {
   }
   const apply = () => userEvent.click(screen.getByTestId("attr-properties-apply-button"))
 
-  it("shows a Format menu and no Unit field for a date attribute", () => {
+  it("shows a Format menu, named for its label, and the Unit field for a date attribute", () => {
     setup("date")
-    expect(screen.getByTestId("attr-date-style-select")).toBeInTheDocument()
-    expect(screen.queryByTestId("attr-unit-input")).not.toBeInTheDocument()
+    expect(screen.getByRole("button", { name: /^Format Numeric$/ })).toBe(screen.getByTestId("attr-date-style-select"))
+    expect(screen.getByTestId("attr-unit-input")).toBeInTheDocument()
   })
 
   it("sets the date style in a single editAttribute change", async () => {
@@ -37,7 +39,17 @@ describe("EditAttributePropertiesModal date format", () => {
     expect(changeSpy.mock.calls[0][1]).toMatchObject({ undoStringKey: "DG.Undo.caseTable.editAttribute" })
   })
 
-  it("shows the Unit field and no Format menu after switching away from Date", async () => {
+  it("reports the new date style to plugins", async () => {
+    setDataSetNotificationAdapter(V2DataSetNotificationAdapter)
+    const { changeSpy } = setup("date")
+    await userEvent.click(screen.getByTestId("attr-date-style-select"))
+    await userEvent.click(screen.getByTestId("attr-date-style-option-iso"))
+    await apply()
+    const notify = changeSpy.mock.calls[0][1]?.notify as unknown as () => { message: { values: any[] } }
+    expect(notify().message.values[0].result.attrs[0].v3).toEqual({ dateStyle: "iso" })
+  })
+
+  it("shows no Format menu after switching away from Date", async () => {
     setup("date")
     await userEvent.click(screen.getByTestId("attr-type-select"))
     const options = screen.getAllByTestId("attr-type-option")
@@ -58,6 +70,15 @@ describe("EditAttributePropertiesModal date format", () => {
     expect(attribute.userType).toBeUndefined()
     expect(attribute.type).toBe("date")
     expect(attribute.dateStyle).toBe("long")
+  })
+
+  it("shows the Format menu when choosing no type makes a numeric attribute holding dates a date", async () => {
+    setup("numeric")
+    expect(screen.queryByTestId("attr-date-style-select")).not.toBeInTheDocument()
+    await userEvent.click(screen.getByTestId("attr-type-select"))
+    const options = screen.getAllByTestId("attr-type-option")
+    await userEvent.click(options.find(o => o.textContent === t("DG.CaseTable.attribute.type.none"))!)
+    expect(screen.getByTestId("attr-date-style-select")).toBeInTheDocument()
   })
 
   it("shows no Format menu for a numeric attribute", () => {

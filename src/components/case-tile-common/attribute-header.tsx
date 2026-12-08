@@ -307,7 +307,8 @@ export const AttributeHeader = observer(function AttributeHeader({
                           fontWeight="bold" onKeyDown={handleButtonKeyDown}
                           data-testid={`codap-attribute-button-${attrTestIdSuffix}`}
                           data-label={attrName}
-                          aria-label={t("V3.CaseTable.attributeAriaLabel", { vars: [attrName] })}
+                          aria-label={t("V3.CaseTable.attributeAriaLabel",
+                            { vars: [`${attrName ?? ""}${showUnits ? attrSuffix : ""}`.trim()] })}
                           aria-describedby={
                             `sr-column-header-drag-instructions-${instanceId}-${attributeId}`
                           }>

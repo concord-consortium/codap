@@ -184,13 +184,13 @@ export function renderAttributeValue(str = "", num = NaN, attr?: IAttribute, opt
   }
 }
 
-// The text shown in parentheses after an attribute's name in its header: the display order of a
-// numeric-style date attribute, nothing for other date styles, otherwise the attribute's units.
+// The text shown in parentheses after an attribute's name in its header: its units, preceded for a numeric-style
+// date attribute by the date format hint (e.g. "dd/mm/yyyy, UTC").
 export const attributeHeaderSuffixText = (attr?: IAttribute) => {
-  if (attr?.type === "date") {
-    return attr.effectiveDateStyle === "numeric" ? dateFormatHint(attr.datePrecision ?? "day") : ""
-  }
-  return attr?.units ?? ""
+  const hint = attr?.type === "date" && attr.effectiveDateStyle === "numeric"
+    ? dateFormatHint(attr.datePrecision ?? "day")
+    : ""
+  return [hint, attr?.units].filter(Boolean).join(", ")
 }
 
 export const findLongestContentWidth = (attr: IAttribute) => {

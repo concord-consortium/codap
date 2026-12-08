@@ -6,6 +6,7 @@ import { Attribute, IAttributeSnapshot, isFormulaAttr, isValidFormulaAttr, kHash
 import { isAttributeType, importValueToString } from "./attribute-types"
 import { formatStdISODateString } from "../../utilities/date-iso-utils"
 import * as dateParser from "../../utilities/date-parser"
+import { persistentState } from "../persistent-state"
 
 describe("Attribute", () => {
 
@@ -889,6 +890,28 @@ describe("Attribute", () => {
     })
   })
 
+  describe("inferredType", () => {
+    it("infers from the text when the numeric type is set", () => {
+      const attr = Attribute.create({ name: "d", userType: "numeric", values: ["2024-05-01", "2024-06-01"] })
+      expect(attr.type).toBe("numeric")
+      expect(attr.inferredType).toBe("date")
+      const numbers = Attribute.create({ name: "n", userType: "numeric", values: ["1", "", "2.5"] })
+      expect(numbers.inferredType).toBe("numeric")
+    })
+  })
+
+  describe("typedValueInAttributeOrder", () => {
+    afterEach(() => persistentState.setDateFormat("auto"))
+
+    it("reads a typed date in the reader's chosen format and rewrites it in the attribute's order", () => {
+      persistentState.setDateFormat("DD/MM/YYYY")
+      const attr = Attribute.create({ name: "d", values: ["3/14/2026"] })
+      expect(attr.typedValueInAttributeOrder("5/3/2026")).toBe("3/5/2026")
+      persistentState.setDateFormat("MM/DD/YYYY")
+      expect(attr.typedValueInAttributeOrder("5/3/2026")).toBe("5/3/2026")
+    })
+  })
+
   describe("assumeDateOrderFor", () => {
     it("assumes the display order for the first numeric dates", () => {
       const attr = Attribute.create({ name: "d", values: ["", "abc"] })
@@ -970,6 +993,10 @@ describe("Attribute", () => {
       attr.setDateStyle("medium")
       attr.setDateStyle()
       expect(attr.dateStyle).toBeUndefined()
+    })
+
+    it("doesn't keep a stored numeric style, the default", () => {
+      expect(Attribute.create({ name: "d", dateStyle: "numeric" }).dateStyle).toBeUndefined()
     })
 
     it("loads a snapshot with an unknown style as numeric", () => {

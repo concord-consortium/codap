@@ -33,9 +33,9 @@ function computeDateOrderForLocale(locale: string): DateOrder {
 }
 
 /**
- * Returns the day/month order in which numeric dates are displayed: the order of the chosen numeric date format or,
- * for "auto" and the unambiguous "YYYY-MM-DD", the browser locale's order. It is also the order assumed for an
- * attribute's first numeric dates (and for imported CSV columns), so they are read the way they are shown.
+ * Returns the day/month order of the numeric date format in effect or, for "auto" and the year-first "YYYY-MM-DD",
+ * the browser locale's order. Ambiguous numeric dates typed with no stored text in view, the first ones typed into
+ * an attribute and those in imported CSV columns are read in this order.
  */
 export function getDisplayDateOrder(): DateOrder {
   switch (getNumericDateFormat()) {

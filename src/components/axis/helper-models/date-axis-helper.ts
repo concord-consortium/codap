@@ -14,7 +14,7 @@ type ILabelDateAndString = {
   labelString: string
 }
 
-const getLevelLabelForValue = (level: EDateTimeLevel, date: Date | null): ILabelDateAndString => {
+export const getLevelLabelForValue = (level: EDateTimeLevel, date: Date | null): ILabelDateAndString => {
   let labelString = '',
     labelDate: Date = new Date()
   if (date) {

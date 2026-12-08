@@ -9,9 +9,9 @@ export type OverflowMode = 'single-line' | 'wrap' | 'truncated'
 // - 'wrap': text wraps naturally to 2 lines via CSS word-breaking/hyphenation
 // - 'truncated': text overflows even 2 lines; show first line + reversed end with RTL trick
 export function useAdjustHeaderForOverflow(attributeHeaderButtonEl: HTMLButtonElement | null,
-                                            attrName: string, attrUnits?: string) {
+                                            attrName: string, attrSuffix?: string) {
   const attributeName = attrName.replace(/_/g, ' ')
-  const fullText = `${attributeName}${attrUnits ?? ""}`.trim()
+  const fullText = `${attributeName}${attrSuffix ?? ""}`.trim()
   const [overflowMode, setOverflowMode] = useState<OverflowMode>('single-line')
   const resizeObserverRef = useRef<ResizeObserver | null>(null)
 

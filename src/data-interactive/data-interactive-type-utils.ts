@@ -8,7 +8,7 @@ import { IGlobalValue } from "../models/global/global-value"
 import { IV2CollectionDefaults } from "../models/shared/data-set-metadata"
 import { getMetadataFromDataSet } from "../models/shared/shared-data-utils"
 import { kAttrIdPrefix, maybeToV2Id, toV2Id, toV2ItemIdValue, toV3AttrId } from "../utilities/codap-utils"
-import { isDateStyle } from "../utilities/date-format"
+import { storedDateStyle } from "../utilities/date-format"
 import { isFiniteNumber } from "../utilities/math-utils"
 import {
   ICodapV2Attribute, ICodapV2Case, ICodapV2CategoryMap, ICodapV2CollectionV3,
@@ -36,8 +36,7 @@ export function convertValuesToAttributeSnapshot(_values: DISingleValues): IAttr
                     ? undefined
                     : isFiniteNumber(+values.precision) ? +values.precision : undefined,
       units: values.unit ?? undefined,
-      // numeric is the default, so it isn't stored
-      dateStyle: isDateStyle(dateStyle) && dateStyle !== "numeric" ? dateStyle : undefined
+      dateStyle: storedDateStyle(dateStyle)
     }
   }
 }

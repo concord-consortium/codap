@@ -1,5 +1,5 @@
 import { applySnapshot } from "mobx-state-tree"
-import { persistentState } from "./persistent-state"
+import { persistentState, updatePersistentStateFromStorage } from "./persistent-state"
 
 describe("PersistentState", () => {
   it("can toggle toolbarPosition", () => {
@@ -29,5 +29,29 @@ describe("PersistentState", () => {
     expect(JSON.parse(localStorage.getItem("persistentState")!).hideWelcome).toBe(true)
     persistentState.setHideWelcome(false)
     expect(persistentState.hideWelcome).toBe(false)
+  })
+  it("saves the date format", () => {
+    persistentState.setDateFormat("DD.MM.YYYY")
+    expect(JSON.parse(localStorage.getItem("persistentState")!).dateFormat).toBe("DD.MM.YYYY")
+    persistentState.setDateFormat("auto")
+  })
+  it("ignores saved values it doesn't accept, such as a date format from another build", () => {
+    const saved = { toolbarPosition: "Left", dateFormat: "QQ/QQ", hideWelcome: "yes", unknown: 1 }
+    localStorage.setItem("persistentState", JSON.stringify(saved))
+    // when another tab saves
+    updatePersistentStateFromStorage()
+    expect(persistentState.toolbarPosition).toBe("Left")
+    expect(persistentState.dateFormat).toBe("auto")
+    expect(persistentState.hideWelcome).toBeUndefined()
+    // when CODAP starts
+    jest.isolateModules(() => {
+      const { persistentState: loaded } = jest.requireActual("./persistent-state")
+      expect(loaded.toolbarPosition).toBe("Left")
+      expect(loaded.dateFormat).toBe("auto")
+    })
+    localStorage.setItem("persistentState", "not json")
+    expect(() => updatePersistentStateFromStorage()).not.toThrow()
+    localStorage.removeItem("persistentState")
+    updatePersistentStateFromStorage()
   })
 })

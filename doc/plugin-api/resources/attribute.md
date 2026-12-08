@@ -84,7 +84,7 @@ reach a plugin by structured clone rather than JSON, so a key with no value surv
 | `defaultMin`, `defaultMax` | no | only when a default range is set |
 | `_categoryMap` | no | only once something in CODAP has used the attribute's categories, such as a graph or map legend or a categorical axis, or a `colormap` sent by a plugin, or once the attribute has assigned colors, as in v2. `__order` lists the categories in their current order. Unlike v2, CODAP saves the categories with the document only when they were reordered, recolored or given shapes, so after a reopen `_categoryMap` comes back only once something in CODAP uses them again |
 | `v3.categoryShapes` | no | only when some category carries a point shape |
-| `v3.dateStyle` | no | only when a date attribute is shown in a style other than `"numeric"`: `"iso"`, `"medium"` or `"long"` |
+| `v3.dateStyle` | no | only when the attribute has a date style other than `"numeric"`: `"iso"`, `"medium"` or `"long"`. The style is kept if the attribute's type changes, so it can appear on an attribute that isn't currently a date |
 
 ### What `create` and `update` accept
 

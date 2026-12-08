@@ -1,4 +1,4 @@
-import { checkDate, formatDate } from '../../../utilities/date-utils'
+import { checkDate, formatDateAsIsoText } from '../../../utilities/date-utils'
 import { checkNumber, isValueEmpty } from '../../../utilities/math-utils'
 import { equal, toBoolean, UNDEF_RESULT } from './function-utils'
 
@@ -117,13 +117,12 @@ export const operators = {
         return new Date(aNumber * 1000 + bDate.valueOf())
       }
 
-      // concatenate a date with a string, writing the date as ISO: the result is data, so it mustn't depend on the
-      // reader's date format, and it must read back as the same date wherever it is used
+      // concatenate a date with a string
       if (isADate && typeof b === "string") {
-        return formatDate(aDate, undefined, "iso") + b
+        return formatDateAsIsoText(aDate) + b
       }
       if (typeof a === "string" && isBDate) {
-        return a + formatDate(bDate, undefined, "iso")
+        return a + formatDateAsIsoText(bDate)
       }
 
       // Numbers

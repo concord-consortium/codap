@@ -509,6 +509,20 @@ export function isNumericDateValue(value: string) {
 }
 
 /**
+ * Returns the first day of a month written the way the numeric date formats show a date at month precision
+ * ("3/2026", "03.2026" or "2026-03"), or undefined if the value isn't one. A plain number such as "03.2026" would
+ * otherwise read as a number rather than a date.
+ */
+export function parseMonthYear(value: string): Date | undefined {
+  const trimmed = value.trim()
+  const monthFirst = trimmed.match(/^(\d{1,2})[/.](\d{4})$/)
+  const yearFirst = trimmed.match(/^(\d{4})-(\d{1,2})$/)
+  const [year, month] = monthFirst ? [monthFirst[2], monthFirst[1]] : yearFirst ? [yearFirst[1], yearFirst[2]] : []
+  if (year == null || month == null || Number(month) < 1 || Number(month) > 12) return
+  return new Date(Number(year), Number(month) - 1, 1)
+}
+
+/**
  * Rewrites a numeric date written in the `from` order (e.g. "5/3/2026 10:00" read day-first) in the `to` order by
  * swapping its day and month, keeping the rest of the text. A "." separator becomes "/" when the result is
  * month-first, since a dotted date reads day-first. Returns undefined if the value isn't a numeric date that is
