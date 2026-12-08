@@ -117,4 +117,38 @@ describe("SliderSettingsPalette logs and plugin notices", () => {
     expect(logs).toEqual([])
     expect(notices).toEqual([])
   })
+
+  // what the model would store is compared, not what was typed: a multiple of 0 is none, and a negative multiple or
+  // speed is taken as positive
+  const typeInto = (testId: string, text: string) => async () => {
+    const input = screen.getByTestId(testId)
+    await userEvent.clear(input)
+    await userEvent.type(input, text)
+    await userEvent.tab()
+  }
+
+  it.each([
+    ["a multiple of 0 with none set", "slider-multiples-value-input", "0", undefined],
+    ["the negative of the multiple set", "slider-multiples-value-input", "-5", (slider: ISliderModel) =>
+      slider.setMultipleOf(5)],
+    ["the negative of the speed", "slider-animation-rate-input", "-20", undefined]
+  ])("logs nothing for %s, which changes nothing", async (_, testId, text, setup) => {
+    const { logs, notices } = await changeSetting(typeInto(testId, text), setup)
+    expect(logs).toEqual([])
+    expect(notices).toEqual([])
+  })
+
+  it("logs a negative multiple as the positive one the slider keeps", async () => {
+    const { slider, logs, notices } = await changeSetting(typeInto("slider-multiples-value-input", "-0.5"))
+    expect(logs).toEqual([`sliderMultiplesOf: { "name": "${slider.name}", "restrictMultiplesOf to": "0.5" }`])
+    expect(notices).toEqual([settingNotice(slider, "multipleOf", 0.5)])
+  })
+
+  it("rejects a speed of 0, showing the speed again, and logs nothing", async () => {
+    const { slider, logs, notices } = await changeSetting(typeInto("slider-animation-rate-input", "0"))
+    expect(logs).toEqual([])
+    expect(notices).toEqual([])
+    expect(slider.animationRate).toBe(20)
+    expect(screen.getByTestId("slider-animation-rate-input")).toHaveValue("20")
+  })
 })

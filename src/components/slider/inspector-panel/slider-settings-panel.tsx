@@ -57,9 +57,10 @@ export const SliderSettingsPalette =
 
     const handleAcceptMultiplesOf = useCallback((value: string) => {
       const parsed = value ? parseFloat(value) : undefined
-      const multipleOf = parsed === undefined || isFinite(parsed) ? parsed : undefined
+      // as the slider keeps it: 0 (or nothing) is no restriction, and a negative multiple is taken as positive
+      const multipleOf = parsed && isFinite(parsed) ? Math.abs(parsed) : undefined
       // (a value it already has, e.g. committed again as the field unmounts, isn't a change)
-      if ((multipleOf === undefined || isFinite(multipleOf)) && multipleOf !== sliderModel.multipleOf) {
+      if (multipleOf !== sliderModel.multipleOf) {
         sliderModel.applyModelChange(() => {
           sliderModel.setMultipleOf(multipleOf)
         }, {
@@ -94,9 +95,13 @@ export const SliderSettingsPalette =
     }
 
     const handleAnimationRateBlur = () => {
-      const animationRate = animationRateValue ? parseFloat(animationRateValue) : kDefaultAnimationRate
-      if (isFinite(animationRate)) {
-        if (animationRate === sliderModel.animationRate) return
+      // as the slider keeps it, a negative speed taken as positive; a speed of 0 is refused, like text
+      const animationRate = Math.abs(animationRateValue ? parseFloat(animationRateValue) : kDefaultAnimationRate)
+      if (isFinite(animationRate) && animationRate !== 0) {
+        if (animationRate === sliderModel.animationRate) {
+          setAnimationRateValue(String(animationRate))
+          return
+        }
         sliderModel.applyModelChange(() => {
           sliderModel.setAnimationRate(animationRate)
         }, {
