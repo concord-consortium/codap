@@ -10,6 +10,7 @@ import { ITileModel } from "../../models/tiles/tile-model"
 import { zoomAxis } from "../axis/axis-utils"
 import { tileAxisDomainChangeNotices } from "../axis/models/axis-notifications"
 import { SliderComponent } from "./slider-component"
+import { sliderAxisBoundsNotification, sliderChangeNotices } from "./slider-notifications"
 import { setupSliderAndData, spySliderEvents, withSliderHistory } from "./slider-test-utils"
 
 // jsdom has no layout, so the slider is given a width, which gives its axis a length to drag
@@ -123,6 +124,21 @@ describe("zooming an axis", () => {
     expect(domainChangeNotices).toHaveBeenCalledWith([lower, upper])
     expect(events.notices()).toEqual([expect.objectContaining({
       operation: "change axis bounds", newBounds: { lower, upper }
+    })])
+  })
+
+  it("reports the value within the zoomed bounds, as the slider keeps it", async () => {
+    const { content, tile, slider } = await setupSliderAndData()
+    slider.setValue(0.5)
+    const events = spySliderEvents(content)
+    zoomAxis(slider.axis, 6, 0.5, undefined,
+             () => sliderChangeNotices(tile, (state, sliderTile) => sliderAxisBoundsNotification(sliderTile, state)))
+    const [lower, upper] = slider.axis.domain
+    expect(lower).toBeGreaterThan(0.5)
+    expect(slider.value).toBe(lower)
+    expect(events.notices()).toEqual([expect.objectContaining({
+      operation: "change axis bounds",
+      state: expect.objectContaining({ value: lower, lowerBound: lower, upperBound: upper })
     })])
   })
 })
