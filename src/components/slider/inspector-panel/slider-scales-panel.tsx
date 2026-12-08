@@ -50,7 +50,8 @@ export const SliderScalesPalette =
 
     const tile = getTileModel(sliderModel)
     // as dragging the axis does
-    const axisBoundsNotices = () => sliderChangeNotices(tile, state => sliderAxisBoundsNotification(tile, state))
+    const axisBoundsNotices = () => sliderChangeNotices(tile, (state, sliderTile) =>
+      sliderAxisBoundsNotification(sliderTile, state))
 
     const handleScaleTypeChange = (key: React.Key | null) => {
       if (key == null) return
@@ -59,7 +60,8 @@ export const SliderScalesPalette =
         sliderModel.setScaleType(value)
       }, {
         // a setting, like the Settings palette's; see changeSliderValueNotification
-        ...sliderChangeNotices(tile, state => changeSliderValueNotification(tile, state, "scaleType")),
+        ...sliderChangeNotices(tile, (state, sliderTile) =>
+          changeSliderValueNotification(sliderTile, state, "scaleType")),
         undoStringKey: "V3.Undo.slider.changeScaleType",
         redoStringKey: "V3.Redo.slider.changeScaleType",
         log: scaleTypeLog(sliderModel.name, value)

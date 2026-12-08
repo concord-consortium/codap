@@ -69,7 +69,7 @@ export const EditableSliderValue = observer(function EditableSliderValue({slider
     const inputValue = parseValue(text)
     if (isFinite(inputValue)) {
       animateAxisToEncompass(inputValue, {
-        ...sliderChangeNotices(tile, state => changeSliderValueNotification(tile, state)),
+        ...sliderChangeNotices(tile, (state, sliderTile) => changeSliderValueNotification(sliderTile, state)),
         undoStringKey: "DG.Undo.slider.change",
         redoStringKey: "DG.Redo.slider.change",
         // as V2 did, the text as typed (a date rather than seconds, and not rounded for display)

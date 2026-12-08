@@ -4,6 +4,7 @@ import {
   resumeSliderSelectionNotification, sendSliderEvent, sliderAnimationNotification, sliderAxisBoundsNotification,
   sliderChangeNotices
 } from "./slider-notifications"
+import { ISliderModel } from "./slider-model"
 import { getSliderState } from "./slider-state"
 import { setupSliderAndData, spySliderEvents, withSliderHistory } from "./slider-test-utils"
 
@@ -50,8 +51,8 @@ describe("slider notices", () => {
     await withSliderHistory(async settle => {
       slider.applyModelChange(() => slider.setSliderType("visibility"), {
         undoStringKey: "V3.Undo.slider.changeType", redoStringKey: "V3.Redo.slider.changeType",
-        ...sliderChangeNotices(tile, state => changeSliderTypeNotification(
-          tile, state, state.sliderType === "visibility" ? "variable" : "visibility"))
+        ...sliderChangeNotices(tile, (state, sliderTile) => changeSliderTypeNotification(
+          sliderTile, state, state.sliderType === "visibility" ? "variable" : "visibility"))
       })
       await settle()
       expect(events.notices()).toEqual([expect.objectContaining({
@@ -83,7 +84,8 @@ describe("slider notices", () => {
     await withSliderHistory(async settle => {
       slider.applyModelChange(() => slider.setAnimationRate(30), {
         undoStringKey: "DG.Undo.slider.changeSpeed", redoStringKey: "DG.Redo.slider.changeSpeed",
-        ...sliderChangeNotices(tile, state => changeSliderValueNotification(tile, state, "animationRate"))
+        ...sliderChangeNotices(tile, (state, sliderTile) =>
+          changeSliderValueNotification(sliderTile, state, "animationRate"))
       })
       await settle()
       // as playback moves the value, without undo
@@ -104,6 +106,36 @@ describe("slider notices", () => {
       await settle()
       expect(events.notices()).toEqual([expect.objectContaining({
         to: 2, settingValue: 30, state: expect.objectContaining({ value: 2, animationRate: 30 })
+      })])
+    })
+  })
+
+  it("describe the restored slider when a change made before its close and the undone close is undone", async () => {
+    const { content, tile, slider } = await setupSliderAndData()
+    const tileId = tile.id
+    const events = spySliderEvents(content)
+    await withSliderHistory(async settle => {
+      slider.applyModelChange(() => slider.setAnimationRate(30), {
+        undoStringKey: "DG.Undo.slider.changeSpeed", redoStringKey: "DG.Redo.slider.changeSpeed",
+        ...sliderChangeNotices(tile, (state, sliderTile) =>
+          changeSliderValueNotification(sliderTile, state, "animationRate"))
+      })
+      await settle()
+      content.applyModelChange(() => content.deleteTile(tileId), {
+        undoStringKey: "DG.Undo.component.close", redoStringKey: "DG.Redo.component.close"
+      })
+      await settle()
+      appState.document.undoLastAction()
+      await settle()
+      const restored = content.getTile(tileId)!
+      expect(restored).not.toBe(tile)
+      events.clear()
+      appState.document.undoLastAction()
+      await settle()
+      expect((restored.content as ISliderModel).animationRate).toBe(20)
+      expect(events.notices()).toEqual([expect.objectContaining({
+        operation: "change slider value", setting: "animationRate", settingValue: 20,
+        state: expect.objectContaining({ animationRate: 20 })
       })])
     })
   })

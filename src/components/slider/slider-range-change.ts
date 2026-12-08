@@ -14,7 +14,7 @@ export function rangeChangeOptions(slider: ISliderModel, tile?: ITileModel,
   return {
     // V2 emits `change slider value` on the component when a thumb drag ends; see changeSliderValueNotification. The
     // global value's observer sends `global[<name>]`.
-    ...sliderChangeNotices(tile, state => changeSliderValueNotification(tile, state)),
+    ...sliderChangeNotices(tile, (state, sliderTile) => changeSliderValueNotification(sliderTile, state)),
     undoStringKey: "V3.Undo.slider.changeRange",
     redoStringKey: "V3.Redo.slider.changeRange",
     log: () => rangeChangeLog(slider.name, [slider.rangeLow, slider.rangeHigh], priorRange)

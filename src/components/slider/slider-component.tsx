@@ -187,7 +187,8 @@ export const SliderComponent = observer(function SliderComponent({ tile } : ITil
         // Mirror that here. The global value's observer (global-value-notifications.ts) sends
         // `global[<name>]` on each change during the drag, as V2's model observer does; the
         // component-resource notification fires only on drag completion.
-        ...sliderChangeNotices(tile, sliderState => changeSliderValueNotification(tile, sliderState)),
+        ...sliderChangeNotices(tile, (sliderState, sliderTile) =>
+          changeSliderValueNotification(sliderTile, sliderState)),
         undoStringKey: "DG.Undo.slider.change",
         redoStringKey: "DG.Redo.slider.change",
         log: () => thumbDragLog(sliderModel.name, sliderModel.value)
@@ -199,7 +200,8 @@ export const SliderComponent = observer(function SliderComponent({ tile } : ITil
 
   // as V2 did, dragging or zooming the axis sends `change axis bounds`, here with the slider's state
   const axisDomainChangeNotices: AxisDomainChangeNotices = useCallback(
-    () => sliderChangeNotices(tile, sliderState => sliderAxisBoundsNotification(tile, sliderState)), [tile])
+    () => sliderChangeNotices(tile, (sliderState, sliderTile) => sliderAxisBoundsNotification(sliderTile, sliderState)),
+    [tile])
 
   // React Aria slider state (controlled by sliderModel.value)
   const state = useSliderState({

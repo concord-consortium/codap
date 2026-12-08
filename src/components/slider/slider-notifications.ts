@@ -1,10 +1,12 @@
+import { isAlive } from "mobx-state-tree"
 import { ICoreNotification } from "../../data-interactive/notification-core-types"
 import { IApplyModelChangeOptions } from "../../models/history/history-service"
 import { ITileModel } from "../../models/tiles/tile-model"
 import { updateTileNotification } from "../../models/tiles/tile-notifications"
+import { getDocumentContentFromNode } from "../../utilities/mst-document-utils"
 import { kSliderTileType } from "./slider-defs"
 import { resumeSelectionLog } from "./slider-log-messages"
-import { ISliderModel } from "./slider-model"
+import { ISliderModel, isSliderModel } from "./slider-model"
 import { getSliderState, ISliderState } from "./slider-state"
 import { SliderStopReason, SliderType } from "./slider-types"
 
@@ -60,16 +62,23 @@ export function resumeSliderSelectionNotification(tile: Maybe<ITileModel>, state
   return sliderNotification(tile, "resume slider selection", {}, state)
 }
 
-export type SliderNoticeFn = (state: ISliderState) => Maybe<ICoreNotification>
+// builds a slider notice from its state and its tile, as they are when the notice is sent
+export type SliderNoticeFn = (state: ISliderState, tile: ITileModel) => Maybe<ICoreNotification>
 
 // The notices of an undoable slider change, to spread into its applyModelChange options. Each describes the slider
 // as it is when the notice is sent: after the change, or after its undo or redo, which may differ from the state the
-// change left or began from, since playback and plugins change the slider without undo in the meantime.
+// change left or began from, since playback and plugins change the slider without undo in the meantime. The tile is
+// looked up by its id then: undoing the slider's close (after this change) restores it as a new tile instance.
 export function sliderChangeNotices(tile: Maybe<ITileModel>, notice: SliderNoticeFn):
     Pick<IApplyModelChangeOptions, "notify" | "undoNotifyWhenSent" | "redoNotifyWhenSent"> {
-  const slider = tile?.content
-  if (slider?.type !== kSliderTileType) return {}
-  const current = () => notice(getSliderState(slider as ISliderModel))
+  if (tile?.content.type !== kSliderTileType) return {}
+  const tileId = tile.id
+  const content = getDocumentContentFromNode(tile)
+  const current = () => {
+    const liveTile = content && isAlive(content) ? content.getTile(tileId) : isAlive(tile) ? tile : undefined
+    const slider = liveTile?.content
+    return isSliderModel(slider) && liveTile ? notice(getSliderState(slider), liveTile) : undefined
+  }
   return { notify: current, undoNotifyWhenSent: current, redoNotifyWhenSent: current }
 }
 

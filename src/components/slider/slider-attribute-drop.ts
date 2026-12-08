@@ -39,7 +39,7 @@ export function configureSliderFromAttribute(tile: ITileModel, dataSet: IDataSet
   tile.applyModelChange(() => {
     slider.configureFromAttribute(dataSet, attrId)
   }, {
-    ...sliderChangeNotices(tile, state => changeSliderAttributeNotification(tile, state)),
+    ...sliderChangeNotices(tile, (state, sliderTile) => changeSliderAttributeNotification(sliderTile, state)),
     undoStringKey: "V3.Undo.slider.configureFromAttribute",
     redoStringKey: "V3.Redo.slider.configureFromAttribute",
     log: configureFromAttributeLog(slider.name, dataSet.name, attrName)
