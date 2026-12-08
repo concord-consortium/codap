@@ -84,6 +84,7 @@ reach a plugin by structured clone rather than JSON, so a key with no value surv
 | `defaultMin`, `defaultMax` | no | only when a default range is set |
 | `_categoryMap` | no | only once something in CODAP has used the attribute's categories, such as a graph or map legend or a categorical axis, or a `colormap` sent by a plugin, or once the attribute has assigned colors, as in v2. `__order` lists the categories in their current order. Unlike v2, CODAP saves the categories with the document only when they were reordered, recolored or given shapes, so after a reopen `_categoryMap` comes back only once something in CODAP uses them again |
 | `v3.categoryShapes` | no | only when some category carries a point shape |
+| `v3.dateStyle` | no | only when a date attribute is shown in a style other than `"numeric"`: `"iso"`, `"medium"` or `"long"` |
 
 ### What `create` and `update` accept
 
@@ -155,6 +156,10 @@ and how CODAP infers one when none is set, is in [Data types](../guides/data-typ
 
 **Date precisions are dropped on write.** `get` can return a precision such as `"month"`, but
 neither `create` nor `update` applies one.
+
+**`v3.dateStyle` sets how a date attribute's values are shown:** `"numeric"` (the default, in the
+reader's date format), `"iso"`, `"medium"` or `"long"`. On `update`, `"numeric"` or `null` restores
+the default, and an unrecognized style is ignored.
 
 ### Formulas in requests
 

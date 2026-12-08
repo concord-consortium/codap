@@ -33,6 +33,10 @@ export function hasDateFormatUrlOverride(): boolean {
 export const kDateStyles = ["numeric", "iso", "medium", "long"] as const
 export type DateStyle = typeof kDateStyles[number]
 
+export function isDateStyle(value: unknown): value is DateStyle {
+  return kDateStyles.includes(value as DateStyle)
+}
+
 const kExplicitHints: Record<Exclude<NumericDateFormat, "auto">, string> = {
   "MM/DD/YYYY": "mm/dd/yyyy",
   "DD/MM/YYYY": "dd/mm/yyyy",

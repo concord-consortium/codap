@@ -244,6 +244,29 @@ describe("formatDate by style and format", () => {
     expect(formatDate(new Date(2026, 2, 4, 15, 5, 9, 123), "millisecond", "iso")).toBe("2026-03-04 15:05:09.123")
   })
 
+  it.each([
+    [153, "0153-11-09"], [-44, "-000044-11-09"], [12026, "+012026-11-09"]
+  ])("pads year %d in ISO style", (year, expected) => {
+    const date = new Date(2000, 10, 9)
+    date.setFullYear(year)
+    expect(formatDate(date, "day", "iso")).toBe(expected)
+  })
+
+  it.each([
+    [153, "YYYY-MM-DD", "0153-11-09"], [153, "DD.MM.YYYY", "09.11.0153"], [-44, "MM/DD/YYYY", "11/09/-0044"]
+  ])("pads year %d in the %s format", (year, format, expected) => {
+    const date = new Date(2000, 10, 9)
+    date.setFullYear(year)
+    persistentState.setDateFormat(format as NumericDateFormat)
+    expect(formatDate(date, "day")).toBe(expected)
+  })
+
+  it("pads the year at year precision", () => {
+    const date = new Date(2000, 10, 9)
+    date.setFullYear(153)
+    expect(formatDate(date, "year", "iso")).toBe("0153")
+  })
+
   it("formats medium and long styles in the UI language", () => {
     expect(formatDate(d, "day", "medium")).toBe("Mar 4, 2026")
     expect(formatDate(d, "day", "long")).toBe("March 4, 2026")

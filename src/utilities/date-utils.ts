@@ -243,8 +243,17 @@ function formatInBrowserLocale(date: Date, options: Intl.DateTimeFormatOptions) 
 
 const pad2 = (n: number) => String(n).padStart(2, "0")
 
+// Years have at least four digits. ISO 8601 writes years outside 0-9999 with a sign and six digits, as
+// Date.toISOString does; the other formats keep the sign and pad to four digits.
+function formatYear(year: number, iso: boolean) {
+  if (iso && (year < 0 || year > 9999)) {
+    return `${year < 0 ? "-" : "+"}${String(Math.abs(year)).padStart(6, "0")}`
+  }
+  return `${year < 0 ? "-" : ""}${String(Math.abs(year)).padStart(4, "0")}`
+}
+
 function formatDatePart(date: Date, precision: DatePrecision, format: Exclude<NumericDateFormat, "auto">) {
-  const year = String(date.getFullYear())
+  const year = formatYear(date.getFullYear(), format === "YYYY-MM-DD")
   if (precision === "year") return year
   const month = pad2(date.getMonth() + 1)
   if (format === "YYYY-MM-DD") {

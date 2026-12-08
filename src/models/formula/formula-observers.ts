@@ -1,6 +1,7 @@
 import { comparer, reaction } from "mobx"
 import { mstReaction } from "../../utilities/mst-reaction"
 import { onAnyAction } from "../../utilities/mst-utils"
+import { getNumericDateFormat } from "../../utilities/date-format"
 import { prf } from "../../utilities/profiler"
 import { BoundaryManager } from "../boundaries/boundary-manager"
 import { IDataSet } from "../data/data-set"
@@ -127,6 +128,17 @@ export const observeDateOrders = (formulaDependencies: IFormulaDependency[], dat
   )
   return () => disposers.forEach(dispose => dispose())
 }
+
+// A formula that joins a date with text produces the date in the reader's numeric date format, so results computed
+// before the format changed would otherwise stay in the old format while newly computed ones use the new one. The
+// format is a personal preference, so the recalculation can't be undone and doesn't clear the redo list. The format
+// changes inside an action, and noDirty only applies to a top-level action, so the recalculation runs afterwards.
+export const observeDateFormat = (dataSet: IDataSet, recalculateCallback: (casesToRecalculate: CaseList) => void) =>
+  reaction(
+    () => getNumericDateFormat(),
+    () => dataSet.applyModelChange(() => recalculateCallback("ALL_CASES"), { noDirty: true }),
+    { name: "FormulaObservers.dateFormatReaction", scheduler: run => setTimeout(run) }
+  )
 
 export const observeBoundaries = (formulaDependencies: IFormulaDependency[],
   boundaryManager: BoundaryManager | undefined, recalculateCallback: (casesToRecalculate: CaseList) => void) => {
