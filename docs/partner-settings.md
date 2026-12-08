@@ -254,7 +254,7 @@ as a test might, shows nowhere. Tests that need the logo set it with
 
 The header logo uses the cloud-file-manager's `secondaryLogo` option, which first
 shipped in its `2.4.0-pre.1` prerelease (npm's `next` tag). `package.json` pins
-that prerelease exactly, with no `~` or `^`, until a cloud-file-manager release
+a 2.4.0 prerelease exactly, with no `~` or `^`, until a cloud-file-manager release
 that includes the option replaces it.
 
 On a partner link with an applied config, the welcome view doesn't open when
@@ -400,21 +400,28 @@ prospect during sales conversations.
 
 A document link is the document's file address. Sharing a document in CODAP gives
 a link to CODAP (`https://codap.concord.org/app/?v=3#shared=<ref>`), not to the
-document, and CODAP fails to load it as one. When a link from the Share dialog (one on a
-`concord.org` host) is pasted into a document's link, the page replaces it with the
-document's file address (a link typed a character at a time is left alone, since
-part of one can name another document), read the way the cloud-file-manager reads
-it (`src/partner-config/share-links.ts`): `<ref>` is the file address
-(`https://cfm-shared.concord.org/<id>/file.json`), or for
-documents shared before 2020 a numeric document-store id, which becomes the
-cloud-file-manager's own address for it,
-`https://models-resources.concord.org/legacy-document-store/<id>` (a redirect to the
-file). The Share dialog's embed code and its LARA and Interactive API links
-(`?documentId=<ref>`, possibly inside `?wrappedInteractive=`) are read the same way.
-A share link already saved in a config, or one that names no file this way, is
-flagged and blocks saving, and the message gives the file address to use; the page
-never rewrites a loaded value. This check is the page's alone, so CODAP itself still
+document, and CODAP fails to load it as one. The page's share-link handling is in
+`src/partner-config/share-links.ts`, and it is the page's alone: CODAP itself still
 accepts a share link as a valid https link.
+
+When a link from the Share dialog is pasted, dropped or autofilled into a
+document's link, the page replaces it with the document's file address and
+announces the change. A link counts when it is on a `concord.org` host, or is the
+Share dialog's embed code with such a link as its iframe's `src`; embed code for
+another page gets the ordinary message for a link that isn't one. A link typed a
+character at a time is left alone, since part of one can name another document.
+
+The page reads `<ref>` the way the cloud-file-manager does. It is either the file
+address (`https://cfm-shared.concord.org/<id>/file.json`) or, for a document shared
+through the old document store, a numeric id, which becomes the
+cloud-file-manager's own address for it,
+`https://models-resources.concord.org/legacy-document-store/<id>` (a redirect to
+the file). The Share dialog's embed code and its LARA and Interactive API links
+(`?documentId=<ref>`, possibly inside `?wrappedInteractive=`) are read the same way.
+
+A share link already saved in a config, or one that names no file this way, is
+flagged and blocks saving. The message gives the file address to use when the link
+names one. The page never rewrites a loaded value.
 
 The file is a copy of the document as last shared: it changes only when the author
 updates the shared view in CODAP, and turning sharing off deletes it.
