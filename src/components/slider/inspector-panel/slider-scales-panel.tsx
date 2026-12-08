@@ -97,15 +97,19 @@ export const SliderScalesPalette =
 
     // A date field changes both when a date is picked from its date picker and as each part of a date is typed (e.g.
     // to the year 2 on the way to 2021), so a picked date is committed as it's picked, and a typed one, like a number,
-    // on Enter or blur. A key that edits the field marks its edit as typed; a key that opens the picker doesn't, and
-    // a press on the field, which may open the picker, clears the mark (a press on a part of the date, to type into
-    // it, is followed by a key that sets it again).
+    // on Enter or blur. A key that edits the field marks its edit as typed. Opening the picker, with Space, Alt+Up or
+    // Alt+Down, or a press on the field, clears the mark (a press on a part of the date, to type into it, is followed
+    // by a key that sets it again).
     const handleDatePointerDown = () => {
       isTypingDateRef.current = false
     }
     const handleDateKey = (event: React.KeyboardEvent<HTMLInputElement>) => {
-      const { key } = event
-      if ((key.length === 1 && key !== " ") || ["ArrowUp", "ArrowDown", "Backspace", "Delete"].includes(key)) {
+      const { key, altKey } = event
+      const isArrow = key === "ArrowUp" || key === "ArrowDown"
+      if (key === " " || (altKey && isArrow)) {
+        isTypingDateRef.current = false
+      }
+      else if (key.length === 1 || isArrow || key === "Backspace" || key === "Delete") {
         isTypingDateRef.current = true
       }
     }

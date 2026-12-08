@@ -103,6 +103,26 @@ describe("SliderScalesPalette", () => {
     expect(slider.axis.min).toBe(seconds("2021-01-01"))
   })
 
+  it("sets a date picked after the picker is opened with Alt+Down as it's picked", async () => {
+    const slider = await setupDateSlider()
+    renderPalette(slider)
+    const input = screen.getByTestId("slider-minimum")
+    fireEvent.keyDown(input, { key: "ArrowDown", altKey: true })
+    fireEvent.change(input, { target: { value: "2021-01-01" } })
+    expect(slider.axis.min).toBe(seconds("2021-01-01"))
+  })
+
+  it("sets a date picked after part of one is typed and the picker is opened with Space as it's picked", async () => {
+    const slider = await setupDateSlider()
+    renderPalette(slider)
+    const input = screen.getByTestId("slider-minimum")
+    fireEvent.keyDown(input, { key: "2" })
+    fireEvent.change(input, { target: { value: "0002-01-01" } })
+    fireEvent.keyDown(input, { key: " " })
+    fireEvent.change(input, { target: { value: "2021-01-01" } })
+    expect(slider.axis.min).toBe(seconds("2021-01-01"))
+  })
+
   it("still sets a date picked after the picker is opened from the keyboard as it's picked", async () => {
     const slider = await setupDateSlider()
     renderPalette(slider)
