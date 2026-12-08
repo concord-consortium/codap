@@ -5,7 +5,7 @@ import { createDefaultTileOfType } from "../../models/codap/add-default-content"
 import { INewTileOptions } from "../../models/codap/create-tile"
 import { IDataSet } from "../../models/data/data-set"
 import { createCasesNotification, updateCasesNotificationFromIds } from "../../models/data/data-set-notifications"
-import { ICase } from "../../models/data/data-set-types"
+import { ICase, ICaseCreation } from "../../models/data/data-set-types"
 import { setCaseValuesWithCustomUndoRedo } from "../../models/data/data-set-undo"
 import { IDocumentContentModel } from "../../models/document/document-content"
 import { isFreeTileLayout } from "../../models/document/free-tile-row"
@@ -188,9 +188,32 @@ export function toggleCardTable(documentContent: IDocumentContentModel, tileID: 
   }
 }
 
+/**
+ * Returns the case with each numeric date typed where no stored text was in view rewritten in its attribute's order
+ * (see Attribute.typedValueInAttributeOrder), so it reads as the date the user meant. `isTypedFromBlank` says which
+ * attributes' values were typed that way.
+ */
+export function typedDatesInAttributeOrder<T extends ICaseCreation>(
+  data: IDataSet, aCase: T, isTypedFromBlank: (attrId: string) => boolean
+): T {
+  let result = aCase
+  Object.entries(aCase).forEach(([attrId, value]) => {
+    if (attrId === "__id__" || typeof value !== "string" || !isTypedFromBlank(attrId)) return
+    const typed = data.getAttribute(attrId)?.typedValueInAttributeOrder(value)
+    if (typed != null && typed !== value) result = { ...result, [attrId]: typed }
+  })
+  return result
+}
+
+/**
+ * Applies values the user typed in the case table or case card. A value typed into an empty cell, where no stored
+ * text was in view, is read in the display order (see typedDatesInAttributeOrder).
+ */
 export function applyCaseValueChanges(
-  data: IDataSet, cases: ICase[], log?: ILogMessage | LogMessageFn, affectedAttributes?: string[]
+  data: IDataSet, _cases: ICase[], log?: ILogMessage | LogMessageFn, affectedAttributes?: string[]
 ) {
+  const cases = _cases.map(aCase =>
+    typedDatesInAttributeOrder(data, aCase, attrId => !data.getStrValue(aCase.__id__, attrId)))
   // Skip no-op changes: when an editor commits a row whose values haven't actually
   // been edited (e.g. the auto-advanced cell editor on Enter being closed by a blur),
   // RDG still routes the close through onRowsChange. Without this guard, every such

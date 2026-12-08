@@ -16,7 +16,7 @@ import { mstReaction } from "../../utilities/mst-reaction"
 import { onAnyAction } from "../../utilities/mst-utils"
 import { prf } from "../../utilities/profiler"
 import { renderAttributeValue } from "../case-tile-common/attribute-format-utils"
-import { applyCaseValueChanges } from "../case-tile-common/case-tile-utils"
+import { applyCaseValueChanges, typedDatesInAttributeOrder } from "../case-tile-common/case-tile-utils"
 import { kInputRowKey, symDom, TRow, TRowsChangeData } from "./case-table-types"
 import { useCollectionTableModel } from "./use-collection-table-model"
 
@@ -273,7 +273,9 @@ export const useRows = (gridElement: HTMLDivElement | null) => {
         const parentId = prevRow?.[symParent]
         const parentValues = data?.getParentValues(parentId ?? "") ?? {}
 
-        casesToCreate.push({ ...others, ...parentValues })
+        // the new-case row starts blank, so its values were typed with no stored text in view
+        const typedValues = data ? typedDatesInAttributeOrder(data, others, () => true) : others
+        casesToCreate.push({ ...typedValues, ...parentValues })
       } else {
         casesToUpdate.push(aCase)
       }
