@@ -14,6 +14,8 @@ export interface IFieldProps {
   value: unknown
   onChange: (value: unknown) => void
   describedBy?: string
+  // the id of the setting's note, for a field whose inputs it describes too
+  noteId?: string
   // whether the field's value is flagged
   invalid?: boolean
   // prefix of every test id in the field, unique to each setting
@@ -72,7 +74,7 @@ function hasFieldShape(type: PartnerSettingType, value: unknown) {
   return typeof value === (type === "boolean" ? "boolean" : "string")
 }
 
-interface ISettingFieldProps extends Omit<IFieldProps, "describedBy" | "invalid" | "testId"> {
+interface ISettingFieldProps extends Omit<IFieldProps, "describedBy" | "noteId" | "invalid" | "testId"> {
   // ids of config-wide rule messages that involve this setting
   ruleIds?: string[]
 }
@@ -98,7 +100,8 @@ export function SettingField({ ruleIds = [], ...props }: ISettingFieldProps) {
               Clear
             </button>
           </div>
-        : <Field {...props} describedBy={describedBy} invalid={!!flag} testId={testId} />}
+        : <Field {...props} describedBy={describedBy} noteId={note ? noteId : undefined} invalid={!!flag}
+            testId={testId} />}
       {note && <p id={noteId} className="field-note">{note}</p>}
       {flag && <p id={flagId} className="field-flag">{flag}</p>}
     </div>

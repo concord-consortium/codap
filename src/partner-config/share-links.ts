@@ -36,7 +36,7 @@ function readSharedRef(ref: string): IShareLink {
 function findShareRef(value: string): string | undefined {
   // the Share dialog's Embed tab: an iframe whose src is the share link
   const src = /<iframe\b[^>]*\bsrc="([^"]*)"/i.exec(value)
-  if (src) return findShareRef(src[1]) ?? ""
+  if (src) return findShareRef(src[1])
   let url: URL
   try {
     url = new URL(value.trim())
@@ -60,7 +60,8 @@ export type IShareLink = { url: string, reason?: undefined } | { url?: undefined
 
 /*
  * For a link from CODAP's Share dialog (a share link, its embed code, or a LARA or Interactive API link), the
- * address of the document it shares, or why there isn't one. Undefined for anything else.
+ * file address of the document it shares, or why there isn't one. Undefined for anything else, including embed
+ * code for another page.
  */
 export function readShareLink(value: string): IShareLink | undefined {
   const ref = findShareRef(value)
@@ -78,7 +79,7 @@ function insertedLength(value: string, previous: string) {
 }
 
 /*
- * A document link as changed from `previous`, with a link from the Share dialog replaced by the document's
+ * A document link as changed from `previous`, with a link from the Share dialog replaced by the document's file
  * address when the change was a paste, drop or autofill. A link typed or deleted a character at a time is left
  * alone, since part of a link can name another document. `inputType` is the input event's; without one, a change
  * that inserted more than one character counts as a paste.

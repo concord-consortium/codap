@@ -162,6 +162,12 @@ describe("getDocumentFlags", () => {
     expect(canSave(draft({ partnerDocuments: [item] }))).toBe(false)
   })
 
+  it("gives embed code for another page the ordinary message for a link that isn't one", () => {
+    const embed = `<iframe width="560" height="315" src="https://www.youtube.com/embed/abc123"></iframe>`
+    expect(Object.fromEntries(getDocumentFlags([{ name: "Video", url: embed }])))
+      .toEqual({ "0": "Links must be absolute and start with https://." })
+  })
+
   it("explains the Share dialog's embed code, which CODAP drops, as a share link", () => {
     const embed = `<iframe src="https://codap.concord.org/app/?v=3#shared=1234"></iframe>`
     expect(Object.fromEntries(getDocumentFlags([{ name: "Plate Tectonics", url: embed }]))).toEqual({

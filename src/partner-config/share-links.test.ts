@@ -63,7 +63,7 @@ describe("readShareLink", () => {
     ["an http address", shareLink("http://cfm-shared.concord.org/x/file.json")],
     ["another share link", shareLink(shareLink(kFileUrl))],
     ["a broken % code", `${kCodap}#shared=%E0%A4%A`],
-    ["an iframe with no share link", `<iframe src="https://example.org/"></iframe>`]
+    ["an embedded share link with no document", `<iframe src="${kCodap}#shared="></iframe>`]
   ])("explains a link from the Share dialog that names %s", (_, link) => {
     expect(readShareLink(link)?.reason).toMatch(/^This share link doesn't name a document/)
   })
@@ -79,6 +79,8 @@ describe("readShareLink", () => {
     "https://example.org/doc.json#shared=x",
     "https://example.org/full-screen/?wrappedInteractive=https%3A%2F%2Fcodap.concord.org%2Fapp%2F%3FdocumentId%3D1",
     "https://notconcord.org/app/#shared=12",
+    `<iframe width="560" height="315" src="https://www.youtube.com/embed/abc123"></iframe>`,
+    `<iframe src="https://codap.concord.org/app/"></iframe>`,
     "not a link",
     ""
   ])("passes over %p", value => {
@@ -135,7 +137,7 @@ describe("shareLinkReason", () => {
       `document. Use the document's file address: ${kFileUrl}`)
   })
 
-  it("is undefined for a document's address", () => {
+  it("is undefined for a file address", () => {
     expect(shareLinkReason(kFileUrl)).toBeUndefined()
   })
 })

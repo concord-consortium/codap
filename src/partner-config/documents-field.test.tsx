@@ -217,7 +217,7 @@ describe("DocumentsField", () => {
     expect(descriptionFlag).toHaveTextContent("Description: CODAP drops text containing < or >.")
     expect(linkFlag.id).toContain("partnerDocuments")
     expect(descriptionFlag.id).toContain("partnerDocuments")
-    expect(byTestId("document-0-url")).toHaveAttribute("aria-describedby", linkFlag.id)
+    expect(byTestId("document-0-url").getAttribute("aria-describedby")?.split(" ")).toContain(linkFlag.id)
     expect(byTestId("document-0-name")).toHaveAttribute("aria-describedby", linkFlag.id)
     expect(byTestId("document-0-description")).toHaveAttribute("aria-describedby", descriptionFlag.id)
     expect(byTestId("document-0-url")).toHaveAttribute("aria-invalid", "true")
@@ -241,6 +241,44 @@ describe("DocumentsField", () => {
     await userEvent.tripleClick(byTestId("document-0-url"))
     await userEvent.paste("https://codap.concord.org/app/?v=3#shared=1235")
     expect(byTestId("document-0-url")).toHaveValue("https://models-resources.concord.org/legacy-document-store/1235")
+  })
+
+  it("leaves a share link typed a character at a time as typed, and flags it", async () => {
+    const fileUrl = "https://cfm-shared.concord.org/a/file.json"
+    const share = `https://codap.concord.org/app/?v=3#shared=${encodeURIComponent(fileUrl)}`
+    render(<Harness initial={[{ name: "Plate Tectonics", url: "" }]} />)
+    await userEvent.type(byTestId("document-0-url"), share)
+    expect(byTestId("document-0-url")).toHaveValue(share)
+    expect(getFlag()).toHaveTextContent("This is a CODAP share link")
+    expect(byTestId("document-0-url")).toHaveAttribute("aria-invalid", "true")
+    expect(screen.getByRole("status")).toBeEmptyDOMElement()
+  })
+
+  it("announces a share link it replaces", async () => {
+    const fileUrl = "https://cfm-shared.concord.org/abc/file.json"
+    render(<Harness initial={[{ name: "Plate Tectonics", url: "" }]} />)
+    expect(screen.getByRole("status")).toBeEmptyDOMElement()
+    await userEvent.click(byTestId("document-0-url"))
+    await userEvent.paste(`https://codap.concord.org/app/?v=3#shared=${encodeURIComponent(fileUrl)}`)
+    expect(screen.getByRole("status")).toHaveTextContent(`Replaced the share link with its file address: ${fileUrl}`)
+  })
+
+  it("announces a share link pasted over itself that it replaces", async () => {
+    render(<Harness initial={[{ name: "Plate Tectonics", url: "https://codap.concord.org/app/?v=3#shared=1234" }]} />)
+    await userEvent.tripleClick(byTestId("document-0-url"))
+    await userEvent.paste("https://codap.concord.org/app/?v=3#shared=1234")
+    expect(screen.getByRole("status")).toHaveTextContent(
+      "Replaced the share link with its file address: https://models-resources.concord.org/legacy-document-store/1234")
+  })
+
+  it("describes each link input, in folders too, with the note saying what a document link is", () => {
+    render(<Harness initial={[{ name: "A", url: kDocUrl }, { name: "Unit", type: "folder", children: [
+      { name: "B", url: "http://x.org/b.json" }
+    ] }]} />)
+    expect(byTestId("document-0-url")).toHaveAccessibleDescription(kDocumentLinkNote)
+    expect(byTestId("document-1-0-url").getAttribute("aria-describedby")?.split(" ")).toHaveLength(2)
+    expect(byTestId("document-1-0-url")).toHaveAccessibleDescription(
+      `Links must be absolute and start with https://. ${kDocumentLinkNote}`)
   })
 
   it("replaces a loaded share link pasted over itself, which changes nothing the input reports", async () => {

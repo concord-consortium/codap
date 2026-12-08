@@ -131,7 +131,7 @@ export function getDocumentFlags(
       flags.set(path, itemReason(item, depth))
     }
     else if (!isFolder) {
-      // checked for every kept document, since it records the document's name
+      // called for every kept document, since it adds the document's name to `fileNames`
       const isFirst = isKeptPartnerDocumentItem(item, depth, fileNames)
       const reason = linkReason(item as Record<string, unknown>) ??
         (isFirst ? undefined : "CODAP keeps only the first document with this name.")
