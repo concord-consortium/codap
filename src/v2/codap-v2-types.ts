@@ -61,6 +61,7 @@ export interface ICodapV2SliderStorage extends ICodapV2BaseComponentStorage {
     dataContext?: number  // v2 id of the bound dataset
     attribute?: number    // v2 id of the bound attribute
     rangeWidth?: number   // in axis units (epoch seconds for dates)
+    rangeWidthUnit?: string  // date range sliders only: the unit chosen to show the width in, if any
     ownsSelection?: boolean  // selection sliders only: whether it owned the selection when saved
   }
 }

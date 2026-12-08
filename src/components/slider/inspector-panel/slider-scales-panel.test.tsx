@@ -56,6 +56,62 @@ describe("SliderScalesPalette", () => {
     expect(slider.axis.min).toBe(seconds("2021-01-01"))
   })
 
+  it("sets a date picked from the date picker as it's picked", async () => {
+    const slider = await setupDateSlider()
+    renderPalette(slider)
+    // a pick changes the field with no key pressed in it
+    fireEvent.change(screen.getByTestId("slider-maximum"), { target: { value: "2026-01-01" } })
+    expect(slider.axis.max).toBe(seconds("2026-01-01"))
+  })
+
+  it("sets a date typed into the field on Enter, not as each digit changes it", async () => {
+    const slider = await setupDateSlider()
+    renderPalette(slider)
+    const input = screen.getByTestId("slider-minimum")
+    // typing a year changes the field digit by digit, e.g. to the year 2 on the way to 2021
+    fireEvent.keyDown(input, { key: "2" })
+    fireEvent.change(input, { target: { value: "0002-01-01" } })
+    expect(slider.axis.min).toBe(seconds("2020-03-15"))
+    fireEvent.keyDown(input, { key: "1" })
+    fireEvent.change(input, { target: { value: "2021-01-01" } })
+    expect(slider.axis.min).toBe(seconds("2020-03-15"))
+    fireEvent.keyDown(input, { key: "Enter" })
+    expect(slider.axis.min).toBe(seconds("2021-01-01"))
+  })
+
+  it("sets a date picked after a typed date is committed as it's picked", async () => {
+    const slider = await setupDateSlider()
+    renderPalette(slider)
+    const input = screen.getByTestId("slider-minimum")
+    fireEvent.keyDown(input, { key: "1" })
+    fireEvent.change(input, { target: { value: "2021-01-01" } })
+    fireEvent.blur(input)
+    expect(slider.axis.min).toBe(seconds("2021-01-01"))
+    fireEvent.change(input, { target: { value: "2022-01-01" } })
+    expect(slider.axis.min).toBe(seconds("2022-01-01"))
+  })
+
+  it("sets a date picked after part of one is typed as it's picked", async () => {
+    const slider = await setupDateSlider()
+    renderPalette(slider)
+    const input = screen.getByTestId("slider-minimum")
+    fireEvent.keyDown(input, { key: "2" })
+    fireEvent.change(input, { target: { value: "0002-01-01" } })
+    // a press on the field, e.g. on its picker button
+    fireEvent.pointerDown(input)
+    fireEvent.change(input, { target: { value: "2021-01-01" } })
+    expect(slider.axis.min).toBe(seconds("2021-01-01"))
+  })
+
+  it("still sets a date picked after the picker is opened from the keyboard as it's picked", async () => {
+    const slider = await setupDateSlider()
+    renderPalette(slider)
+    const input = screen.getByTestId("slider-minimum")
+    fireEvent.keyDown(input, { key: " " })
+    fireEvent.change(input, { target: { value: "2021-01-01" } })
+    expect(slider.axis.min).toBe(seconds("2021-01-01"))
+  })
+
   it("records no change for a numeric field left without an edit", async () => {
     const { slider } = await setupSliderAndData()
     renderPalette(slider)
@@ -132,6 +188,18 @@ describe("SliderScalesPalette logs and plugin notices", () => {
         state: expect.objectContaining({ lowerBound: -1, upperBound: 20 })
       })
     ])
+  })
+
+  it("logs and notifies a date picked from the date picker as it's picked", async () => {
+    const { content, slider } = await setupSliderAndData()
+    const dates = addDates(content, ["2020-03-15", "2025-06-10"])
+    act(() => slider.configureFromAttribute(dates, dates.attrFromName("when")!.id))
+    renderPalette(slider)
+    const events = spySliderEvents(content)
+    fireEvent.change(screen.getByTestId("slider-minimum"), { target: { value: "2021-01-01" } })
+    expect(events.logs().map(entry => entry.message))
+      .toEqual([`sliderChangeMinimum: { "name": "${slider.name}", "to": ${seconds("2021-01-01")} }`])
+    expect(events.notices()).toEqual([expect.objectContaining({ operation: "change axis bounds" })])
   })
 
   it("reports the value a new minimum or maximum moves, as the model keeps it", async () => {

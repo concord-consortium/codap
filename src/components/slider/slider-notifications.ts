@@ -1,7 +1,7 @@
 import { isAlive } from "mobx-state-tree"
 import { ICoreNotification } from "../../data-interactive/notification-core-types"
 import { IApplyModelChangeOptions } from "../../models/history/history-service"
-import { ITileModel } from "../../models/tiles/tile-model"
+import { getTileModel, ITileModel } from "../../models/tiles/tile-model"
 import { updateTileNotification } from "../../models/tiles/tile-notifications"
 import { getDocumentContentFromNode } from "../../utilities/mst-document-utils"
 import { kSliderTileType } from "./slider-defs"
@@ -12,7 +12,8 @@ import { SliderStopReason, SliderType } from "./slider-types"
 
 // The settings a `change slider value` notification can name, by their `get component` keys
 export type SliderSettingKey =
-  "multipleOf" | "animationRate" | "animationDirection" | "animationMode" | "scaleType" | "dateMultipleOfUnit"
+  "multipleOf" | "animationRate" | "animationDirection" | "animationMode" | "scaleType" | "dateMultipleOfUnit" |
+  "rangeWidthUnit"
 
 // Every slider notification carries the slider's whole state (see ISliderState) as an additive `state` field, so a
 // plugin needn't ask CODAP for it. Each is a no-op for a tile that isn't a slider, so it's safe to call from generic
@@ -89,6 +90,13 @@ export function sliderChangeNotices(tile: Maybe<ITileModel>, notice: SliderNotic
     return isSliderModel(slider) && liveTile ? notice(liveTile, getSliderState(slider)) : undefined
   }
   return { notify: current, undoNotifyWhenSent: current, redoNotifyWhenSent: current }
+}
+
+// The notices of a change to one of the slider's settings: V2 sent `change slider value` when a setting changed; see
+// changeSliderValueNotification
+export function sliderSettingNotices(slider: ISliderModel, setting: SliderSettingKey) {
+  return sliderChangeNotices(getTileModel(slider),
+                             (sliderTile, state) => changeSliderValueNotification(sliderTile, state, setting))
 }
 
 // Logs and notifies an action the model doesn't record, such as starting playback, without an undo entry or

@@ -1,5 +1,5 @@
 import { observer } from "mobx-react-lite"
-import React, { useState } from "react"
+import React, { useRef, useState } from "react"
 import {
   Button, ListBox, ListBoxItem, Popover, Select, SelectValue
 } from "react-aria-components"
@@ -29,11 +29,14 @@ interface IProps {
 export const SliderScalesPalette =
   observer(function SliderScalesPalette({id, sliderModel, panelRect, buttonRect, setShowPalette}: IProps) {
     const scaleType = sliderModel.scaleType
-    // Each field shows the user's edit until it's committed (on Enter or blur), and otherwise the boundary: exactly,
+    // Each field shows the user's edit until it's committed (on Enter or blur, or for a date picked from a date
+    // picker, as it's picked), and otherwise the boundary: exactly,
     // for a date (to the day, which a date field holds), rather than as rounded for display. Only an edit is
     // committed, so leaving a field doesn't move its boundary to what the field shows.
     const [editedMin, setEditedMin] = useState<string>()
     const [editedMax, setEditedMax] = useState<string>()
+    // whether a date field's pending edit was typed (see handleFieldChange)
+    const isTypingDateRef = useRef(false)
     const boundaryForInput = (value: number, display: string) =>
       scaleType === "date" ? formatDateForInput(createDateFromEpochSeconds(value)) : display
     const minInputValue = editedMin ?? boundaryForInput(sliderModel.axis.min, sliderModel.axis.minDisplay)
@@ -74,10 +77,12 @@ export const SliderScalesPalette =
       if (boundedValue !== sliderModel.value) sliderModel.setValue(boundedValue)
     }
 
-    const handleAcceptMinValue = () => {
-      if (editedMin == null) return
+    // commits a pending edit, or the given text, which a field's change passes before its state is set
+    const handleAcceptMinValue = (text = editedMin) => {
+      isTypingDateRef.current = false
+      if (text == null) return
       setEditedMin(undefined)
-      const value = parseValue(editedMin)
+      const value = parseValue(text)
       if (value == null || !isFinite(value) || value === sliderModel.axis.min) return
       sliderModel.axis.applyModelChange(() => {
         sliderModel.axis.setMinimum(value)
@@ -90,16 +95,39 @@ export const SliderScalesPalette =
       })
     }
 
+    // A date field changes both when a date is picked from its date picker and as each part of a date is typed (e.g.
+    // to the year 2 on the way to 2021), so a picked date is committed as it's picked, and a typed one, like a number,
+    // on Enter or blur. A key that edits the field marks its edit as typed; a key that opens the picker doesn't, and
+    // a press on the field, which may open the picker, clears the mark (a press on a part of the date, to type into
+    // it, is followed by a key that sets it again).
+    const handleDatePointerDown = () => {
+      isTypingDateRef.current = false
+    }
+    const handleDateKey = (event: React.KeyboardEvent<HTMLInputElement>) => {
+      const { key } = event
+      if ((key.length === 1 && key !== " ") || ["ArrowUp", "ArrowDown", "Backspace", "Delete"].includes(key)) {
+        isTypingDateRef.current = true
+      }
+    }
+    const handleFieldChange = (text: string, setEdited: (text: string) => void, accept: (text: string) => void) => {
+      if (scaleType === "date" && !isTypingDateRef.current) accept(text)
+      else setEdited(text)
+    }
+
     const handleMinimumKeyDown = (event: React.KeyboardEvent<HTMLInputElement>) => {
       if (event.key === 'Enter') {
         handleAcceptMinValue()
       }
+      else {
+        handleDateKey(event)
+      }
     }
 
-    const handleAcceptMaxValue = () => {
-      if (editedMax == null) return
+    const handleAcceptMaxValue = (text = editedMax) => {
+      isTypingDateRef.current = false
+      if (text == null) return
       setEditedMax(undefined)
-      const value = parseValue(editedMax)
+      const value = parseValue(text)
       if (value == null || !isFinite(value) || value === sliderModel.axis.max) return
       sliderModel.axis.applyModelChange(() => {
         sliderModel.axis.setMaximum(value)
@@ -116,6 +144,9 @@ export const SliderScalesPalette =
       if (event.key === 'Enter') {
         handleAcceptMaxValue()
       }
+      else {
+        handleDateKey(event)
+      }
     }
 
     const handleSelectOnFocus = (e: React.FocusEvent<HTMLInputElement>) => {
@@ -131,9 +162,9 @@ export const SliderScalesPalette =
               value={displayValue}
               size={scaleType === "numeric" ? Math.max(1, displayValue.length) : undefined}
               type={scaleType === "date" ? "date" : "text"}
-              onChange={(e) => setEditedMin(e.target.value)}
-              onFocus={handleSelectOnFocus}
-              onBlur={handleAcceptMinValue} onKeyDown={handleMinimumKeyDown} data-testid="slider-minimum"
+              onChange={(e) => handleFieldChange(e.target.value, setEditedMin, handleAcceptMinValue)}
+              onFocus={handleSelectOnFocus} onPointerDown={handleDatePointerDown}
+              onBlur={() => handleAcceptMinValue()} onKeyDown={handleMinimumKeyDown} data-testid="slider-minimum"
               // the units, if any, read with the value
               aria-describedby={units ? "slider-minimum-units" : undefined}
              />
@@ -146,9 +177,9 @@ export const SliderScalesPalette =
               value={displayValue}
               size={scaleType === "numeric" ? Math.max(1, displayValue.length) : undefined}
               type={scaleType === "date" ? "date" : "text"}
-              onChange={(e) => setEditedMax(e.target.value)}
-              onFocus={handleSelectOnFocus}
-              onBlur={handleAcceptMaxValue} onKeyDown={handleMaximumKeyDown} data-testid="slider-maximum"
+              onChange={(e) => handleFieldChange(e.target.value, setEditedMax, handleAcceptMaxValue)}
+              onFocus={handleSelectOnFocus} onPointerDown={handleDatePointerDown}
+              onBlur={() => handleAcceptMaxValue()} onKeyDown={handleMaximumKeyDown} data-testid="slider-maximum"
               // the units, if any, read with the value
               aria-describedby={units ? "slider-maximum-units" : undefined}
              />

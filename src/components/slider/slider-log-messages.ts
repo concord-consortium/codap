@@ -2,7 +2,9 @@ import { LoggableObject, logMessageWithReplacement } from "../../lib/log-message
 import { DateUnit } from "../../utilities/date-utils"
 import { t } from "../../utilities/translation/translate"
 import { ISliderModel } from "./slider-model"
-import { AnimationDirection, AnimationMode, ISliderScaleType, SliderStopReason, SliderType } from "./slider-types"
+import {
+  AnimationDirection, AnimationMode, ISliderScaleType, SliderStopReason, SliderType, SliderWidthUnit
+} from "./slider-types"
 
 // The log entries of the user's actions on a slider. Where V2 logged an action (apps/dg/components/slider/), the text
 // matches V2's; the others follow the same pattern, `<prefix>: { "name": "<name>", "<field>": <value> }`. The text
@@ -76,6 +78,10 @@ export function maximumLog(name: string, max: number) {
 export function dateUnitLog(name: string, dateMultipleOfUnit: DateUnit) {
   return logMessageWithReplacement('sliderDateMultipleOfUnit: { "name": "%@", "to": "%@" }',
                                    { name, to: dateMultipleOfUnit }, kCategory)
+}
+
+export function rangeWidthUnitLog(name: string, unit: SliderWidthUnit) {
+  return logMessageWithReplacement('sliderRangeWidthUnit: { "name": "%@", "to": "%@" }', { name, to: unit }, kCategory)
 }
 
 export function configureFromAttributeLog(name: string, dataset: string, attribute: string) {

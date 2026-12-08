@@ -47,6 +47,13 @@ export function isSliderScaleType(value: any): value is ISliderScaleType {
   return SliderScaleTypes.includes(value)
 }
 
+// a date slider's range width is shown in any duration unit but millisecond
+export const SliderWidthUnits = ["year", "month", "week", "day", "hour", "minute", "second"] as const
+export type SliderWidthUnit = typeof SliderWidthUnits[number]
+export function isSliderWidthUnit(value: any): value is SliderWidthUnit {
+  return SliderWidthUnits.includes(value)
+}
+
 export const SliderTypes = ["variable", "visibility", "selection"] as const
 export type SliderType = typeof SliderTypes[number]
 export const kDefaultSliderType: SliderType = "variable"

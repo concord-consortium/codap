@@ -305,6 +305,22 @@ describe("Slider ComponentHandler", () => {
     })
   })
 
+  test("update sets a date range slider's width unit, which get reports, and refuses an unknown unit", () => {
+    const globalValueName = createGlobalValue("testGlobalValue", 1)
+    const result = handler.create!({}, { type: "slider", globalValueName, scaleType: "date" })
+    const tile = documentContent.tileMap.get(toV3Id(kSliderIdPrefix, (result.values as DIComponentInfo).id!))!
+    const sliderModel = tile.content
+    if (!isSliderModel(sliderModel)) throw new Error("Expected tile content to be a slider model")
+    sliderModel.setSliderType("visibility")
+    expect(handler.update!({ component: tile }, { rangeWidthUnit: "hour" } as any).success).toBe(true)
+    expect(sliderModel.rangeWidthUnit).toBe("hour")
+    expect(handler.update!({ component: tile }, { rangeWidthUnit: "millisecond" } as any).success).toBe(false)
+    expect(sliderModel.rangeWidthUnit).toBe("hour")
+    testGetComponent(tile, handler, (_ignored, values) => {
+      expect(values).toMatchObject({ rangeWidthUnit: "hour" })
+    })
+  })
+
   test("update slider value", () => {
     expect(documentContent.tileMap.size).toBe(0)
     const globalValueName = createGlobalValue("testGlobalValue", 5)

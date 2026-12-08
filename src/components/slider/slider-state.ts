@@ -1,10 +1,10 @@
 import { DateUnit } from "../../utilities/date-utils"
 import { ISliderModel } from "./slider-model"
-import { AnimationDirections, AnimationModes, ISliderScaleType, SliderType } from "./slider-types"
+import { AnimationDirections, AnimationModes, ISliderScaleType, SliderType, SliderWidthUnit } from "./slider-types"
 
 // A slider's whole state, in the keys and encodings `get component` uses (e.g. the animation direction and mode as
 // indexes), so a plugin reads the same shape from a notification as from a request. The attribute and range are
-// present only while an attribute is bound.
+// present only while an attribute is bound, and the width's unit only for a date range slider.
 export interface ISliderState {
   globalValueName: string
   value: number
@@ -17,6 +17,7 @@ export interface ISliderState {
   animationRate: number
   multipleOf?: number
   dateMultipleOfUnit: DateUnit
+  rangeWidthUnit?: SliderWidthUnit
   dataContext?: string
   attribute?: string
   lowValue?: number
@@ -40,6 +41,7 @@ export function getSliderState(slider: ISliderModel): ISliderState {
     multipleOf: slider.multipleOf,
     dateMultipleOfUnit: slider.dateMultipleOfUnit
   }
+  if (slider.isRangeSlider && slider.scaleType === "date") state.rangeWidthUnit = slider.widthUnit
   if (attribute && dataSet) {
     state.dataContext = dataSet.name
     state.attribute = attribute.name
