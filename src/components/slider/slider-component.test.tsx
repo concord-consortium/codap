@@ -8,6 +8,7 @@ import { TileModelContext } from "../../hooks/use-tile-model-context"
 import { ITileSelection, TileSelectionContext } from "../../hooks/use-tile-selection-context"
 import { appState } from "../../models/app-state"
 import { featureFlagManager } from "../../models/feature-flags/feature-flag-manager"
+import { getUndoStringKey } from "../../models/history/codap-undo-types"
 import { TreeManager } from "../../models/history/tree-manager"
 import { IDataSet } from "../../models/data/data-set"
 import { setSelectedCases } from "../../models/data/data-set-utils"
@@ -18,7 +19,9 @@ import * as rangeChangeModule from "./slider-range-change"
 import { SliderComponent } from "./slider-component"
 import { kCountAnnouncementDelay } from "./use-slider-count-announcement"
 import { setupTestDataset } from "../../test/dataset-test-utils"
-import { addDataSetCopy, addDates, setupSliderAndData } from "./slider-test-utils"
+import {
+  addDataSetCopy, addDates, setupSliderAndData, spySliderEvents, withSliderHistory
+} from "./slider-test-utils"
 
 const tileSelection: ITileSelection = {
   isTileSelected: () => false,
@@ -1304,3 +1307,101 @@ describe("SliderComponent: resuming a selection slider", () => {
   })
 })
 
+
+describe("SliderComponent: logs and plugin notices of value changes", () => {
+  const changeNotices = (notices: any[]) => notices.filter(values => values.operation === "change slider value")
+
+  it("logs a thumb change in V2's wording and notifies plugins with the slider's state", async () => {
+    const { content, tile, slider } = await setupSliderAndData()
+    renderSlider(tile)
+    const events = spySliderEvents(content)
+    const thumb = screen.getByRole("slider")
+    fireEvent.keyDown(thumb, { key: "ArrowRight" })
+    fireEvent.keyUp(thumb, { key: "ArrowRight" })
+    expect(events.logs().map(({ message }) => message))
+      .toEqual([`sliderThumbDrag: { "name": "${slider.name}", "newValue": ${slider.value} }`])
+    expect(changeNotices(events.notices())).toEqual([expect.objectContaining({
+      to: slider.value, state: expect.objectContaining({ value: slider.value })
+    })])
+  })
+
+  it("reports the value from before the change when a thumb change is undone", async () => {
+    const { content, tile, slider } = await setupSliderAndData()
+    renderSlider(tile)
+    const before = slider.value
+    await withSliderHistory(async settle => {
+      const thumb = screen.getByRole("slider")
+      fireEvent.keyDown(thumb, { key: "ArrowRight" })
+      fireEvent.keyUp(thumb, { key: "ArrowRight" })
+      await act(() => settle())
+      const events = spySliderEvents(content)
+      act(() => appState.document.undoLastAction())
+      await act(() => settle())
+      expect(slider.value).toBe(before)
+      expect(changeNotices(events.notices())).toEqual([expect.objectContaining({
+        to: before, state: expect.objectContaining({ value: before })
+      })])
+    })
+  })
+
+  it("logs an entered value as V2's expression, and an invalid one as a failure", async () => {
+    const { content, tile, slider } = await setupSliderAndData()
+    renderSlider(tile)
+    const events = spySliderEvents(content)
+    const input = screen.getByTestId("slider-variable-value-text-input")
+    fireEvent.change(input, { target: { value: "5" } })
+    fireEvent.blur(input)
+    expect(slider.value).toBe(5)
+    fireEvent.change(input, { target: { value: "abc" } })
+    fireEvent.blur(input)
+    expect(events.logs().map(({ message }) => message)).toEqual([
+      `sliderEdit: { expression: '${slider.name} = 5', result: success }`,
+      `sliderEdit: { expression: '${slider.name} = abc', result: failure }`
+    ])
+    expect(changeNotices(events.notices())).toEqual([expect.objectContaining({ to: 5 })])
+  })
+
+  it("logs nothing when the value field loses focus unchanged", async () => {
+    const { content, tile } = await setupSliderAndData()
+    renderSlider(tile)
+    const events = spySliderEvents(content)
+    fireEvent.blur(screen.getByTestId("slider-variable-value-text-input"))
+    expect(events.logs()).toEqual([])
+    expect(events.notices()).toEqual([])
+  })
+
+  it("logs a date slider's entered value as typed, not in seconds", async () => {
+    const { content, tile, slider } = await setupSliderAndData()
+    slider.setScaleType("date")
+    renderSlider(tile)
+    const events = spySliderEvents(content)
+    const input = screen.getByTestId("slider-variable-value-text-input")
+    fireEvent.change(input, { target: { value: " 2020-01-02 " } })
+    fireEvent.blur(input)
+    expect(slider.value).toBe(new Date(2020, 0, 2).valueOf() / 1000)
+    expect(events.logs().map(({ message }) => message))
+      .toEqual([`sliderEdit: { expression: '${slider.name} = 2020-01-02', result: success }`])
+  })
+
+  it("logs a rename as V2's expression, as one undoable change, without a component notice", async () => {
+    const { content, tile, slider } = await setupSliderAndData()
+    renderSlider(tile)
+    const shown = (screen.getByTestId("slider-variable-value-text-input")).value
+    const oldName = slider.name
+    await withSliderHistory(async settle => {
+      const events = spySliderEvents(content)
+      const nameInput = screen.getByTestId("slider-variable-name-text-input")
+      fireEvent.change(nameInput, { target: { value: "speed" } })
+      fireEvent.blur(nameInput)
+      await act(() => settle())
+      expect(slider.name).toBe("speed")
+      expect(events.logs().map(({ message }) => message))
+        .toEqual([`sliderEdit: { expression: 'speed = ${shown}', result: success }`])
+      expect(events.notices()).toEqual([])
+      expect(getUndoStringKey(appState.document.treeManagerAPI?.undoManager)).toBe("V3.Undo.slider.rename")
+      act(() => appState.document.undoLastAction())
+      await act(() => settle())
+      expect(slider.name).toBe(oldName)
+    })
+  })
+})

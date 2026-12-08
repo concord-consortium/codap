@@ -11,7 +11,6 @@ import PauseIcon from "../../assets/icons/icon-pause.svg"
 import { InstanceIdContext, useNextInstanceId } from "../../hooks/use-instance-id-context"
 import { useTileSelectionContext } from "../../hooks/use-tile-selection-context"
 import { registerTileCollisionDetection } from "../../lib/dnd-kit/dnd-detect-collision"
-import { logMessageWithReplacement } from "../../lib/log-message"
 import { isAliveSafe } from "../../utilities/mst-utils"
 import { t } from "../../utilities/translation/translate"
 import { getNumberOfLevelsForDateAxis } from "../axis/axis-utils"
@@ -27,15 +26,16 @@ import { SliderDropHighlight, useSliderAttributeDrop } from "./slider-drop-targe
 import { SliderAttributeMenu } from "./slider-attribute-menu"
 import { SliderAxisLayout } from "./slider-layout"
 import { isSliderModel } from "./slider-model"
-import { changeSliderValueNotification } from "./slider-notifications"
-import { getSliderState } from "./slider-state"
+import { sliderEditLog, thumbDragLog } from "./slider-log-messages"
+import { changeSliderValueNotification, sliderChangeNotices } from "./slider-notifications"
+import { getSliderState, ISliderState } from "./slider-state"
 import { isQuietSliderChange } from "./slider-quiet-change"
 import { rangeChangeOptions } from "./slider-range-change"
 import { SliderRangeThumb } from "./slider-range-thumb"
 import { SliderRangeValues } from "./slider-range-values"
 import { CodapSliderThumb } from "./slider-thumb"
 import { kNoSelectionResumeProps, kNoSelectionResumeSelector, kSliderClass } from "./slider-types"
-import { rangeFromHandles, sliderGroupLabel, sliderStep } from "./slider-utils"
+import { formatSliderValue, rangeFromHandles, sliderGroupLabel, sliderStep } from "./slider-utils"
 import { useSliderCountAnnouncement } from "./use-slider-count-announcement"
 import { useSliderFocusRestore } from "./use-slider-focus-restore"
 
@@ -121,6 +121,8 @@ export const SliderComponent = observer(function SliderComponent({ tile } : ITil
   const rangeChangedRef = useRef(false)
   // the range when the current press began, against which rangeFromHandles judges whether a handle is closing
   const pressStartRangeRef = useRef<[number, number] | undefined>(undefined)
+  // the slider's state when the current press began, which undoing the press's change restores
+  const pressStartStateRef = useRef<ISliderState | undefined>(undefined)
   const rangeForHandles = useCallback((values: number[]) => {
     if (!sliderModel) return values as [number, number]
     const current: [number, number] = [sliderModel.rangeLow, sliderModel.rangeHigh]
@@ -134,7 +136,10 @@ export const SliderComponent = observer(function SliderComponent({ tile } : ITil
     setRunning(false)
     const ariaState = stateRef.current
     activeHandleRef.current = [0, 1].find(index => ariaState?.isThumbDragging(index))
-    if (!rangeChangedRef.current) pressStartRangeRef.current = [sliderModel.rangeLow, sliderModel.rangeHigh]
+    if (!rangeChangedRef.current) {
+      pressStartRangeRef.current = [sliderModel.rangeLow, sliderModel.rangeHigh]
+      pressStartStateRef.current = getSliderState(sliderModel)
+    }
     rangeChangedRef.current = true
     sliderModel.applyModelChange(
       () => sliderModel.isRangeSlider
@@ -149,9 +154,12 @@ export const SliderComponent = observer(function SliderComponent({ tile } : ITil
     if (!sliderModel) return
     // the press is over, whatever the slider's type, so the next one (perhaps after the slider becomes a range
     // slider) starts afresh
+    const changed = rangeChangedRef.current
+    const pressStartState = pressStartStateRef.current
     const endPress = () => {
       rangeChangedRef.current = false
       pressStartRangeRef.current = undefined
+      pressStartStateRef.current = undefined
       activeHandleRef.current = undefined
     }
     if (sliderModel.isRangeSlider) {
@@ -164,6 +172,8 @@ export const SliderComponent = observer(function SliderComponent({ tile } : ITil
       return
     }
     endPress()
+    // a press that changed nothing shouldn't create an undo entry or be logged
+    if (!changed) return
     sliderModel.applyModelChange(
       () => sliderModel.setValue(values[0]),
       {
@@ -171,11 +181,10 @@ export const SliderComponent = observer(function SliderComponent({ tile } : ITil
         // Mirror that here. The global value's observer (global-value-notifications.ts) sends
         // `global[<name>]` on each change during the drag, as V2's model observer does; the
         // component-resource notification fires only on drag completion.
-        notify: () => changeSliderValueNotification(tile, getSliderState(sliderModel)),
+        ...sliderChangeNotices(tile, sliderState => changeSliderValueNotification(tile, sliderState), pressStartState),
         undoStringKey: "DG.Undo.slider.change",
         redoStringKey: "DG.Redo.slider.change",
-        log: logMessageWithReplacement("sliderThumbDrag: { name: %@ = value: %@ }",
-              { name: sliderModel.name, value: values[0] }, "slider")
+        log: () => thumbDragLog(sliderModel.name, sliderModel.value)
       }
     )
   }, [rangeForHandles, sliderModel, tile])
@@ -345,7 +354,13 @@ export const SliderComponent = observer(function SliderComponent({ tile } : ITil
       return
     }
     if (nameInput !== sliderModel.name) {
-      sliderModel.setName(nameInput)
+      // V2 renamed a slider by editing its expression, e.g. "speed = 3", and logged that expression
+      const shownValue = formatSliderValue(sliderModel, multiScale, sliderModel.value)
+      sliderModel.applyModelChange(() => sliderModel.setName(nameInput), {
+        undoStringKey: "V3.Undo.slider.rename",
+        redoStringKey: "V3.Redo.slider.rename",
+        log: sliderEditLog(`${nameInput} = ${shownValue}`, true)
+      })
       showStatusMessage(t("DG.SliderView.sliderRenamed", { vars: [nameInput] }))
     }
   }

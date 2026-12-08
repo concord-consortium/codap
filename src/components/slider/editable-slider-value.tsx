@@ -4,12 +4,12 @@ import { isAlive } from "mobx-state-tree"
 import React, { useState, useEffect } from "react"
 import { useTileModelContext } from "../../hooks/use-tile-model-context"
 import { convertToDate } from "../../utilities/date-utils"
-import { logMessageWithReplacement } from "../../lib/log-message"
+import { Logger } from "../../lib/logger"
 import { t } from "../../utilities/translation/translate"
 import { MultiScale } from "../axis/models/multi-scale"
 import { ISliderModel } from "./slider-model"
-import { changeSliderValueNotification } from "./slider-notifications"
-import { getSliderState } from "./slider-state"
+import { sliderEditLog } from "./slider-log-messages"
+import { changeSliderValueNotification, sliderChangeNotices } from "./slider-notifications"
 import { formatSliderValue } from "./slider-utils"
 import { useSliderAxisAnimation } from "./use-slider-axis-animation"
 
@@ -61,16 +61,23 @@ export const EditableSliderValue = observer(function EditableSliderValue({slider
   }
 
   const handleSubmitValue = (e: React.FocusEvent<HTMLInputElement>) => {
-    const inputValue = parseValue(e.target.value)
+    const text = e.target.value
+    // a field left unchanged isn't an edit
+    if (text === formatCurrentValue()) return
+    // V2 logged the edit as an expression of the name and the value, e.g. "v1 = 3", and logged failures too
+    const expression = (value: string) => `${sliderModel.name} = ${value}`
+    const inputValue = parseValue(text)
     if (isFinite(inputValue)) {
       animateAxisToEncompass(inputValue, {
-        notify: () => changeSliderValueNotification(tile, getSliderState(sliderModel)),
+        ...sliderChangeNotices(tile, state => changeSliderValueNotification(tile, state)),
         undoStringKey: "DG.Undo.slider.change",
         redoStringKey: "DG.Redo.slider.change",
-        log: logMessageWithReplacement("sliderEdit: { expression: %@ = %@ }",
-          {name: sliderModel.name, value: inputValue})
+        // as V2 did, the text as typed (a date rather than seconds, and not rounded for display)
+        log: sliderEditLog(expression(text.trim()), true)
       })
     } else {
+      const { message, args, category, formatStr, replaceArgs } = sliderEditLog(expression(text.trim()), false)
+      Logger.log(message, args, category, { details: { formatStr, replaceArgs } })
       const formattedValue = formatCurrentValue()
       setCandidate(formattedValue)
       if (onStatusMessage) {
