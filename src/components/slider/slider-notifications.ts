@@ -6,7 +6,7 @@ import { kSliderTileType } from "./slider-defs"
 import { resumeSelectionLog } from "./slider-log-messages"
 import { ISliderModel } from "./slider-model"
 import { getSliderState, ISliderState } from "./slider-state"
-import { SliderStopReason } from "./slider-types"
+import { SliderStopReason, SliderType } from "./slider-types"
 
 // The settings a `change slider value` notification can name, by their `get component` keys
 export type SliderSettingKey =
@@ -35,8 +35,9 @@ export function changeSliderValueNotification(tile: Maybe<ITileModel>, state: IS
   return sliderNotification(tile, "change slider value", values, state)
 }
 
-export function changeSliderTypeNotification(tile: Maybe<ITileModel>, state: ISliderState, prior: ISliderState) {
-  return sliderNotification(tile, "change slider type", { from: prior.sliderType, to: state.sliderType }, state)
+// `from` is the type the slider had before the change, or before the undo or redo of it
+export function changeSliderTypeNotification(tile: Maybe<ITileModel>, state: ISliderState, from: SliderType) {
+  return sliderNotification(tile, "change slider type", { from, to: state.sliderType }, state)
 }
 
 export function changeSliderAttributeNotification(tile: Maybe<ITileModel>, state: ISliderState) {
@@ -59,23 +60,17 @@ export function resumeSliderSelectionNotification(tile: Maybe<ITileModel>, state
   return sliderNotification(tile, "resume slider selection", {}, state)
 }
 
-export type SliderNoticeFn = (state: ISliderState, prior: ISliderState) => Maybe<ICoreNotification>
+export type SliderNoticeFn = (state: ISliderState) => Maybe<ICoreNotification>
 
-// The notices of an undoable slider change, to spread into its applyModelChange options; call it before the change.
-// `notify` and `redoNotify` describe the state after the change, and `undoNotify` the state it restores: `prior`,
-// which defaults to the state now. (Pass `prior` when the change began earlier, e.g. at the press of a drag.)
-export function sliderChangeNotices(tile: Maybe<ITileModel>, notice: SliderNoticeFn, prior?: ISliderState):
-    Pick<IApplyModelChangeOptions, "notify" | "undoNotify" | "redoNotify"> {
+// The notices of an undoable slider change, to spread into its applyModelChange options. Each describes the slider
+// as it is when the notice is sent: after the change, or after its undo or redo, which may differ from the state the
+// change left or began from, since playback and plugins change the slider without undo in the meantime.
+export function sliderChangeNotices(tile: Maybe<ITileModel>, notice: SliderNoticeFn):
+    Pick<IApplyModelChangeOptions, "notify" | "undoNotifyWhenSent" | "redoNotifyWhenSent"> {
   const slider = tile?.content
   if (slider?.type !== kSliderTileType) return {}
-  const before = prior ?? getSliderState(slider as ISliderModel)
-  // the history service resolves all three just after the change
-  const after = () => getSliderState(slider as ISliderModel)
-  return {
-    notify: () => notice(after(), before),
-    redoNotify: () => notice(after(), before),
-    undoNotify: () => notice(before, after())
-  }
+  const current = () => notice(getSliderState(slider as ISliderModel))
+  return { notify: current, undoNotifyWhenSent: current, redoNotifyWhenSent: current }
 }
 
 // Logs and notifies an action the model doesn't record, such as starting playback, without an undo entry or

@@ -32,7 +32,7 @@ import {
   changeSliderValueNotification, resumeSliderSelectionByUser, sendSliderEvent, sliderAnimationNotification,
   sliderAxisBoundsNotification, sliderChangeNotices
 } from "./slider-notifications"
-import { getSliderState, ISliderState } from "./slider-state"
+import { getSliderState } from "./slider-state"
 import { isQuietSliderChange } from "./slider-quiet-change"
 import { rangeChangeOptions } from "./slider-range-change"
 import { SliderRangeThumb } from "./slider-range-thumb"
@@ -131,8 +131,6 @@ export const SliderComponent = observer(function SliderComponent({ tile } : ITil
   const rangeChangedRef = useRef(false)
   // the range when the current press began, against which rangeFromHandles judges whether a handle is closing
   const pressStartRangeRef = useRef<[number, number] | undefined>(undefined)
-  // the slider's state when the current press began, which undoing the press's change restores
-  const pressStartStateRef = useRef<ISliderState | undefined>(undefined)
   const rangeForHandles = useCallback((values: number[]) => {
     if (!sliderModel) return values as [number, number]
     const current: [number, number] = [sliderModel.rangeLow, sliderModel.rangeHigh]
@@ -148,7 +146,6 @@ export const SliderComponent = observer(function SliderComponent({ tile } : ITil
     activeHandleRef.current = [0, 1].find(index => ariaState?.isThumbDragging(index))
     if (!rangeChangedRef.current) {
       pressStartRangeRef.current = [sliderModel.rangeLow, sliderModel.rangeHigh]
-      pressStartStateRef.current = getSliderState(sliderModel)
     }
     rangeChangedRef.current = true
     sliderModel.applyModelChange(
@@ -165,18 +162,17 @@ export const SliderComponent = observer(function SliderComponent({ tile } : ITil
     // the press is over, whatever the slider's type, so the next one (perhaps after the slider becomes a range
     // slider) starts afresh
     const changed = rangeChangedRef.current
-    const pressStartState = pressStartStateRef.current
+    const pressStartRange = pressStartRangeRef.current
     const endPress = () => {
       rangeChangedRef.current = false
       pressStartRangeRef.current = undefined
-      pressStartStateRef.current = undefined
       activeHandleRef.current = undefined
     }
     if (sliderModel.isRangeSlider) {
       // a press that changed nothing shouldn't round the range to the step or create an undo entry
       if (rangeChangedRef.current) {
         sliderModel.applyModelChange(() => sliderModel.setRange(...rangeForHandles(values)),
-                                     rangeChangeOptions(sliderModel, tile, pressStartState))
+                                     rangeChangeOptions(sliderModel, tile, pressStartRange))
       }
       endPress()
       return
@@ -191,7 +187,7 @@ export const SliderComponent = observer(function SliderComponent({ tile } : ITil
         // Mirror that here. The global value's observer (global-value-notifications.ts) sends
         // `global[<name>]` on each change during the drag, as V2's model observer does; the
         // component-resource notification fires only on drag completion.
-        ...sliderChangeNotices(tile, sliderState => changeSliderValueNotification(tile, sliderState), pressStartState),
+        ...sliderChangeNotices(tile, sliderState => changeSliderValueNotification(tile, sliderState)),
         undoStringKey: "DG.Undo.slider.change",
         redoStringKey: "DG.Redo.slider.change",
         log: () => thumbDragLog(sliderModel.name, sliderModel.value)
@@ -201,23 +197,9 @@ export const SliderComponent = observer(function SliderComponent({ tile } : ITil
 
   const numberFormatter = useMemo(() => new Intl.NumberFormat(), [])
 
-  // The slider's state as of the last change that wasn't a dynamic axis change. Dragging the axis limits a range
-  // slider's range as it's read, so the state undoing the drag restores is the one from before the drag began.
-  const committedStateRef = useRef<ISliderState>()
-  useEffect(() => {
-    if (!sliderModel) return
-    return reaction(
-      () => sliderModel.axis.isUpdatingDynamically ? undefined : getSliderState(sliderModel),
-      sliderState => { if (sliderState) committedStateRef.current = sliderState },
-      { fireImmediately: true, name: "SliderComponent [committed state]" }
-    )
-  }, [sliderModel])
-
   // as V2 did, dragging or zooming the axis sends `change axis bounds`, here with the slider's state
   const axisDomainChangeNotices: AxisDomainChangeNotices = useCallback(
-    () => sliderChangeNotices(tile, sliderState => sliderAxisBoundsNotification(tile, sliderState),
-                              committedStateRef.current),
-    [tile])
+    () => sliderChangeNotices(tile, sliderState => sliderAxisBoundsNotification(tile, sliderState)), [tile])
 
   // React Aria slider state (controlled by sliderModel.value)
   const state = useSliderState({

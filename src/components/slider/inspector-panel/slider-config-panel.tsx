@@ -67,7 +67,9 @@ export const SliderConfigPalette =
       makeQuietSliderChange(sliderModel, () => sliderModel.applyModelChange(() => {
         sliderModel.setSliderType(newType)
       }, {
-        ...sliderChangeNotices(tile, (state, prior) => changeSliderTypeNotification(tile, state, prior)),
+        // after an undo the slider has the prior type, and was changed from the new one
+        ...sliderChangeNotices(tile, state =>
+          changeSliderTypeNotification(tile, state, state.sliderType === newType ? priorType : newType)),
         undoStringKey: "V3.Undo.slider.changeType",
         redoStringKey: "V3.Redo.slider.changeType",
         log: sliderTypeLog(sliderModel.name, newType, priorType)

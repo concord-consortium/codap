@@ -288,9 +288,11 @@ numeric axis, whose menu had none in v2.
 
 Each one's `state` is the slider's state after the change, with the properties
 [`get component`](resources/component.md#slider) returns for a slider, apart from `type`. CODAP
-sends the notice again when the user undoes or redoes the change, with the state the undo or redo
-restores, so a plugin that keeps a copy of the slider's state can replace it from each notice.
-Playback and resuming a selection slider aren't undoable, so they are sent only once.
+sends the notice again when the user undoes or redoes the change, with the slider's state after the
+undo or redo, so a plugin that keeps a copy of the slider's state can replace it from each notice.
+That state is read when the notice is sent: a value that playback or a plugin moved since the
+change, which the undo doesn't restore, is reported as it is. Playback and resuming a selection
+slider aren't undoable, so they are sent only once. A range slider's `value` is its low end.
 
 ### Map
 
