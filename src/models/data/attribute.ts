@@ -31,7 +31,8 @@ import { kAttrIdPrefix, typeV3Id } from "../../utilities/codap-utils"
 import { parseColor } from "../../utilities/color-utils"
 import { formatStdISODateString, isStdISODateString } from "../../utilities/date-iso-utils"
 import {
-  hasNumericDatePrefix, inferDateOrder, isDateString, isNumericDateString, isNumericDateValue, parseDate
+  hasNumericDatePrefix, inferDateOrder, isDateString, isNumericDateString, isNumericDateValue, parseDate,
+  reorderNumericDate
 } from "../../utilities/date-parser"
 import { DateOrder, getDisplayDateOrder } from "../../utilities/date-order"
 import { DatePrecision, datePrecisions } from "../../utilities/date-utils"
@@ -422,6 +423,22 @@ export const Attribute = V2Model.named("Attribute").props({
     }
   }))
   .views(self => ({
+    /**
+     * Returns a value typed where no stored text was in view (a new case, an empty cell), so written in the display
+     * order, rewritten in the order this attribute reads numeric dates in when the two differ. Other values are
+     * returned unchanged.
+     */
+    typedValueInAttributeOrder(value: string) {
+      const displayOrder = getDisplayDateOrder()
+      const order = this.orderForTypedDates
+      return order === displayOrder ? value : reorderNumericDate(value, displayOrder, order) ?? value
+    },
+    // The order numeric dates typed into this attribute are read in: its current order once it has an assumption
+    // or holds numeric dates, otherwise the display order, which typing one records (see assumeDateOrderFor).
+    get orderForTypedDates(): DateOrder {
+      const hasOrder = !!self.assumedDateOrder || self.strValues.some(value => isNumericDateValue(value))
+      return hasOrder ? self.dateOrder : getDisplayDateOrder()
+    },
     get length() {
       self.changeCount  // eslint-disable-line @typescript-eslint/no-unused-expressions
       return self.strValues.length
@@ -489,7 +506,7 @@ export const Attribute = V2Model.named("Attribute").props({
     assumeDateOrderFor(newValues: readonly unknown[]): DateOrder | undefined {
       if (self.assumedDateOrder) return
       if (!newValues.some(value => typeof value === "string" && isNumericDateValue(value))) return
-      const order = self.strValues.some(value => isNumericDateValue(value)) ? self.dateOrder : getDisplayDateOrder()
+      const order = self.orderForTypedDates
       self.assumedDateOrder = order
       return order
     },

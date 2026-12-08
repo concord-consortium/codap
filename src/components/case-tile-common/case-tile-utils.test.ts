@@ -10,7 +10,9 @@ import "../case-card/case-card-registration"
 import { kCaseTableTileType } from "../case-table/case-table-defs"
 import "../case-table/case-table-registration"
 import { onAnyAction } from "../../utilities/mst-utils"
-import { applyCaseValueChanges, createOrShowTableOrCardForDataset, toggleCardTable } from "./case-tile-utils"
+import {
+  applyCaseValueChanges, createOrShowTableOrCardForDataset, toggleCardTable, typedDatesInAttributeOrder
+} from "./case-tile-utils"
 
 let mockDisplayDateOrder: "mdy" | "dmy" = "mdy"
 jest.mock("../../utilities/date-order", () => ({
@@ -214,5 +216,68 @@ describe("applyCaseValueChanges date order", () => {
     applyCaseValueChanges(dataset, [{ __id__: itemId, [a3.id]: "hello" }], undefined, [a3.id])
     applyCaseValueChanges(dataset, [{ __id__: itemId, [a3.id]: "2003-02-01" }], undefined, [a3.id])
     expect(a3.assumedDateOrder).toBeUndefined()
+  })
+})
+
+describe("dates typed with no stored text in view", () => {
+  afterEach(() => {
+    mockDisplayDateOrder = "mdy"
+  })
+
+  // a3 holds month-first dates in its first two items; the rest are emptied
+  const setup = () => {
+    const { dataset, a3 } = setupTestDataset()
+    const ids = dataset.items.map(item => item.__id__)
+    dataset.setCaseValues(ids.map((id, index) =>
+      ({ __id__: id, [a3.id]: ["3/4/2026", "3/14/2026"][index] ?? "" })))
+    return { dataset, a3, ids }
+  }
+
+  it("are read in the display order and stored in the attribute's order", () => {
+    mockDisplayDateOrder = "dmy"
+    const { dataset, a3, ids } = setup()
+    applyCaseValueChanges(dataset, [{ __id__: ids[2], [a3.id]: "5/3/2026" }], undefined, [a3.id])
+    expect(dataset.getStrValue(ids[2], a3.id)).toBe("3/5/2026")
+    // a dotted date reads day-first, so it's stored with slashes; a time is kept
+    applyCaseValueChanges(dataset, [{ __id__: ids[3], [a3.id]: "14.3.2026 10:00" }], undefined, [a3.id])
+    expect(dataset.getStrValue(ids[3], a3.id)).toBe("3/14/2026 10:00")
+    expect(a3.dateOrder).toBe("mdy")
+    expect(a3.formulaDateValue(dataset.getStrValue(ids[2], a3.id)!)).toMatch(/^2026-03-05/)
+  })
+
+  it("keep a date that is only valid in the attribute's order as typed", () => {
+    mockDisplayDateOrder = "dmy"
+    const { dataset, a3, ids } = setup()
+    applyCaseValueChanges(dataset, [{ __id__: ids[2], [a3.id]: "3/15/2026" }], undefined, [a3.id])
+    expect(dataset.getStrValue(ids[2], a3.id)).toBe("3/15/2026")
+  })
+
+  it("aren't rewritten when the stored text was being edited", () => {
+    mockDisplayDateOrder = "dmy"
+    const { dataset, a3, ids } = setup()
+    applyCaseValueChanges(dataset, [{ __id__: ids[0], [a3.id]: "3/5/2026" }], undefined, [a3.id])
+    expect(dataset.getStrValue(ids[0], a3.id)).toBe("3/5/2026")
+    expect(a3.formulaDateValue("3/5/2026")).toMatch(/^2026-03-05/)
+  })
+
+  it("aren't rewritten when the attribute takes the display order", () => {
+    mockDisplayDateOrder = "dmy"
+    const { dataset, a3 } = setupTestDataset()
+    const ids = dataset.items.map(item => item.__id__)
+    dataset.setCaseValues(ids.map(id => ({ __id__: id, [a3.id]: "" })))
+    applyCaseValueChanges(dataset, [{ __id__: ids[0], [a3.id]: "5/3/2026" }], undefined, [a3.id])
+    expect(dataset.getStrValue(ids[0], a3.id)).toBe("5/3/2026")
+    expect(a3.assumedDateOrder).toBe("dmy")
+  })
+
+  it("follow an assumption recorded in another display order", () => {
+    mockDisplayDateOrder = "dmy"
+    const { dataset, a3 } = setupTestDataset()
+    const ids = dataset.items.map(item => item.__id__)
+    dataset.setCaseValues(ids.map(id => ({ __id__: id, [a3.id]: "" })))
+    a3.setAssumedDateOrder("mdy")
+    expect(typedDatesInAttributeOrder(dataset, { [a3.id]: "5/3/2026", other: 1 }, () => true))
+      .toEqual({ [a3.id]: "3/5/2026", other: 1 })
+    expect(typedDatesInAttributeOrder(dataset, { [a3.id]: "5/3/2026" }, () => false)).toEqual({ [a3.id]: "5/3/2026" })
   })
 })

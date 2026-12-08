@@ -1,6 +1,6 @@
 import {
   dateOrderEvidence, fixYear, inferDateOrder, inferDatePrecision, isDateString, isNumericDateString, isNumericDateValue,
-  isTimeOfDayString, isValidDateSpec, parseDate, parseTimeOfDay, parseTimeZoneOffset
+  isTimeOfDayString, reorderNumericDate, isValidDateSpec, parseDate, parseTimeOfDay, parseTimeZoneOffset
 } from './date-parser'
 
 describe('Date Parser tests - V2 compatibility', () => {
@@ -567,4 +567,24 @@ describe("isNumericDateValue", () => {
   it.each(["Room 5", "5/6 is a ratio", "31/31/2026 10:00", "3/4/2026 banana", ""])("rejects %s", value => {
     expect(isNumericDateValue(value)).toBe(false)
   })
+})
+
+describe("reorderNumericDate", () => {
+  it.each([
+    ["5/3/2026", "dmy", "mdy", "3/5/2026"],
+    ["05.03.2026", "dmy", "mdy", "03/05/2026"],
+    ["01.10.24", "dmy", "mdy", "10/01/24"],
+    ["14/3/2026 10:00", "dmy", "mdy", "3/14/2026 10:00"],
+    ["14/03/2026 10:00 GMT", "dmy", "mdy", "03/14/2026 10:00 GMT"],
+    ["3/14/2026", "mdy", "dmy", "14/3/2026"],
+    ["3-4-2026", "mdy", "dmy", "4-3-2026"],
+    [" 3/4/2026 ", "mdy", "mdy", "3/4/2026"]
+  ] as const)("rewrites %s from %s to %s", (value, from, to, expected) => {
+    expect(reorderNumericDate(value, from, to)).toBe(expected)
+  })
+
+  it.each([["3/14/2026", "dmy"], ["31/31/2026", "dmy"], ["Room 5", "mdy"], ["2026-03-04", "mdy"]] as const)(
+    "returns undefined for %s, which isn't a numeric date valid %s", (value, from) => {
+      expect(reorderNumericDate(value, from, from === "mdy" ? "dmy" : "mdy")).toBeUndefined()
+    })
 })

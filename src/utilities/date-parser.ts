@@ -509,6 +509,25 @@ export function isNumericDateValue(value: string) {
 }
 
 /**
+ * Rewrites a numeric date written in the `from` order (e.g. "5/3/2026 10:00" read day-first) in the `to` order by
+ * swapping its day and month, keeping the rest of the text. A "." separator becomes "/" when the result is
+ * month-first, since a dotted date reads day-first. Returns undefined if the value isn't a numeric date that is
+ * valid in the `from` order.
+ */
+export function reorderNumericDate(value: string, from: DateOrder, to: DateOrder): string | undefined {
+  if (typeof value !== "string") return
+  const trimmed = value.trim()
+  const prefix = trimmed.match(numericDatePrefixRE)
+  if (!prefix) return
+  const isValid = matchNumericDate(trimmed, from) != null || suffixedNumericDateReadsAs(trimmed, from)
+  if (!isValid) return
+  if (from === to) return trimmed
+  const [, first, separator, second, year, rest] = prefix
+  const newSeparator = to === "mdy" && separator === "." ? "/" : separator
+  return `${second}${newSeparator}${first}${newSeparator}${year}${rest}`
+}
+
+/**
  * Returns the date order that a numeric date such as "14/03/2026" can only be read in, or undefined if
  * the value is not a numeric date or can be read either way. A value with a "." separator that
  * can be read either way is taken to be day-first.
