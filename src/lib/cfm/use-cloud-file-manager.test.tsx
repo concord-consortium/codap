@@ -241,28 +241,35 @@ describe("Settings menu date format", () => {
     persistentState.setDateFormat("auto")
   })
 
-  type SettingsItem = { name?: string, testId?: string, enabled?: boolean, action?: () => void }
-  function getDateFormatItems() {
+  type SettingsItem = {
+    name?: string, key?: string, testId?: string, enabled?: boolean, action?: () => void, items?: SettingsItem[]
+  }
+  function getDateFormatMenu() {
     const menuBar = getMenuBar({} as CloudFileManager)
     const settingsMenu = menuBar.otherMenus.find(menu => menu.className === "settings-menu")!
-    return (settingsMenu.menu as SettingsItem[]).filter(item => item.testId?.startsWith("settings-menu-date-format-"))
+    return (settingsMenu.menu as SettingsItem[]).find(item => item.testId === "settings-menu-date-format")!
+  }
+  function getDateFormatItems() {
+    return getDateFormatMenu().items!
   }
 
-  it("lists the date formats as flat items, marking the saved one", () => {
+  it("lists the date formats in a submenu, marking the saved one", () => {
+    const menu = getDateFormatMenu()
+    expect(menu.name).toBe("Numeric Date Format: Automatic")
+    expect(menu.key).toBe("dateFormatSubMenu")
+    expect(menu.enabled).toBe(true)
     const items = getDateFormatItems()
     expect(items.map(i => i.name)).toEqual([
-      "✓ Date Format: Automatic", "Date Format: MM/DD/YYYY", "Date Format: DD/MM/YYYY",
-      "Date Format: DD.MM.YYYY", "Date Format: YYYY-MM-DD"])
+      "✓ Automatic", "MM/DD/YYYY", "DD/MM/YYYY", "DD.MM.YYYY", "YYYY-MM-DD"])
     expect(items.map(i => i.testId)).toEqual([
       "settings-menu-date-format-auto", "settings-menu-date-format-mm-dd-yyyy",
       "settings-menu-date-format-dd-mm-yyyy", "settings-menu-date-format-dd-dot-mm-yyyy",
       "settings-menu-date-format-yyyy-mm-dd"])
-    expect(items.every(i => i.enabled)).toBe(true)
 
     persistentState.setDateFormat("DD.MM.YYYY")
+    expect(getDateFormatMenu().name).toBe("Numeric Date Format: DD.MM.YYYY")
     expect(getDateFormatItems().map(i => i.name)).toEqual([
-      "Date Format: Automatic", "Date Format: MM/DD/YYYY", "Date Format: DD/MM/YYYY",
-      "✓ Date Format: DD.MM.YYYY", "Date Format: YYYY-MM-DD"])
+      "Automatic", "MM/DD/YYYY", "DD/MM/YYYY", "✓ DD.MM.YYYY", "YYYY-MM-DD"])
   })
 
   it("saves the chosen format", () => {
@@ -270,18 +277,20 @@ describe("Settings menu date format", () => {
     expect(persistentState.dateFormat).toBe("DD/MM/YYYY")
   })
 
-  it("marks the format from a valid URL parameter and disables the items", () => {
+  it("shows the format from a valid URL parameter and disables the submenu", () => {
     setUrlParams("?dateFormat=YYYY-MM-DD")
-    const items = getDateFormatItems()
-    expect(items.map(i => i.name?.startsWith("✓"))).toEqual([false, false, false, false, true])
-    expect(items.some(i => i.enabled)).toBe(false)
+    const menu = getDateFormatMenu()
+    expect(menu.name).toBe("Numeric Date Format: YYYY-MM-DD")
+    expect(menu.enabled).toBe(false)
+    expect(getDateFormatItems().map(i => i.name?.startsWith("✓"))).toEqual([false, false, false, false, true])
   })
 
   it("ignores an invalid URL parameter", () => {
     setUrlParams("?dateFormat=bogus")
-    const items = getDateFormatItems()
-    expect(items[0].name).toBe("✓ Date Format: Automatic")
-    expect(items.every(i => i.enabled)).toBe(true)
+    const menu = getDateFormatMenu()
+    expect(menu.name).toBe("Numeric Date Format: Automatic")
+    expect(menu.enabled).toBe(true)
+    expect(getDateFormatItems()[0].name).toBe("✓ Automatic")
   })
 
   it("rebuilds the menu bar when the format changes", async () => {

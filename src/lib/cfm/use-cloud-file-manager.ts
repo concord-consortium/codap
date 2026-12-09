@@ -312,18 +312,22 @@ export function getMenuBar(cfm: CloudFileManager) {
               persistentState.setToolbarPosition(isToolbarTop ? "Left" : "Top")
             }
           },
-          // the CFM menu has no radio items or reliable submenu placement, so each format is its own item
-          // and a check mark in the name shows the effective one
-          ...kNumericDateFormats.map(format => ({
-            name: `${format === effectiveDateFormat ? "✓ " : ""}${
-                    t("V3.AppController.optionMenuItems.dateFormatItem", { vars: [getDateFormatName(format)] })}`,
-            testId: `settings-menu-date-format-${kDateFormatTestIds[format]}`,
+          {
+            name: t("V3.AppController.optionMenuItems.dateFormatItem",
+                    { vars: [getDateFormatName(effectiveDateFormat)] }),
+            key: "dateFormatSubMenu",
+            testId: "settings-menu-date-format",
             // a valid URL parameter overrides the preference, so choosing a format would have no effect
             enabled: !isDateFormatOverridden,
-            action() {
-              persistentState.setDateFormat(format)
-            }
-          })),
+            // the CFM menu has no radio items, so a check mark in the name shows the effective format
+            items: kNumericDateFormats.map(format => ({
+              name: `${format === effectiveDateFormat ? "✓ " : ""}${getDateFormatName(format)}`,
+              testId: `settings-menu-date-format-${kDateFormatTestIds[format]}`,
+              action() {
+                persistentState.setDateFormat(format)
+              }
+            }))
+          },
           { separator: true },
           {
             icon: isAccelOn ? GraphicsAccelOffIcon : GraphicsAccelOnIcon,

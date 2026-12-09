@@ -174,6 +174,32 @@ context("CloudFileManager", () => {
     graphicsAccelerationItem().should("contain.text", "Graphics Acceleration: Turn off")
     cy.get('body').type('{esc}') // Close the menu
   })
+  it("can choose a date format from the Numeric Date Format submenu", () => {
+    visitEmptyCodap()
+
+    const dateFormatItem = () => cy.get('[data-testid="cfm-menuitem-custom-settings-menu-date-format"]')
+    cfm.getSettingsMenuButton().click()
+    dateFormatItem().should("contain.text", "Numeric Date Format: Automatic").click()
+    // the submenu opens beside its parent item, on whichever side has room
+    cy.get('[data-testid="cfm-menuitem-custom-settings-menu-date-format-dd-mm-yyyy"]').then($option => {
+      dateFormatItem().then($parent => {
+        const parentRect = $parent[0].getBoundingClientRect()
+        const optionRect = $option[0].getBoundingClientRect()
+        const gap = Math.min(Math.abs(optionRect.left - parentRect.right), Math.abs(optionRect.right - parentRect.left))
+        expect(gap).to.be.lessThan(20)
+      })
+    })
+    cy.get('[data-testid="cfm-menuitem-custom-settings-menu-date-format-dd-mm-yyyy"]').click()
+
+    cfm.getSettingsMenuButton().click()
+    dateFormatItem().should("contain.text", "Numeric Date Format: DD/MM/YYYY").then($item => {
+      // the submenu arrow doesn't overlap the label
+      const labelRect = $item.find(".menu-item-content")[0].getBoundingClientRect()
+      const arrowRect = $item.find(".submenu-list-arrow")[0].getBoundingClientRect()
+      expect(labelRect.right).to.be.at.most(arrowRect.left)
+    })
+    cy.get('body').type('{esc}') // Close the menu
+  })
   it("should display in the Activity Player", () => {
     // Ignore uncaught exceptions from the application for this test only
     Cypress.on('uncaught:exception', (err) => {

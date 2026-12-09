@@ -38,3 +38,9 @@
   margin: 6px;
   width: 92%;
 }
+
+// CFM positions a submenu trigger's arrow absolutely (26px wide, 2px from the right edge) without reserving room
+// for it, so the item's text runs under the arrow when it is the widest item in the menu
+.cfm-menu .menu-list-container .menuItem[aria-haspopup] {
+  padding-right: 32px;
+}
