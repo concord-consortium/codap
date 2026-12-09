@@ -1,5 +1,7 @@
 import { clsx } from "clsx"
-import { Input, Label, Radio, RadioGroup, TextField } from "react-aria-components"
+import {
+  Button, Input, Label, ListBox, ListBoxItem, Popover, Radio, RadioGroup, Select, SelectValue, TextField
+} from "react-aria-components"
 import {observer} from "mobx-react-lite"
 import React, { useEffect, useRef, useState } from "react"
 import ConfigurationIcon from "../../../../assets/icons/inspector-panel/configuration-icon.svg"
@@ -7,6 +9,7 @@ import { useForceUpdate } from "../../../../hooks/use-force-update"
 import { logMessageWithReplacement } from "../../../../lib/log-message"
 import { ITileModel } from "../../../../models/tiles/tile-model"
 import { mstReaction } from "../../../../utilities/mst-reaction"
+import { durationUnitSeconds, getDateUnitLabel } from "../../../../utilities/date-utils"
 import { t } from "../../../../utilities/translation/translate"
 import { tileNotification } from "../../../../models/tiles/tile-notifications"
 import { If } from "../../../common/if"
@@ -15,6 +18,7 @@ import { InspectorPalette } from "../../../inspector-panel"
 import { PaletteCheckbox } from "../../../palette-checkbox"
 import { BreakdownType, BreakdownTypes } from "../../graphing-types"
 import { isGraphContentModel } from "../../models/graph-content-model"
+import { isFixedBinWidthUnit, kFixedBinWidthUnits } from "../../plots/binned-dot-plot/bin-details"
 import { isBinnedPlotModel } from "../../plots/histogram/histogram-model"
 import { isBarChartModel } from "../../plots/bar-chart/bar-chart-model"
 
@@ -90,6 +94,14 @@ export const DisplayConfigPalette = observer(function DisplayConfigPanel(props: 
   const binDetails = graphModel?.dataConfiguration
                       ? binnedPlot?.binDetails()
                       : { binWidth: undefined, binAlignment: undefined }
+  // A date's bin width is edited as a count of a unit; the model's width is always in seconds.
+  const isDateBins = !!binnedPlot && graphModel?.dataConfiguration?.primaryAttributeType === "date"
+  const binWidthUnit = binnedPlot?.binWidthUnit ?? "second"
+  const binWidthUnitSeconds = isDateBins ? durationUnitSeconds(binWidthUnit) : 1
+  // twelve significant digits hide floating-point noise, e.g. in 7200 / 3600
+  const binWidthDisplay = isDateBins && binDetails?.binWidth != null
+                            ? String(Number((binDetails.binWidth / binWidthUnitSeconds).toPrecision(12)))
+                            : String(binDetails?.binWidth)
   const pointsFusedIntoBars = graphModel?.pointsFusedIntoBars
   const showPointDisplayType = graphModel?.plot?.showDisplayTypeSelection
   const showFuseIntoBars = graphModel?.plot?.showFusePointsIntoBars
@@ -98,7 +110,7 @@ export const DisplayConfigPalette = observer(function DisplayConfigPanel(props: 
                             graphModel?.dataConfiguration.primaryAttributeType !== "date"
   const kInputMaxCharacters = 12
   const kBufferChars = 2 // used to account for input field padding
-  const [binWidthInput, setBinWidthInput] = useState(String(binDetails?.binWidth))
+  const [binWidthInput, setBinWidthInput] = useState(binWidthDisplay)
   const [binAlignmentInput, setBinAlignmentInput] = useState(String(binDetails?.binAlignment))
   const binWidthInputRef = useRef<HTMLInputElement>(null)
 
@@ -150,6 +162,10 @@ export const DisplayConfigPalette = observer(function DisplayConfigPanel(props: 
     }
   }
 
+  // a typed bin width is a count of the unit; alignment is entered as is
+  const modelValue = (option: BinOption, typed: string) =>
+    option === "binWidth" ? Number(typed) * binWidthUnitSeconds : Number(typed)
+
   const filterNumericInput = (value: string): string => {
     // Remove characters that are not digits or a decimal point.
     let filteredValue = value.replace(/[^0-9.]/g, "")
@@ -173,7 +189,7 @@ export const DisplayConfigPalette = observer(function DisplayConfigPanel(props: 
     if (e.key === "Enter") {
       e.preventDefault()
       const initialValue = binnedPlot?.[option]
-      const value = Number((e.target as HTMLInputElement).value)
+      const value = modelValue(option, (e.target as HTMLInputElement).value)
       graphModel?.applyModelChange(() => {
         setBinOption(option, value)
       }, {
@@ -198,9 +214,25 @@ export const DisplayConfigPalette = observer(function DisplayConfigPanel(props: 
     }
   }
 
+  // Changing the unit keeps the field's number, so 5 seconds becomes 5 minutes
+  const handleBinWidthUnitChange = (newUnit: React.Key | null) => {
+    const count = Number(binWidthInput)
+    if (!binnedPlot || !isFixedBinWidthUnit(newUnit) || newUnit === binWidthUnit || !(count > 0)) return
+    graphModel?.applyModelChange(() => {
+      binnedPlot.setBinWidthUnit(newUnit)
+      binnedPlot.setBinWidth(count * durationUnitSeconds(newUnit))
+    }, {
+      log: logMessageWithReplacement("change %@ from %@ to %@",
+              { changedProperty: "binWidthUnit", fromValue: binWidthUnit, toValue: newUnit }),
+      undoStringKey: "DG.Undo.graph.changeBinWidth",
+      redoStringKey: "DG.Redo.graph.changeBinWidth",
+      notify: tile ? tileNotification(`change bin parameter`, {}, tile) : undefined
+    })
+  }
+
   const handleBinOptionBlur = (e: React.FocusEvent<HTMLInputElement>, option: BinOption) => {
     const initialValue = binnedPlot?.[option]
-    const value = Number(e.target.value)
+    const value = modelValue(option, e.target.value)
     graphModel?.applyModelChange(() => {
       setBinOption(option, value)
     }, {
@@ -259,9 +291,9 @@ export const DisplayConfigPalette = observer(function DisplayConfigPanel(props: 
   }, [barChart, forceUpdate])
 
   useEffect(() => {
-    setBinWidthInput(String(binDetails?.binWidth))
+    setBinWidthInput(binWidthDisplay)
     setBinAlignmentInput(String(binDetails?.binAlignment))
-  }, [binDetails?.binWidth, binDetails?.binAlignment])
+  }, [binWidthDisplay, binDetails?.binAlignment])
 
   const plotIsBinned = !!graphModel?.plot.isBinned
   useEffect(() => {
@@ -335,6 +367,29 @@ export const DisplayConfigPalette = observer(function DisplayConfigPanel(props: 
                       onKeyDown={(e) => handleBinOptionKeyDown(e, "binWidth")}
                     />
                   </TextField>
+                  <If condition={isDateBins}>
+                    <Select
+                      aria-label={t("V3.Inspector.graphBinWidthUnit")}
+                      className="bin-width-unit-select"
+                      value={binWidthUnit}
+                      onChange={handleBinWidthUnitChange}
+                    >
+                      <Button className="bin-width-unit-button" data-testid="graph-bin-width-unit">
+                        {/* a SelectValue, so the unit is part of the button's accessible name */}
+                        <SelectValue>{getDateUnitLabel(binWidthUnit, Number(binWidthInput))}</SelectValue>
+                        <span aria-hidden="true" className="select-arrow">▾</span>
+                      </Button>
+                      <Popover offset={0} data-testid="graph-bin-width-unit-popover">
+                        <ListBox>
+                          {kFixedBinWidthUnits.map(unit => (
+                            <ListBoxItem key={unit} id={unit} data-testid={`graph-bin-width-unit-${unit}`}>
+                              {getDateUnitLabel(unit, 2)}
+                            </ListBoxItem>
+                          ))}
+                        </ListBox>
+                      </Popover>
+                    </Select>
+                  </If>
                 </div>
                 <div className="inline-input-group" data-testid="graph-bin-alignment-setting">
                   <TextField value={binAlignmentInput} onChange={handleBinAlignmentInput}>

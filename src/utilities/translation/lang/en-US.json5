@@ -1594,6 +1594,7 @@
     "V3.Slider.messageThenMessage": "%@. %@",
     "V3.Slider.rangeWidth": "Width:",
     "V3.Slider.rangeWidthUnit": "Width unit",
+    "V3.Inspector.graphBinWidthUnit": "Bin width unit",
     "V3.Slider.title.visibility": "Visibility Slider",
     "V3.Slider.title.selection": "Selection Slider",
     "V3.Slider.prompt": "Drag an attribute or click here",
