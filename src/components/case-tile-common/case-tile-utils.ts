@@ -17,6 +17,7 @@ import { getTileComponentInfo } from "../../models/tiles/tile-component-info"
 import { ITileContentModel } from "../../models/tiles/tile-content"
 import { getSharedModelManager, getTileEnvironment } from "../../models/tiles/tile-environment"
 import { uiState } from "../../models/ui-state"
+import { dottedMonthYearAsSlashed } from "../../utilities/date-parser"
 import { getPositionOfNewComponent } from "../../utilities/view-utils"
 import { kCaseTableTileType } from "../case-table/case-table-defs"
 import { isCaseTableModel } from "../case-table/case-table-model"
@@ -206,14 +207,32 @@ export function typedDatesInAttributeOrder<T extends ICaseCreation>(
 }
 
 /**
- * Applies values the user typed in the case table or case card. A value typed into an empty cell, where no stored
- * text was in view, is read in the display order (see typedDatesInAttributeOrder).
+ * Returns the case with each month and year typed day-first with a dot into a date attribute ("04.2026", as the
+ * DD.MM.YYYY format shows a date at month precision) written with a slash, so it reads as that month rather than as
+ * a number. Values typed into other attributes are unchanged.
+ */
+export function typedMonthYearsAsDates<T extends ICaseCreation>(data: IDataSet, aCase: T): T {
+  let result = aCase
+  Object.entries(aCase).forEach(([attrId, value]) => {
+    if (attrId === "__id__" || typeof value !== "string" || data.getAttribute(attrId)?.type !== "date") return
+    const slashed = dottedMonthYearAsSlashed(value)
+    if (slashed != null) result = { ...result, [attrId]: slashed }
+  })
+  return result
+}
+
+/**
+ * Applies values the user typed in the case table or case card. A month and year typed into a date attribute reads
+ * as that month (see typedMonthYearsAsDates), and a value typed into an empty cell, where no stored text was in view,
+ * is read in the display order (see typedDatesInAttributeOrder).
  */
 export function applyCaseValueChanges(
   data: IDataSet, _cases: ICase[], log?: ILogMessage | LogMessageFn, affectedAttributes?: string[]
 ) {
-  const cases = _cases.map(aCase =>
-    typedDatesInAttributeOrder(data, aCase, attrId => !data.getStrValue(aCase.__id__, attrId)))
+  const cases = _cases.map(aCase => {
+    const isTypedFromBlank = (attrId: string) => !data.getStrValue(aCase.__id__, attrId)
+    return typedDatesInAttributeOrder(data, typedMonthYearsAsDates(data, aCase), isTypedFromBlank)
+  })
   // Skip no-op changes: when an editor commits a row whose values haven't actually
   // been edited (e.g. the auto-advanced cell editor on Enter being closed by a blur),
   // RDG still routes the close through onRowsChange. Without this guard, every such

@@ -1,6 +1,7 @@
 import {
-  dateOrderEvidence, fixYear, inferDateOrder, inferDatePrecision, isDateString, isNumericDateString, isNumericDateValue,
-  isTimeOfDayString, reorderNumericDate, isValidDateSpec, parseDate, parseTimeOfDay, parseTimeZoneOffset
+  dateOrderEvidence, dottedMonthYearAsSlashed, fixYear, inferDateOrder, inferDatePrecision, isDateString,
+  isNumericDateString, isNumericDateValue, isTimeOfDayString, reorderNumericDate, isValidDateSpec, parseDate,
+  parseMonthYear, parseTimeOfDay, parseTimeZoneOffset
 } from './date-parser'
 
 describe('Date Parser tests - V2 compatibility', () => {
@@ -587,4 +588,35 @@ describe("reorderNumericDate", () => {
     "returns undefined for %s, which isn't a numeric date valid %s", (value, from) => {
       expect(reorderNumericDate(value, from, from === "mdy" ? "dmy" : "mdy")).toBeUndefined()
     })
+})
+
+describe("parseMonthYear", () => {
+  it("reads month-first and year-first months", () => {
+    expect(parseMonthYear("3/2026")).toEqual(new Date(2026, 2, 1))
+    expect(parseMonthYear("03.2026")).toEqual(new Date(2026, 2, 1))
+    expect(parseMonthYear("2026-03")).toEqual(new Date(2026, 2, 1))
+    expect(parseMonthYear("13/2026")).toBeUndefined()
+    expect(parseMonthYear("3.5")).toBeUndefined()
+  })
+
+  it("keeps years before 100 literal", () => {
+    expect(parseMonthYear("0099-04")?.getFullYear()).toBe(99)
+    expect(parseMonthYear("04.0099")?.getFullYear()).toBe(99)
+    expect(parseDate("4/0099", true)?.getFullYear()).toBe(99)
+  })
+})
+
+describe("dottedMonthYearAsSlashed", () => {
+  it("rewrites a dotted month and year with a slash", () => {
+    expect(dottedMonthYearAsSlashed("04.2026")).toBe("04/2026")
+    expect(dottedMonthYearAsSlashed(" 4.2026 ")).toBe("4/2026")
+  })
+
+  it("leaves other values alone", () => {
+    expect(dottedMonthYearAsSlashed("13.2026")).toBeUndefined()
+    expect(dottedMonthYearAsSlashed("0.2026")).toBeUndefined()
+    expect(dottedMonthYearAsSlashed("4.20")).toBeUndefined()
+    expect(dottedMonthYearAsSlashed("14.3.2026")).toBeUndefined()
+    expect(dottedMonthYearAsSlashed("04/2026")).toBeUndefined()
+  })
 })

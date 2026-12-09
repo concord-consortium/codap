@@ -419,6 +419,13 @@ export function parseDateV2Compatible(iValue: any, iLoose?: boolean, order: Date
   return null
 }
 
+// the first day of the month, keeping years 0-99 literal (the Date constructor reads them as 1900-1999)
+function firstOfMonth(year: number, month: number) {
+  const date = new Date(year, month - 1, 1)
+  date.setFullYear(year)
+  return date
+}
+
 export function parseDateV3(value: any) {
   if (isValueEmpty(value)) return null
 
@@ -429,7 +436,7 @@ export function parseDateV3(value: any) {
     const year = Number(match[2])
     // Validate month and year
     if (month >= 1 && month <= 12 && year > 0) {
-      return new Date(year, month - 1, 1) // Create date with day defaulted to 1
+      return firstOfMonth(year, month)
     }
   }
 
@@ -519,7 +526,18 @@ export function parseMonthYear(value: string): Date | undefined {
   const yearFirst = trimmed.match(/^(\d{4})-(\d{1,2})$/)
   const [year, month] = monthFirst ? [monthFirst[2], monthFirst[1]] : yearFirst ? [yearFirst[1], yearFirst[2]] : []
   if (year == null || month == null || Number(month) < 1 || Number(month) > 12) return
-  return new Date(Number(year), Number(month) - 1, 1)
+  return firstOfMonth(Number(year), Number(month))
+}
+
+/**
+ * Returns a typed month and year written day-first with a dot ("03.2026", as the DD.MM.YYYY format shows a date at
+ * month precision) as "03/2026", which reads as that month, or undefined if the value isn't one. "03.2026" would
+ * otherwise read as a number.
+ */
+export function dottedMonthYearAsSlashed(value: string): string | undefined {
+  const match = value.trim().match(/^(\d{1,2})\.(\d{4})$/)
+  if (!match || Number(match[1]) < 1 || Number(match[1]) > 12) return
+  return `${match[1]}/${match[2]}`
 }
 
 /**
