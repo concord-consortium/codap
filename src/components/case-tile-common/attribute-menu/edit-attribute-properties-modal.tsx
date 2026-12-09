@@ -8,6 +8,7 @@ import { useDataSet } from "../../../hooks/use-data-set"
 import { logMessageWithReplacement } from "../../../lib/log-message"
 import { attributeTypes } from "../../../models/data/attribute-types"
 import { updateAttributesNotification } from "../../../models/data/data-set-notifications"
+import { DateStyle, kDateStyles } from "../../../utilities/date-format"
 import { inferDatePrecision } from "../../../utilities/date-parser"
 import { DatePrecision, datePrecisions, kDatePrecisionNone } from "../../../utilities/date-utils"
 import { uniqueName } from "../../../utilities/js-utils"
@@ -38,6 +39,7 @@ export const EditAttributePropertiesModal = ({ attributeId, finalFocusRef, isOpe
   const [description, setDescription] = useState("")
   const [units, setUnits] = useState("")
   const [precision, setPrecision] = useState(attribute?.effectivePrecision)
+  const [dateStyle, setDateStyle] = useState<DateStyle>(attribute?.effectiveDateStyle ?? "numeric")
   const [userType, setUserType] = useState<SelectableAttributeType>("none")
   const [editable, setEditable] = useState<YesNoValue>("yes")
   // the precision in effect before a date precision was inferred, so it can be restored on switching away from date;
@@ -52,11 +54,15 @@ export const EditAttributePropertiesModal = ({ attributeId, finalFocusRef, isOpe
     setDescription(attribute?.description ?? "")
     setUnits(attribute?.units ?? "")
     setPrecision(attribute?.effectivePrecision)
+    setDateStyle(attribute?.effectiveDateStyle ?? "numeric")
     setUserType(attribute?.userType ?? "none")
     setEditable(!metadata?.isEditProtected(attributeId) ? "yes" : "no")
     preInferencePrecision.current = null
     hasChosenBlankDatePrecision.current = false
   }, [attribute, attributeId, isOpen, metadata])
+
+  // whether the attribute will be a date once the dialog's choices are applied
+  const isDateAttribute = userType === "date" || (userType === "none" && attribute?.inferredType === "date")
 
   const applyChanges = () => {
     if (attribute && attributeId) {
@@ -73,6 +79,9 @@ export const EditAttributePropertiesModal = ({ attributeId, finalFocusRef, isOpe
         if (units !== (attribute.units ?? "")) {
           attribute.setUnits(units || undefined)
         }
+        if (isDateAttribute && dateStyle !== attribute.effectiveDateStyle) {
+          attribute.setDateStyle(dateStyle)
+        }
         if (userType !== (attribute.userType ?? "none")) {
           attribute.setUserType(userType === "none" ? undefined : userType)
         }
@@ -83,7 +92,8 @@ export const EditAttributePropertiesModal = ({ attributeId, finalFocusRef, isOpe
           metadata?.setIsEditProtected(attributeId, editable === "no")
         }
       }, {
-        notify: updateAttributesNotification([attribute], data),
+        // a function, so the notice reports the attribute after the change
+        notify: () => updateAttributesNotification([attribute], data),
         undoStringKey: "DG.Undo.caseTable.editAttribute",
         redoStringKey: "DG.Redo.caseTable.editAttribute",
         log: logMessageWithReplacement("Edit attribute: %@", { name: attribute.name })
@@ -159,8 +169,17 @@ export const EditAttributePropertiesModal = ({ attributeId, finalFocusRef, isOpe
     return p == null || typeof p === "string" ? "" : `${p}`
   }
 
+  const dateStyleLabel = (style: DateStyle) => {
+    switch (style) {
+      case "numeric": return t("V3.CaseTable.attributeEditor.dateStyleNumeric")
+      case "iso": return t("V3.CaseTable.attributeEditor.dateStyleIso")
+      case "medium": return t("V3.CaseTable.attributeEditor.dateStyleMedium")
+      case "long": return t("V3.CaseTable.attributeEditor.dateStyleLong")
+    }
+  }
+
   const getPrecisionMenu = () => {
-    if (userType === "date" || (userType === "none" && attribute?.type === "date")) {
+    if (isDateAttribute) {
       return (
         <Menu>
           <MenuButton as={Button} className="attr-menu-select" ml={5} data-testid="attr-precision-select-date"
@@ -266,6 +285,27 @@ export const EditAttributePropertiesModal = ({ attributeId, finalFocusRef, isOpe
               onKeyDown={handleKeyDown}
             />
           </FormLabel>
+          {isDateAttribute &&
+            <FormLabel mr={5} className="edit-attribute-form-row">{t("V3.CaseTable.attributeEditor.dateStyle")}
+              <Menu>
+                <MenuButton as={Button} className="attr-menu-select" ml={5} data-testid="attr-date-style-select"
+                    rightIcon={<ChevronDownIcon />}
+                    aria-label={`${t("V3.CaseTable.attributeEditor.dateStyle")} ${dateStyleLabel(dateStyle)}`}>
+                  {dateStyleLabel(dateStyle)}
+                </MenuButton>
+                <MenuList data-testid="attr-date-style-menu-list">
+                  <MenuOptionGroup type="radio" value={dateStyle}
+                      onChange={(value) => setDateStyle(value as DateStyle)}>
+                    {kDateStyles.map(style => (
+                      <MenuItemOption key={style} value={style} data-testid={`attr-date-style-option-${style}`}>
+                        {dateStyleLabel(style)}
+                      </MenuItemOption>
+                    ))}
+                  </MenuOptionGroup>
+                </MenuList>
+              </Menu>
+            </FormLabel>
+          }
           <FormLabel className="edit-attribute-form-row" mr={5}>{t("DG.CaseTable.attributeEditor.precision")}
             {getPrecisionMenu()}
           </FormLabel>

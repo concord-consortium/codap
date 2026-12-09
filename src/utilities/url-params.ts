@@ -159,6 +159,11 @@ export interface UrlParams {
    */
   logMonitor?: string | null
   /*
+   * Specifies the numeric date format, overriding the user's saved preference.
+   * value: auto | MM/DD/YYYY | DD/MM/YYYY | DD.MM.YYYY | YYYY-MM-DD
+   */
+  dateFormat?: string | null
+  /*
    * [V2] Specifies the default locale, overriding the browser default.
    * value: locale string, e.g. `en-US` or `es`
    */

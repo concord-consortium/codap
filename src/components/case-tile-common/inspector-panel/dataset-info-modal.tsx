@@ -4,6 +4,8 @@ import { Button, FormControl, FormLabel, Input, ModalBody, ModalCloseButton, Mod
 import { useDataSetContext } from "../../../hooks/use-data-set-context"
 import { useDataSetMetadata } from "../../../hooks/use-data-set-metadata"
 import { updateDataContextNotification } from "../../../models/data/data-set-notifications"
+import { getDisplayDateOrder } from "../../../utilities/date-order"
+import { parseDate } from "../../../utilities/date-parser"
 import { formatDate } from "../../../utilities/date-utils"
 import { t } from "../../../utilities/translation/translate"
 import { CodapModal } from "../../codap-modal"
@@ -44,13 +46,10 @@ export const DatasetInfoModal = ({showInfoModal, setShowInfoModal}: IProps) => {
       metadata?.setDescription(description)
       metadata?.setSource(source)
       if (importDate !== initialImportDate) {
-        try {
-          // Save an ISO string if we can parse the submitted string as a date
-          metadata?.setImportDate(new Date(importDate).toISOString())
-        } catch (error) {
-          // Otherwise, just save the string
-          metadata?.setImportDate(importDate)
-        }
+        // Save an ISO string if the submitted string reads as a date in the order it was displayed in;
+        // otherwise, just save the string
+        const date = parseDate(importDate, true, getDisplayDateOrder())
+        metadata?.setImportDate(date ? date.toISOString() : importDate)
       }
       setShowInfoModal(false)
     }, {

@@ -4,6 +4,7 @@ import { isAlive } from "mobx-state-tree"
 import React, { useState, useEffect } from "react"
 import { useTileModelContext } from "../../hooks/use-tile-model-context"
 import { getDisplayDateOrder } from "../../utilities/date-order"
+import { parseMonthYear } from "../../utilities/date-parser"
 import { convertToDate } from "../../utilities/date-utils"
 import { logMessageWithReplacement } from "../../lib/log-message"
 import { t } from "../../utilities/translation/translate"
@@ -42,7 +43,8 @@ export const EditableSliderValue = observer(function EditableSliderValue({slider
       return parseFloat(value)
     }
     // some locales display dates as "3. 4. 2026"; without the spaces it reads as a numeric date in the display order
-    const dateValue = convertToDate(value.replace(/(\d)\.\s+(?=\d)/g, "$1."), getDisplayDateOrder())
+    const dateValue = parseMonthYear(value) ??
+      convertToDate(value.replace(/(\d)\.\s+(?=\d)/g, "$1."), getDisplayDateOrder())
     return dateValue ? dateValue.valueOf() / 1000 : NaN
   }
 

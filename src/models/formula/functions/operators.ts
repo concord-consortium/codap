@@ -1,4 +1,4 @@
-import { checkDate, formatDate } from '../../../utilities/date-utils'
+import { checkDate, formatDateAsIsoText } from '../../../utilities/date-utils'
 import { checkNumber, isValueEmpty } from '../../../utilities/math-utils'
 import { equal, toBoolean, UNDEF_RESULT } from './function-utils'
 
@@ -119,10 +119,10 @@ export const operators = {
 
       // concatenate a date with a string
       if (isADate && typeof b === "string") {
-        return formatDate(aDate) + b
+        return formatDateAsIsoText(aDate) + b
       }
       if (typeof a === "string" && isBDate) {
-        return a + formatDate(bDate)
+        return a + formatDateAsIsoText(bDate)
       }
 
       // Numbers

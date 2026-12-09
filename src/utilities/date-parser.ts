@@ -147,7 +147,7 @@ function matchNumericFormat(value: string) {
 // true if the month is 1-12 and the day exists in that month of the year (so numeric dates never roll over)
 function isValidMonthDay(year: string, month: number, day: number) {
   if (month < 1 || month > 12 || day < 1) return false
-  return day <= new Date(fixYear(year), month, 0).getDate()
+  return day <= dateWithFullYear(yearFromText(year), month, 0).getDate()
 }
 
 // returns the match for a numeric date of the specified order, or null if the value is not one or has a month
@@ -211,10 +211,16 @@ const utcDateGroupMap = { year: 3, month: 2, day: 1, hour: 4, min: 5, sec: 6, su
 const dateVarYearOnly = /^\d{4}$/
 const dateVarYearOnlyGroupMap = { year: 0 }
 
+// M/yyyy, the way the numeric date formats show a date at month precision. A month and year are written month first
+// in either date order, so it needs no order.
+const monthYearRE = /^(0?[1-9]|1[0-2])\/(\d{4})$/
+const monthYearGroupMap = { month: 1, year: 2 }
+
 // MMMM dd, yyyy hh:mm:ss.SSS PM
 
 const formatSpecs = [
   { strict: true, regex: localDateTimeRE, groupMap: localDateTimeGroupMap },
+  { strict: true, regex: monthYearRE, groupMap: monthYearGroupMap },
   { strict: true, regex: isoDateTimeRE, groupMap: isoDateTimeGroupMap },
   { strict: true, regex: unixDate, groupMap: unixDateGroupMap },
   { strict: true, regex: browserDate, groupMap: browserDateGroupMap },
@@ -231,7 +237,7 @@ const kGroupUnits = [
   ["subsec", "millisecond"], ["sec", "second"], ["min", "minute"], ["hour", "hour"],
   ["day", "day"], ["month", "month"], ["year", "year"]
 ] as const
-// month/year, e.g. "5/2024", which only parseDateV3 handles
+// month/year, e.g. "5/2024", as parseDateV3 reads it
 const kMonthYearRegex = /^(\d{1,2})\/(\d{4})$/
 const kInferredUnits = ["year", "month", "day", "hour", "minute", "second", "millisecond"] as const
 type InferredDateUnit = typeof kInferredUnits[number]
@@ -247,7 +253,6 @@ function getDateStringUnit(value: string, order: DateOrder): InferredDateUnit | 
       return kGroupUnits.find(([group]) => map[group] != null && match[map[group]] != null)?.[1]
     }
   }
-  if (kMonthYearRegex.test(value)) return "month"
 }
 
 /**
@@ -269,6 +274,32 @@ export function inferDatePrecision(
 
 // dividing line between 20xx and 19xx years: [0, 50) -> 20xx, [50, 99] -> 19xx
 const CUTOFF_YEAR = 50
+
+// a year as written: one or two digits are read as 19xx or 20xx (see fixYear), more digits literally ("0099" is 99)
+function yearFromText(year?: string) {
+  if (year == null) return NaN
+  return year.length > 2 ? Number(year) : Number(fixYear(year))
+}
+
+// The local date for the given parts, keeping years 0-99 literal (the Date constructor reads them as 1900-1999).
+// Out-of-range parts roll over as they do with the Date constructor.
+function dateWithFullYear(year: number, monthIndex: number, day = 1, hour = 0, min = 0, sec = 0, ms = 0) {
+  if (year < 0 || year >= 100) return new Date(year, monthIndex, day, hour, min, sec, ms)
+  const date = new Date(2000, 0, 1)
+  date.setFullYear(year, monthIndex, day)
+  date.setHours(hour, min, sec, ms)
+  return date
+}
+
+// the UTC equivalent of dateWithFullYear (Date.UTC also reads years 0-99 as 1900-1999)
+function utcDateWithFullYear(year: number, monthIndex: number, day: number, hour: number, min: number, sec: number,
+                             ms: number) {
+  if (year < 0 || year >= 100) return new Date(Date.UTC(year, monthIndex, day, hour, min, sec, ms))
+  const date = new Date(Date.UTC(2000, 0, 1))
+  date.setUTCFullYear(year, monthIndex, day)
+  date.setUTCHours(hour, min, sec, ms)
+  return date
+}
 
 export function fixYear(y: string | number) {
   const yNumber = typeof y === 'string' ? Number(y) : y
@@ -350,7 +381,7 @@ export function parseTimeZoneOffset(timezone?: string) {
 export function extractDateProps(match: string[], map: GroupMap): DateSpec {
   return {
     tzOffsetMinutes: parseTimeZoneOffset(match[map.timezone]),
-    year: Number(fixYear(match[map.year])),
+    year: yearFromText(match[map.year]),
     month: fixMonth(match[map.month] || '1'),
     day: Number(match[map.day] || '1'),
     hour: fixHour(match[map.hour] || '0', match[map.ampm]),
@@ -411,12 +442,17 @@ export function parseDateV2Compatible(iValue: any, iLoose?: boolean, order: Date
     if (dateSpec) {
       const { year, month, day, hour, min, sec, subsec, tzOffsetMinutes } = dateSpec
       date = tzOffsetMinutes != null
-        ? new Date(Date.UTC(year, month - 1, day, hour, min - tzOffsetMinutes, sec, subsec))
-        : new Date(year, month - 1, day, hour, min, sec, subsec)
+        ? utcDateWithFullYear(year, month - 1, day, hour, min - tzOffsetMinutes, sec, subsec)
+        : dateWithFullYear(year, month - 1, day, hour, min, sec, subsec)
       return date
     }
   }
   return null
+}
+
+// the first day of the month, keeping years 0-99 literal
+function firstOfMonth(year: number, month: number) {
+  return dateWithFullYear(year, month - 1, 1)
 }
 
 export function parseDateV3(value: any) {
@@ -429,7 +465,7 @@ export function parseDateV3(value: any) {
     const year = Number(match[2])
     // Validate month and year
     if (month >= 1 && month <= 12 && year > 0) {
-      return new Date(year, month - 1, 1) // Create date with day defaulted to 1
+      return firstOfMonth(year, month)
     }
   }
 
@@ -506,6 +542,31 @@ export function isNumericDateValue(value: string) {
   if (typeof value !== "string" || !hasNumericDatePrefix(value)) return false
   const trimmed = value.trim()
   return suffixedNumericDateReadsAs(trimmed, "mdy") || suffixedNumericDateReadsAs(trimmed, "dmy")
+}
+
+/**
+ * Returns the first day of a month written the way the numeric date formats show a date at month precision
+ * ("3/2026", "03.2026" or "2026-03"), or undefined if the value isn't one. A plain number such as "03.2026" would
+ * otherwise read as a number rather than a date.
+ */
+export function parseMonthYear(value: string): Date | undefined {
+  const trimmed = value.trim()
+  const monthFirst = trimmed.match(/^(\d{1,2})[/.](\d{4})$/)
+  const yearFirst = trimmed.match(/^(\d{4})-(\d{1,2})$/)
+  const [year, month] = monthFirst ? [monthFirst[2], monthFirst[1]] : yearFirst ? [yearFirst[1], yearFirst[2]] : []
+  if (year == null || month == null || Number(month) < 1 || Number(month) > 12) return
+  return firstOfMonth(Number(year), Number(month))
+}
+
+/**
+ * Returns a typed month and year written day-first with a dot ("03.2026", as the DD.MM.YYYY format shows a date at
+ * month precision) as "03/2026", which reads as that month, or undefined if the value isn't one. "03.2026" would
+ * otherwise read as a number.
+ */
+export function dottedMonthYearAsSlashed(value: string): string | undefined {
+  const match = value.trim().match(/^(\d{1,2})\.(\d{4})$/)
+  if (!match || Number(match[1]) < 1 || Number(match[1]) > 12) return
+  return `${match[1]}/${match[2]}`
 }
 
 /**

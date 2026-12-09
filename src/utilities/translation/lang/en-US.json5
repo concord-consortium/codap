@@ -1500,6 +1500,11 @@
     "V3.CaseCardTable.Inspector.Data": "Data",
     "V3.CaseCardTable.Inspector.Delete": "Delete",
     "V3.CaseTable.headerMenuItems.combineDateTime": "Combine with Another Date/Time Attribute...",
+    "V3.CaseTable.attributeEditor.dateStyle": "Format",
+    "V3.CaseTable.attributeEditor.dateStyleNumeric": "Numeric",
+    "V3.CaseTable.attributeEditor.dateStyleIso": "ISO",
+    "V3.CaseTable.attributeEditor.dateStyleMedium": "Medium",
+    "V3.CaseTable.attributeEditor.dateStyleLong": "Long",
     "V3.CaseTable.combineDateTime.title": "Combine date and time",
     "V3.CaseTable.combineDateTime.dateAttribute": "Date attribute",
     "V3.CaseTable.combineDateTime.timeAttribute": "Time attribute",
@@ -1817,6 +1822,8 @@
     "V3.AppController.optionMenuItems.positionToolShelfTop": "Toolbar Position: Move to the left",
     "V3.AppController.optionMenuItems.graphicsAccelerationOn": "Graphics Acceleration: Turn off",
     "V3.AppController.optionMenuItems.graphicsAccelerationOff": "Graphics Acceleration: Turn on",
+    "V3.AppController.optionMenuItems.dateFormatItem": "Numeric Date Format: %@",
+    "V3.AppController.optionMenuItems.dateFormatAutomatic": "Automatic",
 
     "V3.ExternalLink.opensInNewTab": "(opens in a new tab)",
 

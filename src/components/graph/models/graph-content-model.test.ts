@@ -566,5 +566,25 @@ describe("GraphContentModel", () => {
       const graphModel = GraphContentModel.create({})
       expect(graphModel.caseTipText(["aDmy", "aMdy"], "c1", dataset)).toBe("dmy: 4/3/2026<br>mdy: 3/4/2026")
     })
+
+    it("formats date values in the attribute's date style", () => {
+      const dataset = DataSet.create({ name: "dates" })
+      const attr = dataset.addAttribute({ id: "aDay", name: "day", userType: "date", precision: "day" })
+      dataset.addCases([{ __id__: "c1", aDay: "2024-05-01" }])
+      attr.setDateStyle("iso")
+      const graphModel = GraphContentModel.create({})
+      expect(graphModel.caseTipText(["aDay"], "c1", dataset)).toBe("day: 2024-05-01")
+    })
+
+    it("formats date values without a precision, as the case table does", () => {
+      const dataset = DataSet.create({ name: "dates" })
+      const longAttr = dataset.addAttribute({ id: "aLong", name: "long", userType: "date" })
+      dataset.addAttribute({ id: "aNumeric", name: "numeric", userType: "date" })
+      dataset.addCases([{ __id__: "c1", aLong: "2024-05-01", aNumeric: "2024-05-01" }])
+      longAttr.setDateStyle("long")
+      const graphModel = GraphContentModel.create({})
+      expect(graphModel.caseTipText(["aLong", "aNumeric"], "c1", dataset))
+        .toBe("long: May 1, 2024<br>numeric: 5/1/2024")
+    })
   })
 })

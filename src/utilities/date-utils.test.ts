@@ -1,7 +1,11 @@
+import { persistentState } from "../models/persistent-state"
+import { dateFormatHint, DateStyle, kDateStyles, NumericDateFormat } from "./date-format"
 import {
-  checkDate, convertToDate, createDate, dateUnits, durationUnits, durationUnitSeconds, getDateUnitLabel,
-  offsetDateSeconds, stringValuesToDateSeconds, unitsStringToMilliseconds
+  checkDate, convertToDate, createDate, DatePrecision, dateUnits, durationUnits, durationUnitSeconds, formatDate,
+  formatDateAsIsoText, getDateUnitLabel, offsetDateSeconds, stringValuesToDateSeconds, unitsStringToMilliseconds
 } from "./date-utils"
+import { parseDate } from "./date-parser"
+import { gLocale } from "./translation/locale"
 
 describe('createDate', () => {
   it('returns current date if no arguments are provided', () => {
@@ -182,4 +186,170 @@ describe("offsetDateSeconds", () => {
     expect(offsetDateSeconds(1000, 2, "day")).toBe(1000 + 2 * 24 * 60 * 60)
     expect(offsetDateSeconds(1000, -3, "hour")).toBe(1000 - 3 * 60 * 60)
   })
+})
+
+describe("formatDate by style and format", () => {
+  const d = new Date(2026, 2, 4, 15, 5, 9)
+
+  beforeEach(() => {
+    jest.spyOn(navigator, "languages", "get").mockReturnValue(["en-US"])
+  })
+  afterEach(() => {
+    jest.restoreAllMocks()
+    persistentState.setDateFormat("auto")
+    gLocale.setCurrent("en-US")
+  })
+
+  it("lists the styles in order", () => {
+    expect(kDateStyles).toEqual(["numeric", "iso", "medium", "long"])
+  })
+
+  it.each([
+    ["auto", "day", "3/4/2026"], ["MM/DD/YYYY", "day", "03/04/2026"], ["DD/MM/YYYY", "day", "04/03/2026"],
+    ["DD.MM.YYYY", "day", "04.03.2026"], ["YYYY-MM-DD", "day", "2026-03-04"],
+    ["MM/DD/YYYY", "month", "03/2026"], ["DD.MM.YYYY", "month", "03.2026"], ["YYYY-MM-DD", "month", "2026-03"],
+    ["MM/DD/YYYY", "year", "2026"]
+  ])("formats numeric %s at %s precision", (format, precision, expected) => {
+    persistentState.setDateFormat(format as NumericDateFormat)
+    expect(formatDate(d, precision as DatePrecision)).toBe(expected)
+  })
+
+  it("uses the browser locale, not the UI language, for automatic numeric dates", () => {
+    jest.spyOn(navigator, "languages", "get").mockReturnValue(["de-DE"])
+    gLocale.setCurrent("en-US")
+    expect(formatDate(d, "day")).toBe("4.3.2026")
+  })
+
+  it("appends the time to explicit formats", () => {
+    persistentState.setDateFormat("MM/DD/YYYY")
+    const result = formatDate(d, "minute")
+    expect(result?.startsWith("03/04/2026 ")).toBe(true)
+    expect(result).toContain("3:05")
+  })
+
+  it.each([
+    ["auto", "numeric", "3/4/2026, 3:00 PM"], ["DD.MM.YYYY", "numeric", "04.03.2026 3:00 PM"],
+    ["auto", "iso", "2026-03-04 15:00"], ["auto", "medium", "Mar 4, 2026, 3:00 PM"]
+  ])("shows an hour-precision time within the hour as the start of the hour (%s, %s)", (format, style, expected) => {
+    persistentState.setDateFormat(format as NumericDateFormat)
+    expect(formatDate(new Date(2026, 2, 4, 15, 59, 30), "hour", style as DateStyle)).toBe(expected)
+  })
+
+  it.each([
+    ["th-TH", "auto", "day", "4/3/2026"], ["ar-EG", "auto", "day", "4/3/2026"],
+    ["fa-IR", "auto", "day", "2026/3/4"], ["ar-EG", "MM/DD/YYYY", "minute", "03/04/2026 3:47 م"]
+  ])("shows %s dates under %s in the Gregorian calendar with Latin digits", (locale, format, precision, expected) => {
+    jest.spyOn(navigator, "languages", "get").mockReturnValue([locale])
+    persistentState.setDateFormat(format as NumericDateFormat)
+    expect(formatDate(new Date(2026, 2, 4, 15, 47), precision as DatePrecision)?.replace(/[\u200e\u200f\u061c]/g, ""))
+      .toBe(expected)
+  })
+
+  it("shows medium and long dates in the Gregorian calendar", () => {
+    gLocale.setCurrent("fa")
+    expect(formatDate(new Date(2026, 2, 4), "year", "long")).toMatch(/[۲2][۰0][۲2][۶6]/)
+  })
+
+  it.each([["DD.MM.YYYY", "04.03.2026 15:00"], ["auto", "4.3.2026, 15:00"]])(
+    "shows the hour with minutes in the %s format, so it parses back", (format, expected) => {
+      jest.spyOn(navigator, "languages", "get").mockReturnValue(["de-DE"])
+      persistentState.setDateFormat(format as NumericDateFormat)
+      const shown = formatDate(new Date(2026, 2, 4, 15), "hour")
+      expect(shown).toBe(expected)
+      expect(parseDate(shown!, true, "dmy")).toEqual(new Date(2026, 2, 4, 15))
+    })
+
+  it("defaults the precision from the presence of a time", () => {
+    persistentState.setDateFormat("DD.MM.YYYY")
+    expect(formatDate(new Date(2026, 2, 4))).toBe("04.03.2026")
+    expect(formatDate(d)).toContain("04.03.2026 ")
+  })
+
+  it.each([
+    ["year", "2026"], ["month", "2026-03"], ["day", "2026-03-04"], ["hour", "2026-03-04 15:00"],
+    ["minute", "2026-03-04 15:05"], ["second", "2026-03-04 15:05:09"]
+  ])("formats ISO style at %s precision regardless of the preference", (precision, expected) => {
+    persistentState.setDateFormat("DD.MM.YYYY")
+    expect(formatDate(d, precision as DatePrecision, "iso")).toBe(expected)
+  })
+
+  it("formats ISO style with milliseconds", () => {
+    expect(formatDate(new Date(2026, 2, 4, 15, 5, 9, 123), "millisecond", "iso")).toBe("2026-03-04 15:05:09.123")
+  })
+
+  it.each([
+    [153, "0153-11-09"], [-44, "-000044-11-09"], [12026, "+012026-11-09"]
+  ])("pads year %d in ISO style", (year, expected) => {
+    const date = new Date(2000, 10, 9)
+    date.setFullYear(year)
+    expect(formatDate(date, "day", "iso")).toBe(expected)
+  })
+
+  it.each([
+    [153, "YYYY-MM-DD", "0153-11-09"], [153, "DD.MM.YYYY", "09.11.0153"], [-44, "MM/DD/YYYY", "11/09/-0044"]
+  ])("pads year %d in the %s format", (year, format, expected) => {
+    const date = new Date(2000, 10, 9)
+    date.setFullYear(year)
+    persistentState.setDateFormat(format as NumericDateFormat)
+    expect(formatDate(date, "day")).toBe(expected)
+  })
+
+  it("pads the year at year precision", () => {
+    const date = new Date(2000, 10, 9)
+    date.setFullYear(153)
+    expect(formatDate(date, "year", "iso")).toBe("0153")
+  })
+
+  it("formats medium and long styles in the UI language", () => {
+    expect(formatDate(d, "day", "medium")).toBe("Mar 4, 2026")
+    expect(formatDate(d, "day", "long")).toBe("March 4, 2026")
+    expect(formatDate(d, "month", "medium")).toBe("Mar 2026")
+    expect(formatDate(d, "year", "long")).toBe("2026")
+    expect(formatDate(d, "minute", "medium")).toContain("3:05")
+    gLocale.setCurrent("de")
+    expect(formatDate(d, "day", "long")).toBe("4. März 2026")
+  })
+
+  it.each([
+    ["auto", "day", "mm/dd/yyyy"], ["DD.MM.YYYY", "day", "dd.mm.yyyy"], ["YYYY-MM-DD", "minute", "yyyy-mm-dd"],
+    ["DD/MM/YYYY", "month", "mm/yyyy"], ["MM/DD/YYYY", "year", "yyyy"], ["YYYY-MM-DD", "month", "yyyy-mm"]
+  ])("hints the %s format at %s precision", (format, precision, expected) => {
+    persistentState.setDateFormat(format as NumericDateFormat)
+    expect(dateFormatHint(precision as DatePrecision)).toBe(expected)
+  })
+
+  it("hints the automatic format from the browser locale", () => {
+    jest.spyOn(navigator, "languages", "get").mockReturnValue(["de-DE"])
+    expect(dateFormatHint("day")).toBe("dd.mm.yyyy")
+  })
+
+  it.each([["de-DE", "mm/yyyy"], ["en-GB", "mm/yyyy"], ["ja-JP", "yyyy/mm"]])(
+    "hints the automatic %s month-and-year pattern that month precision displays", (locale, expected) => {
+      jest.spyOn(navigator, "languages", "get").mockReturnValue([locale])
+      expect(dateFormatHint("month")).toBe(expected)
+      expect(formatDate(new Date(2026, 2, 4), "month")).toMatch(/^\d{1,4}\/\d{1,4}$/)
+    })
+
+  it("keeps year-only strings unchanged in every style", () => {
+    kDateStyles.forEach(style => expect(formatDate("2026", "year", style)).toBe("2026"))
+  })
+})
+
+describe("date text round trips", () => {
+  afterEach(() => persistentState.setDateFormat("auto"))
+
+  it("reads a formula's ISO text for a date before 100 as the same date", () => {
+    const date = new Date(2000, 3, 1, 10, 30)
+    date.setFullYear(99)
+    const text = formatDateAsIsoText(date)
+    expect(text).toBe("0099-04-01 10:30")
+    expect(parseDate(text)).toEqual(date)
+  })
+
+  it.each<NumericDateFormat>(["MM/DD/YYYY", "DD/MM/YYYY", "YYYY-MM-DD"])(
+    "reads a month shown in %s as the same month", format => {
+      persistentState.setDateFormat(format)
+      const text = formatDate(new Date(2026, 2, 1), "month")!
+      expect(convertToDate(text)).toEqual(new Date(2026, 2, 1))
+    })
 })

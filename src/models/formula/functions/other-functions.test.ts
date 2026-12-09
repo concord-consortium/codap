@@ -96,6 +96,7 @@ describe("number", () => {
 
 describe("string", () => {
   it("converts numbers to strings", () => {
+    expect(math.evaluate("string(date(2026, 3, 4))")).toEqual("2026-03-04")
     expect(math.evaluate("string(42)")).toEqual("42")
     expect(math.evaluate("string(-3.14)")).toEqual("-3.14")
     expect(math.evaluate("string(0)")).toEqual("0")

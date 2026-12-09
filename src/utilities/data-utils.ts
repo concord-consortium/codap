@@ -1,14 +1,12 @@
 import type { DateOrder } from "./date-order"
 import { isDateString, parseDate } from "./date-parser"
-import { isDate } from "./date-utils"
+import { formatDateAsIsoText, isDate } from "./date-utils"
 
 export const valueToString = function (iValue: any): string {
   let valType: string = typeof iValue,
     value = iValue
   if (isDate(iValue)) {
-    // treat dates as strings
-    // todo: value = formatDate(iValue)
-    value = String(iValue)
+    value = formatDateAsIsoText(iValue)
     valType = "string"
   } else if (iValue instanceof Error) {
     value = `${iValue.name} ${iValue.message}`

@@ -5,13 +5,15 @@ import { ISharedDataSet } from "../../models/shared/shared-data-set"
 import { getMetadataFromDataSet } from "../../models/shared/shared-data-utils"
 import { uiState } from "../../models/ui-state"
 import { setupTestDataset } from "../../test/dataset-test-utils"
+import { convertToDate } from "../../utilities/date-utils"
 import { kCaseCardTileType } from "../case-card/case-card-defs"
 import "../case-card/case-card-registration"
 import { kCaseTableTileType } from "../case-table/case-table-defs"
 import "../case-table/case-table-registration"
 import { onAnyAction } from "../../utilities/mst-utils"
 import {
-  applyCaseValueChanges, createOrShowTableOrCardForDataset, toggleCardTable, typedDatesInAttributeOrder
+  applyCaseValueChanges, createOrShowTableOrCardForDataset, toggleCardTable, typedDatesInAttributeOrder,
+  typedMonthYearsAsDates
 } from "./case-tile-utils"
 
 let mockDisplayDateOrder: "mdy" | "dmy" = "mdy"
@@ -279,5 +281,54 @@ describe("dates typed with no stored text in view", () => {
     expect(typedDatesInAttributeOrder(dataset, { [a3.id]: "5/3/2026", other: 1 }, () => true))
       .toEqual({ [a3.id]: "3/5/2026", other: 1 })
     expect(typedDatesInAttributeOrder(dataset, { [a3.id]: "5/3/2026" }, () => false)).toEqual({ [a3.id]: "5/3/2026" })
+  })
+})
+
+describe("typed month and year", () => {
+  it("stores a dotted month and year typed into a date attribute as that month", () => {
+    const { dataset, a3 } = setupTestDataset()
+    a3.setUserType("date")
+    const itemId = dataset.getItemAtIndex(0)!.__id__
+    applyCaseValueChanges(dataset, [{ __id__: itemId, [a3.id]: "04.2026" }], undefined, [a3.id])
+    expect(a3.strValue(0)).toBe("04/2026")
+    expect(convertToDate(a3.strValue(0))).toEqual(new Date(2026, 3, 1))
+  })
+
+  it("leaves a dotted number typed into an attribute that isn't a date alone", () => {
+    const { dataset, a3 } = setupTestDataset()
+    const itemId = dataset.getItemAtIndex(0)!.__id__
+    applyCaseValueChanges(dataset, [{ __id__: itemId, [a3.id]: "04.2026" }], undefined, [a3.id])
+    expect(a3.strValue(0)).toBe("04.2026")
+    expect(typedMonthYearsAsDates(dataset, { [a3.id]: "04.2026", other: 1 })).toEqual({ [a3.id]: "04.2026", other: 1 })
+  })
+
+  it("leaves a cell's stored text alone when it is committed unchanged", () => {
+    const { dataset, a3 } = setupTestDataset()
+    a3.setUserType("date")
+    const itemId = dataset.getItemAtIndex(0)!.__id__
+    dataset.setCaseValues([{ __id__: itemId, [a3.id]: "04.2026" }])
+    expect(typedMonthYearsAsDates(dataset, { __id__: itemId, [a3.id]: "04.2026" }))
+      .toEqual({ __id__: itemId, [a3.id]: "04.2026" })
+    expect(typedMonthYearsAsDates(dataset, { __id__: itemId, [a3.id]: "05.2026" }))
+      .toEqual({ __id__: itemId, [a3.id]: "05/2026" })
+  })
+
+  it("keeps a column inferred as dates a date column", () => {
+    const { dataset, a3 } = setupTestDataset()
+    const ids = dataset.items.map(item => item.__id__)
+    dataset.setCaseValues(ids.map(id => ({ __id__: id, [a3.id]: "2026-01-15" })))
+    expect(a3.userType).toBeUndefined()
+    expect(a3.type).toBe("date")
+    applyCaseValueChanges(dataset, [{ __id__: ids[0], [a3.id]: "04.2026" }], undefined, [a3.id])
+    applyCaseValueChanges(dataset, [{ __id__: ids[1], [a3.id]: "5/2026" }], undefined, [a3.id])
+    expect([a3.strValue(0), a3.strValue(1)]).toEqual(["04/2026", "5/2026"])
+    expect(a3.type).toBe("date")
+  })
+
+  it("converts only month and year values", () => {
+    const { dataset, a3 } = setupTestDataset()
+    a3.setUserType("date")
+    expect(typedMonthYearsAsDates(dataset, { [a3.id]: "4.2026" })).toEqual({ [a3.id]: "4/2026" })
+    expect(typedMonthYearsAsDates(dataset, { [a3.id]: "14.3.2026" })).toEqual({ [a3.id]: "14.3.2026" })
   })
 })

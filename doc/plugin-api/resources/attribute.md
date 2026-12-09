@@ -84,6 +84,7 @@ reach a plugin by structured clone rather than JSON, so a key with no value surv
 | `defaultMin`, `defaultMax` | no | only when a default range is set |
 | `_categoryMap` | no | only once something in CODAP has used the attribute's categories, such as a graph or map legend or a categorical axis, or a `colormap` sent by a plugin, or once the attribute has assigned colors, as in v2. `__order` lists the categories in their current order. Unlike v2, CODAP saves the categories with the document only when they were reordered, recolored or given shapes, so after a reopen `_categoryMap` comes back only once something in CODAP uses them again |
 | `v3.categoryShapes` | no | only when some category carries a point shape |
+| `v3.dateStyle` | no | only when the attribute has a date style other than `"numeric"`: `"iso"`, `"medium"` or `"long"`. The style is kept if the attribute's type changes, so it can appear on an attribute that isn't currently a date |
 
 ### What `create` and `update` accept
 
@@ -116,7 +117,7 @@ v3.
 | `precision` | `number \| string \| null` | optional | `ICodapV2Attribute` |
 | `unit` | `string \| null` | optional | `ICodapV2Attribute` |
 | `decimals` | `string` | optional | `ICodapV2Attribute` |
-| `v3` | `{ categoryShapes?: Record<string, string> }` | optional | `ICodapV2Attribute` |
+| `v3` | `{ categoryShapes?: Record<string, string>; dateStyle?: DateStyle }` | optional | `ICodapV2Attribute` |
 | `deleteProtected` | `boolean` | optional | `DIAttribute` |
 | `renameProtected` | `boolean` | optional | `DIAttribute` |
 <!-- END GENERATED: values-write -->
@@ -155,6 +156,10 @@ and how CODAP infers one when none is set, is in [Data types](../guides/data-typ
 
 **Date precisions are dropped on write.** `get` can return a precision such as `"month"`, but
 neither `create` nor `update` applies one.
+
+**`v3.dateStyle` sets how a date attribute's values are shown:** `"numeric"` (the default, in the
+reader's date format), `"iso"`, `"medium"` or `"long"`. On `update`, `"numeric"` or `null` restores
+the default, and an unrecognized style is ignored.
 
 ### Formulas in requests
 

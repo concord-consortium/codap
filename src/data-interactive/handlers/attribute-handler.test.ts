@@ -114,6 +114,34 @@ describe("DataInteractive AttributeHandler", () => {
     spy.mockRestore()
   })
 
+  it("create and update set the date style from v3.dateStyle", () => {
+    const { dataset: dataContext, c1, a1 } = setupTestDataset()
+    const create = handler.create!
+    expect(create({ dataContext, collection: c1 }, { name: "when", type: "date", v3: { dateStyle: "iso" } }).success)
+      .toBe(true)
+    expect(dataContext.getAttributeByName("when")?.dateStyle).toBe("iso")
+    create({ dataContext, collection: c1 }, { name: "when2", type: "date", v3: { dateStyle: "numeric" } })
+    expect(dataContext.getAttributeByName("when2")?.dateStyle).toBeUndefined()
+
+    const update = (v3: Record<string, unknown>) =>
+      handler.update?.({ attribute: a1, dataContext }, { v3 } as any)
+    update({ dateStyle: "long" })
+    expect(a1.dateStyle).toBe("long")
+    // an unknown style, or v3 without dateStyle, leaves the style alone
+    update({ dateStyle: "fancy" })
+    update({ categoryShapes: {} })
+    expect(a1.dateStyle).toBe("long")
+    // numeric and null restore the default
+    update({ dateStyle: "numeric" })
+    expect(a1.dateStyle).toBeUndefined()
+    update({ dateStyle: "medium" })
+    update({ dateStyle: null })
+    expect(a1.dateStyle).toBeUndefined()
+    // the style round-trips through get
+    update({ dateStyle: "iso" })
+    expect((handler.get?.({ attribute: a1 })?.values as any)?.v3?.dateStyle).toBe("iso")
+  })
+
   it("update handles invalid precision values correctly", () => {
     const { dataset: dataContext, a1 } = setupTestDataset()
 

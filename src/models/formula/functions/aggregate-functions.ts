@@ -1,4 +1,5 @@
 import type { MathNode } from "mathjs"
+import { formatDateAsIsoText, isDate } from "../../../utilities/date-utils"
 import { checkNumber } from "../../../utilities/math-utils"
 import { XYValues } from "../../../utilities/stats-utils"
 import { IValueType } from "../../data/attribute-types"
@@ -106,7 +107,7 @@ export const aggregateFunctions = {
     isAggregate: true,
     cachedEvaluateFactory: cachedAggregateFnFactory,
     evaluateRaw: aggregateFnWithFilterFactory((values: IValueType[]) => {
-      return values.map(value => String(value)).join("")
+      return values.map(value => isDate(value) ? formatDateAsIsoText(value) : String(value)).join("")
     })
   }
 }

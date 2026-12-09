@@ -34,6 +34,7 @@ import {
   hasNumericDatePrefix, inferDateOrder, isDateString, isNumericDateString, isNumericDateValue, parseDate,
   reorderNumericDate
 } from "../../utilities/date-parser"
+import { DateStyle, kDateStyles, storedDateStyle } from "../../utilities/date-format"
 import { DateOrder, getDisplayDateOrder } from "../../utilities/date-order"
 import { DatePrecision, datePrecisions } from "../../utilities/date-utils"
 import { hashString } from "../../utilities/js-utils"
@@ -82,6 +83,8 @@ export const Attribute = V2Model.named("Attribute").props({
   precision: types.maybe(types.union(types.number, types.enumeration(datePrecisions))),
   // the day/month order assumed for ambiguous numeric dates when the values give no evidence
   assumedDateOrder: types.maybe(types.enumeration<DateOrder>(["mdy", "dmy"])),
+  // how a date attribute's values are displayed; undefined means numeric
+  dateStyle: types.maybe(types.enumeration<DateStyle>(kDateStyles)),
   formula: types.maybe(Formula),
   // simple array -- _not_ MST all the way down to the array elements
   // due to its frozen nature, clients should _not_ use `values` directly
@@ -92,7 +95,9 @@ export const Attribute = V2Model.named("Attribute").props({
   hashMap: types.maybe(types.frozen<Record<string, string>>())
 })
   .preProcessSnapshot(snapshot => {
-    const {formula: inFormula, values: inValues, hashMap, precision: inPrecision, ...others} = snapshot
+    const {
+      formula: inFormula, values: inValues, hashMap, precision: inPrecision, dateStyle: inDateStyle, ...others
+    } = snapshot
     // early development versions of v3 had a `title` property
     const _title = snapshot._title ?? ((snapshot as any).title || undefined)
     // don't import empty formulas
@@ -108,7 +113,8 @@ export const Attribute = V2Model.named("Attribute").props({
     }
     // convert null precision to undefined (null can occur from JSON serialization)
     const precision = inPrecision === null ? undefined : inPrecision
-    return {formula, values, precision, ...others, _title}
+    const dateStyle = storedDateStyle(inDateStyle)
+    return {formula, values, precision, dateStyle, ...others, _title}
   })
   .postProcessSnapshot(snapshot => {
     const {values: inValues = [], hashMap = {}, ...others} = snapshot
@@ -154,6 +160,9 @@ export const Attribute = V2Model.named("Attribute").props({
     inferredDateOrder: cachedFnFactory<DateOrder | undefined>(() => inferDateOrder(self.strValues))
   }))
   .views(self => ({
+    get effectiveDateStyle(): DateStyle {
+      return self.dateStyle ?? "numeric"
+    },
     // evidence from the values beats the stored assumption; without either, numeric dates read month-first
     get dateOrder(): DateOrder {
       // this is a MobX computed value, so like `type` it depends on changeCount to know when the values changed
@@ -444,12 +453,20 @@ export const Attribute = V2Model.named("Attribute").props({
       return self.strValues.length
     },
     get type() {
-      if (self.userType) return self.userType
+      return self.userType ?? this.inferredType
+    },
+    // the type the values imply, ignoring any type the user set (the attribute's name can still make it a boundary)
+    get inferredType(): AttributeType | undefined {
       self.changeCount  // eslint-disable-line @typescript-eslint/no-unused-expressions
       if (this.length === 0) return
 
-      // only infer numeric if all non-empty values are numeric (CODAP2)
-      if (self.isInferredNumericType()) return "numeric"
+      // Only infer numeric if all non-empty values are numeric (CODAP2). With the numeric type set, the numeric
+      // values come from extractNumeric, which reads "2024-05-01" as 2024, so the inference reads the text instead.
+      const isNumeric = self.userType === "numeric"
+        ? self.strValues.some(value => value !== "") &&
+          self.strValues.every(value => value === "" || isFinite(Number(value)))
+        : self.isInferredNumericType()
+      if (isNumeric) return "numeric"
 
       // only infer date if all non-empty values are dates
       if (self.isInferredDateType()) return "date"
@@ -494,6 +511,9 @@ export const Attribute = V2Model.named("Attribute").props({
     },
     setDescription(description?: string) {
       self.description = description
+    },
+    setDateStyle(style?: DateStyle) {
+      self.dateStyle = storedDateStyle(style)
     },
     setAssumedDateOrder(order?: DateOrder) {
       self.assumedDateOrder = order

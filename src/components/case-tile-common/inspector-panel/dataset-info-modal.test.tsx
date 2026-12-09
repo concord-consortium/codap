@@ -3,6 +3,7 @@ import { userEvent } from "@testing-library/user-event"
 import { DataSetContext } from "../../../hooks/use-data-set-context"
 import { DataSetMetadataContext } from "../../../hooks/use-data-set-metadata"
 import { DataSet } from "../../../models/data/data-set"
+import { persistentState } from "../../../models/persistent-state"
 import { DataSetMetadata } from "../../../models/shared/data-set-metadata"
 import { t } from "../../../utilities/translation/translate"
 import { DatasetInfoModal } from "./dataset-info-modal"
@@ -39,5 +40,27 @@ describe("DatasetInfoModal", () => {
     expect(changeSpy).toHaveBeenCalledTimes(1)
     expect(setShowInfoModal).toHaveBeenCalledWith(false)
     expect(metadata.source).toBe("survey")
+  })
+
+  it("reads an edited import date in the order dates are displayed in", async () => {
+    persistentState.setDateFormat("DD.MM.YYYY")
+    try {
+      const { metadata } = setup()
+      const input = screen.getByTestId("dataset-date-input")
+      await userEvent.clear(input)
+      await userEvent.type(input, "04.03.2026")
+      await apply()
+      const saved = new Date(metadata.importDate!)
+      expect([saved.getFullYear(), saved.getMonth() + 1, saved.getDate()]).toEqual([2026, 3, 4])
+    } finally {
+      persistentState.setDateFormat("auto")
+    }
+  })
+
+  it("saves an import date that isn't a date as typed", async () => {
+    const { metadata } = setup()
+    await userEvent.type(screen.getByTestId("dataset-date-input"), "last spring")
+    await apply()
+    expect(metadata.importDate).toBe("last spring")
   })
 })

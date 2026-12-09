@@ -1,5 +1,4 @@
-import { gLocale } from "./translation/locale"
-import { dateOrderForLocale, getDisplayDateOrder } from "./date-order"
+import { dateOrderForLocale } from "./date-order"
 
 describe("date order", () => {
   it("determines the order from a locale", () => {
@@ -12,32 +11,6 @@ describe("date order", () => {
 
   it("falls back to month-first for an invalid locale", () => {
     expect(dateOrderForLocale("not a locale!")).toBe("mdy")
-  })
-
-  it("gets the display order from the current locale", () => {
-    const original = gLocale.current
-    try {
-      gLocale.current = "de"
-      expect(getDisplayDateOrder()).toBe("dmy")
-      gLocale.current = "en-US"
-      expect(getDisplayDateOrder()).toBe("mdy")
-    } finally {
-      gLocale.current = original
-    }
-  })
-
-  it("follows the display locale as it changes", () => {
-    const original = gLocale.current
-    try {
-      gLocale.current = "en-GB"
-      expect(getDisplayDateOrder()).toBe("dmy")
-      gLocale.current = "en-US"
-      expect(getDisplayDateOrder()).toBe("mdy")
-      gLocale.current = "en-GB"
-      expect(getDisplayDateOrder()).toBe("dmy")
-    } finally {
-      gLocale.current = original
-    }
   })
 
   it("builds the formatter once per locale", () => {

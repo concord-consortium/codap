@@ -12,6 +12,9 @@ import { getPartnerLogo, getPartnerTerms } from "../../models/partner-settings/p
 import { getPartnerSetting } from "../../models/partner-settings/partner-settings"
 import { persistentState } from "../../models/persistent-state"
 import { uiState } from "../../models/ui-state"
+import {
+  getNumericDateFormat, hasDateFormatUrlOverride, kNumericDateFormats, NumericDateFormat
+} from "../../utilities/date-format"
 import { gLocale } from "../../utilities/translation/locale"
 import { t } from "../../utilities/translation/translate"
 import { hasInteractiveApiContext, removeDevUrlParams } from "../../utilities/url-params"
@@ -225,9 +228,23 @@ function getHelpUrl() {
   return translatedHelpURLs[gLocale.current] || helpURL
 }
 
+const kDateFormatTestIds: Record<NumericDateFormat, string> = {
+  "auto": "auto",
+  "MM/DD/YYYY": "mm-dd-yyyy",
+  "DD/MM/YYYY": "dd-mm-yyyy",
+  "DD.MM.YYYY": "dd-dot-mm-yyyy",
+  "YYYY-MM-DD": "yyyy-mm-dd"
+}
+
+function getDateFormatName(format: NumericDateFormat) {
+  return format === "auto" ? t("V3.AppController.optionMenuItems.dateFormatAutomatic") : format
+}
+
 export function getMenuBar(cfm: CloudFileManager) {
   const isToolbarTop = persistentState.toolbarPosition === "Top"
   const isAccelOn = !persistentState.disableGraphicsAcceleration
+  const effectiveDateFormat = getNumericDateFormat()
+  const isDateFormatOverridden = hasDateFormatUrlOverride()
   const partnerTerms = getPartnerTerms()
   return {
     onInfoClick() {
@@ -294,6 +311,22 @@ export function getMenuBar(cfm: CloudFileManager) {
               // updateMenuBar call is needed here.
               persistentState.setToolbarPosition(isToolbarTop ? "Left" : "Top")
             }
+          },
+          {
+            name: t("V3.AppController.optionMenuItems.dateFormatItem",
+                    { vars: [getDateFormatName(effectiveDateFormat)] }),
+            key: "dateFormatSubMenu",
+            testId: "settings-menu-date-format",
+            // a valid URL parameter overrides the preference, so choosing a format would have no effect
+            enabled: !isDateFormatOverridden,
+            // the CFM menu has no radio items, so a check mark in the name shows the effective format
+            items: kNumericDateFormats.map(format => ({
+              name: `${format === effectiveDateFormat ? "✓ " : ""}${getDateFormatName(format)}`,
+              testId: `settings-menu-date-format-${kDateFormatTestIds[format]}`,
+              action() {
+                persistentState.setDateFormat(format)
+              }
+            }))
           },
           { separator: true },
           {
@@ -512,7 +545,8 @@ export function useCloudFileManager(optionsArg: CFMAppOptions, hookOptions?: IUs
     // settings menu items display stale labels/icons and the action() closures
     // toggle the wrong direction.
     return reaction(
-      () => [persistentState.toolbarPosition, persistentState.disableGraphicsAcceleration],
+      () => [persistentState.toolbarPosition, persistentState.disableGraphicsAcceleration,
+        persistentState.dateFormat],
       () => cfm.client.updateMenuBar(getMenuBar(cfm))
     )
   }, [cfm])

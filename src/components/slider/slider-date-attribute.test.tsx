@@ -40,7 +40,7 @@ describe("a range slider bound to a date attribute", () => {
   it.each([
     ["minutes", "2026-01-01T00:00", "2026-01-01T00:05", ["1/1/2026, 12:00:00 AM", "1/1/2026, 12:00:30 AM"]],
     ["hours", "2026-01-01T00:00", "2026-01-01T05:00", ["1/1/2026, 12:00 AM", "1/1/2026, 12:30 AM"]],
-    ["days", "2026-01-01", "2026-01-11", ["1/1/2026, 12 AM", "1/2/2026, 12 AM"]],
+    ["days", "2026-01-01", "2026-01-11", ["1/1/2026, 12:00 AM", "1/2/2026, 12:00 AM"]],
     ["months", "2005-05-01", "2005-12-31", ["5/1/2005", "5/25/2005"]],
     ["decades", "1950-01-01", "2020-01-01", ["1/1950", "12/1956"]]
   ])("shows its range ends to the precision a graph's date axis would, for a span of %s",
@@ -68,6 +68,21 @@ describe("a date slider's current-value field", () => {
     await waitFor(() => expect(slider.value).toBe(new Date(2026, 2, 14).valueOf() / 1000))
     mockDisplayOrder = "mdy"
   })
+
+  it.each([["04.2026"], ["4/2026"], ["2026-04"]])("reads a month and year as shown at month precision: %s",
+    async (text) => {
+      const { content, slider } = await setupSliderAndData()
+      const dates = addDates(content, ["2020-01-01", "2026-12-31"])
+      slider.configureFromAttribute(dates, dates.attrFromName("when")!.id)
+      const multiScale = new MultiScale({ scaleType: "linear", orientation: "horizontal" })
+      multiScale.setLength(300)
+      multiScale.setNumericDomain(slider.axis.domain)
+      render(<EditableSliderValue sliderModel={slider} multiScale={multiScale}/>)
+      const input = screen.getByTestId("slider-variable-value-text-input")
+      fireEvent.change(input, { target: { value: text } })
+      fireEvent.blur(input)
+      await waitFor(() => expect(slider.value).toBe(new Date(2026, 3, 1).valueOf() / 1000))
+    })
 
   it("reads dates displayed with spaces after the dots in the displayed order", async () => {
     mockDisplayOrder = "dmy"

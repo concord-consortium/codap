@@ -11,11 +11,14 @@ import { isAddCasesAction, isCaseValueChangeAction, isRemoveCasesAction } from "
 import { createCasesNotification } from "../../models/data/data-set-notifications"
 import { IAddCasesOptions, ICase, ICaseCreation, symParent } from "../../models/data/data-set-types"
 import { assumeDateOrdersFor } from "../../models/data/data-set-undo"
+import { getNumericDateFormat } from "../../utilities/date-format"
 import { mstReaction } from "../../utilities/mst-reaction"
 import { onAnyAction } from "../../utilities/mst-utils"
 import { prf } from "../../utilities/profiler"
 import { renderAttributeValue } from "../case-tile-common/attribute-format-utils"
-import { applyCaseValueChanges, typedDatesInAttributeOrder } from "../case-tile-common/case-tile-utils"
+import {
+  applyCaseValueChanges, typedDatesInAttributeOrder, typedMonthYearsAsDates
+} from "../case-tile-common/case-tile-utils"
 import { kInputRowKey, symDom, TRow, TRowsChangeData } from "./case-table-types"
 import { useCollectionTableModel } from "./use-collection-table-model"
 
@@ -229,7 +232,14 @@ export const useRows = (gridElement: HTMLDivElement | null) => {
       () => resetRowCacheAndSyncRows(),
       { name: "useRows.useEffect.reaction [renderedCollections]" })
 
+    // rebuild the row cache when the global numeric date format changes, since dates are rendered with it
+    const dateFormatDisposer = reaction(
+      () => getNumericDateFormat(),
+      () => resetRowCacheAndSyncRows(),
+      { name: "useRows.useEffect.reaction [dateFormat]" })
+
     return () => {
+      dateFormatDisposer()
       validationReactionDisposer?.()
       caseIdsReactionDisposer?.()
       beforeAnyActionDisposer?.()
@@ -266,7 +276,9 @@ export const useRows = (gridElement: HTMLDivElement | null) => {
         const parentValues = data?.getParentValues(parentId ?? "") ?? {}
 
         // the new-case row starts blank, so its values were typed with no stored text in view
-        const typedValues = data ? typedDatesInAttributeOrder(data, others, () => true) : others
+        const typedValues = data
+          ? typedDatesInAttributeOrder(data, typedMonthYearsAsDates(data, others), () => true)
+          : others
         casesToCreate.push({ ...typedValues, ...parentValues })
       } else {
         casesToUpdate.push(aCase)

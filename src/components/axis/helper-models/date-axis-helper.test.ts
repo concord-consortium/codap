@@ -3,7 +3,9 @@ import { MutableRefObject } from "react"
 import { IDataDisplayContentModel } from "../../data-display/models/data-display-content-model"
 import { IAxisLayout } from "../models/axis-layout-context"
 import { DateAxisModel, IDateAxisModel } from "../models/numeric-axis-models"
-import { DateAxisHelper, IDateAxisHelperArgs } from "./date-axis-helper"
+import { persistentState } from "../../../models/persistent-state"
+import { EDateTimeLevel } from "../../../utilities/date-utils"
+import { DateAxisHelper, getLevelLabelForValue, IDateAxisHelperArgs } from "./date-axis-helper"
 
 jest.mock("d3", () => ({
   select: jest.fn().mockReturnValue({
@@ -112,5 +114,18 @@ describe("DateAxisHelper.render", () => {
 
   it("draws no ticks for bounds beyond the range a Date can hold", () => {
     expect(renderAxis(1e13, 1e13 + 60).tickCount).toBe(0)
+  })
+})
+
+describe("date axis labels", () => {
+  afterEach(() => persistentState.setDateFormat("auto"))
+
+  it("show days and finer levels in the reader's numeric date format", () => {
+    persistentState.setDateFormat("DD.MM.YYYY")
+    const date = new Date(2026, 2, 4, 15, 5)
+    expect(getLevelLabelForValue(EDateTimeLevel.eDay, date).labelString).toBe("04.03.2026")
+    expect(getLevelLabelForValue(EDateTimeLevel.eHour, date).labelString).toBe("04.03.2026")
+    persistentState.setDateFormat("MM/DD/YYYY")
+    expect(getLevelLabelForValue(EDateTimeLevel.eDay, date).labelString).toBe("03/04/2026")
   })
 })

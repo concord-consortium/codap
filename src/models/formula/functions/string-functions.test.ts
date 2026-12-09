@@ -64,6 +64,13 @@ describe("stringFunctions", () => {
     })
   })
 
+  describe("dates as text", () => {
+    it("writes dates as ISO text in concat() and join(), with the time they have", () => {
+      expect(stringFunctions.concat.evaluate(new Date(2026, 2, 4), " x")).toBe("2026-03-04 x")
+      expect(stringFunctions.join.evaluate(",", new Date(2026, 2, 4, 15, 5, 9), "y")).toBe("2026-03-04 15:05:09,y")
+    })
+  })
+
   describe("join", () => {
     it("returns a string that is the concatenation of the string arguments separated by a delimiter", () => {
       expect(stringFunctions.join.evaluate("/", 2024, "Hello", "World")).toBe("2024/Hello/World")

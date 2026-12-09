@@ -1,7 +1,7 @@
 import { pickRandom } from "mathjs/number"
 import { Random } from "random"
 import { isDateString, parseDate } from "../../../utilities/date-parser"
-import { isDate } from "../../../utilities/date-utils"
+import { formatDateAsIsoText, isDate } from "../../../utilities/date-utils"
 import { greatCircleDistance } from "../../../utilities/geo-utils"
 import { extractNumeric, isValueEmpty } from "../../../utilities/math-utils"
 import { FValue, IFormulaMathjsFunction } from "../formula-types"
@@ -94,7 +94,7 @@ export const otherFunctions: Record<string, IFormulaMathjsFunction> = {
   // overriding it does not perturb any internal closures.
   string: {
     numOfRequiredArguments: 1,
-    evaluate: (arg: FValue) => isValueEmpty(arg) ? UNDEF_RESULT : String(arg)
+    evaluate: (arg: FValue) => isValueEmpty(arg) ? UNDEF_RESULT : isDate(arg) ? formatDateAsIsoText(arg) : String(arg)
   },
 
   /**

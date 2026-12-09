@@ -2,7 +2,7 @@ import { Selection } from "d3"
 import { MutableRefObject } from "react"
 import { measureTextExtent } from "../../../hooks/use-measure-text"
 import {
-  createDateFromEpochSeconds, determineLevels, EDateTimeLevel, shortMonthNames
+  createDateFromEpochSeconds, determineLevels, EDateTimeLevel, formatDate, shortMonthNames
 } from "../../../utilities/date-utils"
 import { kAxisGap, kAxisTickLength, kDefaultFontHeight } from "../axis-constants"
 import { otherPlace } from "../axis-types"
@@ -14,7 +14,7 @@ type ILabelDateAndString = {
   labelString: string
 }
 
-const getLevelLabelForValue = (level: EDateTimeLevel, date: Date | null): ILabelDateAndString => {
+export const getLevelLabelForValue = (level: EDateTimeLevel, date: Date | null): ILabelDateAndString => {
   let labelString = '',
     labelDate: Date = new Date()
   if (date) {
@@ -44,7 +44,7 @@ const getLevelLabelForValue = (level: EDateTimeLevel, date: Date | null): ILabel
         }
       }
       labelDate = new Date(year, month, day, hour, minute, second)
-      labelString = labelDate.toLocaleDateString()
+      labelString = formatDate(labelDate, "day") ?? ""
     }
   }
 

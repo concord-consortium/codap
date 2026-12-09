@@ -6,6 +6,7 @@ import { IAddCollectionOptions } from "../../models/data/data-set-types"
 import { v2NameTitleToV3Title } from "../../models/data/v2-model"
 import { IDataSetMetadata, isNonEmptyCollectionLabels } from "../../models/shared/data-set-metadata"
 import { getMetadataFromDataSet } from "../../models/shared/shared-data-utils"
+import { isDateStyle } from "../../utilities/date-format"
 import { hasOwnProperty } from "../../utilities/js-utils"
 import { isFiniteNumber } from "../../utilities/math-utils"
 import { CodapV2ColorMap } from "../../v2/codap-v2-data-context-types"
@@ -91,5 +92,10 @@ export function updateAttribute(attribute: IAttribute, value: DIAttribute, dataC
   }
   if (value?.colormap != null) {
     applyColormap(attribute.id, value.colormap, metadata)
+  }
+  // null restores the default (numeric) style; an unknown style is ignored
+  const dateStyle: unknown = value?.v3?.dateStyle
+  if (value?.v3 && hasOwnProperty(value.v3, "dateStyle") && (dateStyle == null || isDateStyle(dateStyle))) {
+    attribute.setDateStyle(dateStyle ?? undefined)
   }
 }
