@@ -32,9 +32,22 @@ seconds, minutes or hours, chosen from a unit dropdown next to the width field.
 **Simplifications relative to the design doc:**
 - `binWidthUnitCount` isn't added to the model. The palette computes the count itself because it shows
   `binDetails().binWidth`, which can be a default the model doesn't store.
-- When the user edits the width field and then picks a unit from the menu, the field's blur commits the edit first
-  (in the old unit), then the unit change applies the same number in the new unit. The result is correct, but it
-  takes two undo steps.
+- When the user edits the width field and then picks a unit from the menu, the field's blur commits the edit first,
+  in the old unit.
+
+**Changes made during implementation** (the task text below is otherwise as planned):
+- **Changing the unit keeps the width** rather than the number. `handleBinWidthUnitChange` only calls
+  `setBinWidthUnit`, and the field shows the same seconds in the new unit (2 hours → 120 minutes). The Task 6 test
+  is "keeps the width when the unit changes".
+- **The fields resync after every commit.** A `binCommitCount` state is bumped by each commit and is a dependency of
+  the effect that resets the fields. So the fields show the model's values even when the model doesn't take an
+  entry. The Enter and blur paths share `commitBinOption`.
+- **The minimum bin width doesn't depend on the axis's current domain.** `enforceMinBinPixelWidth` uses
+  `maxBinsForAxis` and `minBinWidthForAxis` (in `use-bin-boundary-drag.ts`, tested in
+  `use-bin-boundary-drag.test.ts`), which depend only on the data's range and the axis length. Previously the same
+  entry could be adjusted to a different width each time.
+- **The Task 6 unit-menu test waits for the palette's on-mount focus of the width field** before opening the menu.
+  Otherwise that focus can land after the click and close the menu.
 
 ---
 
@@ -703,14 +716,18 @@ Add `setBinWidthUnit: jest.fn()` to `createMockBinnedPlot`. Then add a new `desc
         "change %@ from %@ to %@", { changedProperty: "binWidth", fromValue: 7200, toValue: 10800 })
     })
 
-    it("keeps the count when the unit changes", async () => {
+    it("keeps the width when the unit changes", async () => {
       const user = userEvent.setup()
-      const { binnedPlot, graphModel } = renderDateBins()
+      const { binnedPlot, graphModel, widthInput } = renderDateBins()
+      // wait for the palette's on-mount focus of the width field, which would otherwise close the menu
+      await waitFor(() => expect(widthInput).toHaveFocus())
       await user.click(screen.getByTestId("graph-bin-width-unit"))
       await user.click(await screen.findByTestId("graph-bin-width-unit-minute"))
       expect(graphModel.applyModelChange).toHaveBeenCalled()
       expect(binnedPlot.setBinWidthUnit).toHaveBeenCalledWith("minute")
-      expect(binnedPlot.setBinWidth).toHaveBeenCalledWith(2 * 60)
+      // The width stays 7200 seconds; only the unit it's shown in changes. (Clicking the menu blurs the width
+      // field, which commits its unchanged value.)
+      binnedPlot.setBinWidth.mock.calls.forEach(([width]: [number]) => expect(width).toBe(7200))
     })
   })
 ```
@@ -756,13 +773,11 @@ Expected: the new tests FAIL (no unit menu; the field shows `7200`). The existin
 - Add the unit change handler:
 
   ```ts
-    // Changing the unit keeps the field's number, so 5 seconds becomes 5 minutes
+    // Changing the unit keeps the width; the field shows it in the new unit
     const handleBinWidthUnitChange = (newUnit: React.Key | null) => {
-      const count = Number(binWidthInput)
-      if (!binnedPlot || !isFixedBinWidthUnit(newUnit) || newUnit === binWidthUnit || !(count > 0)) return
+      if (!binnedPlot || !isFixedBinWidthUnit(newUnit) || newUnit === binWidthUnit) return
       graphModel?.applyModelChange(() => {
         binnedPlot.setBinWidthUnit(newUnit)
-        binnedPlot.setBinWidth(count * durationUnitSeconds(newUnit))
       }, {
         log: logMessageWithReplacement("change %@ from %@ to %@",
                 { changedProperty: "binWidthUnit", fromValue: binWidthUnit, toValue: newUnit }),
@@ -859,44 +874,18 @@ EOF
 ### Task 7: Cypress test
 
 **Files:**
-- Modify: `cypress/e2e/graph.spec.ts`. Add a `describe` after `describe("graph bin configuration")` (~line 587).
+- Modify: `cypress/e2e/graph.spec.ts`. Add a separate `context("Graph date bin width unit")` at the end of the
+  file. The other graph tests load the mammals sample, which has no date attribute.
 
-Use the setup from `cypress/e2e/slider.spec.ts:628-632`, which opens `cypress/fixtures/attribute-types.codap`; its
-`Date` attribute spans 1787–2017. Then create a graph and put `Date` on the x-axis. Copy the open-document,
-toolshelf and axis-menu helpers that `slider.spec.ts` and the existing bin tests use (`cfm`, `c`, `ah`, `graph`).
+The context's `beforeEach` opens `cypress/fixtures/attribute-types.codap`, whose `Date` attribute spans 1787–2017,
+the same way `cypress/e2e/slider.spec.ts:628-632` does. It then creates a graph, puts `Date` on the x-axis, selects
+the graph and groups into bins. Two tests:
 
-```ts
-  describe("date bin width unit", () => {
-    beforeEach(() => {
-      cy.visit(`${Cypress.config("index")}?suppressUnsavedWarning`)
-      cy.contains("button", "Create New Document").should("be.visible")
-      cfm.openLocalDocWithUserEntry("cypress/fixtures/attribute-types.codap")
-      cy.get('.codap-case-table [data-testid^="codap-attribute-button-"][data-label="Date"]').should("be.visible")
-      c.getIconFromToolShelf("graph").click()
-      ah.openAxisAttributeMenu("bottom")
-      ah.selectMenuAttribute("Date", "bottom")
-      graph.getDisplayConfigButton().click()
-      cy.get("[data-testid=bins-radio-button]").click()
-    })
-
-    it("defaults to a number of hours and switches units", () => {
-      // about 230 years / 4 is about 503,000 hours, rounded down to 500,000
-      cy.get("[data-testid=graph-bin-width-setting]").find("input").should("have.value", "500000")
-      cy.get("[data-testid=graph-bin-width-unit]").should("contain.text", "hours")
-      cy.get("[data-testid=graph-bin-width-unit]").click()
-      cy.get("[data-testid=graph-bin-width-unit-popover]").find('[role="option"]').should("have.length", 3)
-      cy.get("[data-testid=graph-bin-width-unit-minute]").click()
-      cy.get("[data-testid=graph-bin-width-unit]").should("contain.text", "minutes")
-      cy.get("[data-testid=bin-ticks-graph-1]").should("exist")
-    })
-  })
-```
-
-Notes:
-- 500,000 minutes over 230 years is about 240 bins, which `enforceMinBinPixelWidth` may widen. So the test checks
-  only the unit label after switching, not the count.
-- If `getIconFromToolShelf` or the graph's bin-ticks testid differs (`bin-ticks-graph-1` assumes graph tile id 1),
-  copy the selectors the neighboring tests use.
+1. **"defaults to a number of hours and keeps the width when the unit changes".** The field shows `500000` and the
+   menu shows hours. The menu has 3 options. After choosing minutes, the field shows `30000000`, and the number of
+   bin boundaries (`.bin-ticks path.draggable-bin-boundary`) is unchanged.
+2. **"adjusts a width that's too small to the same minimum every time".** Entering `1` gives a minimum greater than
+   1, and entering `1` again gives exactly the same value.
 
 Run (with `npm start` in another terminal; unset `ELECTRON_RUN_AS_NODE` if you're in VS Code):
 `npm run test:cypress -- --spec cypress/e2e/graph.spec.ts`
@@ -921,8 +910,10 @@ EOF
 2. Manual check with `npm start`, opening `cypress/fixtures/attribute-types.codap`:
    - Graph `Date` on x and group into bins. The field shows `500000` and the menu shows **hours**. Bins draw.
    - Type `1000000`, then Enter. The bins widen. Undo restores 500000.
-   - Pick **minutes**. The number stays and the bins narrow (or are widened by the minimum pixel width). Undo/redo
+   - Pick **minutes**. The bins don't change and the field shows the same width in minutes (30000000). Undo/redo
      work.
+   - Type a width that's too small, such as `1` minute, and press Enter. The field shows the minimum width, and
+     entering `1` again gives exactly the same value.
    - Switch to a histogram and back. The unit is unchanged.
    - Replace `Date` with a numeric attribute. There's no menu and the widths are as before.
    - Keyboard: Tab from the width field to the unit button, open it with Enter or Space, choose with the arrows and

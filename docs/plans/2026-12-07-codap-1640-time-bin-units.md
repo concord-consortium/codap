@@ -88,8 +88,9 @@ Code we can reuse:
   for date bins is left for later. Both the count and alignment must be kept in mind so later steps are additive.
 - **Default bins (step 1):** the largest of hour / minute / second that fits, with the count rounded to 1, 2 or
   5 × 10ⁿ. Large hour counts are acceptable (see below).
-- **Changing the unit (for now):** choosing a new unit without typing a number keeps the number and changes the
-  width, so "5 seconds" becomes "5 minutes". This may be revisited.
+- **Changing the unit:** choosing a new unit keeps the width and shows it in the new unit, so "2 hours" becomes
+  "120 minutes". (An earlier version kept the number instead, so "5 seconds" became "5 minutes". That made the
+  width jump, often below the minimum bin width, which then adjusted it.)
 
 ## Step 1 design: second / minute / hour
 
@@ -167,15 +168,18 @@ Keeping the unit in its own property now makes that change additive.
   slider's width control:
   - react-aria `Select` / `Button` / `Popover` / `ListBox`
   - `getDateUnitLabel(unit, count)` for labels
-  - the field and the menu act as one control: a unit chosen while an edit is pending applies to that edit, so
-    typing "2" and choosing minutes means 2 minutes
-- The field shows `binWidthUnitCount`, formatted so floating-point noise doesn't show (7200 / 3600 → `2`).
+- The field shows the width as a count of the unit, formatted so floating-point noise doesn't show
+  (7200 / 3600 → `2`).
+- After every commit (Enter, blur or a unit change), the fields are reset from the model. So they show the width the
+  model actually has, even when the model doesn't take the entry, for example when the minimum bin width sets the
+  width back to what it was.
 - Commit `setBinWidth(count × durationUnitSeconds(unit))` and `setBinWidthUnit(unit)` in a single
   `applyModelChange`. Reuse the existing `changeBinWidth` undo/redo strings and log message.
-- **Changing the unit with no pending edit keeps the count and changes the width**: "5 seconds" becomes "5 minutes".
-  This matches "a number of the unit". It also carries over to calendar units, where re-expressing a width can't
-  work (300 s in months). `enforceMinBinPixelWidth` already guards against widths that would produce a huge number
-  of bins.
+- **Changing the unit keeps the width**: only `setBinWidthUnit` is called, and the field re-expresses the same
+  seconds in the new unit. A pending edit in the field is committed first, in the old unit, when the field blurs as
+  the menu opens.
+  - When calendar units arrive, this needs revisiting. A width in seconds can't be re-expressed exactly in months,
+    so switching to or from a calendar unit will need a rule, such as rounding to a whole number of units.
 - testids extend the existing `graph-bin-width-` prefix:
   - `graph-bin-width-unit` (the button)
   - `graph-bin-width-unit-popover`
@@ -189,6 +193,14 @@ Keeping the unit in its own property now makes that change additive.
 
 - `enforceMinBinPixelWidth` and the end of a boundary drag (`use-bin-boundary-drag.ts`): keep the unit and allow a
   fractional count. Optional refinement: round a dragged width to a sensible precision in the chosen unit.
+- **Minimum bin width** (`enforceMinBinPixelWidth`). Bins are too narrow when there are more of them than fit at
+  `kMinBinScreenWidth` (20) pixels each. In that case the width becomes `range / (maxBins − 2)`, where `range` is the
+  data's range and `maxBins` is the axis length / 20. The `− 2` allows for a partial bin at each end.
+  - This depends only on the data and the axis length, so the same entry is always adjusted the same way.
+  - Previously it was "20 pixels on the axis's current domain", and that domain depends on the previous width. The
+    same entry then gave a different result each time.
+  - The change applies to numeric attributes too.
+  - Not done: rounding an adjusted date width to a whole or nice number of the unit.
 - V2 import/export: see the next section.
 - The legacy snapshot preprocessor in `graph-content-model.ts`: no change. Old snapshots have no unit, so they read
   as seconds.
@@ -258,13 +270,15 @@ Jan 1, years divisible by 10)?
   - `binned-dot-plot-model.test.ts`: the unit defaults to seconds; the count and the stored seconds agree; the
     snapshot round-trips; undo/redo of a width + unit change.
   - `bin-details.test.ts`: the date default width picks the right unit and rounds the count to 1, 2 or 5 × 10ⁿ.
-  - An inspector test: a typed number plus a chosen unit commits count × unit seconds; changing the unit alone keeps
-    the count.
+  - An inspector test: a typed number commits count × unit seconds; changing the unit keeps the width; the fields
+    show the model's width after a commit the model doesn't take.
+  - `use-bin-boundary-drag.test.ts`: the minimum bin width depends only on the range and the axis length, and keeps
+    every bin at least 20 pixels wide whatever the alignment.
   - V2 export/import tests (alongside the existing graph V2 round-trip and point-shape tests): `v3.binWidthUnit` is
     written when set, omitted when not, and restored on import; a missing or invalid value gives seconds.
 - `npm run lint` and `npm run build:tsc`.
 - Manual: bin a date attribute.
-  - The field and menu appear, and switching units re-bins.
+  - The field and menu appear, and switching units keeps the bins and re-expresses the width.
   - Undo/redo works.
   - Save as a V2 document with hours in V3, reopen in V3 → still hours. Open the same file in V2 → the same bins
     are drawn.
