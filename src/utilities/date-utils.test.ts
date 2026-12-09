@@ -2,7 +2,7 @@ import { persistentState } from "../models/persistent-state"
 import { dateFormatHint, DateStyle, kDateStyles, NumericDateFormat } from "./date-format"
 import {
   checkDate, convertToDate, createDate, DatePrecision, dateUnits, durationUnits, durationUnitSeconds, formatDate,
-  getDateUnitLabel, offsetDateSeconds, stringValuesToDateSeconds, unitsStringToMilliseconds
+  formatDateAsIsoText, getDateUnitLabel, offsetDateSeconds, stringValuesToDateSeconds, unitsStringToMilliseconds
 } from "./date-utils"
 import { parseDate } from "./date-parser"
 import { gLocale } from "./translation/locale"
@@ -333,4 +333,23 @@ describe("formatDate by style and format", () => {
   it("keeps year-only strings unchanged in every style", () => {
     kDateStyles.forEach(style => expect(formatDate("2026", "year", style)).toBe("2026"))
   })
+})
+
+describe("date text round trips", () => {
+  afterEach(() => persistentState.setDateFormat("auto"))
+
+  it("reads a formula's ISO text for a date before 100 as the same date", () => {
+    const date = new Date(2000, 3, 1, 10, 30)
+    date.setFullYear(99)
+    const text = formatDateAsIsoText(date)
+    expect(text).toBe("0099-04-01 10:30")
+    expect(parseDate(text)).toEqual(date)
+  })
+
+  it.each<NumericDateFormat>(["MM/DD/YYYY", "DD/MM/YYYY", "YYYY-MM-DD"])(
+    "reads a month shown in %s as the same month", format => {
+      persistentState.setDateFormat(format)
+      const text = formatDate(new Date(2026, 2, 1), "month")!
+      expect(convertToDate(text)).toEqual(new Date(2026, 2, 1))
+    })
 })

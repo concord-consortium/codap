@@ -215,6 +215,8 @@ export function typedMonthYearsAsDates<T extends ICaseCreation>(data: IDataSet, 
   let result = aCase
   Object.entries(aCase).forEach(([attrId, value]) => {
     if (attrId === "__id__" || typeof value !== "string" || data.getAttribute(attrId)?.type !== "date") return
+    // committing a cell's stored text unchanged isn't an edit
+    if (aCase.__id__ && value === data.getStrValue(aCase.__id__, attrId)) return
     const slashed = dottedMonthYearAsSlashed(value)
     if (slashed != null) result = { ...result, [attrId]: slashed }
   })

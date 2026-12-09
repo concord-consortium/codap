@@ -302,6 +302,29 @@ describe("typed month and year", () => {
     expect(typedMonthYearsAsDates(dataset, { [a3.id]: "04.2026", other: 1 })).toEqual({ [a3.id]: "04.2026", other: 1 })
   })
 
+  it("leaves a cell's stored text alone when it is committed unchanged", () => {
+    const { dataset, a3 } = setupTestDataset()
+    a3.setUserType("date")
+    const itemId = dataset.getItemAtIndex(0)!.__id__
+    dataset.setCaseValues([{ __id__: itemId, [a3.id]: "04.2026" }])
+    expect(typedMonthYearsAsDates(dataset, { __id__: itemId, [a3.id]: "04.2026" }))
+      .toEqual({ __id__: itemId, [a3.id]: "04.2026" })
+    expect(typedMonthYearsAsDates(dataset, { __id__: itemId, [a3.id]: "05.2026" }))
+      .toEqual({ __id__: itemId, [a3.id]: "05/2026" })
+  })
+
+  it("keeps a column inferred as dates a date column", () => {
+    const { dataset, a3 } = setupTestDataset()
+    const ids = dataset.items.map(item => item.__id__)
+    dataset.setCaseValues(ids.map(id => ({ __id__: id, [a3.id]: "2026-01-15" })))
+    expect(a3.userType).toBeUndefined()
+    expect(a3.type).toBe("date")
+    applyCaseValueChanges(dataset, [{ __id__: ids[0], [a3.id]: "04.2026" }], undefined, [a3.id])
+    applyCaseValueChanges(dataset, [{ __id__: ids[1], [a3.id]: "5/2026" }], undefined, [a3.id])
+    expect([a3.strValue(0), a3.strValue(1)]).toEqual(["04/2026", "5/2026"])
+    expect(a3.type).toBe("date")
+  })
+
   it("converts only month and year values", () => {
     const { dataset, a3 } = setupTestDataset()
     a3.setUserType("date")

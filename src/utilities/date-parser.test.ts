@@ -620,3 +620,35 @@ describe("dottedMonthYearAsSlashed", () => {
     expect(dottedMonthYearAsSlashed("04/2026")).toBeUndefined()
   })
 })
+
+describe("month and year", () => {
+  it("reads M/yyyy as a date in either order, without evidence for either", () => {
+    expect(isDateString("3/2026")).toBe(true)
+    expect(isDateString("03/2026")).toBe(true)
+    expect(isDateString("13/2026")).toBe(false)
+    expect(isDateString("0/2026")).toBe(false)
+    expect(parseDate("3/2026")).toEqual(new Date(2026, 2, 1))
+    expect(parseDate("3/2026", false, "dmy")).toEqual(new Date(2026, 2, 1))
+    expect(dateOrderEvidence("3/2026")).toBeUndefined()
+    expect(inferDateOrder(["3/2026", "12/2026"])).toBeUndefined()
+    expect(inferDatePrecision(["3/2026", "12/2026"])).toBe("month")
+  })
+})
+
+describe("years before 100", () => {
+  it("reads years written with more than two digits literally", () => {
+    expect(parseDate("0099-04-01")?.getFullYear()).toBe(99)
+    expect(parseDate("0099-04-01 10:00")?.getHours()).toBe(10)
+    expect(parseDate("4/1/0099")?.getFullYear()).toBe(99)
+    expect(parseDate("0001-01-01")?.getFullYear()).toBe(1)
+  })
+
+  it("still reads one- and two-digit years as 19xx or 20xx", () => {
+    expect(parseDate("4/1/99")?.getFullYear()).toBe(1999)
+    expect(parseDate("4/1/05")?.getFullYear()).toBe(2005)
+  })
+
+  it("rolls a time zone offset back across the start of a year", () => {
+    expect(parseDate("0099-01-01T00:30:00+01:00")?.toISOString()).toBe("0098-12-31T23:30:00.000Z")
+  })
+})
