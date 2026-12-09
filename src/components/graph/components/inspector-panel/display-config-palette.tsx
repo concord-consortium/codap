@@ -112,6 +112,9 @@ export const DisplayConfigPalette = observer(function DisplayConfigPanel(props: 
   const kBufferChars = 2 // used to account for input field padding
   const [binWidthInput, setBinWidthInput] = useState(binWidthDisplay)
   const [binAlignmentInput, setBinAlignmentInput] = useState(String(binDetails?.binAlignment))
+  // Counts commits of the bin fields, so they show the model's values after every commit, even one the model
+  // doesn't take (e.g. when the minimum bin width sets the width back to what it was)
+  const [binCommitCount, setBinCommitCount] = useState(0)
   const binWidthInputRef = useRef<HTMLInputElement>(null)
 
   const handleDisplayTypeChange = (configType: string) => {
@@ -185,21 +188,26 @@ export const DisplayConfigPalette = observer(function DisplayConfigPanel(props: 
     setBinAlignmentInput(filterNumericInput(value))
   }
 
+  const commitBinOption = (option: BinOption, typed: string) => {
+    const initialValue = binnedPlot?.[option]
+    const value = modelValue(option, typed)
+    graphModel?.applyModelChange(() => {
+      setBinOption(option, value)
+    }, {
+      log: logMessageWithReplacement(
+                  "change %@ from %@ to %@",
+                  { changedProperty: option, fromValue: initialValue, toValue: value }),
+      undoStringKey: option === "binWidth" ? "DG.Undo.graph.changeBinWidth" : "DG.Undo.graph.changeBinAlignment",
+      redoStringKey: option === "binWidth" ? "DG.Redo.graph.changeBinWidth" : "DG.Redo.graph.changeBinAlignment",
+      notify: tile ? tileNotification(`change bin parameter`, {}, tile) : undefined
+    })
+    setBinCommitCount(commits => commits + 1)
+  }
+
   const handleBinOptionKeyDown = (e: React.KeyboardEvent<HTMLInputElement>, option: BinOption) => {
     if (e.key === "Enter") {
       e.preventDefault()
-      const initialValue = binnedPlot?.[option]
-      const value = modelValue(option, (e.target as HTMLInputElement).value)
-      graphModel?.applyModelChange(() => {
-        setBinOption(option, value)
-      }, {
-        log: logMessageWithReplacement(
-                    "change %@ from %@ to %@",
-                    { changedProperty: option, fromValue: initialValue, toValue: value }),
-        undoStringKey: option === "binWidth" ? "DG.Undo.graph.changeBinWidth" : "DG.Undo.graph.changeBinAlignment",
-        redoStringKey: option === "binWidth" ? "DG.Redo.graph.changeBinWidth" : "DG.Redo.graph.changeBinAlignment",
-        notify: tile ? tileNotification(`change bin parameter`, {}, tile) : undefined
-     })
+      commitBinOption(option, (e.target as HTMLInputElement).value)
     } else {
       // Limit the number of characters that can be entered, but allow deletion and navigation keys, and
       // overwriting if the user has selected characters they intend to change.
@@ -214,13 +222,10 @@ export const DisplayConfigPalette = observer(function DisplayConfigPanel(props: 
     }
   }
 
-  // Changing the unit keeps the field's number, so 5 seconds becomes 5 minutes
   const handleBinWidthUnitChange = (newUnit: React.Key | null) => {
-    const count = Number(binWidthInput)
-    if (!binnedPlot || !isFixedBinWidthUnit(newUnit) || newUnit === binWidthUnit || !(count > 0)) return
+    if (!binnedPlot || !isFixedBinWidthUnit(newUnit) || newUnit === binWidthUnit) return
     graphModel?.applyModelChange(() => {
       binnedPlot.setBinWidthUnit(newUnit)
-      binnedPlot.setBinWidth(count * durationUnitSeconds(newUnit))
     }, {
       log: logMessageWithReplacement("change %@ from %@ to %@",
               { changedProperty: "binWidthUnit", fromValue: binWidthUnit, toValue: newUnit }),
@@ -228,21 +233,11 @@ export const DisplayConfigPalette = observer(function DisplayConfigPanel(props: 
       redoStringKey: "DG.Redo.graph.changeBinWidth",
       notify: tile ? tileNotification(`change bin parameter`, {}, tile) : undefined
     })
+    setBinCommitCount(commits => commits + 1)
   }
 
   const handleBinOptionBlur = (e: React.FocusEvent<HTMLInputElement>, option: BinOption) => {
-    const initialValue = binnedPlot?.[option]
-    const value = modelValue(option, e.target.value)
-    graphModel?.applyModelChange(() => {
-      setBinOption(option, value)
-    }, {
-      log: logMessageWithReplacement(
-                  "change %@ from %@ to %@",
-                  { changedProperty: option, fromValue: initialValue, toValue: value }),
-      undoStringKey: option === "binWidth" ? "DG.Undo.graph.changeBinWidth" : "DG.Undo.graph.changeBinAlignment",
-      redoStringKey: option === "binWidth" ? "DG.Redo.graph.changeBinWidth" : "DG.Redo.graph.changeBinAlignment",
-      notify: tile ? tileNotification(`change bin parameter`, {}, tile) : undefined
-    })
+    commitBinOption(option, e.target.value)
   }
 
   const handleSetFuseIntoBars = (fuseIntoBars: boolean) => {
@@ -293,7 +288,7 @@ export const DisplayConfigPalette = observer(function DisplayConfigPanel(props: 
   useEffect(() => {
     setBinWidthInput(binWidthDisplay)
     setBinAlignmentInput(String(binDetails?.binAlignment))
-  }, [binWidthDisplay, binDetails?.binAlignment])
+  }, [binWidthDisplay, binDetails?.binAlignment, binCommitCount])
 
   const plotIsBinned = !!graphModel?.plot.isBinned
   useEffect(() => {

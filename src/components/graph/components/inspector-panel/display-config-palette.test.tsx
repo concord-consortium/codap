@@ -232,6 +232,30 @@ describe("DisplayConfigPalette", () => {
       )
     })
 
+    it("shows the model's width after a commit, even when the model keeps its width", async () => {
+      // e.g. when the minimum bin width sets the width back to what it was
+      const user = userEvent.setup()
+      const binnedPlot = createMockBinnedPlot({ showDisplayTypeSelection: true })
+      const graphModel = createMockGraphModel(undefined, { plot: binnedPlot })
+      mockIsGraphContentModel.mockReturnValue(true)
+      mockIsBinnedPlotModel.mockReturnValue(true)
+      render(<DisplayConfigPalette tile={createMockTile(graphModel)} setShowPalette={mockSetShowPalette} />)
+
+      const binWidthInput =
+        within(screen.getByTestId("graph-bin-width-setting")).getByRole<HTMLInputElement>("textbox")
+      await waitFor(() => {
+        expect(binWidthInput).toHaveFocus()
+        expect(binWidthInput.selectionEnd).toBe(binWidthInput.value.length)
+      })
+      await user.type(binWidthInput, "3{Enter}", {
+        initialSelectionStart: 0,
+        initialSelectionEnd: binWidthInput.value.length
+      })
+      expect(binnedPlot.setBinWidth).toHaveBeenCalledWith(3)
+      // the mock's width stays 10
+      expect(binWidthInput).toHaveValue("10")
+    })
+
     it("commits bin alignment on blur", async () => {
       const user = userEvent.setup()
       const binnedPlot = createMockBinnedPlot({ showDisplayTypeSelection: true })
@@ -300,7 +324,7 @@ describe("DisplayConfigPalette", () => {
         "change %@ from %@ to %@", { changedProperty: "binWidth", fromValue: 7200, toValue: 10800 })
     })
 
-    it("keeps the count when the unit changes", async () => {
+    it("keeps the width when the unit changes", async () => {
       const user = userEvent.setup()
       const { binnedPlot, graphModel, widthInput } = renderDateBins()
       // wait for the palette's on-mount focus of the width field, which would otherwise close the menu
@@ -309,7 +333,9 @@ describe("DisplayConfigPalette", () => {
       await user.click(await screen.findByTestId("graph-bin-width-unit-minute"))
       expect(graphModel.applyModelChange).toHaveBeenCalled()
       expect(binnedPlot.setBinWidthUnit).toHaveBeenCalledWith("minute")
-      expect(binnedPlot.setBinWidth).toHaveBeenCalledWith(2 * 60)
+      // The width stays 7200 seconds; only the unit it's shown in changes. (Clicking the menu blurs the width
+      // field, which commits its unchanged value.)
+      binnedPlot.setBinWidth.mock.calls.forEach(([width]: [number]) => expect(width).toBe(7200))
     })
   })
 
