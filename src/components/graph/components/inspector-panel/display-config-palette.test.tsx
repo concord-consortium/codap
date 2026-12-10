@@ -256,6 +256,32 @@ describe("DisplayConfigPalette", () => {
       expect(binWidthInput).toHaveValue("10")
     })
 
+    it("doesn't commit a value the same as the one shown", async () => {
+      const user = userEvent.setup()
+      const binnedPlot = createMockBinnedPlot({ showDisplayTypeSelection: true })
+      const graphModel = createMockGraphModel(undefined, { plot: binnedPlot })
+      mockIsGraphContentModel.mockReturnValue(true)
+      mockIsBinnedPlotModel.mockReturnValue(true)
+      render(<DisplayConfigPalette tile={createMockTile(graphModel)} setShowPalette={mockSetShowPalette} />)
+
+      const binWidthInput =
+        within(screen.getByTestId("graph-bin-width-setting")).getByRole<HTMLInputElement>("textbox")
+      // wait for the palette's on-mount selection of the field, which would otherwise swallow what's typed
+      await waitFor(() => {
+        expect(binWidthInput).toHaveFocus()
+        expect(binWidthInput.selectionStart).toBe(0)
+        expect(binWidthInput.selectionEnd).toBe(binWidthInput.value.length)
+      })
+      // the same width written differently, committed by Enter and then again by blur
+      await user.type(binWidthInput, "10.0{Enter}", {
+        initialSelectionStart: 0,
+        initialSelectionEnd: binWidthInput.value.length
+      })
+      await user.tab()
+      expect(graphModel.applyModelChange).not.toHaveBeenCalled()
+      expect(binWidthInput).toHaveValue("10")
+    })
+
     it("commits bin alignment on blur", async () => {
       const user = userEvent.setup()
       const binnedPlot = createMockBinnedPlot({ showDisplayTypeSelection: true })
@@ -334,8 +360,8 @@ describe("DisplayConfigPalette", () => {
       expect(graphModel.applyModelChange).toHaveBeenCalled()
       expect(binnedPlot.setBinWidthUnit).toHaveBeenCalledWith("minute")
       // The width stays 7200 seconds; only the unit it's shown in changes. (Clicking the menu blurs the width
-      // field, which commits its unchanged value.)
-      binnedPlot.setBinWidth.mock.calls.forEach(([width]: [number]) => expect(width).toBe(7200))
+      // field, whose unchanged value isn't committed.)
+      expect(binnedPlot.setBinWidth).not.toHaveBeenCalled()
     })
   })
 

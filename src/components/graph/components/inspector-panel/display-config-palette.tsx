@@ -165,6 +165,19 @@ export const DisplayConfigPalette = observer(function DisplayConfigPanel(props: 
     }
   }
 
+  const setBinInput = (option: BinOption, value: string) => {
+    switch (option) {
+      case "binWidth":
+        setBinWidthInput(value)
+        break
+      case "binAlignment":
+        setBinAlignmentInput(value)
+        break
+      default:
+        break
+    }
+  }
+
   // a typed bin width is a count of the unit; alignment is entered as is
   const modelValue = (option: BinOption, typed: string) =>
     option === "binWidth" ? Number(typed) * binWidthUnitSeconds : Number(typed)
@@ -189,6 +202,13 @@ export const DisplayConfigPalette = observer(function DisplayConfigPanel(props: 
   }
 
   const commitBinOption = (option: BinOption, typed: string) => {
+    // a value the same as the one shown (e.g. on Enter and then blur, or "2.0" for "2") changes nothing
+    const shown = option === "binWidth" ? binWidthDisplay : String(binDetails?.binAlignment)
+    if (Number(typed) === Number(shown)) {
+      setBinInput(option, shown)
+      return
+    }
+
     const initialValue = binnedPlot?.[option]
     const value = modelValue(option, typed)
     graphModel?.applyModelChange(() => {
