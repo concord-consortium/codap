@@ -23,9 +23,24 @@ describe("minimum bin width", () => {
     }
   })
 
-  it("has no minimum without a range or room for more than two bins", () => {
+  it("has no minimum without a range or an axis length", () => {
     expect(minBinWidthForAxis(0, 400)).toBeUndefined()
     expect(minBinWidthForAxis(NaN, 400)).toBeUndefined()
-    expect(minBinWidthForAxis(100, 59)).toBeUndefined()
+    expect(minBinWidthForAxis(100, 0)).toBeUndefined()
+  })
+
+  it("allows only a few bins on an axis too short for more", () => {
+    // e.g. a width of 1 over a range of 1,000,000 would otherwise draw a million bin boundaries
+    const [min, max] = [0, 1_000_000]
+    for (const axisPixels of [1, 19, 59, 79]) {
+      const width = minBinWidthForAxis(max - min, axisPixels)!
+      expect(width).toBe(max - min)
+      // two bins, or three when rounding the bin edges to the width's precision moves one outward (alignment 1)
+      for (const alignment of [0, 1, 250_000, 999_999]) {
+        expect(new BinDetails(min, max, width, alignment).totalNumberOfBins).toBeLessThanOrEqual(3)
+      }
+    }
+    // the first length with room for a third bin
+    expect(minBinWidthForAxis(max - min, 80)).toBe((max - min) / 2)
   })
 })
