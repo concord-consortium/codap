@@ -366,7 +366,7 @@ describe("SliderConfigPalette", () => {
         slider.setRangeWidth(widthSeconds)
       })
       const { unmount } = renderPalette(slider)
-      return { slider, dates, unmount }
+      return { content, slider, dates, unmount }
     }
 
     it("joins the width's field to its unit menu", async () => {
@@ -486,6 +486,64 @@ describe("SliderConfigPalette", () => {
       await userEvent.clear(input)
       await userEvent.type(input, "3{Enter}")
       expect(slider.rangeWidth).toBe(3 * week)
+    })
+
+    it("keeps a chosen unit with the slider, so the palette shows it when it's opened again", async () => {
+      const { slider, unmount } = await setupDateSlider(2 * year, 2 * week)
+      await chooseOption(screen.getByTestId("slider-range-width-unit"), "weeks")
+      expect(slider.rangeWidthUnit).toBe("week")
+      unmount()
+      renderPalette(slider)
+      expect(screen.getByTestId("slider-range-width-unit")).toHaveTextContent("weeks")
+      expect(screen.getByTestId("slider-range-width-input")).toHaveValue("2")
+    })
+
+    it("logs a unit change and notifies plugins of the setting", async () => {
+      const { content, slider } = await setupDateSlider(2 * year, 2 * week)
+      const events = spySliderEvents(content)
+      await chooseOption(screen.getByTestId("slider-range-width-unit"), "weeks")
+      expect(events.logs().map(({ message }) => message))
+        .toEqual([`sliderRangeWidthUnit: { "name": "${slider.name}", "to": "week" }`])
+      expect(events.notices()).toEqual([expect.objectContaining({
+        operation: "change slider value", setting: "rangeWidthUnit", settingValue: "week",
+        state: expect.objectContaining({ rangeWidthUnit: "week" })
+      })])
+    })
+
+    // (the unit menu reports only a change of unit)
+    it("makes no change when the unit shown is chosen", async () => {
+      const { content, slider } = await setupDateSlider(2 * year, 2 * week)
+      const events = spySliderEvents(content)
+      await chooseOption(screen.getByTestId("slider-range-width-unit"), "years")
+      expect(slider.rangeWidthUnit).toBeUndefined()
+      expect(events.logs()).toEqual([])
+      expect(events.notices()).toEqual([])
+    })
+
+    it("undoes a unit change", async () => {
+      const { slider } = await setupDateSlider(2 * year, 2 * week)
+      await withHistory(async settle => {
+        await chooseOption(screen.getByTestId("slider-range-width-unit"), "weeks")
+        await settle()
+        expect(screen.getByTestId("slider-range-width-unit")).toHaveTextContent("weeks")
+        act(() => appState.document.undoLastAction())
+        await settle()
+        expect(slider.rangeWidthUnit).toBeUndefined()
+        expect(screen.getByTestId("slider-range-width-unit")).toHaveTextContent("years")
+      })
+    })
+
+    it("logs both the unit and the width when a unit is chosen while an edit is pending", async () => {
+      const { content, slider } = await setupDateSlider(6 * month, 1.2 * month)
+      const events = spySliderEvents(content)
+      const input = screen.getByTestId("slider-range-width-input")
+      await userEvent.clear(input)
+      await userEvent.type(input, "2")
+      await chooseOption(screen.getByTestId("slider-range-width-unit"), "days")
+      expect(events.logs().map(({ message }) => message)).toEqual([
+        `sliderRangeWidthUnit: { "name": "${slider.name}", "to": "day" }`,
+        `sliderRangeWidth: { "name": "${slider.name}", "to": ${2 * day} }`
+      ])
     })
 
     it("falls back to the default unit when the chosen one is no longer offered", async () => {

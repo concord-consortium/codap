@@ -239,7 +239,7 @@ global can have only one slider.
 **Omitting `globalValueName` on `create` discards everything else you sent.** CODAP makes a
 default slider and ignores `lowerBound`, `upperBound`, `multipleOf`, `scaleType` and the
 animation settings, reporting success. A malformed `multipleOf`, `scaleType`,
-`dateMultipleOfUnit` or animation setting is still refused. Always name a global when creating a
+`dateMultipleOfUnit`, `rangeWidthUnit` or animation setting is still refused. Always name a global when creating a
 slider with properties, or set them with a following `update`.
 
 `lowerBound` and `upperBound` apply only when **both** are given; one alone is ignored.
@@ -276,11 +276,19 @@ now refused as a whole.
 | `globalValueName` | `string` | optional | `V2Slider` |
 | `multipleOf` | `number` | optional | `V2Slider` |
 | `dateMultipleOfUnit` | `string` | optional | `V2Slider` |
+| `rangeWidthUnit` | `string` | optional | `V2Slider` |
 | `scaleType` | `string` | optional | `V2Slider` |
 | `upperBound` | `number` | optional | `V2Slider` |
 | `lowerBound` | `number` | optional | `V2Slider` |
 | `value` | `number` | optional | `V2Slider` |
 <!-- END GENERATED: values-slider -->
+
+`rangeWidthUnit` is the unit a date visibility or selection slider's width is shown in, in its
+Configuration palette: `year`, `month`, `week`, `day`, `hour`, `minute` or `second`. The palette
+offers three of them, chosen from the span of the slider's dates. `get` reports it only for a date
+visibility or selection slider: the unit set, while the span still offers it, else the largest unit
+the span offers. Any other unit is refused with `Unsupported dateUnit <value>`, and nothing
+changes. It is new in v3.
 
 `get` also returns properties that describe what the slider is configured to do, which are read
 only: `create` and `update` ignore them. `sliderType` is `variable`, `visibility` or
@@ -707,7 +715,7 @@ notifies nobody at all, not just the sender.
 | `Invalid bar chart scale: <value>` | `barChartScale` with a value that is not a breakdown type |
 | `Global not found: <value>` | a slider named a `globalValueName` that does not exist |
 | `Cannot create multiple sliders for <value>` | a second slider for a global that already has one |
-| `Unsupported scaleType <value>`, `Unsupported dateUnit <value>` | a slider `scaleType` or `dateMultipleOfUnit` CODAP does not recognize |
+| `Unsupported scaleType <value>`, `Unsupported dateUnit <value>` | a slider `scaleType`, `dateMultipleOfUnit` or `rangeWidthUnit` CODAP does not recognize |
 | `multipleOf must be a number.` | a slider `multipleOf` that is neither a number nor text that reads as one |
 | `Unsupported animationDirection <value>`, `Unsupported animationMode <value>` | a slider animation index out of range |
 

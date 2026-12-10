@@ -9,21 +9,14 @@ import { ISliderModel } from "../slider-model"
 import {
   dateUnitLog, directionLog, maxPerSecondLog, multiplesOfLog, repetitionLog
 } from "../slider-log-messages"
-import { changeSliderValueNotification, SliderSettingKey, sliderChangeNotices } from "../slider-notifications"
+import { sliderSettingNotices } from "../slider-notifications"
 import {AnimationDirection, AnimationDirections, AnimationMode, AnimationModes, kDefaultAnimationRate}
   from "../slider-types"
 import PlaybackIcon from "../../../assets/icons/inspector-panel/playback-settings-icon.svg"
-import { getTileModel } from "../../../models/tiles/tile-model"
 import { DateUnit, dateUnits, getDateUnitLabel } from "../../../utilities/date-utils"
 import { t } from "../../../utilities/translation/translate"
 
 import "./slider-settings-panel.scss"
-
-// V2 sent `change slider value` when a setting changed; see changeSliderValueNotification
-function settingNotices(slider: ISliderModel, setting: SliderSettingKey) {
-  const tile = getTileModel(slider)
-  return sliderChangeNotices(tile, (sliderTile, state) => changeSliderValueNotification(sliderTile, state, setting))
-}
 
 interface IProps {
   id?: string
@@ -64,7 +57,7 @@ export const SliderSettingsPalette =
         sliderModel.applyModelChange(() => {
           sliderModel.setMultipleOf(multipleOf)
         }, {
-          ...settingNotices(sliderModel, "multipleOf"),
+          ...sliderSettingNotices(sliderModel, "multipleOf"),
           undoStringKey: "DG.Undo.slider.changeMultiples",
           redoStringKey: "DG.Redo.slider.changeMultiples",
           log: multiplesOfLog(sliderModel.name, multipleOf)
@@ -87,7 +80,7 @@ export const SliderSettingsPalette =
       sliderModel.applyModelChange(() => {
         sliderModel.setDateMultipleOfUnit(precision)
       }, {
-        ...settingNotices(sliderModel, "dateMultipleOfUnit"),
+        ...sliderSettingNotices(sliderModel, "dateMultipleOfUnit"),
         undoStringKey: "DG.Undo.slider.changeDateMultipleOfUnit",
         redoStringKey: "DG.Redo.slider.changeDateMultipleOfUnit",
         log: dateUnitLog(sliderModel.name, precision)
@@ -105,7 +98,7 @@ export const SliderSettingsPalette =
         sliderModel.applyModelChange(() => {
           sliderModel.setAnimationRate(animationRate)
         }, {
-          ...settingNotices(sliderModel, "animationRate"),
+          ...sliderSettingNotices(sliderModel, "animationRate"),
           undoStringKey: "DG.Undo.slider.changeSpeed",
           redoStringKey: "DG.Redo.slider.changeSpeed",
           log: maxPerSecondLog(sliderModel.name, animationRate)
@@ -121,7 +114,7 @@ export const SliderSettingsPalette =
       sliderModel.applyModelChange(() => {
         sliderModel.setAnimationDirection(direction)
       }, {
-        ...settingNotices(sliderModel, "animationDirection"),
+        ...sliderSettingNotices(sliderModel, "animationDirection"),
         undoStringKey: "DG.Undo.slider.changeDirection",
         redoStringKey: "DG.Redo.slider.changeDirection",
         log: directionLog(sliderModel.name, direction)
@@ -134,7 +127,7 @@ export const SliderSettingsPalette =
       sliderModel.applyModelChange(() => {
         sliderModel.setAnimationMode(mode)
       }, {
-        ...settingNotices(sliderModel, "animationMode"),
+        ...sliderSettingNotices(sliderModel, "animationMode"),
         undoStringKey: "DG.Undo.slider.changeRepetition",
         redoStringKey: "DG.Redo.slider.changeRepetition",
         log: repetitionLog(sliderModel.name, mode)

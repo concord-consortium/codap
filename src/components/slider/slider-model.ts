@@ -12,7 +12,7 @@ import { ITileContentModel, TileContentModel } from "../../models/tiles/tile-con
 import { getTileModel } from "../../models/tiles/tile-model"
 import { getSharedModelManager } from "../../models/tiles/tile-environment"
 import {
-  DateUnit, dateUnits, determineLevels, durationUnitSeconds, offsetDateSeconds
+  DateUnit, dateUnits, determineLevels, durationUnitSeconds, MenuDurationUnit, menuDurationUnits, offsetDateSeconds
 } from "../../utilities/date-utils"
 import { AxisPlace } from "../axis/axis-types"
 import { AxisHelper } from "../axis/helper-models/axis-helper"
@@ -30,6 +30,7 @@ import {
   kDefaultRangeFraction, kDefaultSliderAxisMax, kDefaultSliderAxisMin, kDefaultSliderScaleType, kDefaultSliderType,
   SliderScaleTypes, SliderType, SliderTypes
 } from "./slider-types"
+import { getSliderWidthUnitChoices } from "./slider-utils"
 
 function areSetsEqual<T>(a: ReadonlySet<T>, b: ReadonlySet<T>) {
   if (a.size !== b.size) return false
@@ -59,6 +60,8 @@ export const SliderModel = TileContentModel
     attributeId: types.maybe(types.string),
     // width of the range thumb, in axis units (epoch seconds for dates); the global value is its low end
     rangeWidth: types.maybe(types.number),
+    // the unit a date range slider's width is shown in, if one was chosen (see widthUnit)
+    rangeWidthUnit: types.maybe(types.enumeration([...menuDurationUnits])),
     // for serialization only: whether a selection slider owned the selection when saved (see prepareSnapshot)
     snapOwnsSelection: types.maybe(types.boolean)
   })
@@ -370,6 +373,13 @@ export const SliderModel = TileContentModel
       const [min, max] = extent ?? self.axis.domain
       return max - min
     },
+    // The unit a date range slider's width is shown in: the one chosen, while the span still offers it, else the
+    // largest the span offers
+    get widthUnit(): MenuDurationUnit {
+      const choices = getSliderWidthUnitChoices(this.widthUnitSpan)
+      const chosen = self.rangeWidthUnit
+      return chosen && choices.includes(chosen) ? chosen : choices[0]
+    },
     // axis bounds for configuring from the attribute, or undefined if it can't configure a slider
     configurationExtent(dataSet: IDataSet, attrId: string): Maybe<[number, number]> {
       const attribute = dataSet.getAttribute(attrId)
@@ -678,6 +688,9 @@ export const SliderModel = TileContentModel
     },
     setDateMultipleOfUnit(unit: DateUnit) {
       self.dateMultipleOfUnit = unit
+    },
+    setRangeWidthUnit(unit: MenuDurationUnit) {
+      self.rangeWidthUnit = unit
     },
     setAnimationDirection(direction: AnimationDirection) {
       self.animationDirection = direction

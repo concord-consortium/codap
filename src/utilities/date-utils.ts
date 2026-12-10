@@ -31,6 +31,10 @@ export type MenuDurationUnit = Exclude<DurationUnit, "millisecond">
 export const menuDurationUnits: readonly MenuDurationUnit[] =
   durationUnits.filter((unit): unit is MenuDurationUnit => unit !== "millisecond")
 
+export function isMenuDurationUnit(value: unknown): value is MenuDurationUnit {
+  return typeof value === "string" && (menuDurationUnits as readonly string[]).includes(value)
+}
+
 export const kDatePrecisionNone = ""
 export const datePrecisions = [kDatePrecisionNone, ...dateUnits] as const
 export type DatePrecision = typeof datePrecisions[number]
@@ -54,8 +58,7 @@ export function getDateUnitLabel(unit: DurationUnit, count = 1) {
 
 const kMsPerDay = 24 * 60 * 60 * 1000
 // The length of each unit as a fixed duration: 24-hour days, 30-day months and 365-day years. These are
-// approximations for anything calendar-aligned; offsetDateSeconds steps whole months and years on the calendar
-// instead, but uses these lengths for every other offset.
+// approximations for anything calendar-aligned.
 const kDurationUnitMilliseconds: Record<DurationUnit, number> = {
   year: 365 * kMsPerDay,
   month: 30 * kMsPerDay,

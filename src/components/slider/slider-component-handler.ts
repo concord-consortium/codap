@@ -8,7 +8,7 @@ import { errorResult } from "../../data-interactive/handlers/di-results"
 import { toGlobalValue } from "../../data-interactive/handlers/global-handler"
 import { appState } from "../../models/app-state"
 import { GlobalValueManager } from "../../models/global/global-value-manager"
-import { isDateUnit } from "../../utilities/date-utils"
+import { isDateUnit, isMenuDurationUnit } from "../../utilities/date-utils"
 import { t } from "../../utilities/translation/translate"
 import { kSliderTileType, kV2SliderType } from "./slider-defs"
 import { ISliderModel, ISliderSnapshot, isSliderModel } from "./slider-model"
@@ -29,6 +29,7 @@ function validateInput(values: DIValues | undefined, sliderModel?: ISliderModel)
     multipleOf,
     scaleType,
     dateMultipleOfUnit,
+    rangeWidthUnit,
   } = values as V2Slider
 
   const snapshot: Partial<ISliderSnapshot> = {}
@@ -62,6 +63,13 @@ function validateInput(values: DIValues | undefined, sliderModel?: ISliderModel)
       return {error: errorResult(t("V3.DI.Error.unsupportedDateUnit", { vars: [dateMultipleOfUnit] }))}
     }
     snapshot.dateMultipleOfUnit = dateMultipleOfUnit
+  }
+
+  if (rangeWidthUnit != null) {
+    if (!isMenuDurationUnit(rangeWidthUnit)) {
+      return {error: errorResult(t("V3.DI.Error.unsupportedDateUnit", { vars: [rangeWidthUnit] }))}
+    }
+    snapshot.rangeWidthUnit = rangeWidthUnit
   }
 
   if (scaleType != null) {
@@ -124,6 +132,7 @@ export const sliderComponentHandler: DIComponentHandler = {
       dateMultipleOfUnit,
       globalValue,
       multipleOf,
+      rangeWidthUnit,
       scaleType,
     } = validatedValues
 
@@ -148,6 +157,7 @@ export const sliderComponentHandler: DIComponentHandler = {
       multipleOf,
       scaleType,
       dateMultipleOfUnit,
+      rangeWidthUnit,
       axis: getAxis(),
       globalValue
     }
