@@ -1,4 +1,5 @@
 import { Instance, SnapshotIn, types } from "mobx-state-tree"
+import { MenuDurationUnit, menuDurationUnits } from "../../../../utilities/date-utils"
 import { isFiniteNumber } from "../../../../utilities/math-utils"
 import { IAxisTicks, TickFormatter } from "../../../axis/axis-types"
 import { dataDisplayGetNumericValue } from "../../../data-display/data-display-value-utils"
@@ -13,7 +14,9 @@ export const BinnedDotPlotModel = DotPlotModel
   .props({
     type: typesPlotType("binnedDotPlot"),
     _binAlignment: types.maybe(types.number),
-    _binWidth: types.maybe(types.number)
+    _binWidth: types.maybe(types.number),
+    // the unit a date's bin width is shown in (the width itself is always in seconds)
+    _binWidthUnit: types.maybe(types.enumeration<MenuDurationUnit>([...menuDurationUnits]))
   })
   .volatile(() => ({
     dragBinIndex: -1,
@@ -42,6 +45,9 @@ export const BinnedDotPlotModel = DotPlotModel
     get binWidth() {
       return self.activeBinWidth ?? self._binWidth
     },
+    get binWidthUnit(): MenuDurationUnit {
+      return self._binWidthUnit ?? "second"
+    },
     get canShowBoxPlotAndNormalCurve(): boolean {
       return false
     }
@@ -68,7 +74,8 @@ export const BinnedDotPlotModel = DotPlotModel
       const { initialize = false } = options ?? {}
       const binWidth = initialize || !self.binWidth ? undefined : self.binWidth
       const binAlignment = initialize || self.binAlignment == null ? undefined : self.binAlignment
-      return new BinDetails(minValue, maxValue, binWidth, binAlignment)
+      const isDate = self.dataConfiguration?.primaryAttributeType === "date"
+      return new BinDetails(minValue, maxValue, binWidth, binAlignment, { isDate })
     }
   }))
   .views(self => ({
@@ -243,6 +250,9 @@ export const BinnedDotPlotModel = DotPlotModel
     },
     setActiveBinWidth(width?: number) {
       self.activeBinWidth = isFiniteNumber(width) ? width : undefined
+    },
+    setBinWidthUnit(unit?: MenuDurationUnit) {
+      self._binWidthUnit = unit
     }
   }))
   .actions(self => ({
@@ -250,13 +260,14 @@ export const BinnedDotPlotModel = DotPlotModel
       axisProvider, primaryPlace, isBinnedPlotChanged, primaryAttrChanged
     }: IRespondToPlotChangeOptions) {
       if (primaryAttrChanged || isBinnedPlotChanged) {
-        const { binAlignment, binWidth } = self.binDetails({ initialize: true })
+        const { binAlignment, binWidth, defaultBinWidthUnit } = self.binDetails({ initialize: true })
         if (binAlignment != null) {
           self.setBinAlignment(binAlignment)
         }
         if (binWidth != null) {
           self.setBinWidth(binWidth)
         }
+        self.setBinWidthUnit(defaultBinWidthUnit)
       }
 
       // Set the domain of the primary axis to the extent of the bins

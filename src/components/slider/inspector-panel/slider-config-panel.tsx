@@ -8,14 +8,14 @@ import ConfigurationIcon from "../../../assets/icons/inspector-panel/configurati
 import { rangeWidthLog, rangeWidthUnitLog, sliderTypeLog } from "../slider-log-messages"
 import { changeSliderTypeNotification, sliderChangeNotices, sliderSettingNotices } from "../slider-notifications"
 import { getTileModel } from "../../../models/tiles/tile-model"
-import { durationUnitSeconds, getDateUnitLabel } from "../../../utilities/date-utils"
+import { durationUnitSeconds, getDateUnitLabel, isMenuDurationUnit } from "../../../utilities/date-utils"
 import { t } from "../../../utilities/translation/translate"
 import { If } from "../../common/if"
 import { InspectorPalette } from "../../inspector-panel"
 import { ISliderModel } from "../slider-model"
 import { makeQuietSliderChange } from "../slider-quiet-change"
 import { rangeChangeOptions } from "../slider-range-change"
-import { SliderType, SliderTypes, SliderWidthUnit } from "../slider-types"
+import { SliderType, SliderTypes } from "../slider-types"
 import { formatSliderWidth, getSliderWidthUnitChoices, isSliderTypeAvailable } from "../slider-utils"
 
 import "./slider-settings-panel.scss"
@@ -125,9 +125,8 @@ export const SliderConfigPalette =
     // into the menu's popover), and is committed when focus leaves both.
     // The unit is a setting of the slider's: its change is its own undo entry, followed by the pending width's. The
     // menu reports only a unit other than the one shown.
-    const handleUnitChange = (key: React.Key | null) => {
-      if (key == null) return
-      const newUnit = key as SliderWidthUnit
+    const handleUnitChange = (newUnit: React.Key | null) => {
+      if (!isMenuDurationUnit(newUnit)) return
       sliderModel.applyModelChange(() => {
         sliderModel.setRangeWidthUnit(newUnit)
       }, {
@@ -167,7 +166,7 @@ export const SliderConfigPalette =
               value={sliderType}
               onChange={handleTypeChange}
             >
-              <Button className="slider-select slider-type" data-testid="slider-type-button">
+              <Button className="inspector-select-button slider-type" data-testid="slider-type-button">
                 <SelectValue />
                 <span aria-hidden="true" className="select-arrow">▾</span>
               </Button>
@@ -220,9 +219,13 @@ export const SliderConfigPalette =
                   onChange={handleUnitChange}
                   isDisabled={!isBound}
                 >
-                  <Button ref={unitButtonRef} className="slider-select slider-date-unit"
-                          onBlur={handleWidthControlBlur} onKeyDown={discardWidthEditOnEscape}
-                          data-testid="slider-range-width-unit">
+                  <Button
+                    ref={unitButtonRef}
+                    className="inspector-select-button attached-select-button slider-date-unit"
+                    onBlur={handleWidthControlBlur}
+                    onKeyDown={discardWidthEditOnEscape}
+                    data-testid="slider-range-width-unit"
+                  >
                     {/* a SelectValue, so the unit is part of the button's accessible name */}
                     <SelectValue>{isBound ? unitLabel : ""}</SelectValue>
                     <span aria-hidden="true" className="select-arrow">▾</span>

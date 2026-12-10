@@ -1,5 +1,3 @@
-import { DurationUnit, durationUnits } from "../../utilities/date-utils"
-
 export const kSliderClass = "slider-wrapper"
 export const kSliderClassSelector = `.${kSliderClass}`
 // Marks an element within a slider whose presses and keys aren't gestures on the slider, so they don't resume a paused
@@ -47,13 +45,6 @@ export type ISliderScaleType = typeof SliderScaleTypes[number]
 export const kDefaultSliderScaleType = "numeric"
 export function isSliderScaleType(value: any): value is ISliderScaleType {
   return SliderScaleTypes.includes(value)
-}
-
-// a date slider's range width is shown in any duration unit but millisecond
-export type SliderWidthUnit = Exclude<DurationUnit, "millisecond">
-export const SliderWidthUnits = durationUnits.filter((unit): unit is SliderWidthUnit => unit !== "millisecond")
-export function isSliderWidthUnit(value: any): value is SliderWidthUnit {
-  return (SliderWidthUnits as readonly string[]).includes(value)
 }
 
 export const SliderTypes = ["variable", "visibility", "selection"] as const

@@ -6,7 +6,7 @@ import { registerTileComponentInfo } from "../../models/tiles/tile-component-inf
 import { ITileLikeModel, registerTileContentInfo } from "../../models/tiles/tile-content-info"
 import { ITileModelSnapshotIn } from "../../models/tiles/tile-model"
 import { toV2Id, toV3AttrId, toV3DataSetId, toV3GlobalId, toV3Id } from "../../utilities/codap-utils"
-import { DateUnit, unitsStringToMilliseconds } from "../../utilities/date-utils"
+import { DateUnit, durationUnitSeconds, isMenuDurationUnit } from "../../utilities/date-utils"
 import { isFiniteNumber } from "../../utilities/math-utils"
 import { isAliveSafe } from "../../utilities/mst-utils"
 import { t } from "../../utilities/translation/translate"
@@ -23,7 +23,7 @@ import { ISliderSnapshot, SliderModel, isSliderModel } from "./slider-model"
 import { SliderTitleBar } from "./slider-title-bar"
 import {
   AnimationDirection, AnimationDirections, AnimationMode, AnimationModes,
-  isSliderWidthUnit, kDefaultAnimationDirection, kDefaultAnimationMode, kDefaultSliderAxisMax, kDefaultSliderAxisMin,
+  kDefaultAnimationDirection, kDefaultAnimationMode, kDefaultSliderAxisMax, kDefaultSliderAxisMin,
   SliderTypes
 } from "./slider-types"
 import { kDefaultSliderName, kDefaultSliderValue } from "./slider-utils"
@@ -108,7 +108,7 @@ registerV2TileExporter(kSliderTileType, ({ tile }) => {
   }
   // v2 doesn't support date-time sliders; convert to seconds instead
   const restrictToMultiplesOf = scaleType === "date" && multipleOf != null
-                                  ? multipleOf * unitsStringToMilliseconds(dateMultipleOfUnit) / 1000
+                                  ? multipleOf * durationUnitSeconds(dateMultipleOfUnit)
                                   : multipleOf
   // v3 extensions: ignored by v2, but allows full round-trip for v3 save/restore. V2 has no range sliders,
   // so a range slider is a variable slider at its low end there, with its type, binding and width here.
@@ -186,7 +186,7 @@ registerV2TileImporter("DG.SliderView", ({ v2Component, v2Document, getGlobalVal
         dataSetId: v3?.dataContext != null ? toV3DataSetId(v3.dataContext) : undefined,
         attributeId: v3?.attribute != null ? toV3AttrId(v3.attribute) : undefined,
         rangeWidth,
-        rangeWidthUnit: isSliderWidthUnit(v3?.rangeWidthUnit) ? v3.rangeWidthUnit : undefined,
+        rangeWidthUnit: isMenuDurationUnit(v3?.rangeWidthUnit) ? v3.rangeWidthUnit : undefined,
         snapOwnsSelection: sliderType === "selection" && v3?.ownsSelection === true ? true : undefined
       }
     : {}

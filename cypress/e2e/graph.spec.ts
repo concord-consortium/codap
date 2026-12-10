@@ -805,3 +805,46 @@ context("Graph UI", () => {
     cy.get("[data-testid=bar-cover]").should("not.exist")
   })
 })
+
+context("Graph date bin width unit", () => {
+  const widthInput = () => cy.get("[data-testid=graph-bin-width-setting]").find("input")
+  const unitButton = () => cy.get("[data-testid=graph-bin-width-unit]")
+
+  beforeEach(function () {
+    // a small document whose Date attribute spans 1787–2017
+    cy.visit(`${Cypress.config("index")}?suppressUnsavedWarning`)
+    cy.contains("button", "Create New Document").should("be.visible")
+    cfm.openLocalDocWithUserEntry("cypress/fixtures/attribute-types.codap")
+    cy.get('.codap-case-table [data-testid^="codap-attribute-button-"][data-label="Date"]').should("be.visible")
+    c.getIconFromToolShelf("graph").click()
+    ah.openAxisAttributeMenu("bottom")
+    ah.selectMenuAttribute("Date", "bottom")
+    c.selectTile("graph", 0)
+    graph.getDisplayConfigButton().click()
+    cy.get("[data-testid=bins-radio-button]").click()
+  })
+
+  it("defaults to a number of hours and keeps the width when the unit changes", () => {
+    // about 230 years / 4 is about 503,000 hours, rounded down to 500,000
+    widthInput().should("have.value", "500000")
+    unitButton().should("contain.text", "hours")
+    cy.get(".bin-ticks").find("path.draggable-bin-boundary").its("length").then(boundaryCount => {
+      unitButton().click()
+      cy.get("[data-testid=graph-bin-width-unit-popover]").find('[role="option"]').should("have.length", 3)
+      cy.get("[data-testid=graph-bin-width-unit-minute]").click()
+      unitButton().should("contain.text", "minutes")
+      // the same width, in minutes, and the same bins
+      widthInput().should("have.value", "30000000")
+      cy.get(".bin-ticks").find("path.draggable-bin-boundary").should("have.length", boundaryCount)
+    })
+  })
+
+  it("adjusts a width that's too small to the same minimum every time", () => {
+    widthInput().clear().type("1{enter}")
+    widthInput().invoke("val").then(minimumWidth => {
+      expect(Number(minimumWidth)).to.be.greaterThan(1)
+      widthInput().clear().type("1{enter}")
+      widthInput().should("have.value", minimumWidth)
+    })
+  })
+})

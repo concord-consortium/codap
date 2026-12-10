@@ -1,9 +1,35 @@
+import { durationUnitSeconds, MenuDurationUnit } from "../../../../utilities/date-utils"
 import { getPrecisionForValue, roundToPrecision } from "../../../../utilities/math-utils"
+
+const kDefaultNumberOfBins = 4
+
+// The units offered for a date bin width until calendar bins exist: those of fixed length, largest first
+export const kFixedBinWidthUnits: readonly MenuDurationUnit[] = ["hour", "minute", "second"]
+
+export function isFixedBinWidthUnit(value: unknown): value is MenuDurationUnit {
+  return typeof value === "string" && (kFixedBinWidthUnits as readonly string[]).includes(value)
+}
+
+// A "nice" size no larger than the given one: 1, 2 or 5 × 10ⁿ
+function niceBinSize(size: number) {
+  const logSize = Math.log10(size)
+  const significantDigit = Math.pow(10.0, Math.floor(logSize))
+  const scaleFactor = Math.pow(10.0, logSize - Math.floor(logSize))
+  const adjustedScaleFactor = scaleFactor < 2 ? 1 : scaleFactor < 5 ? 2 : 5
+  return Math.max(significantDigit * adjustedScaleFactor, Number.MIN_VALUE)
+}
+
+export interface IBinDetailsOptions {
+  // the values are dates (in seconds), so a default width is a nice number of hours, minutes or seconds
+  isDate?: boolean
+}
 
 export class BinDetails {
   minValue: number
   maxValue: number
   binWidth?: number
+  // the unit of a default width for dates; undefined when a width was given or the values aren't dates
+  defaultBinWidthUnit?: MenuDurationUnit
   binAlignment?: number
   binWidthPrecision?: number
   binAlignmentPrecision?: number
@@ -13,10 +39,20 @@ export class BinDetails {
   maxBinEdge: number
   totalNumberOfBins: number
 
-  constructor(minValue: number, maxValue: number, binWidth?: number, binAlignment?: number) {
+  constructor(
+    minValue: number, maxValue: number, binWidth?: number, binAlignment?: number, options?: IBinDetailsOptions
+  ) {
     this.minValue = minValue
     this.maxValue = maxValue
-    this.binWidth = binWidth || this.defaultBinWidth()
+    if (binWidth) {
+      this.binWidth = binWidth
+    } else if (options?.isDate) {
+      const { unit, width } = this.defaultDateBinWidth() ?? {}
+      this.binWidth = width
+      this.defaultBinWidthUnit = unit
+    } else {
+      this.binWidth = this.defaultBinWidth()
+    }
     this.binWidthPrecision = getPrecisionForValue(this.binWidth)
     this.binAlignment = binAlignment ?? this.defaultBinAlignment()
     // alignment precision is allowed two more decimal places than bin width precision
@@ -34,21 +70,22 @@ export class BinDetails {
     return !!this.binWidth && this.binAlignment != null
   }
 
+  get hasRange() {
+    return Number.isFinite(this.minValue) && Number.isFinite(this.maxValue) && this.minValue !== this.maxValue
+  }
+
   defaultBinWidth() {
-    if (!Number.isFinite(this.minValue) || !Number.isFinite(this.maxValue) || this.minValue === this.maxValue) {
-      return undefined
-    }
+    if (!this.hasRange) return undefined
+    return niceBinSize((this.maxValue - this.minValue) / kDefaultNumberOfBins)
+  }
 
-    const kDefaultNumberOfBins = 4
-
-    const binRange = (this.maxValue - this.minValue) / kDefaultNumberOfBins
-    // Convert to a logarithmic scale (base 10)
-    const logRange = Math.log10(binRange)
-    const significantDigit = Math.pow(10.0, Math.floor(logRange))
-    // Determine the scale factor based on the significant digit
-    const scaleFactor = Math.pow(10.0, logRange - Math.floor(logRange))
-    const adjustedScaleFactor = scaleFactor < 2 ? 1 : scaleFactor < 5 ? 2 : 5
-    return Math.max(significantDigit * adjustedScaleFactor, Number.MIN_VALUE)
+  // A nice number of the largest fixed-length unit that fits a quarter of the range
+  defaultDateBinWidth(): Maybe<{ unit: MenuDurationUnit, width: number }> {
+    if (!this.hasRange) return undefined
+    const targetWidth = (this.maxValue - this.minValue) / kDefaultNumberOfBins
+    const unit = kFixedBinWidthUnits.find(aUnit => targetWidth >= durationUnitSeconds(aUnit)) ?? "second"
+    const unitSeconds = durationUnitSeconds(unit)
+    return { unit, width: niceBinSize(targetWidth / unitSeconds) * unitSeconds }
   }
 
   defaultBinAlignment() {

@@ -1,9 +1,9 @@
 import { LoggableObject, logMessageWithReplacement } from "../../lib/log-message"
-import { DateUnit } from "../../utilities/date-utils"
+import { DateUnit, MenuDurationUnit } from "../../utilities/date-utils"
 import { t } from "../../utilities/translation/translate"
 import { ISliderModel } from "./slider-model"
 import {
-  AnimationDirection, AnimationMode, ISliderScaleType, SliderStopReason, SliderType, SliderWidthUnit
+  AnimationDirection, AnimationMode, ISliderScaleType, SliderStopReason, SliderType
 } from "./slider-types"
 
 // The log entries of the user's actions on a slider. Where V2 logged an action (apps/dg/components/slider/), the text
@@ -80,7 +80,7 @@ export function dateUnitLog(name: string, dateMultipleOfUnit: DateUnit) {
                                    { name, to: dateMultipleOfUnit }, kCategory)
 }
 
-export function rangeWidthUnitLog(name: string, unit: SliderWidthUnit) {
+export function rangeWidthUnitLog(name: string, unit: MenuDurationUnit) {
   return logMessageWithReplacement('sliderRangeWidthUnit: { "name": "%@", "to": "%@" }', { name, to: unit }, kCategory)
 }
 

@@ -1,12 +1,10 @@
 import { isFeatureEnabled } from "../../models/feature-flags/feature-flag-manager"
-import {
-  DateUnit, durationUnitSeconds, unitsStringToMilliseconds
-} from "../../utilities/date-utils"
+import { DateUnit, durationUnitSeconds, MenuDurationUnit, menuDurationUnits } from "../../utilities/date-utils"
 import { t } from "../../utilities/translation/translate"
 import type { MultiScale } from "../axis/models/multi-scale"
 import { isDateAxisModel } from "../axis/models/numeric-axis-models"
 import type { ISliderModel } from "./slider-model"
-import { SliderType, SliderWidthUnit, SliderWidthUnits } from "./slider-types"
+import { SliderType } from "./slider-types"
 
 export const kDefaultSliderName = "v1"
 export const kDefaultSliderValue = .5
@@ -85,18 +83,18 @@ interface ISliderStepSource {
 // resolution: React Stately rounds each handle to the step grid, which would move a range's exact ends.
 export function sliderStep(slider: ISliderStepSource, resolution: number | undefined) {
   if (!slider.isRangeSlider && slider.scaleType === "date") {
-    return (slider.multipleOf ?? 1) * unitsStringToMilliseconds(slider.dateMultipleOfUnit ?? "day") / 1000
+    return (slider.multipleOf ?? 1) * durationUnitSeconds(slider.dateMultipleOfUnit ?? "day")
   }
   return (!slider.isRangeSlider && slider.multipleOf) || resolution || 1
 }
 
 // The three consecutive units offered for a date range's width: the largest unit the span holds at least one of,
 // then the next two smaller. A span under a day offers hours, minutes and seconds, so there are always three.
-export function getSliderWidthUnitChoices(spanSeconds: number): SliderWidthUnit[] {
-  const lastStart = SliderWidthUnits.length - 3
-  const index = SliderWidthUnits.findIndex(unit => spanSeconds >= durationUnitSeconds(unit))
+export function getSliderWidthUnitChoices(spanSeconds: number): MenuDurationUnit[] {
+  const lastStart = menuDurationUnits.length - 3
+  const index = menuDurationUnits.findIndex(unit => spanSeconds >= durationUnitSeconds(unit))
   const start = index < 0 ? lastStart : Math.min(index, lastStart)
-  return SliderWidthUnits.slice(start, start + 3)
+  return menuDurationUnits.slice(start, start + 3)
 }
 
 // two significant digits, without rounding away integer digits (365, not 370), up to toPrecision's limit of 100

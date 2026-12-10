@@ -1,6 +1,6 @@
-import { DateUnit } from "../../utilities/date-utils"
+import { DateUnit, MenuDurationUnit } from "../../utilities/date-utils"
 import { ISliderModel } from "./slider-model"
-import { AnimationDirections, AnimationModes, ISliderScaleType, SliderType, SliderWidthUnit } from "./slider-types"
+import { AnimationDirections, AnimationModes, ISliderScaleType, SliderType } from "./slider-types"
 
 // A slider's whole state, in the keys and encodings `get component` uses (e.g. the animation direction and mode as
 // indexes), so a plugin reads the same shape from a notification as from a request. The attribute and range are
@@ -17,7 +17,7 @@ export interface ISliderState {
   animationRate: number
   multipleOf?: number
   dateMultipleOfUnit: DateUnit
-  rangeWidthUnit?: SliderWidthUnit
+  rangeWidthUnit?: MenuDurationUnit
   dataContext?: string
   attribute?: string
   lowValue?: number

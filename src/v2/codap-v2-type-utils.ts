@@ -186,9 +186,11 @@ interface IExportV3PropsOptions {
   hotSpot?: ICodapV2MapHotSpotStorage
   includeLegendQuantiles?: boolean
   pointShape?: string
+  // a binned plot's bin width unit, when it has one
+  binWidthUnit?: string
 }
 export function exportV3Properties(props: IExportV3Properties, options?: IExportV3PropsOptions) {
-  const { axisTypes, hotSpot, includeLegendQuantiles, pointShape } = options || {}
+  const { axisTypes, binWidthUnit, hotSpot, includeLegendQuantiles, pointShape } = options || {}
   const _hasFilter = hasFilterFormula(props)
   // Only write legend quantile props into the v3 namespace when explicitly requested (maps). Graphs
   // round-trip the bin count via the native top-level numberOfLegendQuantiles, so a v3 copy would be
@@ -201,14 +203,16 @@ export function exportV3Properties(props: IExportV3Properties, options?: IExport
   // Only a non-default shape is worth writing; a document that never used the feature gains nothing.
   const _hasPointShape = pointShape != null && pointShape !== kDefaultPointShape
   const _hasHotSpot = hotSpot != null
-  return _hasFilter || _hasLegendQuantiles || _hasAxisTypes || _hasPointShape || _hasHotSpot
+  const _hasBinWidthUnit = binWidthUnit != null
+  return _hasFilter || _hasLegendQuantiles || _hasAxisTypes || _hasPointShape || _hasHotSpot || _hasBinWidthUnit
           ? {
               v3: {
                 ...(_hasFilter ? { filterFormula: props.filterFormula?.display } : {}),
                 ...legendStorage,
                 ...(axisTypes ? { axisTypes } : {}),
                 ...(_hasPointShape ? { pointShape } : {}),
-                ...(_hasHotSpot ? { hotSpot: { ...hotSpot } } : {})
+                ...(_hasHotSpot ? { hotSpot: { ...hotSpot } } : {}),
+                ...(_hasBinWidthUnit ? { binWidthUnit } : {})
               }
             }
           : {}
