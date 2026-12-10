@@ -3,7 +3,10 @@ import { kCaseTableTileType } from "../../components/case-table/case-table-defs"
 import { gDataBroker } from "../../models/data/data-broker"
 import { getSharedModelManager } from "../../models/tiles/tile-environment"
 import { CsvParseResult, downloadCsvFile } from "../../utilities/csv-import"
-import { diDataContextFromURLHandler, getFilenameFromUrl } from "./data-context-from-url-handler"
+import { getMetadataFromDataSet } from "../../models/shared/shared-data-utils"
+import {
+  diDataContextFromURLHandler, getDataSetNameFromUrl, uniqueImportName
+} from "./data-context-from-url-handler"
 import "../../components/case-table/case-table-registration"
 
 jest.mock("../../utilities/csv-import", () => {
@@ -153,28 +156,67 @@ describe("DataInteractive DataContextHandler", () => {
       expect(result.success).toBe(true)
       expect(gDataBroker.last?.title).toBe("Mammals")
     })
+
+    it("names, titles and records the source of an import as V2's importer did", async () => {
+      gDataBroker.setSharedModelManager(getSharedModelManager(appState.document)!)
+
+      mockedDownloadCsvFile.mockImplementation((url, onComplete, onError) => {
+        const parseResult: CsvParseResult = {
+            data: [{col1: "value1"}],
+            errors: [],
+            meta: { delimiter: "", linebreak: "", aborted: false, truncated: false, cursor: 0 }
+        }
+        onComplete(parseResult, "")
+      })
+
+      const petsUrl = "https://example.com/data/pets.csv"
+      const first = await handler.create!({}, {URL: petsUrl, showCaseTable: false})
+      expect(first.values).toMatchObject({ name: "pets", title: "pets" })
+      const pets = gDataBroker.getDataSetByName("pets")!
+      const metadata = getMetadataFromDataSet(pets)!
+      expect(metadata.source).toBe(petsUrl)
+      expect(new Date(metadata.importDate!).toISOString()).toBe(metadata.importDate)
+
+      // a second import of the same file gets a unique name
+      const second = await handler.create!({}, {URL: petsUrl, showCaseTable: false})
+      expect(second.values).toMatchObject({ name: "pets_1", title: "pets_1" })
+      const third = await handler.create!({}, {URL: petsUrl, showCaseTable: false})
+      expect(third.values).toMatchObject({ name: "pets_2" })
+      expect(gDataBroker.getDataSetByName("pets")).toBe(pets)
+
+      // a data: URL is named data
+      const dataUrl = await handler.create!({}, {URL: "data:text/csv,col1%0Avalue1", showCaseTable: false})
+      expect(dataUrl.values).toMatchObject({ name: "data", title: "data" })
+    })
   })
 })
 
-describe("getFilenameFromUrl", () => {
-  it("handles regular urls", () => {
-    expect(getFilenameFromUrl("https://example.com/myfile.txt")).toBe("myfile.txt")
-    expect(getFilenameFromUrl("https://example.com/folder/myfile.txt")).toBe("myfile.txt")
+describe("getDataSetNameFromUrl", () => {
+  it("uses the last part of the path without its extension, as V2 did", () => {
+    expect(getDataSetNameFromUrl("https://example.com/myfile.txt")).toBe("myfile")
+    expect(getDataSetNameFromUrl("https://example.com/folder/myfile.csv?x=1")).toBe("myfile")
+    expect(getDataSetNameFromUrl("https://example.com/myfile")).toBe("myfile")
+    expect(getDataSetNameFromUrl("https://example.com/data.2024.csv")).toBe("data.2024")
+    expect(getDataSetNameFromUrl("https://example.com/my%20file.csv")).toBe("my%20file")
+    expect(getDataSetNameFromUrl("myfile.txt")).toBe("myfile")
   })
 
-  it("handles files without extensions", () => {
-    expect(getFilenameFromUrl("https://example.com/myfile")).toBe("myfile")
+  it("uses the last folder for a path ending in /, and the URL when the path is empty", () => {
+    expect(getDataSetNameFromUrl("https://example.com/myfolder/")).toBe("myfolder")
+    expect(getDataSetNameFromUrl("https://example.com")).toBe("https://example.com")
+    expect(getDataSetNameFromUrl("https://example.com/")).toBe("https://example.com/")
   })
 
-  it("handles bare domains", () => {
-    expect(getFilenameFromUrl("https://example.com")).toBe("")
+  it("names a data: URL data", () => {
+    expect(getDataSetNameFromUrl("data:text/csv,a,b%0A1,2")).toBe("data")
   })
+})
 
-  it("handles folders", () => {
-    expect(getFilenameFromUrl("https://example.com/myfolder/")).toBe("")
-  })
-
-  it("handles relative urls", () => {
-    expect(getFilenameFromUrl("myfile.txt")).toBe("myfile.txt")
+describe("uniqueImportName", () => {
+  it("adds or increments a numeric suffix, as V2's importer did", () => {
+    expect(uniqueImportName("pets", [])).toBe("pets")
+    expect(uniqueImportName("pets", ["pets"])).toBe("pets_1")
+    expect(uniqueImportName("pets", ["pets", "pets_1"])).toBe("pets_2")
+    expect(uniqueImportName("pets_1", ["pets_1"])).toBe("pets_2")
   })
 })

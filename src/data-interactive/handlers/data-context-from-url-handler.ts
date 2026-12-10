@@ -1,5 +1,7 @@
 import { appState } from "../../models/app-state"
+import { gDataBroker } from "../../models/data/data-broker"
 import { dataContextCountChangedNotification } from "../../models/data/data-set-notifications"
+import { getMetadataFromDataSet } from "../../models/shared/shared-data-utils"
 import { convertParsedCsvToDataSet, CsvParseResult, downloadCsvFile } from "../../utilities/csv-import"
 import { t } from "../../utilities/translation/translate"
 import { registerDIHandler } from "../data-interactive-handler"
@@ -7,8 +9,27 @@ import { basicDataSetInfo } from "../data-interactive-type-utils"
 import { DIAsyncHandler, DIResources, DIUrl, DIValues } from "../data-interactive-types"
 import { errorResult, fieldRequiredResult } from "./di-results"
 
-export function getFilenameFromUrl(url: string) {
-  return new URL(url, window.location.href).pathname.split("/").pop()
+// The name V2 gave a data set imported from a URL: the last part of the URL's path, without its extension,
+// or the whole URL if that leaves nothing. A data: URL is named "data".
+export function getDataSetNameFromUrl(url: string) {
+  let parsedUrl: URL
+  try {
+    parsedUrl = new URL(url, window.location.href)
+  } catch {
+    return url
+  }
+  if (parsedUrl.protocol === "data:") return "data"
+  return parsedUrl.pathname.replace(/\/$/, "").replace(/.*\//, "").replace(/\.[^.]*$/, "") || url
+}
+
+// As V2's importer did, adds or increments a numeric suffix until the name is unused: pets, pets_1, pets_2
+export function uniqueImportName(name: string, existingNames: string[]) {
+  let newName = name
+  while (existingNames.includes(newName)) {
+    const match = /^(.*)_([0-9]+)$/.exec(newName)
+    newName = match ? `${match[1]}_${Number(match[2]) + 1}` : `${newName}_1`
+  }
+  return newName
 }
 
 export const diDataContextFromURLHandler: DIAsyncHandler = {
@@ -30,13 +51,21 @@ export const diDataContextFromURLHandler: DIAsyncHandler = {
       try {
         downloadCsvFile(url,
           (results: CsvParseResult) => {
-            const filename = getFilenameFromUrl(url)
-            const ds = convertParsedCsvToDataSet(results, filename || url)
+            const existingNames = Array.from(gDataBroker.dataSets.values()).map(dataSet => dataSet.name)
+            const name = uniqueImportName(getDataSetNameFromUrl(url), existingNames)
+            const ds = convertParsedCsvToDataSet(results, name)
             if (ds) {
-              if (values.title && typeof values.title === "string") ds.setTitle(values.title)
+              // convertParsedCsvToDataSet drops anything that looks like an extension, as in "data.2024"
+              ds.setName(name)
+              // V2's importer titled the data set with its name
+              ds.setTitle(values.title && typeof values.title === "string" ? values.title : name)
               const createDefaultTile = values.showCaseTable !== false
               appState.document.applyModelChange(() => {
                 appState.document.content?.importDataSet(ds, { createDefaultTile })
+                // V2's importer recorded where and when the data came from
+                const metadata = getMetadataFromDataSet(ds)
+                metadata?.setSource(url)
+                metadata?.setImportDate(new Date().toISOString())
               }, { notify: dataContextCountChangedNotification })
               resolve({
                 success: true,
