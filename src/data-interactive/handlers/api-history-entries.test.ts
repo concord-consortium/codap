@@ -17,6 +17,7 @@ import { getUndoStringKey } from "../../models/history/codap-undo-types"
 import { TreeManager } from "../../models/history/tree-manager"
 import { getSharedModelManager } from "../../models/tiles/tile-environment"
 import { setupTestDataset } from "../../test/dataset-test-utils"
+import { toV2Id } from "../../utilities/codap-utils"
 import { CsvParseResult, downloadCsvFile } from "../../utilities/csv-import"
 import { initiateGenericImport } from "../../utilities/generic-import"
 import { processAction } from "../data-interactive-request-processor"
@@ -185,18 +186,38 @@ describe("plugin API requests that change the document", () => {
     expect(tileCount()).toBe(countBefore + 1)
   })
 
-  it("create component calculator when one is showing hides it, labeled as a hide, as in V2", async () => {
+  it("create component calculator when one is showing leaves it showing and adds no undo entry", async () => {
     const content = document.content!
     const calculator = () => content.getTilesOfType("Calculator")[0]
     if (!calculator() || content.isTileHidden(calculator().id)) {
       await undoEntriesAdded("create", "component", { type: "calculator" })
     }
     expect(content.isTileHidden(calculator().id)).toBe(false)
-    expect(await undoEntriesAdded("create", "component", { type: "calculator" })).toBe(1)
-    expect(getUndoStringKey(undoManager())).toBe("DG.Undo.toggleComponent.delete.calcView")
+    await historySettled()
+    const levels = undoManager().undoLevels
+    const snapshotBefore = JSON.stringify(getSnapshot(document))
+    const result = await processAction({ action: "create", resource: "component", values: { type: "calculator" } })
+    expect(result).toEqual({ success: true, values: { id: toV2Id(calculator().id), title: "Calculator",
+      type: "calculator" } })
+    await historySettled()
+    expect(JSON.stringify(getSnapshot(document))).toBe(snapshotBefore)
+    expect(undoManager().undoLevels).toBe(levels)
+  })
+
+  it("create component calculator when one is hidden shows it, labeled as a show, as in V2", async () => {
+    const content = document.content!
+    const calculator = () => content.getTilesOfType("Calculator")[0]
+    if (!calculator()) await undoEntriesAdded("create", "component", { type: "calculator" })
+    if (!content.isTileHidden(calculator().id)) {
+      await processAction({ action: "delete", resource: `component[${toV2Id(calculator().id)}]` })
+      await historySettled()
+    }
     expect(content.isTileHidden(calculator().id)).toBe(true)
-    await undo()
+    expect(await undoEntriesAdded("create", "component", { type: "calculator" })).toBe(1)
+    expect(getUndoStringKey(undoManager())).toBe("DG.Undo.toggleComponent.add.calcView")
     expect(content.isTileHidden(calculator().id)).toBe(false)
+    await undo()
+    expect(content.isTileHidden(calculator().id)).toBe(true)
   })
 
   it("create and delete component are logged, as from the toolbar and close box", async () => {

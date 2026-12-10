@@ -41,6 +41,17 @@ describe("DataInteractive ComponentHandler Calculator", () => {
     const result2Values = result2.values as DIComponentInfo
     expect(result2Values.id).toBe(resultValues.id)
 
+    // Creating a calculator that is showing leaves it showing and announces nothing
+    const broadcastSpy = jest.spyOn(documentContent, "broadcastMessage")
+    try {
+      const result3 = handler.create!({}, { type: "calculator" })
+      expect(result3).toEqual({ success: true, values: { id: resultValues.id, title: "calc", type: "calculator" } })
+      expect(documentContent.isTileHidden(tile.id)).toBe(false)
+      expect(broadcastSpy).not.toHaveBeenCalled()
+    } finally {
+      broadcastSpy.mockRestore()
+    }
+
     testGetComponent(tile, handler)
 
     // Test update with common properties

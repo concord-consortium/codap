@@ -113,6 +113,33 @@ describe("DataInteractive ComponentHandler Map", () => {
     documentContent.removeSharedModelsAndTiles(sharedDataSets, [tile, tile2])
   })
 
+  it("get reports center, zoom, legend attribute and geoRaster, which update sets", () => {
+    const _dataSet = DataSet.create({ name: "sites" })
+    ;["lat", "long", "kind"].forEach(attrName => _dataSet.addAttribute({ name: attrName }))
+    const { sharedDataSet } = documentContent.createDataSet(getSnapshot(_dataSet))
+    sharedDataSet.dataSet.addCases([{ lat: 42, long: -71, kind: "a" }], { canonicalize: true })
+    const result = handler.create!({}, { type: "map" })
+    const tile = documentContent.tileMap.get(toV3Id(kMapIdPrefix, (result.values as DIComponentInfo).id!))!
+    const getValues = () => handler.get!({ component: tile }).values as V2Map
+
+    // a map not yet shown has no zoom
+    expect(getValues()).toMatchObject({ dataContext: "sites", zoom: undefined, legendAttributeName: undefined,
+      geoRaster: undefined })
+
+    const geoRaster = { type: "png", url: "https://example.com/raster.png", opacity: 0.3 }
+    expect(handler.update!({ component: tile },
+      { center: [42.5, -71.5], zoom: 6, legendAttributeName: "kind", geoRaster }).success).toBe(true)
+    expect(getValues()).toMatchObject({ dataContext: "sites", center: [42.5, -71.5], zoom: 6,
+      legendAttributeName: "kind", geoRaster })
+
+    // a hidden layer's legend isn't reported
+    const layer = (tile.content as IMapContentModel).layers.find(aLayer => aLayer.data) as IMapLayerModel
+    layer.setVisibility(false)
+    expect(getValues().legendAttributeName).toBeUndefined()
+
+    documentContent.removeSharedModelsAndTiles([sharedDataSet], [tile])
+  })
+
   it("refuses a data context or legend attribute that isn't found, and creates or changes nothing", () => {
     const _places = DataSet.create({ name: "places" })
     ;["lat", "long", "color"].forEach(name => _places.addAttribute({ name }))

@@ -6,7 +6,7 @@ import { appState } from "../../models/app-state"
 import { isFreeTileRow } from "../../models/document/free-tile-row"
 import { getTileComponentInfo } from "../../models/tiles/tile-component-info"
 import { toV3Id } from "../../utilities/codap-utils"
-import { kV2GameType, kV2GuideViewType, kV2ImageComponentViewType } from "./web-view-defs"
+import { kV2GameType, kV2GuideViewType, kV2ImageComponentViewType, kV2ImageType } from "./web-view-defs"
 import { IWebViewModel, isWebViewModel } from "./web-view-model"
 import {
   kDefaultWebViewHeight, kDefaultWebViewWidth, kWebViewIdPrefix
@@ -223,5 +223,59 @@ describe("DataInteractive ComponentHandler WebView and Game", () => {
     expect(guideModel.pages.length).toBe(3)
     expect(guideModel.pageIndex).toBe(1)
     expect(guideModel.url).toBe("https://b.com")
+  })
+
+  it("create makes the kind of web view requested, as V2's separate components did", () => {
+    const createWebView = (values: Record<string, unknown>) => {
+      const result = handler.create!({}, values)
+      expect(result.success).toBe(true)
+      const tile = documentContent.tileMap.get(toV3Id(kWebViewIdPrefix, (result.values as DIComponentInfo).id!))!
+      return { result, tile, model: tile.content as IWebViewModel }
+    }
+    const reportedType = (tile: ReturnType<typeof createWebView>["tile"]) =>
+      (handler.get!({ component: tile }).values as V2WebView).type
+
+    // a game is a plugin before it connects
+    const game = createWebView({ type: kV2GameType, URL: "https://example.com/plugin/" })
+    expect(game.model.subType).toBe("plugin")
+    expect(reportedType(game.tile)).toBe(kV2GameType)
+
+    // a plain web view has no kind
+    const webView = createWebView({ type: "webView", URL: "https://example.com/page" })
+    expect(webView.model.subType).toBeUndefined()
+    expect(reportedType(webView.tile)).toBe("webView")
+
+    // a guide gets its pages and shows the current one; closing it hides it
+    const items = [
+      { itemTitle: "One", url: "https://example.com/one" },
+      { itemTitle: "Two", url: "https://example.com/two" }
+    ]
+    const guide = createWebView({ type: kV2GuideViewType, items, currentItemIndex: 1 })
+    expect(guide.model.isGuide).toBe(true)
+    expect(guide.model.pages.map(page => page.title)).toEqual(["One", "Two"])
+    expect(guide.model.pageIndex).toBe(1)
+    expect(guide.model.url).toBe("https://example.com/two")
+    const guideValues = handler.get!({ component: guide.tile }).values as V2Guide
+    expect(guideValues).toMatchObject({ type: kV2GuideViewType, currentItemIndex: 1, items })
+    expect(handler.update!({ component: guide.tile }, { currentItemIndex: 0 }).success).toBe(true)
+    expect(guide.model.url).toBe("https://example.com/one")
+    expect(handler.delete!({ component: guide.tile }).success).toBe(true)
+    expect(documentContent.tileMap.has(guide.tile.id)).toBe(true)
+    expect(documentContent.isTileHidden(guide.tile.id)).toBe(true)
+
+    // a guide with no items, or an index past the end
+    expect(createWebView({ type: kV2GuideViewType, URL: "https://example.com/guide" }).model)
+      .toMatchObject({ subType: "guide", pageIndex: 0, url: "https://example.com/guide" })
+    expect(createWebView({ type: kV2GuideViewType, items, currentItemIndex: 5 }).model.pageIndex).toBe(1)
+
+    // an image, by either name, reports as imageComponentView; the reply echoes the type sent, as V2's did
+    const imageUrl = "https://example.com/images/picture.png"
+    for (const type of [kV2ImageType, kV2ImageComponentViewType]) {
+      const image = createWebView({ type, URL: imageUrl })
+      expect((image.result.values as DIComponentInfo).type).toBe(type)
+      expect(image.model.isImage).toBe(true)
+      expect(image.model.url).toBe(imageUrl)
+      expect(reportedType(image.tile)).toBe(kV2ImageComponentViewType)
+    }
   })
 })

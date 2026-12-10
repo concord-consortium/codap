@@ -7,10 +7,9 @@ import { kMapTileType, kV2MapType } from "../components/map/map-defs"
 import { kSliderTileType, kV2SliderType } from "../components/slider/slider-defs"
 import { kTextTileType, kV2TextDIType } from "../components/text/text-defs"
 import {
-  kV2GameType, kV2GuideViewType, kV2ImageComponentViewType, kV2WebViewType, kWebViewTileType
+  kV2GameType, kV2GuideViewType, kV2ImageComponentViewType, kV2ImageType, kV2WebViewType, kWebViewTileType
 } from "../components/web-view/web-view-defs"
 
-// export const kV2ImageType = "image"
 // export const kV2TextType = "text"
 
 export const kComponentTypeV3ToV2Map: Record<string, string> = {
@@ -78,7 +77,8 @@ export const kV2DITypeToLifecycleNameMap: Record<string, string> = {
 export const kComponentTypeV2ToV3Map: Record<string, string> = {
   [kV2GameType]: kWebViewTileType,
   [kV2GuideViewType]: kWebViewTileType,
-  [kV2ImageComponentViewType]: kWebViewTileType
+  [kV2ImageComponentViewType]: kWebViewTileType,
+  [kV2ImageType]: kWebViewTileType
 }
 for (const key in kComponentTypeV3ToV2Map) {
   kComponentTypeV2ToV3Map[kComponentTypeV3ToV2Map[key]] = key
@@ -236,6 +236,10 @@ export interface V2WebView extends V2Component {
   type: "webView"
   URL?: string
 }
+export interface V2Image extends V2Component {
+  type: "image" | "imageComponentView"
+  URL?: string
+}
 
 export type V2SpecificComponent = V2Calculator | V2CaseCard | V2CaseTable | V2Game | V2Graph | V2Guide | V2Map |
-  V2Slider | V2Text | V2WebView
+  V2Slider | V2Text | V2WebView | V2Image
