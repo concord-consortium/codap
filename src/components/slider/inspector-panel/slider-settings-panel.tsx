@@ -182,7 +182,10 @@ export const SliderSettingsPalette =
                 value={sliderModel.dateMultipleOfUnit}
                 onChange={handleDateMultipleOfUnitChange}
               >
-                <Button className="slider-select direction" data-testid="slider-date-unit">
+                <Button
+                  className="inspector-select-button attached-select-button direction"
+                  data-testid="slider-date-unit"
+                >
                   {getDateUnitLabel(sliderModel.dateMultipleOfUnit, multiplesCount)}
                   <span aria-hidden="true" className="select-arrow">▾</span>
                 </Button>
@@ -253,7 +256,7 @@ export const SliderSettingsPalette =
               onChange={handleAnimationDirectionChange}
               className="slider-select-container"
             >
-              <Button className="slider-select direction" data-testid="slider-animation-direction">
+              <Button className="inspector-select-button direction" data-testid="slider-animation-direction">
                 <SelectValue />
                 <span aria-hidden="true" className="select-arrow">▾</span>
               </Button>
@@ -276,7 +279,7 @@ export const SliderSettingsPalette =
               onChange={handleSliderAnimationModeChange}
               className="slider-select-container"
             >
-              <Button className="slider-select mode" data-testid="slider-animation-repetition">
+              <Button className="inspector-select-button mode" data-testid="slider-animation-repetition">
                 <SelectValue />
                 <span aria-hidden="true" className="select-arrow">▾</span>
               </Button>

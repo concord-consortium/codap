@@ -163,7 +163,7 @@ export const SliderConfigPalette =
               value={sliderType}
               onChange={handleTypeChange}
             >
-              <Button className="slider-select slider-type" data-testid="slider-type-button">
+              <Button className="inspector-select-button slider-type" data-testid="slider-type-button">
                 <SelectValue />
                 <span aria-hidden="true" className="select-arrow">▾</span>
               </Button>
@@ -216,9 +216,13 @@ export const SliderConfigPalette =
                   onChange={handleUnitChange}
                   isDisabled={!isBound}
                 >
-                  <Button ref={unitButtonRef} className="slider-select slider-date-unit"
-                          onBlur={handleWidthControlBlur} onKeyDown={discardWidthEditOnEscape}
-                          data-testid="slider-range-width-unit">
+                  <Button
+                    ref={unitButtonRef}
+                    className="inspector-select-button attached-select-button slider-date-unit"
+                    onBlur={handleWidthControlBlur}
+                    onKeyDown={discardWidthEditOnEscape}
+                    data-testid="slider-range-width-unit"
+                  >
                     {/* a SelectValue, so the unit is part of the button's accessible name */}
                     <SelectValue>{isBound ? unitLabel : ""}</SelectValue>
                     <span aria-hidden="true" className="select-arrow">▾</span>

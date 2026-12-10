@@ -369,7 +369,7 @@ export const DisplayConfigPalette = observer(function DisplayConfigPanel(props: 
                       value={binWidthUnit}
                       onChange={handleBinWidthUnitChange}
                     >
-                      <Button className="bin-width-unit-button" data-testid="graph-bin-width-unit">
+                      <Button className="inspector-select-button" data-testid="graph-bin-width-unit">
                         {/* a SelectValue, so the unit is part of the button's accessible name */}
                         <SelectValue>{getDateUnitLabel(binWidthUnit, Number(binWidthInput))}</SelectValue>
                         <span aria-hidden="true" className="select-arrow">▾</span>
