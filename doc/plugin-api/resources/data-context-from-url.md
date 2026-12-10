@@ -1,6 +1,6 @@
 # dataContextFromURL
 
-> **Applies to:** CODAP v3 · **Verified:** 2026-10-21
+> **Applies to:** CODAP v3 · **Verified:** 2026-12-08
 > · Parts of this page are generated — see [conventions](../conventions.md).
 
 Creates a new data context from a CSV file on the web. CODAP downloads the file and imports it,
@@ -47,25 +47,31 @@ Creating is the exception to the defaulting rule: the data context does not exis
 | Property | Type | Notes |
 |---|---|---|
 | `URL` | string | Required, and spelled in capitals. The address of a CSV file. The server must allow requests from other origins, or the download fails |
-| `title` | string | Optional. The new data context's title. New in v3 |
+| `title` | string | Optional. The new data context's title. Without it, the title is the name. New in v3 |
 | `showCaseTable` | boolean | Optional. `false` imports the data without opening a case table for it. New in v3 |
 
 The first row of the file names the attributes, and each later row becomes one item, in a data
-context with a single collection. The data context's name is the last part of the URL's path,
-without its extension, exactly as it appears in the URL: `https://example.org/data/pets.csv`
-makes a data context named `pets`, and a name containing `%20` keeps it. If a data context with
-that name already exists, v2 made the new name unique, such as `pets_1`; v3 currently does not
-(see [Known limitations](#known-limitations)), so look the new data context up by its `id`.
+context with a single collection. As in v2:
+
+- **Name.** The data context's name is the last part of the URL's path, without its extension,
+  exactly as it appears in the URL: `https://example.org/data/pets.csv` makes a data context named
+  `pets`, and a name containing `%20` keeps it. A path ending in `/` uses its last folder, and a
+  URL with no path uses the whole URL. A `data:` URL makes a data context named `data`.
+- **Unique name.** If a data context with that name already exists, CODAP adds a number: a second
+  `pets` becomes `pets_1`, and a third `pets_2`. Use the name or `id` in the reply to find it.
+- **Title.** The title is the name, unless you give a `title`.
+- **Metadata.** The data context's `source` is the URL, and its `importDate` the time of the
+  import, as an ISO 8601 string. [`get dataContext`](data-context.md) returns both in `metadata`.
 
 By default CODAP opens a case table for the new data context, as v2 did.
 
 ### What `create` returns
 
 **The reply arrives only once the file has been downloaded and imported.** It carries the new
-data context's `name` and `id`, and its `title` if you gave one:
+data context's `name`, `id` and `title`:
 
 ```json
-{ "success": true, "values": { "name": "pets", "id": 64 } }
+{ "success": true, "values": { "name": "pets", "id": 64, "title": "pets" } }
 ```
 
 The `values` are new in v3: v2 replied `{ "success": true }` at once, before it had downloaded
@@ -115,19 +121,17 @@ sendRequest({
 
 ## Known limitations
 
-**A second import with the same name is not renamed.** v2 gave the new data context a unique
-name, such as `pets_1`. v3 gives it the same name as the existing one, so selecting by name finds
-only one of them. This is a known bug.
+**No question about adding to or replacing data.** v2 imported through a separate importer, which
+asked the user what to do first in two cases. When the file's attributes matched an existing data
+context's, the user could add the rows to it, replace its data, or make a new data context. When
+the file had more than 5000 rows, the user could import them all or only a sample. v3 always
+imports every row into a new data context. This is a known bug.
 
-**Other differences from v2's import.** v2 ran the import through a separate importer, which also
-set the data context's title to its name, recorded the URL and import date in its metadata, read
-a header such as `Mass (kg)` as the attribute `Mass` with unit `kg`, and, for a file whose
-attributes matched an existing data context's or with more than 5000 rows, asked the user whether
-to add to or replace that data context. v3 does none of these. These are known bugs.
-
-**A `data:` URL gets an odd name.** v2 named a data context imported from a `data:` URL `data`.
-v3 names it from the text after the URL's last `/`, which for a `data:` URL is part of the data
-itself. Give such an import a `title`, or rename the data context afterwards.
+**Annotations in comment lines are skipped.** A CSV file that CODAP exports starts with lines
+beginning `#`, describing the data context and each attribute, such as
+`# attribute -- name: Mass, unit: kg`. v2's importer read them, setting the data context's
+source and description and each attribute's unit, description, type, formula, precision and
+editability. v3 skips these lines. This is a known bug.
 
 ## Notifications
 
