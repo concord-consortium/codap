@@ -27,9 +27,7 @@ export function maxBinsForAxis(axisPixels: number) {
   return Math.floor(axisPixels / kMinBinScreenWidth)
 }
 
-// The smallest bin width that keeps every bin at least kMinBinScreenWidth wide, whatever the alignment. It depends
-// only on the data's range and the axis length, not on the axis's current domain, so a given entry is always
-// adjusted the same way. Bins of width w number fewer than range / w + 2 (a partial bin at each end).
+// The smallest bin width that keeps every bin at least kMinBinScreenWidth wide, whatever the alignment.
 // An axis too short for more than three such bins still has a minimum: the whole range, so there are only two or three
 // bins, however small the tile. An axis with no length (not yet laid out) has none.
 export function minBinWidthForAxis(dataRange: number, axisPixels: number) {

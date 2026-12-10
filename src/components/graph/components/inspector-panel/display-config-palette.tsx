@@ -100,8 +100,8 @@ export const DisplayConfigPalette = observer(function DisplayConfigPanel(props: 
   const binWidthUnitSeconds = isDateBins ? durationUnitSeconds(binWidthUnit) : 1
   // twelve significant digits hide floating-point noise, e.g. in 7200 / 3600
   const binWidthDisplay = isDateBins && binDetails?.binWidth != null
-                            ? String(Number((binDetails.binWidth / binWidthUnitSeconds).toPrecision(12)))
-                            : String(binDetails?.binWidth)
+    ? String(Number((binDetails.binWidth / binWidthUnitSeconds).toPrecision(12)))
+    : String(binDetails?.binWidth)
   const pointsFusedIntoBars = graphModel?.pointsFusedIntoBars
   const showPointDisplayType = graphModel?.plot?.showDisplayTypeSelection
   const showFuseIntoBars = graphModel?.plot?.showFusePointsIntoBars
@@ -215,8 +215,9 @@ export const DisplayConfigPalette = observer(function DisplayConfigPanel(props: 
       setBinOption(option, value)
     }, {
       log: logMessageWithReplacement(
-                  "change %@ from %@ to %@",
-                  { changedProperty: option, fromValue: initialValue, toValue: value }),
+        "change %@ from %@ to %@",
+        { changedProperty: option, fromValue: initialValue, toValue: value }
+      ),
       undoStringKey: option === "binWidth" ? "DG.Undo.graph.changeBinWidth" : "DG.Undo.graph.changeBinAlignment",
       redoStringKey: option === "binWidth" ? "DG.Redo.graph.changeBinWidth" : "DG.Redo.graph.changeBinAlignment",
       notify: tile ? tileNotification(`change bin parameter`, {}, tile) : undefined
@@ -244,11 +245,14 @@ export const DisplayConfigPalette = observer(function DisplayConfigPanel(props: 
 
   const handleBinWidthUnitChange = (newUnit: React.Key | null) => {
     if (!binnedPlot || !isFixedBinWidthUnit(newUnit) || newUnit === binWidthUnit) return
+
     graphModel?.applyModelChange(() => {
       binnedPlot.setBinWidthUnit(newUnit)
     }, {
-      log: logMessageWithReplacement("change %@ from %@ to %@",
-              { changedProperty: "binWidthUnit", fromValue: binWidthUnit, toValue: newUnit }),
+      log: logMessageWithReplacement(
+        "change %@ from %@ to %@",
+        { changedProperty: "binWidthUnit", fromValue: binWidthUnit, toValue: newUnit }
+      ),
       undoStringKey: "DG.Undo.graph.changeBinWidth",
       redoStringKey: "DG.Redo.graph.changeBinWidth",
       notify: tile ? tileNotification(`change bin parameter`, {}, tile) : undefined
