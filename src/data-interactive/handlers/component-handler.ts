@@ -69,6 +69,7 @@ const kShelfUndoTypes = new Set(["calculator", "graph", "map", "slider", "text"]
 // and these types aren't on the toolbar, or its strings differ from V2's
 const kCreateUndoStrings: Record<string, string> = {
   game: "game.add",
+  image: "imageComponent.show",
   imageComponentView: "imageComponent.show",
   webView: "webView.show"
 }
@@ -97,10 +98,15 @@ export const diComponentHandler: DIHandler = {
       const y = isPositionObject ? position.top : undefined
       let tile: Maybe<ITileModel>
       // As the toolbar does, including the calculator's hide when one is showing, which V2 labeled a hide
-      const { showHide, undoStringKey, redoStringKey, log } =
-        getCreateTileHistoryOptions(kComponentTypeV2ToV3Map[type], document.content)
+      const historyOptions = getCreateTileHistoryOptions(kComponentTypeV2ToV3Map[type], document.content)
+      const { undoStringKey, redoStringKey } = historyOptions
+      // A singleton already showing that the request leaves showing (the calculator) changes nothing to undo,
+      // announce or log
+      const isUnchanged = historyOptions.showHide === "hide" && _options.setSingletonHidden === false
+      const showHide = isUnchanged ? undefined : historyOptions.showHide
+      const log = isUnchanged ? undefined : historyOptions.log
       const undoStrings = kCreateUndoStrings[type]
-      const undoOptions = kShelfUndoTypes.has(type)
+      const undoOptions = isUnchanged ? {} : kShelfUndoTypes.has(type)
         ? { undoStringKey, redoStringKey }
         : undoStrings ? { undoStringKey: `DG.Undo.${undoStrings}`, redoStringKey: `DG.Redo.${undoStrings}` } : {}
       return document.applyModelChange(() => {
@@ -131,7 +137,7 @@ export const diComponentHandler: DIHandler = {
         // producing no notification (the helpers return undefined for falsy tile).
         // openCaseTableNotification no-ops for non-case-table tiles, so it's safe to call
         // unconditionally here (V2-plugin compat for the case-table create path, CODAP-1353).
-        notify: [() => createTileNotification(tile), () => openCaseTableNotification(tile)],
+        notify: isUnchanged ? undefined : [() => createTileNotification(tile), () => openCaseTableNotification(tile)],
         // undoing removes the component, or hides or shows the calculator again, as the toolbar does;
         // redoing repeats the original
         undoNotify: () => showHide

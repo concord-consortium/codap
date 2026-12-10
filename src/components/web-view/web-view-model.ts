@@ -27,7 +27,7 @@ export const WebPageModel = types.model("WebPageModel", {
   url: types.maybe(types.string)
 })
 
-function clampPageIndex(index: number, pageCount = 0): number {
+export function clampPageIndex(index: number, pageCount = 0): number {
   const maxIndex = Math.max(0, pageCount - 1)
   return Math.max(0, Math.min(index, maxIndex))
 }

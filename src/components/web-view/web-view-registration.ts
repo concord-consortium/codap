@@ -1,6 +1,6 @@
 import { SetRequired } from "type-fest"
 import WebPageIcon from "../../assets/icons/web-page-icon.svg"
-import { V2Game, V2Guide, V2WebView } from "../../data-interactive/data-interactive-component-types"
+import { V2Game, V2Guide, V2Image, V2WebView } from "../../data-interactive/data-interactive-component-types"
 import { DIComponentHandler, registerComponentHandler } from "../../data-interactive/handlers/component-handler"
 import { IFreeTileLayout } from "../../models/document/free-tile-row"
 import { registerTileComponentInfo } from "../../models/tiles/tile-component-info"
@@ -17,10 +17,10 @@ import {
   isV2WebViewComponent
 } from "../../v2/codap-v2-types"
 import {
-  kImporterPluginHeight, kV2GameType, kV2GuideViewType, kV2ImageComponentViewType, kV2WebViewType,
+  kImporterPluginHeight, kV2GameType, kV2GuideViewType, kV2ImageComponentViewType, kV2ImageType, kV2WebViewType,
   kWebViewTileType, WebViewSubType
 } from "./web-view-defs"
-import { isWebViewModel, IWebViewSnapshot, WebViewModel } from "./web-view-model"
+import { clampPageIndex, isWebViewModel, IWebViewSnapshot, WebViewModel } from "./web-view-model"
 import { kSubTypeToV2TypeMap, webViewV2Type } from "./web-view-types"
 import { WebViewComponent } from "./web-view"
 import { WebViewInspector } from "./web-view-inspector"
@@ -292,10 +292,28 @@ function importImageComponentView(args: V2TileImportArgs) {
 }
 registerV2TileImporter("DG.ImageComponentView", importImageComponentView)
 
+// The kind of web view each V2 type creates, as V2's separate classes did; a webView has none
+const kV2TypeToSubType: Partial<Record<string, WebViewSubType>> = {
+  [kV2GameType]: "plugin",
+  [kV2GuideViewType]: "guide",
+  [kV2ImageComponentViewType]: "image",
+  [kV2ImageType]: "image"
+}
+
 const webViewComponentHandler: DIComponentHandler = {
-  create({ values }) {
-    const { URL } = values as V2WebView
-    return { content: { type: kWebViewTileType, url: URL } as SetRequired<IWebViewSnapshot, "type"> }
+  create({ type, values }) {
+    const { URL } = values as V2WebView | V2Game | V2Image
+    const subType = kV2TypeToSubType[type]
+    if (subType === "guide") {
+      // a guide shows its current page
+      const { items, currentItemIndex } = values as V2Guide
+      const pages = items?.map(item => ({ title: item.itemTitle, url: item.url })) ?? []
+      const pageIndex = clampPageIndex(currentItemIndex ?? 0, pages.length)
+      const content: SetRequired<IWebViewSnapshot, "type"> =
+        { type: kWebViewTileType, subType, pages, pageIndex, url: pages[pageIndex]?.url ?? URL }
+      return { content }
+    }
+    return { content: { type: kWebViewTileType, subType, url: URL } as SetRequired<IWebViewSnapshot, "type"> }
   },
 
   get(content) {
@@ -354,4 +372,5 @@ const webViewComponentHandler: DIComponentHandler = {
 registerComponentHandler(kV2GameType, webViewComponentHandler)
 registerComponentHandler(kV2GuideViewType, webViewComponentHandler)
 registerComponentHandler(kV2ImageComponentViewType, webViewComponentHandler)
+registerComponentHandler(kV2ImageType, webViewComponentHandler)
 registerComponentHandler(kV2WebViewType, webViewComponentHandler)
