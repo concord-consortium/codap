@@ -1,11 +1,12 @@
 # dataContextFromURL
 
-> **Applies to:** CODAP v3 · **Verified:** 2026-12-08
+> **Applies to:** CODAP v3 · **Verified:** 2026-12-10
 > · Parts of this page are generated — see [conventions](../conventions.md).
 
-Creates a new data context from a CSV file on the web. CODAP downloads the file and imports it,
-just as when the user opens a CSV file from a URL. Plugins use it to bring a published data set
-into the document without downloading and parsing the file themselves.
+Creates a new data context from a CSV file on the web. CODAP opens its Importer, which downloads
+the file and imports it, just as when the user imports a CSV file from a URL. Plugins use it to
+bring a published data set into the document without downloading and parsing the file
+themselves.
 
 To build a data context from data your plugin already has, use [`dataContext`](data-context.md)
 and then [`item`](item.md) instead.
@@ -33,8 +34,11 @@ and then [`item`](item.md) instead.
 <!-- END GENERATED: selectors -->
 
 <!-- BEGIN GENERATED: scope -->
-This resource is scoped to a data context. Omitting one selects `#default`, your plugin's
-own data context — see [the index](../README.md#the-default-data-context).
+This resource's handler does not read a data context itself. CODAP still resolves one —
+defaulting to `#default` when the selector omits it — and uses it to resolve any
+`collection` or `attribute` segment earlier in the selector. Naming a different
+`dataContext` therefore changes what this resource returns only when the selector
+contains such a segment.
 <!-- END GENERATED: scope -->
 
 Creating is the exception to the defaulting rule: the data context does not exist yet, so
@@ -47,62 +51,61 @@ Creating is the exception to the defaulting rule: the data context does not exis
 | Property | Type | Notes |
 |---|---|---|
 | `URL` | string | Required, and spelled in capitals. The address of a CSV file. The server must allow requests from other origins, or the download fails |
-| `title` | string | Optional. The new data context's title. Without it, the title is the name. New in v3 |
-| `showCaseTable` | boolean | Optional. `false` imports the data without opening a case table for it. New in v3 |
+| `showCaseTable` | boolean | Optional. Meant to let `false` import the data without opening a case table, but a case table always opens; see [Known limitations](#known-limitations) |
+
+As in v2, CODAP opens the Importer, hidden, with the URL and a name for the data context, and the
+Importer does the rest:
+
+- **Name.** The name is the last part of the URL's path, without its extension, exactly as it
+  appears in the URL: `https://example.org/data/pets.csv` makes a data context named `pets`, and a
+  name containing `%20` keeps it. A path ending in `/` uses its last folder, and a URL with no
+  path uses the whole URL. A `data:` URL makes a data context named `data`.
+- **Unique name.** If a data context with that name already exists, the Importer adds a number: a
+  second `pets` becomes `pets_1`, and a third `pets_2`.
+- **Title.** The title is the name.
+- **Metadata.** The data context's `source` is the URL, and its `importDate` the time of the
+  import. [`get dataContext`](data-context.md) returns both in `metadata`.
+- **Annotations.** Lines at the start of the file that begin with `#`, as in a file CODAP
+  exported, set the data context's description and source and each attribute's unit,
+  description, type, formula, precision and editability.
+- **Questions for the user.** When the file's attributes match an existing data context's, the
+  Importer shows itself and asks whether to add the rows to it, replace its data, or make a new
+  data context. When the file has more than 5000 rows, it asks whether to import them all or only
+  a sample. Otherwise it imports every row into a new data context and opens a case table for it.
 
 The first row of the file names the attributes, and each later row becomes one item, in a data
-context with a single collection. As in v2:
-
-- **Name.** The data context's name is the last part of the URL's path, without its extension,
-  exactly as it appears in the URL: `https://example.org/data/pets.csv` makes a data context named
-  `pets`, and a name containing `%20` keeps it. A path ending in `/` uses its last folder, and a
-  URL with no path uses the whole URL. A `data:` URL makes a data context named `data`.
-- **Unique name.** If a data context with that name already exists, CODAP adds a number: a second
-  `pets` becomes `pets_1`, and a third `pets_2`. Use the name or `id` in the reply to find it.
-- **Title.** The title is the name, unless you give a `title`.
-- **Metadata.** The data context's `source` is the URL, and its `importDate` the time of the
-  import, as an ISO 8601 string. [`get dataContext`](data-context.md) returns both in `metadata`.
-
-By default CODAP opens a case table for the new data context, as v2 did.
+context with a single collection.
 
 ### What `create` returns
 
-**The reply arrives only once the file has been downloaded and imported.** It carries the new
-data context's `name`, `id` and `title`:
+**The reply arrives at once, before the file has been downloaded**, as in v2:
 
 ```json
-{ "success": true, "values": { "name": "pets", "id": 64, "title": "pets" } }
+{ "success": true }
 ```
 
-The `values` are new in v3: v2 replied `{ "success": true }` at once, before it had downloaded
-anything, so a v2 plugin learned of the new data context only from the
-`dataContextCountChanged` notification. A plugin that must also run there should not depend on
-`values`.
-
-Because CODAP processes a plugin's requests one at a time, your plugin's later requests wait
-until the import has finished. See [How CODAP processes requests](../guides/request-processing.md).
+It means only that the Importer has opened. To learn of the new data context, listen for the
+`dataContextCountChanged` notification (see [Notifications](#notifications)), then read
+[`dataContextList`](data-context-list.md). If the download fails, the Importer shows the user an
+error; the plugin is not told.
 
 ## Examples
 
-**Import a CSV file without opening a case table.**
+**Import a CSV file.**
 
 ```json
 {
   "action": "create",
   "resource": "dataContextFromURL",
-  "values": {
-    "URL": "https://example.org/data/pets.csv",
-    "title": "Class pets",
-    "showCaseTable": false
-  }
+  "values": { "URL": "https://example.org/data/pets.csv" }
 }
 ```
 
 ```json
-{ "success": true, "values": { "name": "pets", "id": 64, "title": "Class pets" } }
+{ "success": true }
 ```
 
-**Import a file and then read its structure.**
+**Import a CSV file, then find the new data context.**
 
 ```js
 // sendRequest stands for however your plugin sends requests — see "Sending requests and
@@ -111,49 +114,41 @@ sendRequest({
   action: "create",
   resource: "dataContextFromURL",
   values: { URL: "https://example.org/data/pets.csv" }
-}, result => {
-  if (!result.success) return console.warn(result.values?.error)
-  sendRequest({ action: "get", resource: `dataContext[${result.values.id}]` }, context => {
-    // context.values.collections describes what was imported
-  })
+})
+// later, on documentChangeNotice with operation dataContextCountChanged:
+sendRequest({ action: "get", resource: "dataContextList" }, result => {
+  // result.values lists the data contexts, the new one among them
 })
 ```
 
 ## Known limitations
 
-**No question about adding to or replacing data.** v2 imported through a separate importer, which
-asked the user what to do first in two cases. When the file's attributes matched an existing data
-context's, the user could add the rows to it, replace its data, or make a new data context. When
-the file had more than 5000 rows, the user could import them all or only a sample. v3 always
-imports every row into a new data context. This is a known bug.
+**`showCaseTable: false` doesn't stop a case table opening.** CODAP passes it to the Importer as
+`openCaseTable`, but the Importer doesn't yet act on it, so it always opens a case table for a new
+data context. This is a known bug. v2 passed `false` every time, with the same result.
 
-**Annotations in comment lines are skipped.** A CSV file that CODAP exports starts with lines
-beginning `#`, describing the data context and each attribute, such as
-`# attribute -- name: Mass, unit: kg`. v2's importer read them, setting the data context's
-source and description and each attribute's unit, description, type, formula, precision and
-editability. v3 skips these lines. This is a known bug.
+**A file name ending in a very long number can't be imported twice.** When the name ends in `_`
+and a number too large to count up exactly, such as `pets_20261210202914000`, the Importer can't
+find a free name for a second copy, and the page stops responding. v2's Importer did the same.
+This is a known bug.
 
 ## Notifications
 
-CODAP sends `dataContextCountChanged` on `documentChangeNotice` to every plugin when the new data
-context is created, as v2 did. See [the notification catalog](../notifications.md#everything-else).
+CODAP sends `dataContextCountChanged` on `documentChangeNotice` to every plugin when the Importer
+creates the data context, as v2 did. See [the notification catalog](../notifications.md#everything-else).
 
 ## Errors
 
 | Error | Condition |
 |---|---|
 | `<action> <resource>: <field> required` | `values` is missing or has no `URL`; it reads create dataContextFromURL: URL required |
-| `Failed to download and import CSV: <url>` | the file could not be downloaded, for example because the server refused a request from another origin, or the address does not exist |
 
 v2 replied `{ "success": true }` to a request with no `URL` and did nothing, and failed with an
-error from deep inside CODAP when `values` was missing altogether. It never reported a failed
-download to the plugin, because it had already replied.
+error from deep inside CODAP when `values` was missing altogether.
 
 ## See also
 
 - [`dataContext`](data-context.md) for creating a data context from data your plugin has, and
   for reading the new one's collections and attributes
 - [`dataContextList`](data-context-list.md) for listing the document's data contexts
-- [How CODAP processes requests](../guides/request-processing.md) for how a slow request holds
-  your later ones
 - [The resource index](../README.md) for the request envelope and the full resource list

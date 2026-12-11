@@ -1,193 +1,39 @@
-import { appState } from "../../models/app-state"
-import { kCaseTableTileType } from "../../components/case-table/case-table-defs"
-import { gDataBroker } from "../../models/data/data-broker"
-import { getSharedModelManager } from "../../models/tiles/tile-environment"
-import { CsvParseResult, downloadCsvFile } from "../../utilities/csv-import"
-import { getMetadataFromDataSet } from "../../models/shared/shared-data-utils"
-import {
-  diDataContextFromURLHandler, getDataSetNameFromUrl, uniqueImportName
-} from "./data-context-from-url-handler"
-import "../../components/case-table/case-table-registration"
+import { insertImporterTile } from "../../utilities/generic-import"
+import { diDataContextFromURLHandler, getDataSetNameFromUrl } from "./data-context-from-url-handler"
 
-jest.mock("../../utilities/csv-import", () => {
-  const originalModule = jest.requireActual("../../utilities/csv-import")
-  return {
-    __esModule: true,
-    ...originalModule,
-    downloadCsvFile: jest.fn()
-  }
-})
-const mockedDownloadCsvFile = downloadCsvFile as jest.MockedFunction<typeof downloadCsvFile>
+jest.mock("../../utilities/generic-import", () => ({
+  insertImporterTile: jest.fn()
+}))
+const mockedInsertImporterTile = insertImporterTile as jest.MockedFunction<typeof insertImporterTile>
 
-
-describe("DataInteractive DataContextHandler", () => {
+describe("DataInteractive DataContextFromURLHandler", () => {
   const handler = diDataContextFromURLHandler
-
-  const alertSpy = jest.spyOn(appState, "alert")
-  alertSpy.mockReturnValue(undefined)
 
   afterEach(() => {
     jest.clearAllMocks()
   })
 
-  describe("create", () => {
-    it("handles invalid values", async () => {
-
-      expect(await handler.create?.({})).toMatchObject({success: false})
-      expect(await handler.create?.({}, 1)).toMatchObject({success: false})
-      expect(await handler.create?.({}, ["hi"])).toMatchObject({success: false})
-      expect(await handler.create?.({}, {fake: "value"})).toMatchObject({success: false})
+  it("requires a URL", () => {
+    expect(handler.create?.({})).toMatchObject({ success: false })
+    expect(handler.create?.({}, 1)).toMatchObject({ success: false })
+    expect(handler.create?.({}, ["hi"])).toMatchObject({ success: false })
+    expect(handler.create?.({}, { fake: "value" } as any)).toEqual({
+      success: false, values: { error: "create dataContextFromURL: URL required" }
     })
+    expect(mockedInsertImporterTile).not.toHaveBeenCalled()
+  })
 
-    it("handles onError from downloadCsvFile", async () => {
-      mockedDownloadCsvFile.mockImplementation((url, onComplete, onError) => {
-        onError({
-            name: "",
-            message: ""
-        }, "")
-      })
+  it("opens the Importer with the URL and V2's name, and replies at once, as V2 did", () => {
+    expect(handler.create?.({}, { URL: "https://example.com/data/pets.csv" })).toEqual({ success: true })
+    expect(mockedInsertImporterTile).toHaveBeenCalledWith(expect.objectContaining({
+      contentType: "text/csv", name: "Importer", url: "https://example.com/data/pets.csv", datasetName: "pets",
+      openCaseTable: true
+    }))
+  })
 
-      const broadcastSpy = jest.spyOn(appState.document.content!, "broadcastMessage")
-      try {
-        const result = await handler.create!({}, {URL: "https://example.com"})
-        expect(mockedDownloadCsvFile).toHaveBeenCalled()
-        expect(result.success).toBe(false)
-        expect(broadcastSpy).not.toHaveBeenCalled()
-      } finally {
-        broadcastSpy.mockRestore()
-      }
-    })
-
-    it("creates a dataset", async () => {
-      gDataBroker.setSharedModelManager(getSharedModelManager(appState.document)!)
-
-      mockedDownloadCsvFile.mockImplementation((url, onComplete, onError) => {
-        const parseResult: CsvParseResult = {
-            data: [{col1: "value1"}],
-            errors: [],
-            meta: {
-                delimiter: "",
-                linebreak: "",
-                aborted: false,
-                truncated: false,
-                cursor: 0
-            }
-        }
-        onComplete(parseResult, "")
-      })
-
-      const broadcastSpy = jest.spyOn(appState.document.content!, "broadcastMessage")
-      try {
-        expect(gDataBroker.length).toBe(0)
-        const result = await handler.create!({}, {URL: "https://example.com/"})
-        expect(gDataBroker.length).toBe(1)
-        expect(broadcastSpy.mock.calls).toEqual([[
-          { action: "notify", resource: "documentChangeNotice", values: { operation: "dataContextCountChanged" } },
-          expect.any(Function), undefined, undefined
-        ]])
-        expect(mockedDownloadCsvFile).toHaveBeenCalled()
-        expect(result.success).toBe(true)
-        // There is also an id field, but that is harder to test.
-        expect(result.values).toMatchObject({
-          name: "https://example.com/"
-        })
-      } finally {
-        broadcastSpy.mockRestore()
-      }
-    })
-
-    it("opens a case table for the imported dataset by default", async () => {
-      gDataBroker.setSharedModelManager(getSharedModelManager(appState.document)!)
-      const content = appState.document.content!
-      const importSpy = jest.spyOn(content, "importDataSet")
-
-      mockedDownloadCsvFile.mockImplementation((url, onComplete, onError) => {
-        const parseResult: CsvParseResult = {
-            data: [{col1: "value1"}],
-            errors: [],
-            meta: { delimiter: "", linebreak: "", aborted: false, truncated: false, cursor: 0 }
-        }
-        onComplete(parseResult, "")
-      })
-
-      const tablesBefore = content.getTilesOfType(kCaseTableTileType).length
-      const result = await handler.create!({}, {URL: "https://example.com/nhanes.csv"})
-      expect(result.success).toBe(true)
-      expect(importSpy).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ createDefaultTile: true }))
-      expect(content.getTilesOfType(kCaseTableTileType).length).toBe(tablesBefore + 1)
-      importSpy.mockRestore()
-    })
-
-    it("imports the dataset without a case table when showCaseTable is false", async () => {
-      gDataBroker.setSharedModelManager(getSharedModelManager(appState.document)!)
-      const content = appState.document.content!
-      const importSpy = jest.spyOn(content, "importDataSet")
-
-      mockedDownloadCsvFile.mockImplementation((url, onComplete, onError) => {
-        const parseResult: CsvParseResult = {
-            data: [{col1: "value1"}],
-            errors: [],
-            meta: { delimiter: "", linebreak: "", aborted: false, truncated: false, cursor: 0 }
-        }
-        onComplete(parseResult, "")
-      })
-
-      const tablesBefore = content.getTilesOfType(kCaseTableTileType).length
-      const result = await handler.create!({}, {URL: "https://example.com/mammals.csv", showCaseTable: false})
-      expect(result.success).toBe(true)
-      expect(importSpy).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ createDefaultTile: false }))
-      expect(content.getTilesOfType(kCaseTableTileType).length).toBe(tablesBefore)
-      importSpy.mockRestore()
-    })
-
-    it("applies a supplied title to the imported dataset", async () => {
-      gDataBroker.setSharedModelManager(getSharedModelManager(appState.document)!)
-
-      mockedDownloadCsvFile.mockImplementation((url, onComplete, onError) => {
-        const parseResult: CsvParseResult = {
-            data: [{col1: "value1"}],
-            errors: [],
-            meta: { delimiter: "", linebreak: "", aborted: false, truncated: false, cursor: 0 }
-        }
-        onComplete(parseResult, "")
-      })
-
-      const result = await handler.create!({}, {URL: "https://example.com/mammals.csv", title: "Mammals"})
-      expect(result.success).toBe(true)
-      expect(gDataBroker.last?.title).toBe("Mammals")
-    })
-
-    it("names, titles and records the source of an import as V2's importer did", async () => {
-      gDataBroker.setSharedModelManager(getSharedModelManager(appState.document)!)
-
-      mockedDownloadCsvFile.mockImplementation((url, onComplete, onError) => {
-        const parseResult: CsvParseResult = {
-            data: [{col1: "value1"}],
-            errors: [],
-            meta: { delimiter: "", linebreak: "", aborted: false, truncated: false, cursor: 0 }
-        }
-        onComplete(parseResult, "")
-      })
-
-      const petsUrl = "https://example.com/data/pets.csv"
-      const first = await handler.create!({}, {URL: petsUrl, showCaseTable: false})
-      expect(first.values).toMatchObject({ name: "pets", title: "pets" })
-      const pets = gDataBroker.getDataSetByName("pets")!
-      const metadata = getMetadataFromDataSet(pets)!
-      expect(metadata.source).toBe(petsUrl)
-      expect(new Date(metadata.importDate!).toISOString()).toBe(metadata.importDate)
-
-      // a second import of the same file gets a unique name
-      const second = await handler.create!({}, {URL: petsUrl, showCaseTable: false})
-      expect(second.values).toMatchObject({ name: "pets_1", title: "pets_1" })
-      const third = await handler.create!({}, {URL: petsUrl, showCaseTable: false})
-      expect(third.values).toMatchObject({ name: "pets_2" })
-      expect(gDataBroker.getDataSetByName("pets")).toBe(pets)
-
-      // a data: URL is named data
-      const dataUrl = await handler.create!({}, {URL: "data:text/csv,col1%0Avalue1", showCaseTable: false})
-      expect(dataUrl.values).toMatchObject({ name: "data", title: "data" })
-    })
+  it("passes showCaseTable to the Importer as openCaseTable", () => {
+    handler.create?.({}, { URL: "https://example.com/pets.csv", showCaseTable: false })
+    expect(mockedInsertImporterTile).toHaveBeenCalledWith(expect.objectContaining({ openCaseTable: false }))
   })
 })
 
@@ -209,14 +55,5 @@ describe("getDataSetNameFromUrl", () => {
 
   it("names a data: URL data", () => {
     expect(getDataSetNameFromUrl("data:text/csv,a,b%0A1,2")).toBe("data")
-  })
-})
-
-describe("uniqueImportName", () => {
-  it("adds or increments a numeric suffix, as V2's importer did", () => {
-    expect(uniqueImportName("pets", [])).toBe("pets")
-    expect(uniqueImportName("pets", ["pets"])).toBe("pets_1")
-    expect(uniqueImportName("pets", ["pets", "pets_1"])).toBe("pets_2")
-    expect(uniqueImportName("pets_1", ["pets_1"])).toBe("pets_2")
   })
 })

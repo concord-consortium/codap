@@ -11,21 +11,12 @@ import "../../components/web-view/web-view-registration"
 import { isWebViewModel } from "../../components/web-view/web-view-model"
 import { Logger } from "../../lib/logger"
 import { appState } from "../../models/app-state"
-import { gDataBroker } from "../../models/data/data-broker"
 import { IDataSet } from "../../models/data/data-set"
 import { getUndoStringKey } from "../../models/history/codap-undo-types"
 import { TreeManager } from "../../models/history/tree-manager"
-import { getSharedModelManager } from "../../models/tiles/tile-environment"
 import { setupTestDataset } from "../../test/dataset-test-utils"
-import { CsvParseResult, downloadCsvFile } from "../../utilities/csv-import"
 import { initiateGenericImport } from "../../utilities/generic-import"
 import { processAction } from "../data-interactive-request-processor"
-
-jest.mock("../../utilities/csv-import", () => {
-  const originalModule = jest.requireActual("../../utilities/csv-import")
-  return { __esModule: true, ...originalModule, downloadCsvFile: jest.fn() }
-})
-const mockedDownloadCsvFile = downloadCsvFile as jest.MockedFunction<typeof downloadCsvFile>
 
 describe("plugin API requests that change the document", () => {
   const { document } = appState
@@ -113,16 +104,7 @@ describe("plugin API requests that change the document", () => {
     expect(await undoEntriesAdded("notify", resource, { caseOrder: "first" })).toBe(0)
   })
 
-  it("create dataContextFromURL adds no undo entry", async () => {
-    gDataBroker.setSharedModelManager(getSharedModelManager(document)!)
-    mockedDownloadCsvFile.mockImplementation((url, onComplete) => {
-      const parseResult: CsvParseResult = {
-        data: [{ col1: "value1" }],
-        errors: [],
-        meta: { delimiter: "", linebreak: "", aborted: false, truncated: false, cursor: 0 }
-      }
-      onComplete(parseResult, "")
-    })
+  it("create dataContextFromURL opens the Importer, which adds no undo entry, as in V2", async () => {
     expect(await undoEntriesAdded("create", "dataContextFromURL", { URL: "https://example.com/data.csv" })).toBe(0)
   })
 
