@@ -53,7 +53,7 @@ interface IImportFromCsvFileArgs {
 interface IImportFromCsvUrlArgs {
   url: string
   datasetName?: string
-  // the Importer reads it from its state, though it doesn't yet act on it
+  // the Importer reads it from its state; false imports without opening a case table
   openCaseTable?: boolean
 }
 type IImportFromCsvArgs = IImportFromCsvContentArgs | IImportFromCsvFileArgs | IImportFromCsvUrlArgs

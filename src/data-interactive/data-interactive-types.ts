@@ -117,7 +117,7 @@ export interface DIUrl {
   URL: string
   // ignored: the Importer titles the data set with its name
   title?: string
-  // passed to the Importer as openCaseTable, which it doesn't yet act on
+  // passed to the Importer as openCaseTable; false imports without opening a case table
   showCaseTable?: boolean
 }
 export interface DIDataDisplay {

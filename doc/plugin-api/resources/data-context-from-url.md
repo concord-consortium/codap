@@ -1,6 +1,6 @@
 # dataContextFromURL
 
-> **Applies to:** CODAP v3 · **Verified:** 2026-12-10
+> **Applies to:** CODAP v3 · **Verified:** 2026-12-11
 > · Parts of this page are generated — see [conventions](../conventions.md).
 
 Creates a new data context from a CSV file on the web. CODAP opens its Importer, which downloads
@@ -51,7 +51,7 @@ Creating is the exception to the defaulting rule: the data context does not exis
 | Property | Type | Notes |
 |---|---|---|
 | `URL` | string | Required, and spelled in capitals. The address of a CSV file. The server must allow requests from other origins, or the download fails |
-| `showCaseTable` | boolean | Optional. Meant to let `false` import the data without opening a case table, but a case table always opens; see [Known limitations](#known-limitations) |
+| `showCaseTable` | boolean | Optional. `false` imports the data without opening a case table. v2 always opened one |
 
 As in v2, CODAP opens the Importer, hidden, with the URL and a name for the data context, and the
 Importer does the rest:
@@ -61,7 +61,8 @@ Importer does the rest:
   name containing `%20` keeps it. A path ending in `/` uses its last folder, and a URL with no
   path uses the whole URL. A `data:` URL makes a data context named `data`.
 - **Unique name.** If a data context with that name already exists, the Importer adds a number: a
-  second `pets` becomes `pets_1`, and a third `pets_2`.
+  second `pets` becomes `pets_1`, and a third `pets_2`. A name that already ends in a number too
+  large to count up exactly, such as `pets_20261210202914000`, gets `_1` added instead.
 - **Title.** The title is the name.
 - **Metadata.** The data context's `source` is the URL, and its `importDate` the time of the
   import. [`get dataContext`](data-context.md) returns both in `metadata`.
@@ -71,7 +72,8 @@ Importer does the rest:
 - **Questions for the user.** When the file's attributes match an existing data context's, the
   Importer shows itself and asks whether to add the rows to it, replace its data, or make a new
   data context. When the file has more than 5000 rows, it asks whether to import them all or only
-  a sample. Otherwise it imports every row into a new data context and opens a case table for it.
+  a sample. Otherwise it imports every row into a new data context and, unless `showCaseTable` is
+  `false`, opens a case table for it.
 
 The first row of the file names the attributes, and each later row becomes one item, in a data
 context with a single collection.
@@ -120,17 +122,6 @@ sendRequest({ action: "get", resource: "dataContextList" }, result => {
   // result.values lists the data contexts, the new one among them
 })
 ```
-
-## Known limitations
-
-**`showCaseTable: false` doesn't stop a case table opening.** CODAP passes it to the Importer as
-`openCaseTable`, but the Importer doesn't yet act on it, so it always opens a case table for a new
-data context. This is a known bug. v2 passed `false` every time, with the same result.
-
-**A file name ending in a very long number can't be imported twice.** When the name ends in `_`
-and a number too large to count up exactly, such as `pets_20261210202914000`, the Importer can't
-find a free name for a second copy, and the page stops responding. v2's Importer did the same.
-This is a known bug.
 
 ## Notifications
 
