@@ -63,8 +63,8 @@ By default CODAP opens a case table for the new data context, as v2 did.
 
 **The reply arrives only once the file has been downloaded and imported.** It carries the new
 data context's `name`, `id` and `title`. The title is the one you gave, or else the title CODAP
-shows for the data context: the name of its one collection, `Cases` (see
-[Known limitations](#known-limitations)):
+shows for the data context: the name of its one collection, such as `Cases` (see
+[`dataContextList`](data-context-list.md#values) and [Known limitations](#known-limitations)):
 
 ```json
 { "success": true, "values": { "name": "pets", "id": 64, "title": "Cases" } }

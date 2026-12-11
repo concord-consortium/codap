@@ -64,7 +64,8 @@ export async function processAction(
 
 // A numeric collection segment that matches no collection fails the request, as in V2, which couldn't resolve
 // it (data_interactive_phone_handler.js:302-306, 372-375). V2 ignored a name that matched none, and so does
-// CODAP. A collection request's handler reports a missing collection itself.
+// CODAP. Collection requests handle their own segment: get, update and delete report a missing collection;
+// create ignores the segment, as in V2.
 function isUnresolvedNumericCollection(resourceSelector: DIResourceSelector, resources: DIResources) {
   const { collection, type } = resourceSelector
   return !!collection && !isNaN(Number(collection)) && !!resources.dataContext && !resources.collection &&

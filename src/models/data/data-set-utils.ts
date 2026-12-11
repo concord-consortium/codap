@@ -25,8 +25,9 @@ export function getCollectionAttrs(collection: ICollectionModel, data?: IDataSet
 }
 
 // The items to delete with the child-most collection, so each case of the collection above it keeps one
-// item, its first, as V2 did (data_context.js:2072-2082, 2097-2100). Set-aside and filtered-out items stay;
-// V2 deleted set-aside ones. Empty unless the collection is the child-most of several.
+// item, its first shown one, as V2 did (data_context.js:2072-2082, 2097-2100). Hidden items (set aside,
+// filtered or slider-hidden) stay; V2 deleted set-aside ones. Empty unless the collection is the child-most
+// of several.
 export function getItemsDeletedWithCollection(data: IDataSet, collection: ICollectionModel) {
   if (data.collections.length < 2 || collection.id !== data.childCollection.id) return []
   data.validateCases()
@@ -49,10 +50,9 @@ export function getItemsDeletedWithAttribute(data: IDataSet, attributeId: string
 export function deleteAttributeFromTable(data: IDataSet, attribute: IAttribute) {
   const attributeId = attribute.id
   let result: IAttributeChangeResult | undefined
-  // Deleting the child-most collection's last attribute deletes the collection, and with it, as in V2
-  // (data_context_utilities.js:367-372), the items that repeat a case of the collection above. They go first,
-  // as an undo entry of their own, since an entry undoes either its custom patches or its standard ones, not
-  // both (undo-store.ts), so a second Undo brings them back.
+  // The items deleted with the collection (see getItemsDeletedWithCollection; V2's
+  // data_context_utilities.js:367-372) go first, as an undo entry of their own, since an entry undoes either
+  // its custom patches or its standard ones, not both (undo-store.ts), so a second Undo brings them back.
   const deletedItemIds = getItemsDeletedWithAttribute(data, attributeId)
   if (deletedItemIds.length) removeCasesWithCustomUndoRedo(data, deletedItemIds)
   // instantiate values so they're captured by undo/redo patches

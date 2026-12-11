@@ -48,8 +48,7 @@ export const diCollectionHandler: DIHandler = {
         const _attrs = Array.isArray(attrs) ? attrs : []
         const newAttributes = [..._attributes, ..._attrs]
 
-        // If there's already a collection with the name, its attributes are created or updated and put
-        // first, in the order given, and we return the existing collection's info
+        // A collection that already has the name gets the attributes instead (see updateCollectionAttributes)
         const existingCollection = dataContext.getCollectionByName(name)
         if (existingCollection) {
           updateCollectionAttributes(existingCollection, newAttributes)
@@ -97,7 +96,7 @@ export const diCollectionHandler: DIHandler = {
       })
 
       // Remove the empty default collection if any collections were added
-      // (unless the request named it and gave it attributes)
+      // (unless the request added attributes to it)
       if (emptyCollection?.attributes.length === 0 && dataContext.collections.length > 1) {
         dataContext.removeCollection(emptyCollection)
       }
@@ -118,8 +117,11 @@ export const diCollectionHandler: DIHandler = {
         if (!attributeName) return
         const attribute = collection.getAttributeByName(attributeName)
         if (attribute) {
-          updateAttribute(attribute, properties, dataContext)
-          if (!updatedAttributes.includes(attribute)) updatedAttributes.push(attribute)
+          // an entry with only a name changes nothing, so sends no notice
+          if (Object.keys(properties).length) {
+            updateAttribute(attribute, properties, dataContext)
+            if (!updatedAttributes.includes(attribute)) updatedAttributes.push(attribute)
+          }
           if (!orderedAttributes.includes(attribute)) orderedAttributes.push(attribute)
         }
         // Each attribute must have a unique name
@@ -147,12 +149,13 @@ export const diCollectionHandler: DIHandler = {
     if (!dataContext) return dataContextNotFoundResult
     if (!_collection) return collectionNotFoundResult
     const collectionId = _collection.id
-    // For now, it's only possible to delete a grouped collection.
     const collection = dataContext.getCollection(collectionId)
     if (!collection) return collectionNotFoundResult
     // As V2 did (data_context.js:2094-2096), a data context keeps at least one collection
     if (dataContext.collections.length === 1) return cannotDeleteOnlyCollectionResult
 
+    // As in V2 (data_context.js:1745-1758), plugins hear of the deleted items only through deleteCollection.
+    // The case table's Delete Attribute sends deleteCases for them too (see deleteAttributeFromTable).
     const deletedItemIds = getItemsDeletedWithCollection(dataContext, collection)
     dataContext.applyModelChange(() => {
       if (deletedItemIds.length) dataContext.removeCases(deletedItemIds)
@@ -184,13 +187,15 @@ export const diCollectionHandler: DIHandler = {
     if (values) {
       const { name, title, labels } = values as DIUpdateCollection
 
-      // As V2 did (data_context.js:620-641), name renames the collection
-      const setsName = !!name && typeof name === "string"
+      // As V2 did (data_context.js:620-641), name renames the collection. As in the case table, the name is
+      // trimmed, and an empty or unchanged one is ignored.
+      const newName = typeof name === "string" ? name.trim() : ""
+      const setsName = !!newName && newName !== collection.name
       const setsTitle = !!title
       const setsLabels = isNonEmptyCollectionLabels(labels)
       dataContext.applyModelChange(() => {
         const metadata = getMetadataFromDataSet(dataContext)
-        if (setsName) collection.setName(name)
+        if (setsName) collection.setName(newName)
         if (setsTitle) collection.setTitle(title)
         if (setsLabels) {
           metadata?.setCollectionLabels(collection.id, labels)

@@ -150,7 +150,7 @@ for what each carries.
 |---|---|
 | `DataContext not found` | the selector's data context does not resolve. v2 reported this as being unable to resolve the data context |
 | `Attribute not found` | the selector names no attribute in the data context. v2 replied `{ "success": false }` with no message, whether by name or by id |
-| `Collection not found` | `collection` names no collection, or is `"parent"` and the attribute is in the top collection; or the selector's `collection` segment is a number that matches no collection. v2 reported the first as "Target collection not found" |
+| `Collection not found` | `collection` names no collection, or is `"parent"` and the attribute is in the top collection; or the selector's `collection` segment is [a numeric segment](../quick-reference.md#selector-grammar) that matches no collection. v2 reported the first as "Target collection not found" |
 
 ## See also
 

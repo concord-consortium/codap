@@ -251,6 +251,10 @@ Delete an attribute, and with it its value in every case:
 }
 ```
 
+Deleting the last attribute of a collection deletes the collection too. When that is the last
+collection, the items that repeat a case of the collection above are deleted with it, as in v2;
+see [what `collection`'s `delete` does](collection.md#what-delete-does).
+
 ## Known limitations
 
 **The protection properties come in two spellings that mean opposite things.** `get` reports

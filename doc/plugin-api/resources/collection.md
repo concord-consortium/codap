@@ -119,7 +119,7 @@ optional.
 
 | Property | Type | Notes |
 |---|---|---|
-| `name` | String | The new name, as in v2. An empty name is ignored. Another collection may already have the name; as in v2, nothing checks |
+| `name` | String | The new name, as in v2. It is trimmed, and an empty or unchanged name is ignored, as in the case table. (v2 set the name as given, even an empty one) Another collection may already have the name; nothing checks, as in v2 |
 | `title` | String | The new title. An empty title is ignored. (v2 cleared the title, so the name was shown instead) |
 | `labels` | Object | Labels to set, as above. New in v3: v2 accepted labels only on `create` |
 
@@ -135,9 +135,9 @@ When the collection deleted is the last one, the collection above it becomes the
 its cases should then stand for one item. As in v2, the extra items are deleted to make that so:
 each case of the new last collection keeps its first item. Unlike v2, items that aren't shown —
 set aside, or hidden by the filter formula or a slider — are kept; v2 deleted set-aside items
-too. Deleting any other collection
-deletes no items. Deleting the last collection's last attribute, through
-[`attribute`](attribute.md) or in the case table, deletes the collection the same way.
+too. Deleting any other collection deletes no items. Deleting the last collection's last
+attribute, through [`attribute`](attribute.md) or in the case table or case card, deletes the
+collection the same way.
 
 The reply carries the deleted collection's id:
 
@@ -289,8 +289,9 @@ collection.
 `create` notifies the plugins listening to the data context with `createCollection` on
 `dataContextChangeNotice[<context>]`, one for each collection created. A collection that already
 existed sends `createAttributes` for the attributes the request added to it and `updateAttributes`
-for the ones it updated, rather than `createCollection`. `update` and `delete` send
-`updateCollection` and `deleteCollection`. `collectionList` sends none. See
+for the ones it changed, rather than `createCollection`; an attribute given only by name sends
+nothing. `update` sends `updateCollection` when it changes something. `delete` sends
+`deleteCollection`, and, as in v2, nothing for the items it deletes. `collectionList` sends none. See
 [the notification catalog](../notifications.md#data-changes--datacontextchangenoticecontext) for
 what each carries.
 

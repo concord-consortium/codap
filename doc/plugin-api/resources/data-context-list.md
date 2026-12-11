@@ -44,7 +44,7 @@ order the data contexts were added to the document. It is empty when the documen
 | Property | Notes |
 |---|---|
 | `name` | the data context's name, which is how selectors refer to it |
-| `title` | the title CODAP shows for the data context, as in v2: the title it was given, or else its collections' names joined with `/`, such as `People/Measurements`, or failing that its name. A new data context has one collection, `Cases`, until it is given others, so its title is `Cases`; v2's had no collection then, so its title was its name |
+| `title` | the title CODAP shows for the data context, as in v2: the title it was given, unless that is empty, or else its collections' names joined with `/`, such as `People/Measurements`, or failing that its name. A new data context has one collection, `Cases` in English (the name follows CODAP's language), until it is given others, so that is its title; v2's had no collection then, so its title was its name |
 | `guid` | the data context's id |
 | `id` | the same value as `guid`. New in v3; v2 sent only `guid` |
 

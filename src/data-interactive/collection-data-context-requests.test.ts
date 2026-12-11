@@ -63,7 +63,7 @@ describe("collection and data context requests", () => {
     const get = await request("get", "dataContext[data]")
     expect((get.values as any).title).toBe("collection1/collection2/collection3")
     expect(dataset._title).toBeUndefined()
-    // a new data context's default collection gives it its title; V2's had no collection, so it had its name
+    // a new data context's default collection gives it its title (see data-context-list.md)
     const created = await request("create", "dataContext", { name: `untitled${testCount}` })
     expect((created.values as any).title).toBe("Cases")
   })
@@ -76,6 +76,23 @@ describe("collection and data context requests", () => {
     expect(dataset.items.length).toBe(4)
     expect(dataset._itemIds.length).toBe(5)
     expect(dataset.getCasesForCollection(dataset.childCollection.id).length).toBe(4)
+  })
+
+  it("deleting the child-most collection keeps each parent case's first item after a regrouping", async () => {
+    const probe = `regrouped${testCount}`
+    const source = DataSet.create({ name: probe, collections: [{ name: "parent" }, { name: "child" }] })
+    const g = source.addAttribute({ name: "g" }, { collection: source.collections[0].id })
+    source.addAttribute({ name: "v" }, { collection: source.collections[1].id })
+    // the item ids sort in the opposite order to the items
+    source.addCases([{ __id__: "ITEM2", g: "a", v: 1 }, { __id__: "ITEM1", g: "a", v: 2 }], { canonicalize: true })
+    source.prepareSnapshot()
+    const data = document.content!.createDataSet(getSnapshot(source)).sharedDataSet.dataSet
+    data.validateCases()
+    // changing the parent value for all of its items gives the case a new group, which keeps the old case id
+    data.setCaseValues([{ __id__: "ITEM2", [g.id]: "b" }, { __id__: "ITEM1", [g.id]: "b" }])
+    data.validateCases()
+    expect((await request("delete", `dataContext[${probe}].collection[child]`)).success).toBe(true)
+    expect(data.itemIds).toEqual(["ITEM2"])
   })
 
   it("create naming a new data context's default collection keeps it when given attributes", async () => {
@@ -103,11 +120,14 @@ describe("collection and data context requests", () => {
   })
 
   it("deleting the child-most collection's last attribute through the API deletes the repeating items", async () => {
+    dataset.hideCasesOrItems([dataset.itemIds[5]])
     expect((await request("delete", "dataContext[data].collection[collection3].attribute[a3]")).success).toBe(true)
-    expect(dataset.items.length).toBe(6)
+    expect(dataset.items.length).toBe(5)
     expect((await request("delete", "dataContext[data].collection[collection3].attribute[a4]")).success).toBe(true)
     expect(dataset.collections.length).toBe(2)
+    // item 4 repeats (a,x); set-aside item 5 stays
     expect(dataset.items.length).toBe(4)
+    expect(dataset._itemIds.length).toBe(5)
   })
 
   it("the case table's Delete Attribute deletes the repeating items too, and two Undos bring all back", async () => {

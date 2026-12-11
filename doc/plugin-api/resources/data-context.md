@@ -91,10 +91,10 @@ to it.
 { "success": true, "values": { "name": "Mammals", "id": 42, "title": "Mammal measurements" } }
 ```
 
-`title` is the title CODAP shows for the new data context, as in v2: the one you gave, or else
-its collections' names joined with `/`. With no `collections`, that is `Cases`, the name of the
-one collection a new data context starts with; v2's started with none, so its title was its
-name.
+`title` is the title CODAP shows for the new data context, as in v2: the one you gave, unless it
+is empty, or else its collections' names joined with `/`. With no `collections`, that is the
+name of the one collection a new data context starts with, such as `Cases` (see
+[`dataContextList`](data-context-list.md#values)).
 
 ### What `update` accepts
 
