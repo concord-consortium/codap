@@ -112,8 +112,10 @@ if (missing.length) {
 const files = targets.flatMap(filesIn)
 const sources = files.flatMap(sourcesIn)
 const stylesheets = files.filter(file => kStyleFile.test(file))
-if (!sources.length) {
-  console.error("No JavaScript to check; build first with `npm run build:webpack`")
+// a build always has JavaScript, so its absence from dist means a missing build; a target named explicitly
+// may be a stylesheet alone
+if (isDefaultTarget ? !sources.length : !sources.length && !stylesheets.length) {
+  console.error(`No ${isDefaultTarget ? "JavaScript" : "JavaScript or CSS"} to check; build first with \`npm run build:webpack\``)
   process.exit(2)
 }
 const failures = sources.filter(source => !check(source))
@@ -125,5 +127,5 @@ if (styleFailures.length) {
   console.error(`\n${styleFailures.length} of ${stylesheets.length} stylesheets use native CSS nesting`)
 }
 if (failures.length || styleFailures.length) process.exit(1)
-console.log(`${sources.length} scripts parse as ES${kEcmaVersion}`)
+if (sources.length) console.log(`${sources.length} scripts parse as ES${kEcmaVersion}`)
 if (stylesheets.length) console.log(`${stylesheets.length} stylesheets have no native CSS nesting`)

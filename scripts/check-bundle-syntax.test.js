@@ -75,6 +75,24 @@ describe("check-bundle-syntax", () => {
     expect(result.stderr).toContain("1 of 2 stylesheets use native CSS nesting")
   })
 
+  it("checks a stylesheet given as the only target", () => {
+    write("assets/flat.css", ".rdg { color: red }")
+    write("assets/nested.css", ".rdg { &:hover { color: blue } }")
+    const passing = check(path.join(dir, "assets/flat.css"))
+    expect(passing.stdout).toBe("1 stylesheets have no native CSS nesting\n")
+    expect(passing.status).toBe(0)
+    const failing = check(path.join(dir, "assets/nested.css"))
+    expect(failing.stderr).toContain("1 of 1 stylesheets use native CSS nesting")
+    expect(failing.status).toBe(1)
+  })
+
+  it("fails a default dist that has stylesheets but no JavaScript", () => {
+    write("dist/assets/main.css", ".rdg { color: red }")
+    const result = spawnSync(process.execPath, [kScript], { cwd: dir, encoding: "utf8" })
+    expect(result.status).toBe(2)
+    expect(result.stderr).toContain("No JavaScript to check")
+  })
+
   it("shows the code around an error, on one line", () => {
     write("assets/index.js", `// ${"x".repeat(100)}\nconst ok = 1\nconst percentSign = /%/gv\nconst after = 2`)
     const result = check()
