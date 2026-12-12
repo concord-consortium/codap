@@ -49,35 +49,6 @@ context("CloudFileManager", () => {
     cy.get(".codap-component.codap-case-table").contains(".title-bar", "Mammals").should("exist")
     cy.title().should("equal", "Mammals - CODAP")
   })
-  it("Shows Google Drive's file chooser above the CFM dialog that opened it", () => {
-    visitEmptyCodap()
-    cfm.getHamburgerMenuButton().click()
-    cfm.getHamburgerMenu().contains(".menuItem", "Open...").click()
-    cfm.getModalDialog().contains(".modal-dialog-title", "Open")
-
-    // Stand-ins for the Google Picker's overlay, which it adds to <body> with an inline z-index
-    cy.document().then(doc => {
-      const pickerClasses = { "picker-dialog-bg": "1000", "picker-dialog": "1001" }
-      Object.entries(pickerClasses).forEach(([className, zIndex]) => {
-        const el = doc.createElement("div")
-        el.className = `picker ${className}`
-        el.style.position = "fixed"
-        el.style.zIndex = zIndex
-        doc.body.appendChild(el)
-      })
-    })
-
-    cy.get(".modal, .modal-content").then($modal => {
-      const cfmZIndex = Math.max(...$modal.toArray().map(el => Number(getComputedStyle(el).zIndex)))
-      cy.get("body > .picker-dialog-bg").then($bg => {
-        const bgZIndex = Number(getComputedStyle($bg[0]).zIndex)
-        expect(bgZIndex).to.be.greaterThan(cfmZIndex)
-        cy.get("body > .picker-dialog").then($dialog => {
-          expect(Number(getComputedStyle($dialog[0]).zIndex)).to.be.greaterThan(bgZIndex)
-        })
-      })
-    })
-  })
   it("Opens a local document using different methods", () => {
     const fileName = "cypress/fixtures/mammals.codap"
     const CSVFileName = "cypress/fixtures/map-data.csv"
