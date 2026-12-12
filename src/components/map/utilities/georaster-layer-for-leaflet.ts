@@ -66,8 +66,11 @@ export class GeoRasterLayerClass extends L.GridLayer {
 
   rawToRgb!: (values: number[]) => string
 
-  // Options
-  options!: GeoRasterLayerOptions
+  // Options. GridLayer already has `options`, so `declare` only narrows its type. A plain field
+  // declaration would overwrite the base property, which TypeScript flags at our ES2022 target.
+  // Either way nothing changes at runtime: only this class's methods are used (see
+  // L.GridLayer.extend() below), never its constructor.
+  declare options: GeoRasterLayerOptions
 
   protected _cache!: {innerTile: Record<string, L.Rectangle>, tile: Record<string, L.Rectangle>}
 

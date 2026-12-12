@@ -20,7 +20,7 @@ const webpack = require('webpack')
 const TSCONFIG_PATH = path.resolve(__dirname, 'tsconfig.json')
 
 // swc-loader doesn't read tsconfig.json, and defaults to ES5 if no target is specified. Our
-// support floor (Chrome 103, Safari/iOS 15.4) handles ES2020 syntax natively, so that default
+// support floor (Chrome 103, Safari/iOS 15.4) handles ES2022 syntax natively, so that default
 // is bloat downloaded by every user and benefiting none of them. Rather than hard-coding a
 // second target that can drift from tsconfig's, derive it from tsconfig.json. Note that
 // TSCONFIG_PATH is also listed in `cache.buildDependencies` below, so that changing the target
