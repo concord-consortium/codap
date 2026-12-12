@@ -30,7 +30,7 @@ context("CFM dialog layering", () => {
   // dialogs in the document, hidden).
   function checkTopDialogUncovered(title: string) {
     cy.get(".modal-content:visible").last().find(kDialogTitle).should("contain.text", title)
-      .closest(".modal-dialog")
+      .closest(".modal-dialog-wrapper")
       .then($dialog => checkUncovered($dialog[0], `the "${title}" dialog`))
   }
 
