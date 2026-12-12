@@ -8,7 +8,7 @@
     "os": false,
     "path": false
   },
-  "browserslist": "> 0.2%, last 5 versions, Firefox ESR, not dead, not ie > 0",
+  "browserslist": "chrome >= 103, edge >= 103, firefox >= 115, safari >= 15.4, ios_saf >= 15.4, and_chr >= 103",
   "jest": {
     "preset": "ts-jest/presets/js-with-ts",
     "resolver": "<rootDir>/src/test/jest-resolver.js",
