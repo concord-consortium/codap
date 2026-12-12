@@ -52,6 +52,29 @@ describe("check-bundle-syntax", () => {
     expect(result.stderr).toContain("1 of 1 scripts use syntax newer than ES2022 or class static blocks")
   })
 
+  it("passes flat CSS, including rules inside @layer and @media", () => {
+    write("assets/a.js", "const ok = 1")
+    write("assets/a.css", "@layer rdg { .rdg { color: red } @media (hover) { .rdg:hover { color: blue } } }")
+    const result = check()
+    expect(result.stderr).toBe("")
+    expect(result.stdout).toContain("1 stylesheets have no native CSS nesting")
+    expect(result.status).toBe(0)
+  })
+
+  it.each([
+    [".rdg { color: red; &[aria-selected=true] { color: blue } }", "1:20"],
+    [".rdg {\n  color: red;\n  @media (hover) { color: blue }\n}", "3:3"]
+  ])("fails a stylesheet with native CSS nesting: %s", (css, position) => {
+    write("assets/a.js", "const ok = 1")
+    write("assets/ok.css", ".flat { color: red }")
+    write("assets/main.css", css)
+    const result = check()
+    expect(result.status).toBe(1)
+    expect(result.stderr).toContain(
+      `${path.join(dir, "assets/main.css")}: Native CSS nesting is not supported before Chrome 112 or Safari 16.5 (${position})`)
+    expect(result.stderr).toContain("1 of 2 stylesheets use native CSS nesting")
+  })
+
   it("shows the code around an error, on one line", () => {
     write("assets/index.js", `// ${"x".repeat(100)}\nconst ok = 1\nconst percentSign = /%/gv\nconst after = 2`)
     const result = check()
