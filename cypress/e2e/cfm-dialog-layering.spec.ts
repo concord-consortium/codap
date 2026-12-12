@@ -1,33 +1,45 @@
 import { CfmElements as cfm } from "../support/elements/cfm"
 
-// CODAP raises CFM's dialogs and alerts above its own Chakra modals (the modalZIndex option CODAP passes to CFM),
-// so each check here asks whether anything covers a dialog: the elements at its center and near its corners must
+// Each check asks whether anything covers a CFM dialog: the elements at its center and near its corners must
 // belong to it.
 context("CFM dialog layering", () => {
   const kDialogTitle = "[data-testid=cfm-dialog-title], [data-testid=cfm-blocking-modal-title]"
+  const kCenter = [0.5, 0.5]
+  const kCorners = [[0.1, 0.1], [0.9, 0.1], [0.1, 0.9], [0.9, 0.9]]
 
   function visitCodap(params = "", hash = "") {
     cy.visit(`${Cypress.config("index")}?mouseSensor&suppressUnsavedWarning${params}${hash}`)
   }
 
-  function checkUncovered(el: HTMLElement, what: string) {
+  // The topmost elements at the given points of el's box, as fractions of its width and height
+  function elementsAt(el: HTMLElement, fractions: number[][]) {
     const doc = el.ownerDocument
     // A modal dialog makes everything outside it inert, and hit testing skips inert elements, so whatever covers
     // the dialog would go unseen. Lift inert just while hit testing.
     const inertEls = Array.from(doc.querySelectorAll<HTMLElement>("[inert]"))
     inertEls.forEach(inertEl => { inertEl.inert = false })
     const rect = el.getBoundingClientRect()
-    const fractions = [[0.5, 0.5], [0.1, 0.1], [0.9, 0.1], [0.1, 0.9], [0.9, 0.9]]
-    const covered = fractions.filter(([fx, fy]) => {
-      const hit = doc.elementFromPoint(rect.left + fx * rect.width, rect.top + fy * rect.height)
-      return !hit || !el.contains(hit)
-    })
+    const hits = fractions.map(([fx, fy]) =>
+      doc.elementFromPoint(rect.left + fx * rect.width, rect.top + fy * rect.height))
     inertEls.forEach(inertEl => { inertEl.inert = true })
+    return hits
+  }
+
+  function checkUncovered(el: HTMLElement, what: string) {
+    const fractions = [kCenter, ...kCorners]
+    const hits = elementsAt(el, fractions)
+    const covered = fractions.filter((_, i) => !hits[i] || !el.contains(hits[i]))
     expect(covered, `the points where ${what} is covered`).to.deep.equal([])
   }
 
-  // The most recently opened CFM dialog or alert is the last visible one in the document (CFM leaves closed
-  // dialogs in the document, hidden).
+  function checkCoveredBy(el: HTMLElement, coverEl: HTMLElement, what: string) {
+    const hits = elementsAt(el, kCorners)
+    const uncovered = kCorners.filter((_, i) => hits[i] !== coverEl)
+    expect(uncovered, `the points where ${what} isn't covered`).to.deep.equal([])
+  }
+
+  // The most recently opened CFM dialog or alert is the last visible one in the document (CODAP's splash screen in
+  // index.html also uses .modal-content, hidden once CODAP starts).
   function checkTopDialogUncovered(title: string) {
     cy.get(".modal-content:visible").last().find(kDialogTitle).should("contain.text", title)
       .closest(".modal-dialog-wrapper")
@@ -92,7 +104,7 @@ context("CFM dialog layering", () => {
       visitCodap(`&url=${missingDocUrl}`)
       cy.contains("[role=dialog]", "Welcome to CODAP").should("be.visible")
       cy.get("[data-testid=cfm-dialog-alert]").should("be.visible")
-      checkTopDialogUncovered("")
+      checkTopDialogUncovered("Error")
     })
   })
 
@@ -117,5 +129,9 @@ context("CFM dialog layering", () => {
       })
     })
     cy.get("body > .picker-dialog").then($picker => checkUncovered($picker[0], "the Google Drive file chooser"))
+    // the chooser's backdrop covers the Save dialog, so the dialog can't take clicks around the chooser
+    cy.get(".modal-content:visible .modal-dialog-wrapper").then($dialog => {
+      cy.get("body > .picker-dialog-bg").then($bg => checkCoveredBy($dialog[0], $bg[0], "the Save dialog"))
+    })
   })
 })

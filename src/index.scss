@@ -34,11 +34,8 @@ body {
     outline: none;
   }
 
-  /* The Google Picker (Google Drive's file chooser, opened by CFM) adds these overlays to <body> at
-     z-index 1000 and 1001. CODAP raises CFM's dialogs and alerts above Chakra's modals (modalZIndex in
-     use-cloud-file-manager.ts), so the Picker would open behind the CFM dialog that opened it. Keep it
-     above CFM's dialogs and alerts and below Chakra's popovers, toasts and tooltips. !important overrides
-     the z-index the Picker may set inline. */
+  /* The Google Picker adds these to <body> at z-index 1000/1001, possibly inline. Keep them above CFM's
+     modalZIndex (use-cloud-file-manager.ts) and below Chakra's popovers. */
   > .picker-dialog-bg {
     z-index: 1470 !important;
   }
