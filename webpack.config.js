@@ -20,7 +20,7 @@ const webpack = require('webpack')
 const TSCONFIG_PATH = path.resolve(__dirname, 'tsconfig.json')
 
 // swc-loader doesn't read tsconfig.json, and defaults to ES5 if no target is specified. Our
-// support floor (Chrome 109, Safari/iOS 15.4) handles ES2020 syntax natively, so that default
+// support floor (Chrome 103, Safari/iOS 15.4) handles ES2020 syntax natively, so that default
 // is bloat downloaded by every user and benefiting none of them. Rather than hard-coding a
 // second target that can drift from tsconfig's, derive it from tsconfig.json. Note that
 // TSCONFIG_PATH is also listed in `cache.buildDependencies` below, so that changing the target
@@ -291,6 +291,18 @@ module.exports = (env, argv) => {
                 }
               },
             },
+          },
+        },
+        // Dependencies are bundled as published, except react-aria's, whose class static blocks
+        // (ES2022) don't parse before Safari 16.4. iPads that can't update past iPadOS 15 would get
+        // stuck on the splash screen, so compile them down to ES2021, which has no static blocks.
+        // check:bundle-syntax fails the build if static blocks reach the bundle from anywhere else.
+        {
+          test: /\.m?js$/,
+          include: /node_modules[\\/](react-aria|react-aria-components|react-stately|@react-aria|@react-stately)[\\/]/,
+          use: {
+            loader: "swc-loader",
+            options: { jsc: { target: "es2021", parser: { syntax: "ecmascript" } } },
           },
         },
         // This code coverage instrumentation should only be added when needed. It makes

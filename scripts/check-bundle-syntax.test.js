@@ -25,8 +25,8 @@ describe("check-bundle-syntax", () => {
     return spawnSync(process.execPath, [kScript, ...(targets.length ? targets : [dir])], { encoding: "utf8" })
   }
 
-  it("passes ES2022 syntax, including class fields and static blocks", () => {
-    write("assets/a.js", "class A { #x = 1; static y = /a/d; static { this.z = 1 } has(o) { return #x in o } }")
+  it("passes ES2022 syntax, including class fields and private methods", () => {
+    write("assets/a.js", "class A { #x = 1; static y = /a/d; #m() {} has(o) { return #x in o } }")
     write("assets/b.js", "const n = a?.b ?? 0")
     const result = check()
     expect(result.stderr).toBe("")
@@ -42,6 +42,14 @@ describe("check-bundle-syntax", () => {
     expect(result.stderr).toContain(path.join(dir, "assets/index.js"))
     expect(result.stderr).toContain("Invalid regular expression flag")
     expect(result.stderr).toContain("1 of 2 scripts")
+  })
+
+  it("fails a file that uses an ES2022 class static block, which Safari 15 can't parse", () => {
+    write("assets/index.js", "class A { static y = 1 }\nclass B { static { this.type = \"item\" } }")
+    const result = check()
+    expect(result.status).toBe(1)
+    expect(result.stderr).toContain("Class static blocks are not supported before Safari 16.4 (2:10)")
+    expect(result.stderr).toContain("1 of 1 scripts use syntax newer than ES2022 or class static blocks")
   })
 
   it("shows the code around an error, on one line", () => {

@@ -1,16 +1,23 @@
 #!/usr/bin/env node
 /*
  * Fails if any JavaScript in a build, whether a .js file or a script inlined in an .html file, uses syntax
- * newer than kEcmaVersion. See "Building" in README.md for why.
+ * newer than kEcmaVersion, or class static blocks. See "Building" in README.md for why.
  *
  * usage: node scripts/check-bundle-syntax.mjs [file-or-folder ...]   (default: dist)
  */
-import { parse } from "acorn"
+import { Parser } from "acorn"
 import fs from "node:fs"
 import path from "node:path"
 import { parse as parseHtml } from "parse5"
 
 const kEcmaVersion = 2022
+
+// ES2022 except for class static blocks, which Safari 15 (iPadOS 15) doesn't parse
+const BundleParser = Parser.extend(BaseParser => class extends BaseParser {
+  parseClassStaticBlock(node) {
+    this.raise(node.start, "Class static blocks are not supported before Safari 16.4")
+  }
+})
 
 // characters of source shown on each side of an error, since a minified bundle is one long line
 const kContext = 60
@@ -58,7 +65,7 @@ function sourcesIn(file) {
 
 function check({ label, source, isModule }) {
   try {
-    parse(source, { ecmaVersion: kEcmaVersion, sourceType: isModule ? "module" : "script" })
+    BundleParser.parse(source, { ecmaVersion: kEcmaVersion, sourceType: isModule ? "module" : "script" })
     return true
   } catch (error) {
     const { pos = 0 } = error
@@ -83,7 +90,7 @@ if (!sources.length) {
 }
 const failures = sources.filter(source => !check(source))
 if (failures.length) {
-  console.error(`\n${failures.length} of ${sources.length} scripts use syntax newer than ES${kEcmaVersion}`)
+  console.error(`\n${failures.length} of ${sources.length} scripts use syntax newer than ES${kEcmaVersion} or class static blocks`)
   process.exit(1)
 }
 console.log(`${sources.length} scripts parse as ES${kEcmaVersion}`)
