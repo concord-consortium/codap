@@ -87,12 +87,9 @@
       (function() {
         var isSupported = false;
         try {
-          // The bundle uses ES2022 syntax (except class static blocks, which the build compiles away), and
-          // its styles use CSS cascade layers. Private methods and `#field in obj` were among the last ES2022
-          // syntax each browser added (Chrome 91, Firefox 90, Safari 15); cascade layers came later (Chrome
-          // 99, Firefox 97, Safari 15.4). A browser that fails either test gets the message below instead of
-          // a splash screen that never goes away. Keep the versions listed there in step with these tests and
-          // with the browserslist in package.json, which sets the CSS vendor prefixes.
+          // Tests the newest features CODAP needs: ES2022 private methods and `#x in obj` (Chrome 91, Firefox 90,
+          // Safari 15) and CSS cascade layers (Chrome 99, Firefox 97, Safari 15.4). Keep the versions in the
+          // message below in step with these tests and with browserslist in package.json.
           new Function('class A { #x = 1; #m() { return this.#x } static has(o) { return #x in o } }' +
             'var a = null; a ??= A.has(new A()); return a')();
           isSupported = typeof CSSLayerBlockRule === "function";

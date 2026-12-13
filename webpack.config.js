@@ -20,8 +20,9 @@ const webpack = require('webpack')
 const TSCONFIG_PATH = path.resolve(__dirname, 'tsconfig.json')
 
 // swc-loader doesn't read tsconfig.json, and defaults to ES5 if no target is specified. Our
-// support floor (Chrome 103, Safari/iOS 15.4) handles ES2022 syntax natively, so that default
-// is bloat downloaded by every user and benefiting none of them. Rather than hard-coding a
+// support floor (Chrome 103, Safari/iOS 15.4) handles ES2022 syntax natively, apart from class
+// static blocks (Safari 16.4), which check:bundle-syntax rejects. So that default is bloat
+// downloaded by every user and benefiting none of them. Rather than hard-coding a
 // second target that can drift from tsconfig's, derive it from tsconfig.json. Note that
 // TSCONFIG_PATH is also listed in `cache.buildDependencies` below, so that changing the target
 // invalidates the persistent cache. `ts.readConfigFile()` is used instead of `require()`
@@ -293,10 +294,8 @@ module.exports = (env, argv) => {
             },
           },
         },
-        // Dependencies are bundled as published, except react-aria's, whose class static blocks
-        // (ES2022) don't parse before Safari 16.4. iPads that can't update past iPadOS 15 would get
-        // stuck on the splash screen, so compile them down to ES2021, which has no static blocks.
-        // check:bundle-syntax fails the build if static blocks reach the bundle from anywhere else.
+        // react-aria ships ES2022 class static blocks, which Safari before 16.4 can't parse, so compile
+        // it to ES2021. check:bundle-syntax catches static blocks from any other dependency.
         {
           test: /\.m?js$/,
           include: /node_modules[\\/](react-aria|react-aria-components|react-stately|@react-aria|@react-stately)[\\/]/,
