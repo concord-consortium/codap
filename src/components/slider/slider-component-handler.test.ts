@@ -11,6 +11,7 @@ import { testGetComponent } from "../../data-interactive/handlers/component-hand
 import { applySnapshot, getSnapshot } from "mobx-state-tree"
 import { kSliderTileType } from "./slider-defs"
 import { GlobalValueManager } from "../../models/global/global-value-manager"
+import { setupSliderAndData } from "./slider-test-utils"
 
 // The logger has to be initialized with a document before a new document
 // can be created.
@@ -34,6 +35,16 @@ describe("Slider ComponentHandler", () => {
     // Create a new document
     await appState.setDocument({type: "CODAP"})
     documentContent = appState.document.content!
+  })
+
+  test("get describes a bound range slider's type, attribute and range", async () => {
+    const { dataSet, tile, slider } = await setupSliderAndData()
+    slider.configureFromAttribute(dataSet, dataSet.attrFromName("a3")!.id)
+    const values = handler.get!({ component: tile }).values as any
+    expect(values).toMatchObject({
+      type: "slider", sliderType: "visibility", dataContext: dataSet.name, attribute: "a3",
+      lowValue: slider.rangeLow, highValue: slider.rangeHigh, value: slider.rangeLow
+    })
   })
 
   test("create slider without a global", () => {
@@ -291,6 +302,22 @@ describe("Slider ComponentHandler", () => {
       scaleType: "date",
       dateMultipleOfUnit: "month",
       multipleOf: 1,
+    })
+  })
+
+  test("update sets a date range slider's width unit, which get reports, and refuses an unknown unit", () => {
+    const globalValueName = createGlobalValue("testGlobalValue", 1)
+    const result = handler.create!({}, { type: "slider", globalValueName, scaleType: "date" })
+    const tile = documentContent.tileMap.get(toV3Id(kSliderIdPrefix, (result.values as DIComponentInfo).id!))!
+    const sliderModel = tile.content
+    if (!isSliderModel(sliderModel)) throw new Error("Expected tile content to be a slider model")
+    sliderModel.setSliderType("visibility")
+    expect(handler.update!({ component: tile }, { rangeWidthUnit: "hour" } as any).success).toBe(true)
+    expect(sliderModel.rangeWidthUnit).toBe("hour")
+    expect(handler.update!({ component: tile }, { rangeWidthUnit: "millisecond" } as any).success).toBe(false)
+    expect(sliderModel.rangeWidthUnit).toBe("hour")
+    testGetComponent(tile, handler, (_ignored, values) => {
+      expect(values).toMatchObject({ rangeWidthUnit: "hour" })
     })
   })
 

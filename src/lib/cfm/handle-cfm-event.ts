@@ -149,9 +149,9 @@ export async function handleCFMEvent(cfmClient: CloudFileManagerClient, event: C
       const { content } = event.data
       // Compare the revisionId of the saved content with the revisionId of
       // the current content. If they are different, tell the CFM the document
-      // is dirty again. This can happen if the save takes a while and user
-      // changes the document during the save.
-      if (!appState.isCurrentRevision(content.revisionId)) {
+      // is dirty again. This can happen if the save takes a while and the user
+      // changes the document (or a plugin reports a change) during the save.
+      if (!appState.isCurrentRevision(content)) {
         cfmClient.dirty(true)
       }
 

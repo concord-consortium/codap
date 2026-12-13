@@ -8,6 +8,7 @@ import { SliderConfigPalette } from "./inspector-panel/slider-config-panel"
 import { SliderScalesPalette } from "./inspector-panel/slider-scales-panel"
 import { SliderSettingsPalette } from "./inspector-panel/slider-settings-panel"
 import { isSliderModel } from "./slider-model"
+import { resumeSliderSelectionByUser } from "./slider-notifications"
 import { isSliderTypeAvailable } from "./slider-utils"
 
 import ConfigurationIcon from "../../assets/icons/inspector-panel/configuration-icon.svg"
@@ -38,7 +39,7 @@ export const SliderInspector = observer(function SliderInspector({ tile, show }:
   // closing a palette with its button, and pressing or typing in one, including in its menus, whose events reach here
   // through React. Closing a palette with Escape or a press elsewhere doesn't resume it, since that press may be the
   // user making a selection of their own.
-  const resumeSelection = () => sliderModel.resumeSelection()
+  const resumeSelection = () => resumeSliderSelectionByUser(sliderModel, tile)
   const handlePalettePointerDownCapture = (e: React.PointerEvent) => {
     if (!e.button && e.isPrimary !== false) resumeSelection()
   }

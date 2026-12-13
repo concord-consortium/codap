@@ -41,6 +41,11 @@ export const BaseNumericAxisModel = AxisModel
       self.dynamicMin = min
       self.dynamicMax = max
     },
+    // ends a dynamic change that leaves the domain as it was
+    cancelDynamicDomain() {
+      self.dynamicMin = undefined
+      self.dynamicMax = undefined
+    },
     // Note that if a subclass (such as QualitativeAxisModel) has a fixed domain, it can override setDomain,
     // setMinimum, and setMaximum to do nothing.
     setDomain(min: number, max: number) {

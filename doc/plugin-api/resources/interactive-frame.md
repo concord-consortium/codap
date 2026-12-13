@@ -221,6 +221,28 @@ Tell CODAP the plugin is working, then that it has finished:
 }
 ```
 
+Tell CODAP the plugin's state has changed, so the document needs saving:
+
+```json
+{
+  "action": "notify",
+  "resource": "interactiveFrame",
+  "values": { "dirty": true }
+}
+```
+
+Offer the user a PNG image to save:
+
+```json
+{
+  "action": "notify",
+  "resource": "interactiveFrame",
+  "values": {
+    "image": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAIAAACQkWg2AAAAFklEQVR4nGO4o6FBEmIY1TCqYfhqAAAyBCwQhvh37QAAAABJRU5ErkJggg=="
+  }
+}
+```
+
 ## Known limitations
 
 **An unrecognized `notify` request succeeds silently.** CODAP replies `{"success": true}` to any
@@ -237,20 +259,29 @@ state reaches the document is by answering CODAP's `get interactiveState` reques
 
 **`update` with an array does nothing and reports success.**
 
-**Three v2 notify requests are not implemented.** `dirty`, `image` and `openGuideConfiguration`
-were handled in v2 and are not yet in v3. Like any unrecognized request they return success
-without acting.
+**`openGuideConfiguration` is not implemented.** v2 handled this `notify` request, and v3 does not
+yet. Like any unrecognized request it returns success without acting.
 
 ## Notifications
 
 A plugin sends `notify` to act on its own frame. `values` is required; `request` names the
-operation. A missing `request` returns `{"success": true}` without doing anything, like an
-unrecognized one.
+operation. A missing or unrecognized `request` returns `{"success": true}`; dirty and image still take effect.
 
 | `request` | Effect |
 |---|---|
 | `indicateBusy` | Shows CODAP's busy indicator. `cursorMode: true` makes it a busy cursor |
 | `indicateIdle` | Clears the busy indicator |
+
+Two other `values` properties act alongside `request`, or on their own:
+
+| Property | Effect |
+|---|---|
+| `dirty` | When truthy, marks the document as having unsaved changes, as an edit would, so it is saved by autosave or the next save. Use it when the plugin's own state has changed, since CODAP only asks for that state when it saves. It does not add an undo entry |
+| `image` | A base64 data URI for a PNG (`data:image/png;base64,...`) or GIF (`data:image/gif;base64,...`). Parameters before `;base64`, such as `;name=chart.png`, are allowed and ignored. CODAP opens a dialog offering the user the image to save as a file. Any other value fails with an error |
+
+When a message carries more than one of these, CODAP handles `image` first, then `dirty`, then
+`request`. If `image` is invalid, CODAP returns the error at once, and neither `dirty` nor `request`
+takes effect.
 
 CODAP also accepts a set of requests for highlighting UI elements and running guided tours.
 They are documented in the [Tour API](../../plugin-tour-api.md).
@@ -264,6 +295,7 @@ For notifications CODAP sends *to* a plugin, see
 |---|---|
 | `Interactive Frame not found` | the request did not come from a plugin frame |
 | `A values object is required for this request.` | `update` or `notify` sent with no `values`. Every `update` property is optional, but the object is not. v2's `update` failed with the text of a JavaScript exception |
+| `Failed to parse image data uri: <first 20 characters of image>` | `notify` sent an `image` that is not a base64 PNG or GIF data URI. As in v2, only the first 20 characters of the value appear |
 
 ## See also
 

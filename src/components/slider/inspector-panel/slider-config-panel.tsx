@@ -5,7 +5,8 @@ import {
   Button, ListBox, ListBoxItem, Popover, Select, SelectValue
 } from "react-aria-components"
 import ConfigurationIcon from "../../../assets/icons/inspector-panel/configuration-icon.svg"
-import { logStringifiedObjectMessage } from "../../../lib/log-message"
+import { rangeWidthLog, rangeWidthUnitLog, sliderTypeLog } from "../slider-log-messages"
+import { changeSliderTypeNotification, sliderChangeNotices, sliderSettingNotices } from "../slider-notifications"
 import { getTileModel } from "../../../models/tiles/tile-model"
 import { durationUnitSeconds, getDateUnitLabel } from "../../../utilities/date-utils"
 import { t } from "../../../utilities/translation/translate"
@@ -14,10 +15,8 @@ import { InspectorPalette } from "../../inspector-panel"
 import { ISliderModel } from "../slider-model"
 import { makeQuietSliderChange } from "../slider-quiet-change"
 import { rangeChangeOptions } from "../slider-range-change"
-import { SliderType, SliderTypes } from "../slider-types"
-import {
-  formatSliderWidth, getSliderWidthUnitChoices, isSliderTypeAvailable, SliderWidthUnit
-} from "../slider-utils"
+import { SliderType, SliderTypes, SliderWidthUnit } from "../slider-types"
+import { formatSliderWidth, getSliderWidthUnitChoices, isSliderTypeAvailable } from "../slider-utils"
 
 import "./slider-settings-panel.scss"
 
@@ -37,11 +36,8 @@ export const SliderConfigPalette =
   observer(function SliderConfigPalette({id, sliderModel, panelRect, buttonRect, setShowPalette}: IProps) {
     const { sliderType, isRangeSlider } = sliderModel
     const isDate = sliderModel.scaleType === "date"
-    // The unit is derived from the span rather than saved; a choice of another lasts while the palette is open and
-    // the menu still offers it.
     const unitChoices = getSliderWidthUnitChoices(sliderModel.widthUnitSpan)
-    const [chosenUnit, setChosenUnit] = useState<SliderWidthUnit>()
-    const unit = chosenUnit && unitChoices.includes(chosenUnit) ? chosenUnit : unitChoices[0]
+    const unit = sliderModel.widthUnit
     const unitSeconds = isDate ? durationUnitSeconds(unit) : 1
     const displayWidth = sliderModel.width / unitSeconds
     // The field shows the user's edit until it's committed (on Enter, blur, or the palette's dismissal), and
@@ -61,12 +57,17 @@ export const SliderConfigPalette =
     const handleTypeChange = (key: React.Key | null) => {
       if (key == null) return
       const newType = key as SliderType
+      const priorType = sliderModel.sliderType
+      const tile = getTileModel(sliderModel)
       makeQuietSliderChange(sliderModel, () => sliderModel.applyModelChange(() => {
         sliderModel.setSliderType(newType)
       }, {
+        // after an undo the slider has the prior type, and was changed from the new one
+        ...sliderChangeNotices(tile, (sliderTile, state) =>
+          changeSliderTypeNotification(sliderTile, state, state.sliderType === newType ? priorType : newType)),
         undoStringKey: "V3.Undo.slider.changeType",
         redoStringKey: "V3.Redo.slider.changeType",
-        log: logStringifiedObjectMessage("sliderType: %@", {name: sliderModel.name, sliderType: newType})
+        log: sliderTypeLog(sliderModel.name, newType, priorType)
       }))
       // choosing the type is a gesture on the slider, so a selection slider selects its range (quietly, as the menu
       // announces its own choice)
@@ -87,7 +88,7 @@ export const SliderConfigPalette =
         // the slider's value can change: a width of zero snaps the range to the data, and a wider width can move the
         // range to keep it on the axis
         ...rangeChangeOptions(sliderModel, getTileModel(sliderModel)),
-        log: logStringifiedObjectMessage("sliderRangeWidth: %@", {name: sliderModel.name, rangeWidth})
+        log: rangeWidthLog(sliderModel.name, rangeWidth)
       })
     }
 
@@ -122,10 +123,19 @@ export const SliderConfigPalette =
     // A unit chosen while an edit is pending applies to the edit, so typing "2" and choosing days means 2 days. So the
     // field and its unit menu act as one control: an edit stays pending while focus moves between them (including
     // into the menu's popover), and is committed when focus leaves both.
+    // The unit is a setting of the slider's: its change is its own undo entry, followed by the pending width's. The
+    // menu reports only a unit other than the one shown.
     const handleUnitChange = (key: React.Key | null) => {
       if (key == null) return
       const newUnit = key as SliderWidthUnit
-      setChosenUnit(newUnit)
+      sliderModel.applyModelChange(() => {
+        sliderModel.setRangeWidthUnit(newUnit)
+      }, {
+        ...sliderSettingNotices(sliderModel, "rangeWidthUnit"),
+        undoStringKey: "V3.Undo.slider.changeRangeWidthUnit",
+        redoStringKey: "V3.Redo.slider.changeRangeWidthUnit",
+        log: rangeWidthUnitLog(sliderModel.name, newUnit)
+      })
       handleAcceptWidth(durationUnitSeconds(newUnit))
     }
 

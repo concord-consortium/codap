@@ -1,6 +1,6 @@
 import {
   downscaleImageFile, fileToDataUrl, getImageDimensions,
-  MAX_IMAGE_FILE_DIMENSION, MAX_IMAGE_HEIGHT, MAX_IMAGE_WIDTH
+  MAX_IMAGE_FILE_DIMENSION, MAX_IMAGE_HEIGHT, MAX_IMAGE_WIDTH, parseImageDataUri
 } from "./image-utils"
 
 // Mock the Image constructor
@@ -811,5 +811,66 @@ describe("image-utils", () => {
       await detect()
       expect(hasBug()).toBe(false)
     })
+  })
+})
+
+describe("parseImageDataUri", () => {
+  const gifContent = "R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7"
+
+  it("parses PNG and GIF base64 data URIs", () => {
+    expect(parseImageDataUri("data:image/png;base64,iVBORw0KGgo=")).toEqual({
+      content: "iVBORw0KGgo=", extension: "png", mimeType: "image/png"
+    })
+    expect(parseImageDataUri(`data:image/gif;base64,${gifContent}`)).toEqual({
+      content: gifContent, extension: "gif", mimeType: "image/gif"
+    })
+  })
+
+  it("accepts content with zero, one or two padding characters", () => {
+    expect(parseImageDataUri("data:image/png;base64,AAAA")?.content).toBe("AAAA")
+    expect(parseImageDataUri("data:image/png;base64,AAA=")?.content).toBe("AAA=")
+    expect(parseImageDataUri("data:image/png;base64,AA==")?.content).toBe("AA==")
+  })
+
+  it("accepts URL-safe base64 and returns it as standard base64", () => {
+    expect(parseImageDataUri("data:image/png;base64,AA-_")).toEqual({
+      content: "AA+/", extension: "png", mimeType: "image/png"
+    })
+    // mixed alphabets
+    expect(parseImageDataUri("data:image/png;base64,+/-_")?.content).toBe("+/+/")
+    // padding is still required
+    expect(parseImageDataUri("data:image/png;base64,AA-")).toBeUndefined()
+  })
+
+  it("ignores attribute=value parameters before ;base64", () => {
+    expect(parseImageDataUri("data:image/png;name=chart.png;base64,AAAA")).toEqual({
+      content: "AAAA", extension: "png", mimeType: "image/png"
+    })
+    expect(parseImageDataUri("data:image/gif;charset=utf-8;name=a.gif;base64,AAAA")).toEqual({
+      content: "AAAA", extension: "gif", mimeType: "image/gif"
+    })
+  })
+
+  it.each([
+    ["an unsupported mime type", "data:image/jpeg;base64,AAAA"],
+    ["a data URI that isn't base64", "data:image/png,AAAA"],
+    ["no content", "data:image/png;base64,"],
+    ["no data URI prefix", "AAAA"],
+    ["a character that isn't base64", "data:image/png;base64,AA!A"],
+    ["whitespace", "data:image/png;base64,AA AA"],
+    ["a length that isn't a multiple of 4", "data:image/png;base64,AAAAA"],
+    ["missing padding", "data:image/png;base64,AAA"],
+    ["too much padding", "data:image/png;base64,A==="],
+    ["only padding", "data:image/png;base64,===="],
+    ["padding in the middle", "data:image/png;base64,AA==AAAA"],
+    ["an inherited object property as the mime type", "data:constructor;base64,AAAA"],
+    ["__proto__ as the mime type", "data:__proto__;base64,AAAA"],
+    ["toString as the mime type", "data:toString;base64,AAAA"],
+    ["a parameter without a value", "data:image/png;name;base64,AAAA"],
+    ["a parameter with an empty value", "data:image/png;name=;base64,AAAA"],
+    ["a parameter after ;base64", "data:image/png;base64;name=a.png,AAAA"],
+    ["a parameter instead of a mime type", "data:;name=a.png;base64,AAAA"]
+  ])("returns undefined for %s", (_desc, dataUri) => {
+    expect(parseImageDataUri(dataUri)).toBeUndefined()
   })
 })

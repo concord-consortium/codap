@@ -14,6 +14,8 @@ import {AttributeType} from "../../../models/data/attribute-types"
 import {IDataSet} from "../../../models/data/data-set"
 import {AxisPlace} from "../../axis/axis-types"
 import {Axis} from "../../axis/components/axis"
+import {AxisDomainChangeNotices, tileAxisDomainChangeNotices} from "../../axis/models/axis-notifications"
+import {getTileModel} from "../../../models/tiles/tile-model"
 import {GraphPlace} from "../../axis-graph-shared"
 import {axisPlaceToAttrRole, getAxisPlaceTraits} from "../../data-display/data-display-types"
 import {kGraphClassSelector} from "../graphing-types"
@@ -96,6 +98,10 @@ export const GraphAxis = observer(function GraphAxis(
     }
   }, [layout, place, graphModel])
 
+  // as V2 did, a change to the axis's bounds is announced on the graph (whose tile is found when it changes)
+  const domainChangeNotices: AxisDomainChangeNotices = useCallback(
+    domain => tileAxisDomainChangeNotices(getTileModel(graphModel))(domain), [graphModel])
+
   return (
     <g className={`axis-wrapper ${place}`} ref={elt => setWrapperElt(elt)}>
       <rect className='axis-background'/>
@@ -103,6 +109,7 @@ export const GraphAxis = observer(function GraphAxis(
         <Axis axisPlace={place}
               showScatterPlotGridLines={graphModel.axisShouldShowGridLines(place)}
               showZeroAxisLine={graphModel.axisShouldShowZeroLine(place)}
+              domainChangeNotices={domainChangeNotices}
         />}
       <GraphAttributeLabel
         place={place}

@@ -3,7 +3,9 @@ import { MenuItem } from "react-aria-components"
 
 import { useCfmContext } from "../../../../hooks/use-cfm-context"
 import { useProgress } from "../../../../hooks/use-progress"
+import { appState } from '../../../../models/app-state'
 import { ITileModel } from "../../../../models/tiles/tile-model"
+import { parseImageDataUri } from "../../../../utilities/image-utils"
 import { t } from "../../../../utilities/translation/translate"
 import { openInDrawTool } from "../../../data-display/data-display-image-utils"
 import { PointRendererArray } from "../../../data-display/renderer"
@@ -99,18 +101,6 @@ export const SaveImageMenuList = ({tile}: IProps) => {
     return dataUri
   }
 
-  const getImageDataString = async (format: ExportableFormat) => {
-    const dataUri = await getImageDataUri(format)
-    const parts = dataUri?.split(",")
-    if (parts?.length === 2) {
-      if (parts[0].indexOf("charset=utf-8") >= 0) {
-        return decodeURIComponent(parts[1])
-      }
-      return parts[1]
-    }
-    return undefined
-  }
-
   // The menu item below is disabled because the Draw Tool plugin itself has severe issues
   // in Safari (CODAP-1340 covered the scaling fix; the underlying Safari blocker remains,
   // tracked by CODAP-1303). The handler is kept wired up so the feature can be re-enabled
@@ -126,9 +116,10 @@ export const SaveImageMenuList = ({tile}: IProps) => {
   }
 
   const handleExportPNG = async () => {
-    const imageString = await getImageDataString("png")
+    const dataUri = await getImageDataUri("png")
+    const imageString = parseImageDataUri(dataUri ?? "")?.content
     if (imageString) {
-      cfm?.client.saveSecondaryFileAsDialog(imageString, "png", "image/png", () => null)
+      appState.saveSecondaryFile(imageString, "png", "image/png")
     } else {
       // TODO: determine final message and translate it
       const message = "Unable to export PNG image."

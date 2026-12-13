@@ -1,5 +1,41 @@
 # Changelog
 
+## Version 3.2.1 - December 13, 2026
+
+### ✨ Features & Improvements:
+- **CODAP-1632:** Screen readers announce slider names and values as displayed, with dates and units
+- **CODAP-1722:** The map's Layers palette now holds the points, grid, connecting lines and pins settings, replacing the Data palette
+- **CODAP-1768:** Every slider action is logged, using V2's wording where V2 logged the same action
+- **CODAP-1769:** Plugins are notified of every slider action, with the slider's full state
+
+### 🐞 Bug Fixes:
+- **CODAP-629:** Plugins can mark the document as changed and offer images to save, as in V2
+- **CODAP-1491:** Plugins are notified when a slider or other change recalculates formula values
+- **CODAP-1497:** Moving an attribute between collections recalculates formulas correctly
+- **CODAP-1508:** Shift- or Command-clicking a legend key toggles the selection of its cases
+- **CODAP-1532:** Formula autocomplete quotes attribute names that start with a digit, so they no longer cause a syntax error
+- **CODAP-1615:** Plugin item requests report item ids and regrouped cases, as in V2
+- **CODAP-1618:** Plugin global and formula engine requests behave as in V2
+- **CODAP-1619:** Plugin log and configuration requests behave as in V2
+- **CODAP-1623:** The `!`, `and`, `or`, and `not` operators work correctly in formulas
+- **CODAP-1715:** Plugins get data changes made together in one notice per data context, as in V2
+- **CODAP-1732:** Plugin component and adornment requests apply everything they're sent, or report what they couldn't
+- **CODAP-1733:** Undoing a set-aside works after a plugin sets cases aside, and deleting all cases reports every collection's cases to plugins
+- **CODAP-1770:** Pop-up menus no longer disappear when they open above their button
+- **CODAP-1779:** Plugins receive dependentCases notification after rerandomizing, as in V2
+- **CODAP-1780:** CODAP loads on Chromebooks and other browsers back to Chrome 103
+- **CODAP-1789:** Adding a graph background image offers only local files, instead of a URL option that failed
+- **CODAP-1790:** A file-open error at startup shows above the Welcome dialog instead of leaving CODAP stuck
+
+### 🛠️ Under the Hood:
+- **CODAP-1772:** Update to cloud-file-manager 2.4.0 for dialog and security improvements
+
+### Asset Sizes
+|      File |          Size | % Change from Previous Release |
+|-----------|---------------|--------------------------------|
+|  main.css |  262061 bytes |                          2.57% |
+|  index.js | 7778832 bytes |                          1.69% |
+
 ## Version 3.2.0 - November 25, 2026
 
 ### ✨ Features & Improvements:

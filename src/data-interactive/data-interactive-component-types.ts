@@ -221,6 +221,8 @@ export interface V2Slider extends V2Component {
   globalValueName?: string
   multipleOf?: number
   dateMultipleOfUnit?: string
+  // a date range slider's width unit (V3 only)
+  rangeWidthUnit?: string
   scaleType?: string
   upperBound?: number
   lowerBound?: number

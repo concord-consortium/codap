@@ -23,7 +23,8 @@ import { ISliderSnapshot, SliderModel, isSliderModel } from "./slider-model"
 import { SliderTitleBar } from "./slider-title-bar"
 import {
   AnimationDirection, AnimationDirections, AnimationMode, AnimationModes,
-  kDefaultAnimationDirection, kDefaultAnimationMode, kDefaultSliderAxisMax, kDefaultSliderAxisMin, SliderTypes
+  isSliderWidthUnit, kDefaultAnimationDirection, kDefaultAnimationMode, kDefaultSliderAxisMax, kDefaultSliderAxisMin,
+  SliderTypes
 } from "./slider-types"
 import { kDefaultSliderName, kDefaultSliderValue } from "./slider-utils"
 
@@ -111,13 +112,14 @@ registerV2TileExporter(kSliderTileType, ({ tile }) => {
                                   : multipleOf
   // v3 extensions: ignored by v2, but allows full round-trip for v3 save/restore. V2 has no range sliders,
   // so a range slider is a variable slider at its low end there, with its type, binding and width here.
-  const { sliderType, dataSetId, attributeId, rangeWidth } = sliderModel
+  const { sliderType, dataSetId, attributeId, rangeWidth, rangeWidthUnit } = sliderModel
   const rangeStorage: Partial<NonNullable<ICodapV2SliderStorage["v3"]>> = sliderModel.isRangeSlider
     ? {
         sliderType: sliderType !== "variable" ? sliderType : undefined,
         dataContext: dataSetId ? toV2Id(dataSetId) : undefined,
         attribute: attributeId ? toV2Id(attributeId) : undefined,
         rangeWidth: rangeWidth ?? 0,
+        rangeWidthUnit,
         // prepared for saving (see SliderModel.prepareSnapshot), including ownership not yet restored after loading
         ownsSelection: sliderType === "selection" ? sliderModel.snapOwnsSelection : undefined
       }
@@ -184,6 +186,7 @@ registerV2TileImporter("DG.SliderView", ({ v2Component, v2Document, getGlobalVal
         dataSetId: v3?.dataContext != null ? toV3DataSetId(v3.dataContext) : undefined,
         attributeId: v3?.attribute != null ? toV3AttrId(v3.attribute) : undefined,
         rangeWidth,
+        rangeWidthUnit: isSliderWidthUnit(v3?.rangeWidthUnit) ? v3.rangeWidthUnit : undefined,
         snapOwnsSelection: sliderType === "selection" && v3?.ownsSelection === true ? true : undefined
       }
     : {}
