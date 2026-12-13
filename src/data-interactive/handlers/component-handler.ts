@@ -10,7 +10,7 @@ import { isWebViewModel } from "../../components/web-view/web-view-model"
 import { logMessageWithReplacement } from "../../lib/log-message"
 import { appState } from "../../models/app-state"
 import { INewTileOptions } from "../../models/codap/create-tile"
-import { isFreeTileRow } from "../../models/document/free-tile-row"
+import { isFreeTileLayout, isFreeTileRow } from "../../models/document/free-tile-row"
 import { getTileInfo } from "../../models/document/tile-utils"
 import { getTileComponentInfo } from "../../models/tiles/tile-component-info"
 import { ITileContentModel, ITileContentSnapshotWithType } from "../../models/tiles/tile-content"
@@ -41,10 +41,19 @@ interface ICreateArgs {
   values?: DIValues
 }
 
+// A tile of which V2 kept only one (the guide): the create shows it instead of making another
+interface IShowExistingTile {
+  tile: ITileModel
+  // V2's undo strings (without their DG.Undo./DG.Redo. prefixes) and log message for showing it
+  undoStrings: string
+  log: string
+}
+
 interface ICreateResult {
   content?: ITileContentSnapshotWithType
   createOrShow?: CreateOrShowTileFn
   options?: INewTileOptions
+  showExisting?: IShowExistingTile
 }
 export interface DIComponentHandler {
   create: (args: ICreateArgs) => ICreateResult | DIErrorResult,
@@ -63,7 +72,7 @@ export function registerComponentHandler(type: string, handler: DIComponentHandl
 }
 
 // V2's undo strings by the component type a plugin sends. As in V2, case tables and case cards for a data
-// context add no entry, and neither do guideViews (always a new web view here, like V2's first guide).
+// context add no entry, and neither does a guideView's first create (a second shows the guide; see showExisting).
 // The toolbar's strings are V2's for these types
 const kShelfUndoTypes = new Set(["calculator", "graph", "map", "slider", "text"])
 // and these types aren't on the toolbar, or its strings differ from V2's
@@ -72,6 +81,22 @@ const kCreateUndoStrings: Record<string, string> = {
   image: "imageComponent.show",
   imageComponentView: "imageComponent.show",
   webView: "webView.show"
+}
+
+// As V2's addGuideView did for its one guide (document_controller.js:1493-1508): shows the tile, with an undo entry
+// but no notice, and leaves its contents as they are. One already showing changes nothing to undo or log
+function showExistingTile({ tile, undoStrings, log }: IShowExistingTile, type: string) {
+  const { document } = appState
+  const tileLayout = document.content?.getTileLayoutById(tile.id)
+  const isHidden = isFreeTileLayout(tileLayout) && tileLayout.isHidden
+  return document.applyModelChange(() => {
+    if (isHidden) tileLayout.setHidden(false)
+    return { success: true as const, values: { id: toV2Id(tile.id), title: tile.title, type } }
+  }, {
+    undoStringKey: `DG.Undo.${undoStrings}`,
+    redoStringKey: `DG.Redo.${undoStrings}`,
+    log: isHidden ? log : undefined
+  })
 }
 
 export const diComponentHandler: DIHandler = {
@@ -86,6 +111,7 @@ export const diComponentHandler: DIHandler = {
     if (handler) {
       const result = handler?.create({ type, values })
       if (isErrorResult(result)) return result
+      if (result.showExisting) return showExistingTile(result.showExisting, type)
 
       // Create the tile
       const { content, createOrShow, options } = result
@@ -97,11 +123,12 @@ export const diComponentHandler: DIHandler = {
       const x = isPositionObject ? position.left : undefined
       const y = isPositionObject ? position.top : undefined
       let tile: Maybe<ITileModel>
-      // As the toolbar does, including the calculator's hide when one is showing, which V2 labeled a hide
+      // As the toolbar does: a singleton (the calculator) that isn't there or is hidden is shown, as V2 labeled it
       const historyOptions = getCreateTileHistoryOptions(kComponentTypeV2ToV3Map[type], document.content)
       const { undoStringKey, redoStringKey } = historyOptions
-      // A singleton already showing that the request leaves showing (the calculator) changes nothing to undo,
-      // announce or log
+      // The toolbar would hide a singleton already showing, but a plugin's create leaves it as it is, its title
+      // included, so there is nothing to undo, announce or log, and the redo list is kept. The calculator is the
+      // only singleton with a V2 type, and its handler always asks not to hide it
       const isUnchanged = historyOptions.showHide === "hide" && _options.setSingletonHidden === false
       const showHide = isUnchanged ? undefined : historyOptions.showHide
       const log = isUnchanged ? undefined : historyOptions.log
@@ -110,7 +137,7 @@ export const diComponentHandler: DIHandler = {
         ? { undoStringKey, redoStringKey }
         : undoStrings ? { undoStringKey: `DG.Undo.${undoStrings}`, redoStringKey: `DG.Redo.${undoStrings}` } : {}
       return document.applyModelChange(() => {
-        const title = _title ?? name
+        const title = isUnchanged ? undefined : _title ?? name
         const _cannotClose = cannotClose != null ? !!cannotClose : undefined
         // as in V2, dimensions is the whole tile, title bar included; contentDimensions is the plugin's own area,
         // to which CODAP adds its title bar, and wins side by side
@@ -118,7 +145,8 @@ export const diComponentHandler: DIHandler = {
           ...validDimensions(dimensions), ...tileDimensionsFromContent(validDimensions(contentDimensions))
         }
         const newTileOptions = {
-          cannotClose: _cannotClose, content, ...tileSize, position, x, y, name, title, ..._options
+          cannotClose: _cannotClose, content, ...tileSize, position, x, y, name: isUnchanged ? undefined : name,
+          title, ..._options
         }
         tile = _createOrShow(kComponentTypeV2ToV3Map[type], newTileOptions)
         if (!tile) return errorResult(t("V3.DI.Error.componentNotCreated"))
@@ -138,13 +166,16 @@ export const diComponentHandler: DIHandler = {
         // openCaseTableNotification no-ops for non-case-table tiles, so it's safe to call
         // unconditionally here (V2-plugin compat for the case-table create path, CODAP-1353).
         notify: isUnchanged ? undefined : [() => createTileNotification(tile), () => openCaseTableNotification(tile)],
-        // undoing removes the component, or hides or shows the calculator again, as the toolbar does;
+        // undoing removes the component, or hides the calculator it showed, as the toolbar does;
         // redoing repeats the original
-        undoNotify: () => showHide
+        undoNotify: isUnchanged ? undefined : () => showHide
                             ? componentShowHideNotification(tile, showHide === "show" ? "hide" : "show")
                             : deleteTileNotification(tile),
-        redoNotify: () => showHide ? componentShowHideNotification(tile, showHide) : createTileNotification(tile),
+        redoNotify: isUnchanged
+                      ? undefined
+                      : () => showHide ? componentShowHideNotification(tile, showHide) : createTileNotification(tile),
         ...undoOptions,
+        keepRedo: isUnchanged,
         log,
         // Don't echo the create back to the requesting plugin — Story Builder otherwise treats
         // notifications about its own DI-API actions as document edits and marks the current

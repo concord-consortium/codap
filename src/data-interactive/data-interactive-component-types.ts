@@ -194,6 +194,8 @@ export interface V2Guide extends V2Component {
   isVisible?: boolean
   items?: V2GuidePage[]
   type: "guideView"
+  // the current page's URL, or the guide's own when it has no pages
+  URL?: string
 }
 
 export interface V2MapGeoRaster {

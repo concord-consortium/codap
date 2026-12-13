@@ -321,9 +321,11 @@ carry the same properties, without `type`, as `state`; see
 <!-- END GENERATED: values-map -->
 
 **A map's `get` reports what `update` sets.** A map with several data sets, one per layer,
-reports the first layer's as `dataContext`, and the legend attribute of the first visible layer
-that has one as `legendAttributeName`. `center` is `[latitude, longitude]`. `zoom` is missing
-until the map has been shown or given one, and `geoRaster` when the map has none. `geoRaster` is ignored on
+reports the legend attribute of the first visible layer that has one as `legendAttributeName`,
+with that layer's data set as `dataContext`, so `create` accepts the pair. With no legend, it
+reports the first layer's data set. `center` is `[latitude, longitude]`; until the map has been
+shown or given a center, it is `[0, 0]`. `zoom` is missing until the map has been shown or given
+one, and `geoRaster` when the map has none. `geoRaster` is ignored on
 `create`; set it with a following `update`. v2 meant to report the data context, legend
 attribute, center and zoom, but looked for them where a map didn't keep them, so a map's `get`
 reported none of them.
@@ -480,11 +482,18 @@ exists.
 | `type` | `"guideView"` | required | `V2Guide` |
 | `currentItemIndex` | `number` | optional | `V2Guide` |
 | `items` | `V2GuidePage[]` | optional | `V2Guide` |
+| `URL` | `string` | optional | `V2Guide` |
 <!-- END GENERATED: values-guide -->
 
 `create` builds the guide's pages from `items` and shows the page at `currentItemIndex`, or the
 first page; an index past the last page shows the last. With no `items`, the guide shows `URL`.
-Closing a guide hides it, as the user's close box does.
+Closing a guide hides it, as the user's close box does. A document has one guide, as in v2: see
+[Known limitations](#known-limitations) for what a second `create` does. `items` that isn't an array of objects whose
+`itemTitle` and `url` are strings is refused on `create` and `update`; either may be `null`, as
+v2's documents write them.
+
+On `update`, a guide with pages shows the page at `currentItemIndex`, so a `URL` sent with them is
+ignored; a guide with no pages shows `URL`.
 
 A guide's `items` are pages:
 
@@ -631,18 +640,23 @@ changes, including for an `update` that re-sends the current attributes with the
 the graph with no x or y attribute. Send the attributes in one request and
 `pointsAreFusedIntoBars` in the next to have nothing change when it's refused.
 
-**`create` does not always create.** Three types reuse a component that already exists:
+**`create` does not always create.** Four types reuse a component that already exists:
 
 - **`caseTable` and `caseCard`.** If one of that type already exists for the data context, CODAP
   re-shows that tile and ignores every other value you sent — title, dimensions, position,
   `isIndexHidden`, `horizontalScrollOffset`. If the *other* type exists for that context, CODAP
   hides it and creates the requested one, applying the title and dimensions. This is deliberate,
   and matches v2: there is one table and one card per data context.
-- **`calculator`.** There is one calculator. `create` shows a hidden calculator, and leaves one
-  that is showing as it is, with no undo entry and no notification. Either way it returns
-  `success: true` with the calculator's id. `title` is applied; dimensions and position are
-  ignored. v2 toggled the calculator, as its toolbar button does: a `create` while one was
-  showing hid it and failed with `Component creation failed`.
+- **`calculator`.** There is one calculator. `create` shows a hidden calculator, applying
+  `title`, and leaves one that is showing as it is, `title` included, with no undo entry and no
+  notification, and what the user can redo is kept. Either way it returns `success: true` with
+  the calculator's id. Dimensions and position are ignored. v2 toggled the calculator, as its
+  toolbar button does: a `create` while one was showing hid it and failed with
+  `Component creation failed`.
+- **`guideView`.** There is one guide, as in v2. If the document has one, `create` shows it, with
+  an undo entry ("Undo showing the guide") if it was hidden, and returns `success: true` with its
+  id. Every other value you sent, `items` and `title` included, is ignored, as v2 ignored them;
+  send `update` to change the guide. No notification is sent, as in v2.
 
 ## Notifications
 
@@ -671,7 +685,7 @@ all, grouped by the area of CODAP that raises them.
 |---|---|
 | `create` | A component is created, by a plugin or by the user |
 | `update` | A component's properties change |
-| `delete` | A component is removed — **also sent when the component is only hidden**. A `create` that hides a visible calculator still sends `create` |
+| `delete` | A component is removed — **also sent when the component is only hidden** |
 | `titleChange` | The user renames a component |
 | `hide`, `show` | A singleton component is hidden or revealed. Closing a case table sends `delete`, not `hide` |
 

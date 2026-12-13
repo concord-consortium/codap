@@ -1,7 +1,11 @@
 import { SetRequired } from "type-fest"
 import WebPageIcon from "../../assets/icons/web-page-icon.svg"
-import { V2Game, V2Guide, V2Image, V2WebView } from "../../data-interactive/data-interactive-component-types"
+import {
+  V2Game, V2Guide, V2GuidePage, V2Image, V2WebView
+} from "../../data-interactive/data-interactive-component-types"
 import { DIComponentHandler, registerComponentHandler } from "../../data-interactive/handlers/component-handler"
+import { errorResult } from "../../data-interactive/handlers/di-results"
+import { appState } from "../../models/app-state"
 import { IFreeTileLayout } from "../../models/document/free-tile-row"
 import { registerTileComponentInfo } from "../../models/tiles/tile-component-info"
 import { registerTileContentInfo } from "../../models/tiles/tile-content-info"
@@ -145,6 +149,8 @@ const exportFn: V2TileExportFn = ({ tile, row, gameContextMetadataMap }) => {
           url: p.url ?? null
         })),
         currentItemIndex: pages.length > 0 ? pageIndex : null,
+        // a guide with no pages (made by a plugin with only a URL) keeps its URL in V2's older property
+        ...(pages.length === 0 && url ? { currentURL: url } : {}),
         isVisible: tileLayout ? !tileLayout.isHidden : true
       }
     }
@@ -264,6 +270,10 @@ function importGuideView(args: V2TileImportArgs) {
     title: i.itemTitle ?? undefined,
     url: i.url ? processWebViewUrl(i.url) : undefined
   })) ?? []
+  // a guide with no pages shows the URL it was exported with
+  if (pages.length === 0) {
+    return addWebViewSnapshot(args, title, { url: processWebViewUrl(currentURL ?? ""), pageIndex: 0, pages })
+  }
   let pageIndex = currentItemIndex
   // older versions saved currentURL and currentItemTitle instead of currentItemIndex
   if (pageIndex == null && currentURL != null) {
@@ -300,14 +310,37 @@ const kV2TypeToSubType: Partial<Record<string, WebViewSubType>> = {
   [kV2ImageType]: "image"
 }
 
+// A plugin's guide items as pages, or undefined if items isn't an array of objects whose itemTitle and url are
+// strings; as in V2's documents, either may be null or missing
+function guidePagesFromItems(items: unknown): Maybe<Array<{ title?: string, url?: string }>> {
+  const isOptionalString = (value: unknown) => value == null || typeof value === "string"
+  const isItem = (item: unknown): item is Partial<Record<keyof V2GuidePage, Maybe<string> | null>> =>
+    item != null && typeof item === "object" && !Array.isArray(item) &&
+    isOptionalString((item as V2GuidePage).itemTitle) && isOptionalString((item as V2GuidePage).url)
+  if (!Array.isArray(items) || !items.every(isItem)) return
+  return items.map(item => ({
+    title: item.itemTitle ?? undefined,
+    url: item.url ?? undefined
+  }))
+}
+
+const invalidItemsResult = () => errorResult(t("V3.DI.Error.invalidGuideItems"))
+
 const webViewComponentHandler: DIComponentHandler = {
   create({ type, values }) {
     const { URL } = values as V2WebView | V2Game | V2Image
     const subType = kV2TypeToSubType[type]
     if (subType === "guide") {
-      // a guide shows its current page
       const { items, currentItemIndex } = values as V2Guide
-      const pages = items?.map(item => ({ title: item.itemTitle, url: item.url })) ?? []
+      const pages = items == null ? [] : guidePagesFromItems(items)
+      if (!pages) return invalidItemsResult()
+
+      // as in V2, a document has one guide: a create shows the one there, leaving its pages and title as they are
+      const guideTile = appState.document.content?.getTilesOfType(kWebViewTileType)
+                          .find(tile => isWebViewModel(tile.content) && tile.content.isGuide)
+      if (guideTile) return { showExisting: { tile: guideTile, undoStrings: "guide.show", log: "Show guide" } }
+
+      // a guide shows its current page
       const pageIndex = clampPageIndex(currentItemIndex ?? 0, pages.length)
       const content: SetRequired<IWebViewSnapshot, "type"> =
         { type: kWebViewTileType, subType, pages, pageIndex, url: pages[pageIndex]?.url ?? URL }
@@ -338,14 +371,21 @@ const webViewComponentHandler: DIComponentHandler = {
     }
   },
 
+  validateUpdate(content, values) {
+    const { items } = values as V2Guide
+    if (isWebViewModel(content) && content.isGuide && items != null && !guidePagesFromItems(items)) {
+      return invalidItemsResult()
+    }
+  },
+
   // Note: currentGameName (V2 alias for name) is handled by the common component handler
   update(content, values) {
     if (isWebViewModel(content)) {
       const { URL, currentGameUrl } = values as V2Game
 
-      // Support both URL and currentGameUrl (V2 alias)
+      // Support both URL and currentGameUrl (V2 alias); a guide's is handled below
       const url = URL ?? currentGameUrl
-      if (url != null) content.setUrl(url)
+      if (url != null && !content.isGuide) content.setUrl(url)
 
       // Handle guide-specific properties
       if (content.isGuide) {
@@ -353,16 +393,16 @@ const webViewComponentHandler: DIComponentHandler = {
 
         if (items != null) {
           // Convert V2 items format to V3 pages format
-          const pages = items.map(item => ({
-            title: item.itemTitle,
-            url: item.url
-          }))
-          content.setGuidePages(pages)
+          const pages = guidePagesFromItems(items)
+          if (pages) content.setGuidePages(pages)
         }
 
         if (currentItemIndex != null) {
           content.setGuidePageIndex(currentItemIndex)
         }
+
+        // a guide with no pages keeps the URL sent with them; with pages, the current page's URL wins
+        if (url != null && content.pages.length === 0) content.setUrl(url)
       }
     }
 

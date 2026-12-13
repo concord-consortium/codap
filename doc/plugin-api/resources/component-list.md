@@ -49,15 +49,13 @@ An array, one entry per component:
 | `type` | `string` | optional |
 <!-- END GENERATED: values -->
 
-`type` is the component's type name, the same vocabulary [`component`](component.md) uses. A
-plugin appears as `game` once it has connected to CODAP, and as `webView` before that; a web view
-created through the API reports `webView` — see
-[`component`'s known limitations](component.md#known-limitations).
+`type` is the component's type name, the same vocabulary [`component`](component.md) uses. A web
+view reports the type it was created as. One the user added appears as `game` once a plugin in it
+has connected to CODAP, and as `webView` before that.
 
 `hidden` is `true` for a component that is in the document but not on screen. That includes
-components the user closed, since closing a case table, case card or calculator hides it rather
-than deleting it. A guide CODAP itself built behaves the same way; one created through the API
-does not, because it is not marked as a guide.
+components the user closed, since closing a case table, case card, calculator or guide hides it
+rather than deleting it.
 
 ## Examples
 

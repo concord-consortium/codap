@@ -27,9 +27,10 @@ match a single action in CODAP's interface and undo the same way it does:
   once the map has finished moving, labeled as its own rescale button's is ("Undo rescaling map")
 - `update` on `attributeLocation`, which moves an attribute as dragging its column does
 - `create` on `component`, which adds a component as the toolbar does. Creating a case table or
-  case card for a data context adds no entry, as in v2, and neither does a `guideView`: CODAP
-  creates every `guideView` new, as v2 did its first guide, which added no entry. Creating a
-  calculator that is already showing hides it, and its entry undoes the hide, also as in v2
+  case card for a data context adds no entry, as in v2, and neither does the document's first
+  `guideView`. Creating a `guideView` when the document has a hidden one shows it, and its entry
+  undoes the show, as in v2. Creating a calculator that is already showing changes nothing, adds
+  no entry and keeps what can be redone; v2 hid it
 - `delete` on `component`, which closes a component as its close button does
 
 **A request that adds no entry usually erases what can be redone**, so the user can't redo an

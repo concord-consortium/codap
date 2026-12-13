@@ -109,8 +109,24 @@ describe("DataInteractive ComponentHandler Map", () => {
     expect((tile2.content as IMapContentModel).datasetsArray).toEqual([towns, stations])
     expect(getDataContext(tile2)).toBe("towns")
 
+    // with a legend on the second layer, it reports that layer's data set with it, which create accepts
+    stations.addAttribute({ name: "kind" })
+    expect(handler.update!({ component: tile2 }, { legendAttributeName: "kind" }).success).toBe(true)
+    const values2 = handler.get!({ component: tile2 }).values as V2Map
+    expect(values2).toMatchObject({ dataContext: "stations", legendAttributeName: "kind" })
+    const clone = handler.create!({}, { type: "map", dataContext: values2.dataContext,
+      legendAttributeName: values2.legendAttributeName })
+    expect(clone.success).toBe(true)
+    const tile3 = documentContent.tileMap.get(toV3Id(kMapIdPrefix, (clone.values as DIComponentInfo).id!))!
+    // with that layer hidden, there's no legend to report, so it reports the first data set again
+    const stationsLayer = (tile2.content as IMapContentModel).layers
+      .find(layer => layer.data === stations) as IMapLayerModel
+    stationsLayer.setVisibility(false)
+    expect(handler.get!({ component: tile2 }).values).toMatchObject({ dataContext: "towns",
+      legendAttributeName: undefined })
+
     // remove the data sets and maps, so later maps don't show them
-    documentContent.removeSharedModelsAndTiles(sharedDataSets, [tile, tile2])
+    documentContent.removeSharedModelsAndTiles(sharedDataSets, [tile, tile2, tile3])
   })
 
   it("get reports center, zoom, legend attribute and geoRaster, which update sets", () => {
@@ -122,9 +138,13 @@ describe("DataInteractive ComponentHandler Map", () => {
     const tile = documentContent.tileMap.get(toV3Id(kMapIdPrefix, (result.values as DIComponentInfo).id!))!
     const getValues = () => handler.get!({ component: tile }).values as V2Map
 
-    // a map not yet shown has no zoom
-    expect(getValues()).toMatchObject({ dataContext: "sites", zoom: undefined, legendAttributeName: undefined,
-      geoRaster: undefined })
+    // a map not yet shown has no zoom, and the default center
+    expect(getValues()).toMatchObject({ dataContext: "sites", center: [0, 0], zoom: undefined,
+      legendAttributeName: undefined, geoRaster: undefined })
+
+    // a zoom of 0 is a real zoom
+    expect(handler.update!({ component: tile }, { center: [10, 20], zoom: 0 }).success).toBe(true)
+    expect(getValues()).toMatchObject({ center: [10, 20], zoom: 0 })
 
     const geoRaster = { type: "png", url: "https://example.com/raster.png", opacity: 0.3 }
     expect(handler.update!({ component: tile },
