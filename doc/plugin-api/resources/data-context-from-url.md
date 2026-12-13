@@ -1,6 +1,6 @@
 # dataContextFromURL
 
-> **Applies to:** CODAP v3 · **Verified:** 2026-12-11
+> **Applies to:** CODAP v3 · **Verified:** 2026-12-13
 > · Parts of this page are generated — see [conventions](../conventions.md).
 
 Creates a new data context from a CSV file on the web. CODAP opens its Importer, which downloads
@@ -50,7 +50,8 @@ Creating is the exception to the defaulting rule: the data context does not exis
 
 | Property | Type | Notes |
 |---|---|---|
-| `URL` | string | Required, and spelled in capitals. The address of a CSV file. The server must allow requests from other origins, or the download fails |
+| `URL` | string | Required, and spelled in capitals. The address of a CSV file. A relative address is resolved against CODAP's page. The server must allow requests from other origins, or the download fails |
+| `title` | string | Optional. The new data context's title. Without it, the title is the name. New in v3 |
 | `showCaseTable` | boolean | Optional. `false` imports the data without opening a case table. v2 always opened one |
 
 As in v2, CODAP opens the Importer, hidden, with the URL and a name for the data context, and the
@@ -63,9 +64,11 @@ Importer does the rest:
 - **Unique name.** If a data context with that name already exists, the Importer adds a number: a
   second `pets` becomes `pets_1`, and a third `pets_2`. A name that already ends in a number too
   large to count up exactly, such as `pets_20261210202914000`, gets `_1` added instead.
-- **Title.** The title is the name.
-- **Metadata.** The data context's `source` is the URL, and its `importDate` the time of the
-  import. [`get dataContext`](data-context.md) returns both in `metadata`.
+- **Title.** The title is the `title` you give, or else the name. When the user adds the rows to an
+  existing data context or replaces its data, that data context keeps its title.
+- **Metadata.** The data context's `source` is the URL, with a relative one recorded as the full
+  address, and its `importDate` the time of the import. [`get dataContext`](data-context.md)
+  returns both in `metadata`.
 - **Annotations.** Lines at the start of the file that begin with `#`, as in a file CODAP
   exported, set the data context's description and source and each attribute's unit,
   description, type, formula, precision and editability.
@@ -107,21 +110,47 @@ error; the plugin is not told.
 { "success": true }
 ```
 
-**Import a CSV file, then find the new data context.**
+**Import a CSV file with a title, without opening a case table.**
+
+```json
+{
+  "action": "create",
+  "resource": "dataContextFromURL",
+  "values": { "URL": "https://example.org/data/pets.csv", "title": "Class pets", "showCaseTable": false }
+}
+```
+
+```json
+{ "success": true }
+```
+
+**Import a CSV file, then find the new data context.** The new data context's name may differ
+from the file's, as when a second `pets` arrives as `pets_1`, so compare the list of data contexts
+before and after the import.
 
 ```js
 // sendRequest stands for however your plugin sends requests — see "Sending requests and
 // receiving notifications" in the index.
-sendRequest({
-  action: "create",
-  resource: "dataContextFromURL",
-  values: { URL: "https://example.org/data/pets.csv" }
+let idsBefore = new Set()
+sendRequest({ action: "get", resource: "dataContextList" }, result => {
+  idsBefore = new Set(result.values.map(context => context.id))
+  sendRequest({
+    action: "create",
+    resource: "dataContextFromURL",
+    values: { URL: "https://example.org/data/pets.csv" }
+  })
 })
 // later, on documentChangeNotice with operation dataContextCountChanged:
 sendRequest({ action: "get", resource: "dataContextList" }, result => {
-  // result.values lists the data contexts, the new one among them
+  const added = result.values.filter(context => !idsBefore.has(context.id))
+  // added holds the new data context, if this notification was for it
 })
 ```
+
+Deleting a data context sends the same notification, so a notification may arrive with nothing
+added. If the user or another plugin creates a data context during the import, `added` can hold
+that one too. When the user adds the rows to an existing data context instead, no data context
+is added.
 
 ## Notifications
 
@@ -132,7 +161,7 @@ creates the data context, as v2 did. See [the notification catalog](../notificat
 
 | Error | Condition |
 |---|---|
-| `<action> <resource>: <field> required` | `values` is missing or has no `URL`; it reads create dataContextFromURL: URL required |
+| `<action> <resource>: <field> required` | `values` is missing, or `URL` is missing, blank or not a string; it reads create dataContextFromURL: URL required |
 
 v2 replied `{ "success": true }` to a request with no `URL` and did nothing, and failed with an
 error from deep inside CODAP when `values` was missing altogether.
