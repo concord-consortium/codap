@@ -6,7 +6,7 @@ import { registerTileComponentInfo } from "../../models/tiles/tile-component-inf
 import { ITileLikeModel, registerTileContentInfo } from "../../models/tiles/tile-content-info"
 import { ITileModelSnapshotIn } from "../../models/tiles/tile-model"
 import { toV2Id, toV3AttrId, toV3DataSetId, toV3GlobalId, toV3Id } from "../../utilities/codap-utils"
-import { DateUnit, durationUnitSeconds, isMenuDurationUnit } from "../../utilities/date-utils"
+import { DateUnit, durationUnitSeconds, isDateWidthUnit } from "../../utilities/date-utils"
 import { isFiniteNumber } from "../../utilities/math-utils"
 import { isAliveSafe } from "../../utilities/mst-utils"
 import { t } from "../../utilities/translation/translate"
@@ -186,7 +186,7 @@ registerV2TileImporter("DG.SliderView", ({ v2Component, v2Document, getGlobalVal
         dataSetId: v3?.dataContext != null ? toV3DataSetId(v3.dataContext) : undefined,
         attributeId: v3?.attribute != null ? toV3AttrId(v3.attribute) : undefined,
         rangeWidth,
-        rangeWidthUnit: isMenuDurationUnit(v3?.rangeWidthUnit) ? v3.rangeWidthUnit : undefined,
+        rangeWidthUnit: isDateWidthUnit(v3?.rangeWidthUnit) ? v3.rangeWidthUnit : undefined,
         snapOwnsSelection: sliderType === "selection" && v3?.ownsSelection === true ? true : undefined
       }
     : {}

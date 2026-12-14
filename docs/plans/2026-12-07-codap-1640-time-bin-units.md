@@ -117,7 +117,7 @@ Before the bin work, as its own commit with no change in behavior:
    `unitsStringToMilliseconds`. `durationUnitSeconds` reads from it; current callers of the other two move to it.
    The values stay the same (month = 30 days, year = 365 days).
 3. **One type for the duration menus**:
-   - `type MenuDurationUnit = Exclude<DurationUnit, "millisecond">`, with a matching `menuDurationUnits` array.
+   - `type DateWidthUnit = Exclude<DurationUnit, "millisecond">`, with a matching `dateWidthUnits` array.
    - It replaces `SliderWidthUnit` and `kSliderWidthUnits` in `slider-utils.ts` and is reused for the bin width
      unit.
 
@@ -132,7 +132,7 @@ Left alone:
 
 ### Model (`binned-dot-plot-model.ts`)
 
-- Add a persisted prop `_binWidthUnit: types.maybe(types.enumeration([...menuDurationUnits]))`.
+- Add a persisted prop `_binWidthUnit: types.maybe(types.enumeration([...dateWidthUnits]))`.
   - The model accepts the full set of units from step 1. The **menu** offers only the fixed-length units (hour,
     minute, second) for now, so adding calendar units later changes the menu, not the document format.
   - A missing value means seconds, so existing documents keep their bins in seconds.
@@ -164,7 +164,7 @@ Keeping the unit in its own property now makes that change additive.
 ### Inspector (`display-config-palette.tsx`)
 
 - When `dataConfiguration.primaryAttributeType === "date"`, put a unit `Select` next to the bin-width `Input`. In
-  step 1 it offers hours, minutes and seconds (a subset of `menuDurationUnits`). It is built the same way as the
+  step 1 it offers hours, minutes and seconds (a subset of `dateWidthUnits`). It is built the same way as the
   slider's width control:
   - react-aria `Select` / `Button` / `Popover` / `ListBox`
   - `getDateUnitLabel(unit, count)` for labels
@@ -255,7 +255,7 @@ Jan 1, years divisible by 10)?
 - `src/components/graph/plots/binned-dot-plot/bin-details.ts`: date default width
 - `src/components/graph/components/inspector-panel/display-config-palette.tsx` and `.scss`: the unit select
 - `src/utilities/date-utils.ts`: the unit-list refactor (master `durationUnits`, derived `dateUnits`, one
-  seconds table, `MenuDurationUnit`); reuse `getDateUnitLabel`
+  seconds table, `DateWidthUnit`); reuse `getDateUnitLabel`
 - `src/components/slider/slider-utils.ts` and slider callers of `secondsConverter` / `unitsStringToMilliseconds`:
   switch to the shared type and table
 - `src/utilities/translation/lang/en-US.json5`: the menu's aria-label

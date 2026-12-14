@@ -8,7 +8,7 @@ import ConfigurationIcon from "../../../assets/icons/inspector-panel/configurati
 import { rangeWidthLog, rangeWidthUnitLog, sliderTypeLog } from "../slider-log-messages"
 import { changeSliderTypeNotification, sliderChangeNotices, sliderSettingNotices } from "../slider-notifications"
 import { getTileModel } from "../../../models/tiles/tile-model"
-import { durationUnitSeconds, getDateUnitLabel, isMenuDurationUnit } from "../../../utilities/date-utils"
+import { durationUnitSeconds, getDateUnitLabel, isDateWidthUnit } from "../../../utilities/date-utils"
 import { t } from "../../../utilities/translation/translate"
 import { If } from "../../common/if"
 import { InspectorPalette } from "../../inspector-panel"
@@ -126,7 +126,7 @@ export const SliderConfigPalette =
     // The unit is a setting of the slider's: its change is its own undo entry, followed by the pending width's. The
     // menu reports only a unit other than the one shown.
     const handleUnitChange = (newUnit: React.Key | null) => {
-      if (!isMenuDurationUnit(newUnit)) return
+      if (!isDateWidthUnit(newUnit)) return
       sliderModel.applyModelChange(() => {
         sliderModel.setRangeWidthUnit(newUnit)
       }, {

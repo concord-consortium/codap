@@ -1,6 +1,6 @@
 import {
   convertToDate, createDate, dateUnits, durationUnitMilliseconds, durationUnits, durationUnitSeconds,
-  getDateUnitLabel, menuDurationUnits, offsetDateSeconds
+  getDateUnitLabel, dateWidthUnits, offsetDateSeconds
 } from "./date-utils"
 
 describe('createDate', () => {
@@ -125,7 +125,7 @@ describe("duration units", () => {
   })
 
   it("offer every unit but millisecond in menus", () => {
-    expect(menuDurationUnits).toEqual(["year", "month", "week", "day", "hour", "minute", "second"])
+    expect(dateWidthUnits).toEqual(["year", "month", "week", "day", "hour", "minute", "second"])
   })
 
   it("convert to seconds with 7-day weeks, 30-day months and 365-day years", () => {

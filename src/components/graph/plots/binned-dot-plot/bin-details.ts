@@ -1,12 +1,12 @@
-import { durationUnitSeconds, MenuDurationUnit } from "../../../../utilities/date-utils"
+import { durationUnitSeconds, DateWidthUnit } from "../../../../utilities/date-utils"
 import { getPrecisionForValue, roundToPrecision } from "../../../../utilities/math-utils"
 
 const kDefaultNumberOfBins = 4
 
 // The units offered for a date bin width until calendar bins exist: those of fixed length, largest first
-export const kFixedBinWidthUnits: readonly MenuDurationUnit[] = ["hour", "minute", "second"]
+export const kFixedBinWidthUnits: readonly DateWidthUnit[] = ["hour", "minute", "second"]
 
-export function isFixedBinWidthUnit(value: unknown): value is MenuDurationUnit {
+export function isFixedBinWidthUnit(value: unknown): value is DateWidthUnit {
   return typeof value === "string" && (kFixedBinWidthUnits as readonly string[]).includes(value)
 }
 
@@ -29,7 +29,7 @@ export class BinDetails {
   maxValue: number
   binWidth?: number
   // the unit of a default width for dates; undefined when a width was given or the values aren't dates
-  defaultBinWidthUnit?: MenuDurationUnit
+  defaultBinWidthUnit?: DateWidthUnit
   binAlignment?: number
   binWidthPrecision?: number
   binAlignmentPrecision?: number
@@ -80,7 +80,7 @@ export class BinDetails {
   }
 
   // A nice number of the largest fixed-length unit that fits a quarter of the range
-  defaultDateBinWidth(): Maybe<{ unit: MenuDurationUnit, width: number }> {
+  defaultDateBinWidth(): Maybe<{ unit: DateWidthUnit, width: number }> {
     if (!this.hasRange) return undefined
     const targetWidth = (this.maxValue - this.minValue) / kDefaultNumberOfBins
     const unit = kFixedBinWidthUnits.find(aUnit => targetWidth >= durationUnitSeconds(aUnit)) ?? "second"

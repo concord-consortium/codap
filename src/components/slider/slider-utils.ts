@@ -1,5 +1,5 @@
 import { isFeatureEnabled } from "../../models/feature-flags/feature-flag-manager"
-import { DateUnit, durationUnitSeconds, MenuDurationUnit, menuDurationUnits } from "../../utilities/date-utils"
+import { DateUnit, durationUnitSeconds, DateWidthUnit, dateWidthUnits } from "../../utilities/date-utils"
 import { t } from "../../utilities/translation/translate"
 import type { MultiScale } from "../axis/models/multi-scale"
 import { isDateAxisModel } from "../axis/models/numeric-axis-models"
@@ -90,11 +90,11 @@ export function sliderStep(slider: ISliderStepSource, resolution: number | undef
 
 // The three consecutive units offered for a date range's width: the largest unit the span holds at least one of,
 // then the next two smaller. A span under a day offers hours, minutes and seconds, so there are always three.
-export function getSliderWidthUnitChoices(spanSeconds: number): MenuDurationUnit[] {
-  const lastStart = menuDurationUnits.length - 3
-  const index = menuDurationUnits.findIndex(unit => spanSeconds >= durationUnitSeconds(unit))
+export function getSliderWidthUnitChoices(spanSeconds: number): DateWidthUnit[] {
+  const lastStart = dateWidthUnits.length - 3
+  const index = dateWidthUnits.findIndex(unit => spanSeconds >= durationUnitSeconds(unit))
   const start = index < 0 ? lastStart : Math.min(index, lastStart)
-  return menuDurationUnits.slice(start, start + 3)
+  return dateWidthUnits.slice(start, start + 3)
 }
 
 // two significant digits, without rounding away integer digits (365, not 370), up to toPrecision's limit of 100

@@ -8,7 +8,7 @@ import { errorResult } from "../../data-interactive/handlers/di-results"
 import { toGlobalValue } from "../../data-interactive/handlers/global-handler"
 import { appState } from "../../models/app-state"
 import { GlobalValueManager } from "../../models/global/global-value-manager"
-import { isDateUnit, isMenuDurationUnit } from "../../utilities/date-utils"
+import { isDateUnit, isDateWidthUnit } from "../../utilities/date-utils"
 import { t } from "../../utilities/translation/translate"
 import { kSliderTileType, kV2SliderType } from "./slider-defs"
 import { ISliderModel, ISliderSnapshot, isSliderModel } from "./slider-model"
@@ -66,7 +66,7 @@ function validateInput(values: DIValues | undefined, sliderModel?: ISliderModel)
   }
 
   if (rangeWidthUnit != null) {
-    if (!isMenuDurationUnit(rangeWidthUnit)) {
+    if (!isDateWidthUnit(rangeWidthUnit)) {
       return {error: errorResult(t("V3.DI.Error.unsupportedDateUnit", { vars: [rangeWidthUnit] }))}
     }
     snapshot.rangeWidthUnit = rangeWidthUnit

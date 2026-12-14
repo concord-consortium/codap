@@ -64,7 +64,7 @@ In `src/utilities/date-utils.test.ts`, change the import (lines 1–4) to:
 ```ts
 import {
   convertToDate, createDate, dateUnits, durationUnitMilliseconds, durationUnits, durationUnitSeconds,
-  getDateUnitLabel, menuDurationUnits, offsetDateSeconds
+  getDateUnitLabel, dateWidthUnits, offsetDateSeconds
 } from "./date-utils"
 ```
 
@@ -77,7 +77,7 @@ Replace the `describe("duration units", ...)` block's first two tests with:
   })
 
   it("offer every unit but millisecond in menus", () => {
-    expect(menuDurationUnits).toEqual(["year", "month", "week", "day", "hour", "minute", "second"])
+    expect(dateWidthUnits).toEqual(["year", "month", "week", "day", "hour", "minute", "second"])
   })
 
   it("convert to seconds with 7-day weeks, 30-day months and 365-day years", () => {
@@ -97,7 +97,7 @@ Replace the `describe("duration units", ...)` block's first two tests with:
 **Step 2: Run the tests and confirm they fail**
 
 Run: `npm test -- src/utilities/date-utils.test.ts`
-Expected: FAIL. TypeScript reports that `durationUnitMilliseconds` and `menuDurationUnits` aren't exported.
+Expected: FAIL. TypeScript reports that `durationUnitMilliseconds` and `dateWidthUnits` aren't exported.
 
 **Step 3: Implement**
 
@@ -116,10 +116,10 @@ export type DurationUnit = typeof durationUnits[number]
 export type DateUnit = Exclude<DurationUnit, "week">
 export const dateUnits: readonly DateUnit[] = durationUnits.filter((unit): unit is DateUnit => unit !== "week")
 
-// Units offered by menus of durations, such as a slider's range width or a graph's bin width
-export type MenuDurationUnit = Exclude<DurationUnit, "millisecond">
-export const menuDurationUnits: readonly MenuDurationUnit[] =
-  durationUnits.filter((unit): unit is MenuDurationUnit => unit !== "millisecond")
+// Units a width of dates is given in, such as a slider's range width or a graph's bin width
+export type DateWidthUnit = Exclude<DurationUnit, "millisecond">
+export const dateWidthUnits: readonly DateWidthUnit[] =
+  durationUnits.filter((unit): unit is DateWidthUnit => unit !== "millisecond")
 
 const kMsPerDay = 24 * 60 * 60 * 1000
 // The length of each unit as a fixed duration. Months are 30 days and years 365; offsetDateSeconds does calendar
@@ -162,7 +162,7 @@ Expected: PASS.
 
 ---
 
-### Task 2: Move callers to the shared units; slider uses `MenuDurationUnit`
+### Task 2: Move callers to the shared units; slider uses `DateWidthUnit`
 
 **Files:**
 - Modify: `src/components/slider/slider-utils.ts:1-5, 88, 94-104`
@@ -183,10 +183,10 @@ Expected: matches only in the four files above.
   - `slider-utils.ts:88`: `(slider.multipleOf ?? 1) * durationUnitSeconds(slider.dateMultipleOfUnit ?? "day")`
 - In `slider-utils.ts`:
   - Delete the `SliderWidthUnit` type and `kSliderWidthUnits` (lines 94–95).
-  - In `getSliderWidthUnitChoices`, use `menuDurationUnits` and return type `MenuDurationUnit[]`.
-  - Import `MenuDurationUnit` and `menuDurationUnits` from date-utils, and drop `DurationUnit` / `durationUnits`
+  - In `getSliderWidthUnitChoices`, use `dateWidthUnits` and return type `DateWidthUnit[]`.
+  - Import `DateWidthUnit` and `dateWidthUnits` from date-utils, and drop `DurationUnit` / `durationUnits`
     if they're no longer used.
-- In `slider-config-panel.tsx`, replace `SliderWidthUnit` with `MenuDurationUnit`, imported from date-utils.
+- In `slider-config-panel.tsx`, replace `SliderWidthUnit` with `DateWidthUnit`, imported from date-utils.
 
 **Step 3: Type-check, lint and test**
 
@@ -210,7 +210,7 @@ git commit -F - <<'EOF'
 Consolidate time units in date-utils [CODAP-1640]
 
 Derive dateUnits from durationUnits, replace secondsConverter and unitsStringToMilliseconds with one table of unit
-lengths, and share MenuDurationUnit between the slider's width menu and the coming bin width menu.
+lengths, and share DateWidthUnit between the slider's width menu and the coming bin width menu.
 
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
 EOF
@@ -293,15 +293,15 @@ Expected: FAIL (TypeScript errors: the constructor takes 4 arguments, and `defau
 In `bin-details.ts`:
 
 ```ts
-import { durationUnitSeconds, MenuDurationUnit } from "../../../../utilities/date-utils"
+import { durationUnitSeconds, DateWidthUnit } from "../../../../utilities/date-utils"
 import { getPrecisionForValue, roundToPrecision } from "../../../../utilities/math-utils"
 
 const kDefaultNumberOfBins = 4
 
 // The units offered for a date bin width until calendar bins exist: those of fixed length, largest first
-export const kFixedBinWidthUnits: readonly MenuDurationUnit[] = ["hour", "minute", "second"]
+export const kFixedBinWidthUnits: readonly DateWidthUnit[] = ["hour", "minute", "second"]
 
-export function isFixedBinWidthUnit(value: unknown): value is MenuDurationUnit {
+export function isFixedBinWidthUnit(value: unknown): value is DateWidthUnit {
   return typeof value === "string" && (kFixedBinWidthUnits as readonly string[]).includes(value)
 }
 
@@ -320,7 +320,7 @@ export interface IBinDetailsOptions {
 }
 ```
 
-- Add a field `defaultBinWidthUnit?: MenuDurationUnit`.
+- Add a field `defaultBinWidthUnit?: DateWidthUnit`.
 - Change the constructor signature to
   `constructor(minValue: number, maxValue: number, binWidth?: number, binAlignment?: number,
   options?: IBinDetailsOptions)`.
@@ -351,7 +351,7 @@ Rewrite `defaultBinWidth` to use the helper, and add `defaultDateBinWidth`:
   }
 
   // A nice number of the largest fixed-length unit that fits a quarter of the range
-  defaultDateBinWidth(): Maybe<{ unit: MenuDurationUnit, width: number }> {
+  defaultDateBinWidth(): Maybe<{ unit: DateWidthUnit, width: number }> {
     if (!this.hasRange) return undefined
     const targetWidth = (this.maxValue - this.minValue) / kDefaultNumberOfBins
     const unit = kFixedBinWidthUnits.find(aUnit => targetWidth >= durationUnitSeconds(aUnit)) ?? "second"
@@ -456,15 +456,15 @@ Run: `npm test -- binned-dot-plot-model`
 Expected: FAIL (`_binWidthUnit` / `binWidthUnit` / `setBinWidthUnit` don't exist).
 
 **Step 3: Implement** in `binned-dot-plot-model.ts`
-- Import `MenuDurationUnit` and `menuDurationUnits` from `../../../../utilities/date-utils`.
-- Props: add `_binWidthUnit: types.maybe(types.enumeration<MenuDurationUnit>([...menuDurationUnits]))`.
+- Import `DateWidthUnit` and `dateWidthUnits` from `../../../../utilities/date-utils`.
+- Props: add `_binWidthUnit: types.maybe(types.enumeration<DateWidthUnit>([...dateWidthUnits]))`.
   The model accepts every menu unit, so adding calendar units later doesn't change the document format. Only the
   menu and the importer restrict the choice to `kFixedBinWidthUnits` for now.
 - In the first `.views` block add:
 
   ```ts
     // the unit the bin width is shown in; the width itself is always in seconds
-    get binWidthUnit(): MenuDurationUnit {
+    get binWidthUnit(): DateWidthUnit {
       return self._binWidthUnit ?? "second"
     },
   ```
@@ -477,7 +477,7 @@ Expected: FAIL (`_binWidthUnit` / `binWidthUnit` / `setBinWidthUnit` don't exist
 - Add the action:
 
   ```ts
-    setBinWidthUnit(unit?: MenuDurationUnit) {
+    setBinWidthUnit(unit?: DateWidthUnit) {
       self._binWidthUnit = unit
     },
   ```

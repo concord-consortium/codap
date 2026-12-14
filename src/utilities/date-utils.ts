@@ -26,13 +26,13 @@ export function isDateUnit(value: any): value is DateUnit {
   return typeof value === "string"  && (dateUnits as readonly string[]).includes(value)
 }
 
-// Units offered by menus of durations, such as a slider's range width or a graph's bin width
-export type MenuDurationUnit = Exclude<DurationUnit, "millisecond">
-export const menuDurationUnits: readonly MenuDurationUnit[] =
-  durationUnits.filter((unit): unit is MenuDurationUnit => unit !== "millisecond")
+// Units a width of dates is given in, such as a slider's range width or a graph's bin width
+export type DateWidthUnit = Exclude<DurationUnit, "millisecond">
+export const dateWidthUnits: readonly DateWidthUnit[] =
+  durationUnits.filter((unit): unit is DateWidthUnit => unit !== "millisecond")
 
-export function isMenuDurationUnit(value: unknown): value is MenuDurationUnit {
-  return typeof value === "string" && (menuDurationUnits as readonly string[]).includes(value)
+export function isDateWidthUnit(value: unknown): value is DateWidthUnit {
+  return typeof value === "string" && (dateWidthUnits as readonly string[]).includes(value)
 }
 
 export const kDatePrecisionNone = ""

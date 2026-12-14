@@ -1,5 +1,5 @@
 import { Instance, SnapshotIn, types } from "mobx-state-tree"
-import { MenuDurationUnit, menuDurationUnits } from "../../../../utilities/date-utils"
+import { DateWidthUnit, dateWidthUnits } from "../../../../utilities/date-utils"
 import { isFiniteNumber } from "../../../../utilities/math-utils"
 import { IAxisTicks, TickFormatter } from "../../../axis/axis-types"
 import { dataDisplayGetNumericValue } from "../../../data-display/data-display-value-utils"
@@ -16,7 +16,7 @@ export const BinnedDotPlotModel = DotPlotModel
     _binAlignment: types.maybe(types.number),
     _binWidth: types.maybe(types.number),
     // the unit a date's bin width is shown in (the width itself is always in seconds)
-    _binWidthUnit: types.maybe(types.enumeration<MenuDurationUnit>([...menuDurationUnits]))
+    _binWidthUnit: types.maybe(types.enumeration<DateWidthUnit>([...dateWidthUnits]))
   })
   .volatile(() => ({
     dragBinIndex: -1,
@@ -45,7 +45,7 @@ export const BinnedDotPlotModel = DotPlotModel
     get binWidth() {
       return self.activeBinWidth ?? self._binWidth
     },
-    get binWidthUnit(): MenuDurationUnit {
+    get binWidthUnit(): DateWidthUnit {
       return self._binWidthUnit ?? "second"
     },
     get canShowBoxPlotAndNormalCurve(): boolean {
@@ -251,7 +251,7 @@ export const BinnedDotPlotModel = DotPlotModel
     setActiveBinWidth(width?: number) {
       self.activeBinWidth = isFiniteNumber(width) ? width : undefined
     },
-    setBinWidthUnit(unit?: MenuDurationUnit) {
+    setBinWidthUnit(unit?: DateWidthUnit) {
       self._binWidthUnit = unit
     }
   }))

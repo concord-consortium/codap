@@ -1,5 +1,5 @@
 import { LoggableObject, logMessageWithReplacement } from "../../lib/log-message"
-import { DateUnit, MenuDurationUnit } from "../../utilities/date-utils"
+import { DateUnit, DateWidthUnit } from "../../utilities/date-utils"
 import { t } from "../../utilities/translation/translate"
 import { ISliderModel } from "./slider-model"
 import {
@@ -80,7 +80,7 @@ export function dateUnitLog(name: string, dateMultipleOfUnit: DateUnit) {
                                    { name, to: dateMultipleOfUnit }, kCategory)
 }
 
-export function rangeWidthUnitLog(name: string, unit: MenuDurationUnit) {
+export function rangeWidthUnitLog(name: string, unit: DateWidthUnit) {
   return logMessageWithReplacement('sliderRangeWidthUnit: { "name": "%@", "to": "%@" }', { name, to: unit }, kCategory)
 }
 

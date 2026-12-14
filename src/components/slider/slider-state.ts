@@ -1,4 +1,4 @@
-import { DateUnit, MenuDurationUnit } from "../../utilities/date-utils"
+import { DateUnit, DateWidthUnit } from "../../utilities/date-utils"
 import { ISliderModel } from "./slider-model"
 import { AnimationDirections, AnimationModes, ISliderScaleType, SliderType } from "./slider-types"
 
@@ -17,7 +17,7 @@ export interface ISliderState {
   animationRate: number
   multipleOf?: number
   dateMultipleOfUnit: DateUnit
-  rangeWidthUnit?: MenuDurationUnit
+  rangeWidthUnit?: DateWidthUnit
   dataContext?: string
   attribute?: string
   lowValue?: number
