@@ -25,7 +25,7 @@ attributeCreate: %@,"{ name, collection, formula }",,"{ name: string, collection
 Calculation done: %@ = %@,"calcValue, solution",,"{ calcValue: string, solution: string }",When the user successfully evaluates an expression in the calculator.
 Calculation error: %@ = %@,"calcValue, error",,"{ calcValue: string, error: string }",When the user evaluates a calculator expression that produces an error.
 Calculator value cleared,,,,User clears the calculator display (C button or Escape key).
-change %@ from %@ to %@,"changedProperty, fromValue, toValue",,"{changedProperty: string, fromValue: number, toValue: number}",User changes the bin width or alignment by leaving the input field.
+change %@ from %@ to %@,"changedProperty, fromValue, toValue",,"{changedProperty: string, fromValue: number | string, toValue: number | string}","User changes a graph's bin width or bin alignment (pressing Enter or leaving the field), the unit a date bin width is shown in, or a bar chart's breakdown type. changedProperty is binWidth, binAlignment, binWidthUnit or breakdownType; a date bin width is logged in seconds."
 Change bar chart to computed by pre-existing formula,,,,Switched a bar chart's bar lengths to be computed by an already-existing formula attribute
 Change case card column width for collection '%@' to '%@'%,"collection, width",,"{ collection: string, width: number }",When the user finishes resizing a column in the case card.
 Change collection name from %@ to %@,"nameInitial, name",,{ name: string },User renames a collection by editing its title.
