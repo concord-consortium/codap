@@ -34,6 +34,15 @@ body {
     outline: none;
   }
 
+  /* The Google Picker adds these to <body> at z-index 1000/1001, possibly inline. Keep them above CFM's
+     modalZIndex (use-cloud-file-manager.ts) and below Chakra's popovers. */
+  > .picker-dialog-bg {
+    z-index: 1470 !important;
+  }
+  > .picker-dialog {
+    z-index: 1471 !important;
+  }
+
   /* Show outline for keyboard :focus-visible */
   .chakra-button {
     user-select: none;

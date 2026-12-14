@@ -432,7 +432,7 @@ export function useCloudFileManager(optionsArg: CFMAppOptions, hookOptions?: IUs
         menu: getFileMenuConfig(cfm),
         clientToolBarPosition: "top",
         // above Chakra's modals, so a CFM alert isn't hidden behind Welcome, and below its popovers,
-        // toasts and tooltips
+        // toasts and tooltips. The Google Picker rule in index.scss (1470/1471) must stay above these.
         modalZIndex: { dialog: 1450, alert: 1460 },
         ...(getPartnerSetting("hideLocalFile") ? { importDialog: { hideLocalFile: true } } : {})
       },
