@@ -1062,6 +1062,7 @@
     "DG.Inspector.graphGroupIntoBins": "Group into Bins",
     "DG.Inspector.graphBarForEachPoint": "Bar for Each Point",
     "DG.Inspector.graphBinWidth": "Bin width",
+    "V3.Inspector.graphBinWidthUnit": "Bin width unit",
     "DG.Inspector.graphAlignment": "Alignment",
 
     // Table Inspector
@@ -1594,7 +1595,6 @@
     "V3.Slider.messageThenMessage": "%@. %@",
     "V3.Slider.rangeWidth": "Width:",
     "V3.Slider.rangeWidthUnit": "Width unit",
-    "V3.Inspector.graphBinWidthUnit": "Bin width unit",
     "V3.Slider.title.visibility": "Visibility Slider",
     "V3.Slider.title.selection": "Selection Slider",
     "V3.Slider.prompt": "Drag an attribute or click here",
