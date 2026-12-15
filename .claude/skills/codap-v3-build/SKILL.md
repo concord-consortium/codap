@@ -811,7 +811,9 @@ and announce.
 6. **Publish the GitHub release** (gated). Do this only after step 4 has verified that production
    serves `{version}`, so external users never see a published release for a version that isn't
    live yet (staging QA can take 1+ days). Write the Phase 2 release notes to a file in the
-   scratchpad and pass it with `--notes-file`:
+   scratchpad and pass it with `--notes-file`. If the release went out on a different day than
+   CHANGELOG.md says, put the actual date in the notes' header, and correct any asset size that
+   a respin changed; the repo is corrected afterwards ([Correcting the Record](#correcting-the-record)):
    ```bash
    gh release create {version} --title "Version {version}" --notes-file <scratchpad>/notes.md
    gh release view {version} --json url,isDraft,isPrerelease
@@ -845,9 +847,12 @@ and announce.
 
 9. **Mark the Jira version released.** The Atlassian MCP tools have no version-management tool,
    so the user does this in the Jira UI: CODAPv3 → Releases → `{version}` → **Release**, with the
-   release date agreed in Phase 1. Wait for the user to confirm.
+   date production went live (which differs from the Phase 1 date if the release slipped). Wait
+   for the user to confirm.
 
-10. **Go through the [Done when](#done-when) checklist** before calling the release finished.
+10. **Correct the record if the release slipped** ([Correcting the Record](#correcting-the-record)).
+
+11. **Go through the [Done when](#done-when) checklist** before calling the release finished.
 
 ### Done when
 
@@ -860,6 +865,19 @@ true:
 - [ ] The Jira version `{version}` is marked Released
 - [ ] Unresolved issues on the version were reviewed with the user (step 8)
 - [ ] The staging announcement is in `#codap-v3` and the production-live reply is in its thread
+- [ ] CHANGELOG.md and `versions.md` carry the date production went live, and the asset sizes
+      of the build that shipped (a follow-up PR, if the release slipped or was respun)
+
+### Correcting the Record
+
+A respin or a slow QA can leave CHANGELOG.md and `versions.md` out of step with what shipped:
+the release date (Fix, Step 1.4) and, after a respin, the asset sizes. Don't rebuild or move the
+tag to fix them; they aren't part of the build. Once production is live:
+
+1. The GitHub release notes (step 6) and the Jira version (step 9) already carry the actual
+   date and sizes.
+2. Fix both files in a docs-only follow-up PR to `main`. It can share a PR with other
+   post-release cleanup. Show the user the diff and the PR text first.
 
 ### Manual Completion Instructions
 
@@ -956,18 +974,37 @@ When invoked, introduce the situation:
    > `release-{new-version}` (no collision, since the version is new). Do not reuse or
    > force-push the original release branch.
    >
-   > This production-phase path has **not yet been exercised** as of 3.0.5. Confirm the
-   > approach with the user before running it rather than assuming these notes are
+   > **The respin PR is often unnecessary in the production phase.** Merging the fix's PR
+   > already lands an "Increment the build number" commit on `main`. If no version file
+   > needs a change, skip Steps 3–4 and tag that commit (Step 5; skip its branch cleanup). With the
+   > version unchanged, the only candidates are the CHANGELOG (a fix the notes must mention;
+   > see Step 2), its asset sizes, and the release date. Neither a shift in asset sizes nor a
+   > slipped release date is worth a PR: release with the files as they are and correct them
+   > after the release goes out (Step 4 below and [Correcting the Record](#correcting-the-record)).
+   > In the 3.2.1 respin, `main.css` grew 91 bytes and `index.js` was unchanged, so the tag
+   > moved straight to the increment commit after the fix's merge. QA then took until
+   > December 15, two days past the planned December 13, and the date was fixed only after the
+   > release.
+   >
+   > This production-phase path was first exercised in the 3.2.1 respin (December 2026),
+   > using the direct tag described above. The respin-PR route is still untried, so confirm
+   > the approach with the user before running it rather than assuming these notes are
    > complete.
 
-4. **Confirm release date:**
-   - The original release date (from Phase 1) may no longer be appropriate if QA and the fix took multiple days.
-   - Show the original release date and today's date.
-   - Ask the user to confirm or update the release date.
-   - This date is used in CHANGELOG.md and the Jira release — plus `versions.md` in the
-     pre-release phase, where the row's version string changes. In the production phase
-     the `versions.md` row already carries the right version, so it needs an edit only if
-     the date itself changed.
+4. **Don't change the release date for a respin.** The original release date (from Phase 1)
+   may no longer hold if QA and the fix took several days, and the real date isn't known until
+   the build passes QA. Keep the original date in CHANGELOG.md and `versions.md`, and don't
+   move the tag or rebuild to change it: a rebuild after QA would put an untested build in
+   production, and a tag on newer `main` would also ship whatever merged in the meantime.
+   - If a respin PR happens anyway (always in the pre-release phase, where the version
+     changes), it keeps the original date too. Its header changes only the version.
+   - Once production is live, use the actual date in the GitHub release notes (Phase 6,
+     step 6) and in the Jira version (Phase 6, step 9), then fix CHANGELOG.md and
+     `versions.md` in a follow-up PR
+     ([Correcting the Record](#correcting-the-record)).
+
+   Show the user the original release date and today's date, and tell them it will be
+   corrected after the release if it slips.
 
 5. **Confirm with user** — use the wording for the current phase:
 
@@ -975,13 +1012,13 @@ When invoked, introduce the situation:
    > The fix is on main. The version stays **{version}**; the respin changes only the
    > build number ({old-build} → {new-build}) and moves the `{version}` tag to the new
    > increment commit.
-   > Release date: **{release-date}**
+   > Release date: **{release-date}** in the files for now; it is corrected after the release if it slips.
    >
    > Does this look correct?
 
    **Pre-release phase** (version changes):
    > The fix is on main. New version will be **{new-version}** (old was {old-version}).
-   > Release date: **{release-date}**
+   > Release date: **{release-date}** in the files for now; it is corrected after the release if it slips.
    >
    > Does this look correct?
 
@@ -1013,13 +1050,14 @@ Follow the same working directory rules as Phase 3.
    git checkout -b {respin-branch}
    ```
 
-2. **Sync translations:**
-   - **Always pull** translations from POEditor (Phase 3, step 2c) — every build
-     must pull, since translators may have added or updated non-English strings
-     even when the English strings are unchanged. Do not skip this.
-   - **Only push** English strings (Phase 3, steps 2a–2b) if the bug fix introduced
-     new or changed translatable strings. For most bug fixes there are none, so the
-     push is skipped — but the pull still runs.
+2. **Translations: don't pull from POEditor on the fix path.** A respin should change only what
+   fixes the show-stopper. Translations pulled now would reach a build whose staging QA is
+   already under way, and nothing on this path reviews them; the next regular release picks
+   them up. Unlike Phase 3, where every build pulls, pull here (Phase 3, steps 2c–2d) only when:
+   - **The show-stopper is in the translated strings**, e.g. a broken placeholder or a
+     mistranslation that blocks a workflow. Fix it in POEditor first (Phase 3, step 2d).
+   - **The fix adds or changes English strings.** Push them (Phase 3, steps 2a–2b), then pull,
+     so the other languages get the new keys.
 
 3. **Update package.json:**
    ```bash
@@ -1027,11 +1065,11 @@ Follow the same working directory rules as Phase 3.
    ```
 
 4. **Update versions.md:**
-   - **Replace** the `{old-version}` row with the `{new-version}` row (using the confirmed release date)
+   - **Replace** the `{old-version}` row with the `{new-version}` row, keeping the original release date (Step 1.4)
    - Do NOT add a second row — this is a revision, not a separate release
 
 5. **Update CHANGELOG.md:**
-   - **Replace** the `## Version {old-version}` header with `## Version {new-version}`, using the confirmed release date
+   - **Replace** the `## Version {old-version}` header with `## Version {new-version}`, keeping the original release date (Step 1.4)
    - If release notes content changed (Step 2), update the content as well
    - The Asset Sizes section will be updated after the build (Step 4)
 
