@@ -69,7 +69,8 @@ Eleven component types are available to plugins.
 `game`, `guideView`, `imageComponentView` and `webView` are all web views, and all four accept
 and return a `URL`. They differ in how the component presents itself and in the `type` CODAP
 reports back: a `guideView` is a multi-page guide with `items`, a `game` hosts a plugin, and an
-`imageComponentView` shows an image. A component reports the type it was created as, as in v2.
+`imageComponentView` shows an image. A component reports the type it was created as, as in v2,
+until a plugin in it connects to CODAP, when it reports `game`.
 
 `create` also accepts `image`, v2's name for an image component. The component it makes reports
 `imageComponentView`, though the reply to `create` repeats the type you sent, as v2's did.
@@ -486,11 +487,11 @@ exists.
 <!-- END GENERATED: values-guide -->
 
 `create` builds the guide's pages from `items` and shows the page at `currentItemIndex`, or the
-first page; an index past the last page shows the last. With no `items`, the guide shows `URL`.
-Closing a guide hides it, as the user's close box does. A document has one guide, as in v2: see
-[Known limitations](#known-limitations) for what a second `create` does. `items` that isn't an array of objects whose
-`itemTitle` and `url` are strings is refused on `create` and `update`; either may be `null`, as
-v2's documents write them.
+first page; an index past the last page shows the last, and one that isn't a number the first.
+With no `items`, the guide shows `URL`. Closing a guide hides it, as the user's close box does. A
+document has one guide, as in v2: see [Known limitations](#known-limitations) for what a second
+`create` does. `items` that isn't an array of objects whose `itemTitle` and `url` are strings is
+refused on `create` and `update`; either may be `null`, as v2's documents write them.
 
 On `update`, a guide with pages shows the page at `currentItemIndex`, so a `URL` sent with them is
 ignored; a guide with no pages shows `URL`.

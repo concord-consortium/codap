@@ -149,7 +149,7 @@ const exportFn: V2TileExportFn = ({ tile, row, gameContextMetadataMap }) => {
           url: p.url ?? null
         })),
         currentItemIndex: pages.length > 0 ? pageIndex : null,
-        // a guide with no pages (made by a plugin with only a URL) keeps its URL in V2's older property
+        // a guide with no pages keeps its URL in V2's older property
         ...(pages.length === 0 && url ? { currentURL: url } : {}),
         isVisible: tileLayout ? !tileLayout.isHidden : true
       }
@@ -402,7 +402,7 @@ const webViewComponentHandler: DIComponentHandler = {
           content.setGuidePageIndex(currentItemIndex)
         }
 
-        // a guide with no pages keeps the URL sent with them; with pages, the current page's URL wins
+        // a guide with no pages shows the URL sent; with pages, the current page's URL wins
         if (url != null && content.pages.length === 0) content.setUrl(url)
       }
     }

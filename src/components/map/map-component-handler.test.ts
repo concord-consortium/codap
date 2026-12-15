@@ -124,6 +124,12 @@ describe("DataInteractive ComponentHandler Map", () => {
     stationsLayer.setVisibility(false)
     expect(handler.get!({ component: tile2 }).values).toMatchObject({ dataContext: "towns",
       legendAttributeName: undefined })
+    // with both layers showing a legend, it reports the first
+    stationsLayer.setVisibility(true)
+    towns.addAttribute({ name: "kind" })
+    expect(handler.update!({ component: tile2 }, { legendAttributeName: "kind" }).success).toBe(true)
+    expect(handler.get!({ component: tile2 }).values).toMatchObject({ dataContext: "towns",
+      legendAttributeName: "kind" })
 
     // remove the data sets and maps, so later maps don't show them
     documentContent.removeSharedModelsAndTiles(sharedDataSets, [tile, tile2, tile3])

@@ -41,7 +41,7 @@ interface ICreateArgs {
   values?: DIValues
 }
 
-// A tile of which V2 kept only one (the guide): the create shows it instead of making another
+// An existing tile that a create shows instead of making another (the guide; see showExistingTile)
 interface IShowExistingTile {
   tile: ITileModel
   // V2's undo strings (without their DG.Undo./DG.Redo. prefixes) and log message for showing it
@@ -84,7 +84,8 @@ const kCreateUndoStrings: Record<string, string> = {
 }
 
 // As V2's addGuideView did for its one guide (document_controller.js:1493-1508): shows the tile, with an undo entry
-// but no notice, and leaves its contents as they are. One already showing changes nothing to undo or log
+// but no notice, and leaves its contents as they are. Unlike V2, which added an entry and logged even then, one
+// already showing changes nothing to undo or log
 function showExistingTile({ tile, undoStrings, log }: IShowExistingTile, type: string) {
   const { document } = appState
   const tileLayout = document.content?.getTileLayoutById(tile.id)
@@ -123,7 +124,7 @@ export const diComponentHandler: DIHandler = {
       const x = isPositionObject ? position.left : undefined
       const y = isPositionObject ? position.top : undefined
       let tile: Maybe<ITileModel>
-      // As the toolbar does: a singleton (the calculator) that isn't there or is hidden is shown, as V2 labeled it
+      // As the toolbar does: a singleton (the calculator) that isn't there or is hidden is shown, with V2's label
       const historyOptions = getCreateTileHistoryOptions(kComponentTypeV2ToV3Map[type], document.content)
       const { undoStringKey, redoStringKey } = historyOptions
       // The toolbar would hide a singleton already showing, but a plugin's create leaves it as it is, its title

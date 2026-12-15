@@ -307,8 +307,8 @@ describe("DataInteractive ComponentHandler WebView and Game", () => {
     const badIndex = createWebView({ type: kV2GuideViewType, items, currentItemIndex: "abc" })
     expect(badIndex.model).toMatchObject({ pageIndex: 0, url: "https://example.com/one" })
 
-    // items that aren't an array of objects with string titles and urls are refused; null ones are allowed,
-    // as V2's documents write them
+    // items that aren't an array of objects with string titles and urls are refused; a null itemTitle or url is
+    // allowed, as V2's documents write them
     removeGuides()
     for (const badItems of ["one", [1], [["a", "b"]], [{ itemTitle: 1, url: "https://x.com" }]]) {
       expect(handler.create!({}, { type: kV2GuideViewType, items: badItems })).toEqual({ success: false,

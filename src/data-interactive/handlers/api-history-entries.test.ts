@@ -259,8 +259,13 @@ describe("plugin API requests that change the document", () => {
     }
     expect(content.isTileHidden(guide.id)).toBe(true)
     const urlBefore = (guide.content as IWebViewModel).url
+    // the show is logged, as in V2, and sends no component notice
+    const loggerSpy = jest.spyOn(Logger, "log").mockImplementation(() => null)
+    const broadcastSpy = jest.spyOn(content, "broadcastMessage")
     expect(await undoEntriesAdded("create", "component",
       { type: "guideView", items: [{ itemTitle: "Other", url: "https://example.com/other" }] })).toBe(1)
+    expect(loggerSpy.mock.calls.map(([message]) => message)).toContain("Show guide")
+    expect(broadcastSpy.mock.calls.filter(([message]) => message.resource === "component")).toEqual([])
     expect(getUndoStringKey(undoManager())).toBe("DG.Undo.guide.show")
     expect(guides()).toEqual([guide])
     expect(content.isTileHidden(guide.id)).toBe(false)
@@ -269,14 +274,20 @@ describe("plugin API requests that change the document", () => {
     expect(content.isTileHidden(guide.id)).toBe(true)
     await redo()
     expect(content.isTileHidden(guide.id)).toBe(false)
-    // showing a guide already showing changes and records nothing
+    // showing a guide already showing changes, records, logs and announces nothing
     const levels = undoManager().undoLevels
     const snapshotBefore = JSON.stringify(getSnapshot(document))
+    loggerSpy.mockClear()
+    broadcastSpy.mockClear()
     const result = await processAction({ action: "create", resource: "component", values: { type: "guideView" } })
     expect(result).toEqual({ success: true, values: { id: toV2Id(guide.id), title: guide.title, type: "guideView" } })
     await historySettled()
     expect(JSON.stringify(getSnapshot(document))).toBe(snapshotBefore)
     expect(undoManager().undoLevels).toBe(levels)
+    expect(loggerSpy).not.toHaveBeenCalled()
+    expect(broadcastSpy).not.toHaveBeenCalled()
+    loggerSpy.mockRestore()
+    broadcastSpy.mockRestore()
   })
 
   it("create component image adds an entry with V2's image strings", async () => {

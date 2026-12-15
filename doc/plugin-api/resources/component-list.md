@@ -50,8 +50,9 @@ An array, one entry per component:
 <!-- END GENERATED: values -->
 
 `type` is the component's type name, the same vocabulary [`component`](component.md) uses. A web
-view reports the type it was created as. One the user added appears as `game` once a plugin in it
-has connected to CODAP, and as `webView` before that.
+view reports the type it was created as, except that one created as `image` reports
+`imageComponentView`. Any web view appears as `game` once a plugin in it has connected to CODAP;
+one the user added appears as `webView` before that.
 
 `hidden` is `true` for a component that is in the document but not on screen. That includes
 components the user closed, since closing a case table, case card, calculator or guide hides it
