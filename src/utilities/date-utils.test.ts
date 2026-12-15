@@ -1,6 +1,6 @@
 import {
   convertToDate, createDate, dateUnits, durationUnitMilliseconds, durationUnits, durationUnitSeconds,
-  getDateUnitLabel, dateWidthUnits, offsetDateSeconds
+  exactDatePrecision, getDateUnitLabel, dateWidthUnits, offsetDateSeconds
 } from "./date-utils"
 
 describe('createDate', () => {
@@ -144,6 +144,26 @@ describe("duration units", () => {
   it("have translated labels, weeks included", () => {
     expect(getDateUnitLabel("week")).toBe("week")
     expect(getDateUnitLabel("week", 2)).toBe("weeks")
+  })
+})
+
+describe("exactDatePrecision", () => {
+  const seconds = (...args: [number, number, number, number?, number?, number?, number?]) =>
+    new Date(...args).valueOf() / 1000
+
+  it("shows dates at midnight as days", () => {
+    expect(exactDatePrecision([seconds(2005, 5, 20), seconds(2005, 5, 30)])).toBe("day")
+  })
+
+  it("uses the finest precision any of the dates needs", () => {
+    expect(exactDatePrecision([seconds(2005, 5, 20), seconds(2005, 5, 20, 15)])).toBe("hour")
+    expect(exactDatePrecision([seconds(2005, 5, 20, 15), seconds(2005, 5, 20, 15, 30)])).toBe("minute")
+    expect(exactDatePrecision([seconds(2005, 5, 20, 15, 30, 5), seconds(2005, 5, 20)])).toBe("second")
+    expect(exactDatePrecision([seconds(2005, 5, 20, 0, 0, 0, 250)])).toBe("millisecond")
+  })
+
+  it("shows no dates as days", () => {
+    expect(exactDatePrecision([])).toBe("day")
   })
 })
 

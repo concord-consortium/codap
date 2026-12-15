@@ -316,6 +316,16 @@ export function convertToDateSeconds(date: any) {
   return dateInMS != null ? dateInMS / 1000 : undefined
 }
 
+// The coarsest precision, day or finer, that shows each of the dates exactly.
+export function exactDatePrecision(dateSeconds: number[]): DatePrecision {
+  const precisions: DatePrecision[] = ["day", "hour", "minute", "second", "millisecond"]
+  const needed = (seconds: number) => {
+    const date = new Date(seconds * 1000)
+    return date.getMilliseconds() ? 4 : date.getSeconds() ? 3 : date.getMinutes() ? 2 : date.getHours() ? 1 : 0
+  }
+  return precisions[Math.max(0, ...dateSeconds.map(needed))]
+}
+
 export function stringValuesToDateSeconds(values: string[]): number[] {
   return values.map(value => {
     const date = parseDate(value, true)

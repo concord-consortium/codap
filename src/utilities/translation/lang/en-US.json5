@@ -1709,6 +1709,9 @@
     "V3.map.legendDrop": "Color regions by values of %@",
     "V3.DataDisplayMenu.treatAsDate": "Treat as Date",
     "V3.DataDisplayMenu.noAttributesAvailable": "No attributes available",
+    // cf. DG.HistogramView.barTipNoLegend*, for a date histogram's bar
+    "V3.HistogramView.dateBarTipNoLegendSingular": "%@ of %@ (%@%) is between %@ and %@", // "<n=1> of <total> (<p>%) is between L and U"
+    "V3.HistogramView.dateBarTipNoLegendPlural": "%@ of %@ (%@%) are between %@ and %@", // "<n> of <total> (<p>%) are between L and U"
 
     // V3 data interactive (plugin) error messages.
     // These should probably not be translated because plugins might be looking for specific

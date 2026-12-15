@@ -2,7 +2,7 @@ import { Instance } from "mobx-state-tree"
 import { AttributeType } from "../../../../models/data/attribute-types"
 import { IDataSet } from "../../../../models/data/data-set"
 import { ICase } from "../../../../models/data/data-set-types"
-import { convertToDateSeconds } from "../../../../utilities/date-utils"
+import { convertToDateSeconds, exactDatePrecision, formatDate } from "../../../../utilities/date-utils"
 import { isFiniteNumber } from "../../../../utilities/math-utils"
 import { t } from "../../../../utilities/translation/translate"
 import { AxisPlace } from "../../../axis/axis-types"
@@ -100,13 +100,24 @@ export const HistogramModel = BinnedDotPlotModel
         const firstCount = allMatchingCases.length
         const secondCount = casesInSubPlot.length
         const percent = float1(100 * firstCount / secondCount)
-        const minBinValue = roundToPrecision(minBinEdge + binIndex * binWidth, precision)
-        const maxBinValue = roundToPrecision(minBinEdge + (binIndex + 1) * binWidth, precision)
-        // "<n> of <total> (<p>%) are ≥ L and < U"
+        const lowerEdge = minBinEdge + binIndex * binWidth
+        const upperEdge = minBinEdge + (binIndex + 1) * binWidth
+        // a date bin's edges are shown as dates, precise enough to show each exactly
+        const datePrecision = primaryAttribute?.type === "date" ? exactDatePrecision([lowerEdge, upperEdge]) : undefined
+        const formatEdge = (edge: number) => datePrecision
+          ? formatDate(edge * 1000, datePrecision) ?? edge
+          : roundToPrecision(edge, precision)
+        const minBinValue = formatEdge(lowerEdge)
+        const maxBinValue = formatEdge(upperEdge)
+        // "<n> of <total> (<p>%) are ≥ L and < U", or for dates "<n> of <total> (<p>%) are between L and U"
         const attrArray = [firstCount, secondCount, percent, minBinValue, maxBinValue]
-        const translationKey = firstCount === 1
-          ? "DG.HistogramView.barTipNoLegendSingular"
-          : "DG.HistogramView.barTipNoLegendPlural"
+        const translationKey = datePrecision
+          ? firstCount === 1
+            ? "V3.HistogramView.dateBarTipNoLegendSingular"
+            : "V3.HistogramView.dateBarTipNoLegendPlural"
+          : firstCount === 1
+            ? "DG.HistogramView.barTipNoLegendSingular"
+            : "DG.HistogramView.barTipNoLegendPlural"
         return t(translationKey, {vars: attrArray})
       }
     },
