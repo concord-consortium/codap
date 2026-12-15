@@ -3,7 +3,7 @@ import { diComponentHandler } from "../../data-interactive/handlers/component-ha
 import { diGlobalHandler } from "../../data-interactive/handlers/global-handler"
 import { appState } from "../../models/app-state"
 import { toV3Id } from "../../utilities/codap-utils"
-import { isSliderModel } from "./slider-model"
+import { ISliderModel, isSliderModel } from "./slider-model"
 import { kSliderIdPrefix } from "./slider-registration"
 import { IDocumentContentModel } from "../../models/document/document-content"
 import { Logger } from "../../lib/logger"
@@ -410,7 +410,12 @@ describe("Slider ComponentHandler", () => {
       [{ multipleOf: "abc" }, "multipleOf must be a number."],
       [{ value: "abc" }, "global values must be numbers"],
       [{ scaleType: "bogus" }, "Unsupported scaleType bogus"],
-      [{ animationDirection: 9 }, "Unsupported animationDirection 9"]
+      [{ animationDirection: 9 }, "Unsupported animationDirection 9"],
+      [{ lowerBound: Infinity }, "lowerBound must be a number."],
+      [{ upperBound: NaN }, "upperBound must be a number."],
+      [{ upperBound: "abc" }, "upperBound must be a number."],
+      [{ animationRate: 0 }, "animationRate must be a number other than 0."],
+      [{ animationRate: -Infinity }, "animationRate must be a number other than 0."]
     ]
     for (const [values, error] of refusals) {
       broadcastSpy.mockClear()
@@ -423,6 +428,34 @@ describe("Slider ComponentHandler", () => {
       expect(broadcastSpy).not.toHaveBeenCalled()
     }
     broadcastSpy.mockRestore()
+  })
+
+  test("create and update take bounds and an animation rate only as finite numbers", () => {
+    const globalValueName = createGlobalValue("boundedGlobal", 1)
+    // a bound that isn't finite would be saved as null, and the document would then fail to load
+    for (const values of [{ lowerBound: Infinity, upperBound: 10 }, { lowerBound: 0, upperBound: NaN },
+                          { lowerBound: "abc", upperBound: 10 }, { animationRate: 0 }, { animationRate: NaN }]) {
+      const tileCount = documentContent.tileMap.size
+      expect(handler.create!({}, { type: "slider", globalValueName, ...values } as any).success).toBe(false)
+      expect(documentContent.tileMap.size).toBe(tileCount)
+    }
+
+    // numeric text is read as a number, as for value, and a negative rate is taken as positive
+    const result = handler.create!({}, {
+      type: "slider", globalValueName, lowerBound: "-5", upperBound: " 20 ", animationRate: -3
+    } as any)
+    expect(result.success).toBe(true)
+    const tile = documentContent.tileMap.get(toV3Id(kSliderIdPrefix, (result.values as DIComponentInfo).id!))!
+    const sliderModel = tile.content as ISliderModel
+    expect(sliderModel.axis.min).toBe(-5)
+    expect(sliderModel.axis.max).toBe(20)
+    expect(sliderModel.animationRate).toBe(3)
+
+    expect(handler.update!({ component: tile }, { lowerBound: "1", upperBound: 9, animationRate: "2" } as any).success)
+      .toBe(true)
+    expect(sliderModel.axis.min).toBe(1)
+    expect(sliderModel.axis.max).toBe(9)
+    expect(sliderModel.animationRate).toBe(2)
   })
 
   test("update global rounds to the multipleOf of the slider showing it, as in v2", () => {

@@ -15,18 +15,26 @@ import { ISliderModel, ISliderSnapshot, isSliderModel } from "./slider-model"
 import { getSliderState } from "./slider-state"
 import { AnimationDirections, AnimationModes, isSliderScaleType } from "./slider-types"
 
+interface IAxisBounds {
+  min?: number
+  max?: number
+}
+
 function validateInput(values: DIValues | undefined, sliderModel?: ISliderModel):
-  { error: ReturnType<typeof errorResult>, validatedValues?: never } |
-  { error?: never, validatedValues: Partial<ISliderSnapshot> }
+  { error: ReturnType<typeof errorResult>, validatedValues?: never, axisBounds?: never } |
+  { error?: never, validatedValues: Partial<ISliderSnapshot>, axisBounds: IAxisBounds }
 {
   if (!values) {
-    return {validatedValues: {}}
+    return {validatedValues: {}, axisBounds: {}}
   }
   const {
     animationDirection: _animationDirection,
     animationMode: _animationMode,
+    animationRate,
     globalValueName,
+    lowerBound,
     multipleOf,
+    upperBound,
     scaleType,
     dateMultipleOfUnit,
     rangeWidthUnit,
@@ -105,7 +113,32 @@ function validateInput(values: DIValues | undefined, sliderModel?: ISliderModel)
     snapshot.multipleOf = Math.abs(_multipleOf)
   }
 
-  return { validatedValues: snapshot }
+  if (animationRate != null) {
+    // as for multipleOf; a rate that isn't finite, or of 0, can't animate. Taken as positive, as
+    // setAnimationRate does for the inspector
+    const _animationRate = toGlobalValue(animationRate)
+    if (_animationRate == null || _animationRate === 0) {
+      return {error: errorResult(t("V3.DI.Error.valueNotNonZeroNumber", { vars: ["animationRate"] }))}
+    }
+    snapshot._animationRate = Math.abs(_animationRate)
+  }
+
+  // A bound that isn't finite would be saved as null, and the document would then fail to load
+  const axisBounds: IAxisBounds = {}
+  if (lowerBound != null) {
+    axisBounds.min = toGlobalValue(lowerBound)
+    if (axisBounds.min == null) {
+      return {error: errorResult(t("V3.DI.Error.valueNotNumber", { vars: ["lowerBound"] }))}
+    }
+  }
+  if (upperBound != null) {
+    axisBounds.max = toGlobalValue(upperBound)
+    if (axisBounds.max == null) {
+      return {error: errorResult(t("V3.DI.Error.valueNotNumber", { vars: ["upperBound"] }))}
+    }
+  }
+
+  return { validatedValues: snapshot, axisBounds }
 }
 
 // checked before anything changes, as update global does
@@ -117,16 +150,12 @@ function validateValue(value: V2Slider["value"]) {
 
 export const sliderComponentHandler: DIComponentHandler = {
   create({ values }) {
-    const {
-      animationRate,
-      lowerBound,
-      upperBound,
-    } = values as V2Slider
-    const { error, validatedValues } = validateInput(values)
+    const { error, validatedValues, axisBounds } = validateInput(values)
     if (error) {
       return error
     }
     const {
+      _animationRate,
       animationDirection,
       animationMode,
       dateMultipleOfUnit,
@@ -138,13 +167,14 @@ export const sliderComponentHandler: DIComponentHandler = {
 
     if (!globalValue) return {}
 
+    const { min, max } = axisBounds
     function getAxis(): ISliderSnapshot["axis"] {
-      if (lowerBound == null || upperBound == null) {
+      if (min == null || max == null) {
         return undefined
       }
 
       const baseAxis: ISliderSnapshot["axis"] =
-        { min: lowerBound, max: upperBound, place: "bottom" }
+        { min, max, place: "bottom" }
       baseAxis.type = (scaleType || "numeric")
       return baseAxis
     }
@@ -153,7 +183,7 @@ export const sliderComponentHandler: DIComponentHandler = {
       type: kSliderTileType,
       animationDirection,
       animationMode,
-      _animationRate: animationRate,
+      _animationRate,
       multipleOf,
       scaleType,
       dateMultipleOfUnit,
@@ -180,14 +210,11 @@ export const sliderComponentHandler: DIComponentHandler = {
     if (!isSliderModel(content)) return { success: false }
 
     const {
-      animationRate,
       multipleOf,
-      lowerBound,
-      upperBound,
       value,
     } = values as V2Slider
 
-    const { error, validatedValues } = validateInput(values, content)
+    const { error, validatedValues, axisBounds } = validateInput(values, content)
     if (error) {
       return error
     }
@@ -203,18 +230,15 @@ export const sliderComponentHandler: DIComponentHandler = {
       ...validatedValues,
     }
 
-    if (animationRate != null) {
-      snapshot._animationRate = animationRate
-    }
     if (scaleType != null) {
       // The scaleType has already been validated, so we can safely use it
       snapshot.axis.type = scaleType
     }
-    if (lowerBound != null) {
-      snapshot.axis.min = lowerBound
+    if (axisBounds.min != null) {
+      snapshot.axis.min = axisBounds.min
     }
-    if (upperBound != null) {
-      snapshot.axis.max = upperBound
+    if (axisBounds.max != null) {
+      snapshot.axis.max = axisBounds.max
     }
 
     applySnapshot(content, snapshot)

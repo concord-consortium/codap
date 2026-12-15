@@ -130,6 +130,7 @@ the string is what reaches your plugin.
 | Error | Prebuilt result |
 |---|---|
 | `<value> must be a number or a string.` | — |
+| `<value> must be a number other than 0.` | — |
 | `<value> must be a number.` | — |
 | `<value> must be a string.` | — |
 | `<value> must be an array.` | — |

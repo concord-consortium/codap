@@ -241,10 +241,18 @@ global can have only one slider.
 **Omitting `globalValueName` on `create` discards everything else you sent.** CODAP makes a
 default slider and ignores `lowerBound`, `upperBound`, `multipleOf`, `scaleType` and the
 animation settings, reporting success. A malformed `multipleOf`, `scaleType`,
-`dateMultipleOfUnit`, `rangeWidthUnit` or animation setting is still refused. Always name a global when creating a
+`dateMultipleOfUnit`, `rangeWidthUnit`, bound or animation setting is still refused. Always name a global when creating a
 slider with properties, or set them with a following `update`.
 
-`lowerBound` and `upperBound` apply only when **both** are given; one alone is ignored.
+`lowerBound` and `upperBound` apply on `create` only when **both** are given; one alone is ignored.
+Each must be a finite number or text that reads as one, as for `value`; anything else, `Infinity`
+and `NaN` included, is refused on `create` and `update` with `lowerBound must be a number.` or
+`upperBound must be a number.`, and nothing changes. A lower bound above the upper bound is
+accepted, so a plugin can move both bounds in two requests.
+
+`animationRate` must be a finite number other than 0, or text that reads as one, and is refused
+otherwise with `animationRate must be a number other than 0.` A negative rate is taken as positive,
+as the inspector takes it. v2 ignored an `animationRate` sent by a plugin.
 
 `animationDirection` and `animationMode` are numeric indexes, not names. `value` is honored on
 `update` only, and must be a number or text that reads as one, as for `update global`; anything
@@ -717,6 +725,8 @@ notifies nobody at all, not just the sender.
 | `Cannot create multiple sliders for <value>` | a second slider for a global that already has one |
 | `Unsupported scaleType <value>`, `Unsupported dateUnit <value>` | a slider `scaleType`, `dateMultipleOfUnit` or `rangeWidthUnit` CODAP does not recognize |
 | `multipleOf must be a number.` | a slider `multipleOf` that is neither a number nor text that reads as one |
+| `lowerBound must be a number.`, `upperBound must be a number.` | a slider bound that isn't a finite number or text that reads as one |
+| `animationRate must be a number other than 0.` | a slider `animationRate` that is 0, or isn't a finite number or text that reads as one |
 | `Unsupported animationDirection <value>`, `Unsupported animationMode <value>` | a slider animation index out of range |
 
 ## See also
