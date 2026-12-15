@@ -746,16 +746,14 @@ build number" commit that follows the merge must have landed on `main` (see step
 **Goal:** Stage, test, deploy to production and beta, publish the GitHub release, finalize Jira,
 and announce.
 
-> **One-time step: the first production release built from the root layout.** Until production runs
-> a build made after `v3/` moved to the repo root, two things remain from the old layout. Once this
-> release is live in production (step 4 or later), do both, then delete this note:
-> - Clear the Rollbar project's **Project Root** setting (it is `v3/`), then check that a
->   production error's stack frame links to the right file on GitHub. Also update the Rollbar
->   comment in `webpack.config.js`, which describes the setting.
-> - Open a PR that deletes `v3/LICENSE` and, in the "Check that no files came back under v3/" step
->   of `.github/workflows/v3.yml`, the `':!v3/LICENSE'` exception and the comment about it. Also
->   remove the `v3/LICENSE` paragraph in `CLAUDE.md`. The About dialog in builds before the move
->   links to `main/v3/LICENSE`; later builds link to their own `LICENSE.txt`.
+> **One-time step, from mid-January 2027: remove `v3/LICENSE`.** 3.2.1 (December 15, 2026) was the
+> first production release built after `v3/` moved to the repo root. The About dialog in builds
+> before the move links to `main/v3/LICENSE`, and pages left open on 3.2.0 or earlier still use
+> those builds, so the file stays for about a month; later builds link to their own `LICENSE.txt`.
+> In the first release after mid-January 2027, ask the developer whether it's time, then open a PR
+> that deletes `v3/LICENSE` and, in the "Check that no files came back under v3/" step of
+> `.github/workflows/v3.yml`, the `':!v3/LICENSE'` exception and the comment about it. Also remove
+> the `v3/LICENSE` paragraph in `CLAUDE.md`. Then delete this note.
 
 ### Steps
 
