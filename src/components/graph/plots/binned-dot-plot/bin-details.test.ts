@@ -146,7 +146,7 @@ describe("BinDetails", () => {
       expect(binDetails.defaultBinWidthUnit).toBeUndefined()
     })
 
-    it("leaves numeric defaults unchanged", () => {
+    it("gives numeric values a nice width and no unit", () => {
       const binDetails = new BinDetails(0, 30 * day)
       expect(binDetails.binWidth).toBe(500000)
       expect(binDetails.defaultBinWidthUnit).toBeUndefined()

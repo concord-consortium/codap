@@ -7,10 +7,15 @@ describe("minimum bin width", () => {
     expect(maxBinsForAxis(419)).toBe(20)
   })
 
-  it("depends only on the data's range and the axis length", () => {
-    // 20 bins fit on 400 pixels; allowing two partial bins at the ends leaves 18 for the range
+  it("spreads the data's range over the bins that fit, less a partial bin at each end", () => {
+    // 20 bins fit on 400 pixels, leaving 18 for the range
     expect(minBinWidthForAxis(1800, 400)).toBe(100)
-    expect(minBinWidthForAxis(1800, 400)).toBe(minBinWidthForAxis(1800, 400))
+    // twice the range, twice the width
+    expect(minBinWidthForAxis(3600, 400)).toBe(200)
+    // 11 bins fit on 220 pixels, leaving 9
+    expect(minBinWidthForAxis(1800, 220)).toBe(200)
+    // only whole bins fit: 419 pixels holds 20, as 400 does
+    expect(minBinWidthForAxis(1800, 419)).toBe(100)
   })
 
   it("keeps every bin at least the minimum pixel width, whatever the alignment", () => {
@@ -40,7 +45,7 @@ describe("minimum bin width", () => {
         expect(new BinDetails(min, max, width, alignment).totalNumberOfBins).toBeLessThanOrEqual(3)
       }
     }
-    // the first length with room for a third bin
+    // the first length with room for a fourth bin
     expect(minBinWidthForAxis(max - min, 80)).toBe((max - min) / 2)
   })
 })

@@ -98,7 +98,7 @@ export const DisplayConfigPalette = observer(function DisplayConfigPanel(props: 
   const isDateBins = !!binnedPlot && graphModel?.dataConfiguration?.primaryAttributeType === "date"
   const binWidthUnit = binnedPlot?.binWidthUnit ?? "second"
   const binWidthUnitSeconds = isDateBins ? durationUnitSeconds(binWidthUnit) : 1
-  // twelve significant digits hide floating-point noise, e.g. in 7200 / 3600
+  // twelve significant digits hide floating-point noise, e.g. in 1.8 / 60
   const binWidthDisplay = isDateBins && binDetails?.binWidth != null
     ? String(Number((binDetails.binWidth / binWidthUnitSeconds).toPrecision(12)))
     : String(binDetails?.binWidth)
@@ -374,10 +374,6 @@ export const DisplayConfigPalette = observer(function DisplayConfigPanel(props: 
                     <Label className="form-label">
                       {t("DG.Inspector.graphBinWidth")}
                     </Label>
-                    {/* TODO: Make it so this field updates instantly to the appropriate value if the
-                        user-entered value would result in a pixel width for bins that's smaller than
-                        the minimum allowed pixel width. Currently, enforcing of the min pixel width is
-                        handled by the enforceMinBinPixelWidth useEffect in BinnedDotPlotDots. */}
                     <Input
                       ref={binWidthInputRef}
                       className="form-input"
