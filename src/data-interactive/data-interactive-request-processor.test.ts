@@ -379,7 +379,7 @@ describe("setupRequestQueueProcessor", () => {
     const otherQueue = new RequestQueue()
     const otherDisposer = setupRequestQueueProcessor(otherQueue, { tile: { id: "OTHER" } as any })
     setupPluginQueue()
-    // a slow create on another queue, like a create dataContextFromURL still downloading
+    // a slow create on another queue
     registerDIHandler("testSlowCreate", {
       create: () => new Promise(resolve => setTimeout(() => resolve({ success: true }), 100))
     })

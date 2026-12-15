@@ -1733,7 +1733,6 @@
     "V3.DI.Error.caseParentInvalid": "Cannot create case with invalid or deleted parent",
     "V3.DI.Error.collectionNotFound": "Collection not found",
     "V3.DI.Error.componentNotCreated": "Could not create component",
-    "V3.DI.Error.downloadCSV": "Failed to download and import CSV: %{url}",
     "V3.DI.Error.illegalAttributeAssignment": "Cannot assign %@1 to %@2",
     "V3.DI.Error.cannotFusePointsIntoBars": "Current plot type does not support fusing points into bars",
     "V3.DI.Error.invalidBarChartScale": "Invalid bar chart scale: %@",

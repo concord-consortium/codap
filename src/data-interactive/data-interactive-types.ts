@@ -117,8 +117,9 @@ export interface DILogMessage {
 
 export interface DIUrl {
   URL: string
+  // passed to the Importer as datasetTitle
   title?: string
-  // defaults to true; pass false to import the data without opening a case table
+  // passed to the Importer as openCaseTable
   showCaseTable?: boolean
 }
 export interface DIDataDisplay {
