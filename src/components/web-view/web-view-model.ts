@@ -27,9 +27,10 @@ export const WebPageModel = types.model("WebPageModel", {
   url: types.maybe(types.string)
 })
 
+// a plugin's index may not be a number; one that isn't is the first page
 export function clampPageIndex(index: number, pageCount = 0): number {
   const maxIndex = Math.max(0, pageCount - 1)
-  return Math.max(0, Math.min(index, maxIndex))
+  return Number.isFinite(index) ? Math.max(0, Math.min(Math.trunc(index), maxIndex)) : 0
 }
 
 export const WebViewModel = TileContentModel

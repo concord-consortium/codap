@@ -71,6 +71,15 @@ describe("WebViewContentModel", () => {
     webView.setGuidePageIndex(-5)
     expect(webView.pageIndex).toBe(0) // min index
     expect(webView.url).toBe("http://example.com/page1")
+
+    // a plugin's index may be anything; one that isn't a number is the first page, and a fraction is truncated
+    webView.setGuidePageIndex(1.5)
+    expect(webView.pageIndex).toBe(1)
+    for (const index of [NaN, "abc", {}]) {
+      webView.setGuidePageIndex(2)
+      webView.setGuidePageIndex(index as number)
+      expect(webView.pageIndex).toBe(0)
+    }
   })
   it("a guide with no pages keeps its URL, which removing its pages clears", () => {
     const webView = WebViewModel.create({ url: "http://example.com/guide", subType: "guide", pageIndex: 0 })
