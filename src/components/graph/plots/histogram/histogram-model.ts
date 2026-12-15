@@ -1,6 +1,8 @@
 import { Instance } from "mobx-state-tree"
 import { AttributeType } from "../../../../models/data/attribute-types"
+import { IDataSet } from "../../../../models/data/data-set"
 import { ICase } from "../../../../models/data/data-set-types"
+import { convertToDateSeconds } from "../../../../utilities/date-utils"
 import { isFiniteNumber } from "../../../../utilities/math-utils"
 import { t } from "../../../../utilities/translation/translate"
 import { AxisPlace } from "../../../axis/axis-types"
@@ -9,6 +11,11 @@ import { GraphAttrRole, PointDisplayType } from "../../../data-display/data-disp
 import { dataDisplayGetNumericValue } from "../../../data-display/data-display-value-utils"
 import { BinnedDotPlotModel, IBinnedDotPlotModel } from "../binned-dot-plot/binned-dot-plot-model"
 import { float1, IBarTipTextProps, IPlotModel, typesPlotType } from "../plot-model"
+
+function binnedValue(dataset: Maybe<IDataSet>, attrID: string, value?: string) {
+  if (value == null) return NaN
+  return dataset?.getAttribute(attrID)?.type === "date" ? convertToDateSeconds(value) ?? NaN : Number(value)
+}
 
 export const HistogramModel = BinnedDotPlotModel
   .named("HistogramModel")
@@ -51,7 +58,7 @@ export const HistogramModel = BinnedDotPlotModel
       const allCases = _allCases ?? dataset?.items
       const { binWidth, minBinEdge } = self.binDetails()
       if (binWidth != null) {
-        const binIndex = Math.floor((Number(value) - minBinEdge) / binWidth)
+        const binIndex = Math.floor((binnedValue(dataset, attrID, value) - minBinEdge) / binWidth)
         return allCases?.filter(aCase => {
           const caseValue = dataDisplayGetNumericValue(dataset, aCase.__id__, attrID) ?? 0
           const bin = Math.floor((caseValue - minBinEdge) / binWidth)
@@ -88,7 +95,8 @@ export const HistogramModel = BinnedDotPlotModel
       })
       const { binWidth, minBinEdge } = self.binDetails()
       if (binWidth != null) {
-        const binIndex = Math.floor((Number(casePrimaryValue) - minBinEdge) / binWidth)
+        const caseValue = binnedValue(dataset, primaryAttributeID, casePrimaryValue)
+        const binIndex = Math.floor((caseValue - minBinEdge) / binWidth)
         const firstCount = allMatchingCases.length
         const secondCount = casesInSubPlot.length
         const percent = float1(100 * firstCount / secondCount)

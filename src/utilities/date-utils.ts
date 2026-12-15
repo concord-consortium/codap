@@ -310,6 +310,12 @@ export function convertToDate(date: any): Date | null {
   return null
 }
 
+// Converts a date value (e.g. "6/25/2005"), as convertToDate reads it, to epoch seconds, the number graphs use for it.
+export function convertToDateSeconds(date: any) {
+  const dateInMS = convertToDate(date)?.valueOf()
+  return dateInMS != null ? dateInMS / 1000 : undefined
+}
+
 export function stringValuesToDateSeconds(values: string[]): number[] {
   return values.map(value => {
     const date = parseDate(value, true)

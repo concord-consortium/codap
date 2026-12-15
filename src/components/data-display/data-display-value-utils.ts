@@ -1,5 +1,5 @@
 import { IDataSet } from "../../models/data/data-set"
-import { convertToDate } from "../../utilities/date-utils"
+import { convertToDateSeconds } from "../../utilities/date-utils"
 import { extractNumeric } from "../../utilities/math-utils"
 
 // For graphs and map legends, we need date values to be returned as numbers
@@ -13,8 +13,7 @@ export function dataDisplayGetNumericValue(dataset: Maybe<IDataSet>, caseID: str
   if (!strValue) return
 
   if (attr?.type === 'date') {
-    const dateInMS = convertToDate(strValue)?.valueOf()
-    return dateInMS != null ? dateInMS / 1000 : undefined
+    return convertToDateSeconds(strValue)
   }
 
   if (extract) {
