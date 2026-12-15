@@ -1734,6 +1734,7 @@
     "V3.DI.Error.collectionNotFound": "Collection not found",
     "V3.DI.Error.componentNotCreated": "Could not create component",
     "V3.DI.Error.illegalAttributeAssignment": "Cannot assign %@1 to %@2",
+    "V3.DI.Error.invalidGuideItems": "items must be an array of objects whose itemTitle and url are strings",
     "V3.DI.Error.cannotFusePointsIntoBars": "Current plot type does not support fusing points into bars",
     "V3.DI.Error.invalidBarChartScale": "Invalid bar chart scale: %@",
     "V3.DI.Error.componentNotFound": "Component not found",

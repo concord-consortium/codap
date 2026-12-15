@@ -8,13 +8,15 @@ import "../../components/map/map-registration"
 import "../../components/slider/slider-registration"
 import "../../components/text/text-registration"
 import "../../components/web-view/web-view-registration"
-import { isWebViewModel } from "../../components/web-view/web-view-model"
+import { kWebViewTileType } from "../../components/web-view/web-view-defs"
+import { IWebViewModel, isWebViewModel } from "../../components/web-view/web-view-model"
 import { Logger } from "../../lib/logger"
 import { appState } from "../../models/app-state"
 import { IDataSet } from "../../models/data/data-set"
 import { getUndoStringKey } from "../../models/history/codap-undo-types"
 import { TreeManager } from "../../models/history/tree-manager"
 import { setupTestDataset } from "../../test/dataset-test-utils"
+import { toV2Id } from "../../utilities/codap-utils"
 import { initiateGenericImport } from "../../utilities/generic-import"
 import { processAction } from "../data-interactive-request-processor"
 
@@ -167,18 +169,45 @@ describe("plugin API requests that change the document", () => {
     expect(tileCount()).toBe(countBefore + 1)
   })
 
-  it("create component calculator when one is showing hides it, labeled as a hide, as in V2", async () => {
+  it("create component calculator when one is showing changes nothing, its title included, and keeps redo",
+      async () => {
     const content = document.content!
     const calculator = () => content.getTilesOfType("Calculator")[0]
     if (!calculator() || content.isTileHidden(calculator().id)) {
       await undoEntriesAdded("create", "component", { type: "calculator" })
     }
     expect(content.isTileHidden(calculator().id)).toBe(false)
-    expect(await undoEntriesAdded("create", "component", { type: "calculator" })).toBe(1)
-    expect(getUndoStringKey(undoManager())).toBe("DG.Undo.toggleComponent.delete.calcView")
-    expect(content.isTileHidden(calculator().id)).toBe(true)
+    // something to redo
+    await processAction({ action: "create", resource: "component", values: { type: "text" } })
+    await historySettled()
     await undo()
+    const { undoLevels, redoLevels } = undoManager()
+    expect(redoLevels).toBeGreaterThan(0)
+    const snapshotBefore = JSON.stringify(getSnapshot(document))
+    const result = await processAction({ action: "create", resource: "component",
+      values: { type: "calculator", title: "Renamed" } })
+    expect(result).toEqual({ success: true, values: { id: toV2Id(calculator().id), title: "Calculator",
+      type: "calculator" } })
+    await historySettled()
+    expect(JSON.stringify(getSnapshot(document))).toBe(snapshotBefore)
+    expect(undoManager().undoLevels).toBe(undoLevels)
+    expect(undoManager().redoLevels).toBe(redoLevels)
+  })
+
+  it("create component calculator when one is hidden shows it, labeled as a show, as in V2", async () => {
+    const content = document.content!
+    const calculator = () => content.getTilesOfType("Calculator")[0]
+    if (!calculator()) await undoEntriesAdded("create", "component", { type: "calculator" })
+    if (!content.isTileHidden(calculator().id)) {
+      await processAction({ action: "delete", resource: `component[${toV2Id(calculator().id)}]` })
+      await historySettled()
+    }
+    expect(content.isTileHidden(calculator().id)).toBe(true)
+    expect(await undoEntriesAdded("create", "component", { type: "calculator" })).toBe(1)
+    expect(getUndoStringKey(undoManager())).toBe("DG.Undo.toggleComponent.add.calcView")
     expect(content.isTileHidden(calculator().id)).toBe(false)
+    await undo()
+    expect(content.isTileHidden(calculator().id)).toBe(true)
   })
 
   it("create and delete component are logged, as from the toolbar and close box", async () => {
@@ -198,6 +227,55 @@ describe("plugin API requests that change the document", () => {
   it.each(["caseTable", "caseCard", "guideView"])("create component %s adds no undo entry, as in V2", async type => {
     expect(await undoEntriesAdded("create", "component",
       { type, dataContext: dataset.name, URL: "https://example.com" })).toBe(0)
+  })
+
+  it("create component guideView when a guide is hidden shows it, labeled as a show, as in V2", async () => {
+    const content = document.content!
+    const guides = () => content.getTilesOfType(kWebViewTileType)
+                       .filter(tile => isWebViewModel(tile.content) && tile.content.isGuide)
+    if (guides().length === 0) await undoEntriesAdded("create", "component", { type: "guideView" })
+    const guide = guides()[0]
+    if (!content.isTileHidden(guide.id)) {
+      await processAction({ action: "delete", resource: `component[${toV2Id(guide.id)}]` })
+      await historySettled()
+    }
+    expect(content.isTileHidden(guide.id)).toBe(true)
+    const urlBefore = (guide.content as IWebViewModel).url
+    // the show is logged, as in V2, and sends no component notice
+    const loggerSpy = jest.spyOn(Logger, "log").mockImplementation(() => null)
+    const broadcastSpy = jest.spyOn(content, "broadcastMessage")
+    expect(await undoEntriesAdded("create", "component",
+      { type: "guideView", items: [{ itemTitle: "Other", url: "https://example.com/other" }] })).toBe(1)
+    expect(loggerSpy.mock.calls.map(([message]) => message)).toContain("Show guide")
+    expect(broadcastSpy.mock.calls.filter(([message]) => message.resource === "component")).toEqual([])
+    expect(getUndoStringKey(undoManager())).toBe("DG.Undo.guide.show")
+    expect(guides()).toEqual([guide])
+    expect(content.isTileHidden(guide.id)).toBe(false)
+    expect((guide.content as IWebViewModel).url).toBe(urlBefore)
+    await undo()
+    expect(content.isTileHidden(guide.id)).toBe(true)
+    await redo()
+    expect(content.isTileHidden(guide.id)).toBe(false)
+    // showing a guide already showing changes, records, logs and announces nothing
+    const levels = undoManager().undoLevels
+    const snapshotBefore = JSON.stringify(getSnapshot(document))
+    loggerSpy.mockClear()
+    broadcastSpy.mockClear()
+    const result = await processAction({ action: "create", resource: "component", values: { type: "guideView" } })
+    expect(result).toEqual({ success: true, values: { id: toV2Id(guide.id), title: guide.title, type: "guideView" } })
+    await historySettled()
+    expect(JSON.stringify(getSnapshot(document))).toBe(snapshotBefore)
+    expect(undoManager().undoLevels).toBe(levels)
+    expect(loggerSpy).not.toHaveBeenCalled()
+    expect(broadcastSpy).not.toHaveBeenCalled()
+    loggerSpy.mockRestore()
+    broadcastSpy.mockRestore()
+  })
+
+  it("create component image adds an entry with V2's image strings", async () => {
+    expect(await undoEntriesAdded("create", "component", { type: "image", URL: "https://example.com/a.png" }))
+      .toBe(1)
+    expect(getUndoStringKey(undoManager())).toBe("DG.Undo.imageComponent.show")
   })
 
   it("delete component adds an undo entry, as in V2, and undo restores it", async () => {

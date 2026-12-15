@@ -51,6 +51,15 @@ describe("WebViewContentModel", () => {
     // only for guides
     const nonGuideWebView = WebViewModel.create({ url: originalUrl, subType: "plugin", pageIndex: 0 })
     expect(nonGuideWebView.pageIndex).toBe(0)
+
+    // the selected page's URL wins, even when it has none; a guide with no pages keeps its own
+    setUrlParams(`?guideIndex=1`)
+    const noUrlPage = WebViewModel.create({ url: "http://example.com/one", subType: "guide", pageIndex: 0,
+      pages: [{ title: "One", url: "http://example.com/one" }, { title: "Two" }] })
+    expect(noUrlPage).toMatchObject({ pageIndex: 1, url: "" })
+    const noPages = WebViewModel.create({ url: originalUrl, subType: "guide", pageIndex: 0 })
+    expect(noPages).toMatchObject({ pageIndex: 0, url: originalUrl })
+    setUrlParams("")
   })
   it("setGuidePageIndex sets pageIndex and url correctly", () => {
     const pages = [
@@ -71,6 +80,27 @@ describe("WebViewContentModel", () => {
     webView.setGuidePageIndex(-5)
     expect(webView.pageIndex).toBe(0) // min index
     expect(webView.url).toBe("http://example.com/page1")
+
+    // a plugin's index may be anything; one that isn't a number is the first page, and a fraction is truncated
+    webView.setGuidePageIndex(1.5)
+    expect(webView.pageIndex).toBe(1)
+    for (const index of [NaN, "abc", {}]) {
+      webView.setGuidePageIndex(2)
+      webView.setGuidePageIndex(index as number)
+      expect(webView.pageIndex).toBe(0)
+    }
+  })
+  it("a guide with no pages keeps its URL, which removing its pages clears", () => {
+    const webView = WebViewModel.create({ url: "http://example.com/guide", subType: "guide", pageIndex: 0 })
+    webView.setGuidePageIndex(0)
+    expect(webView.url).toBe("http://example.com/guide")
+    webView.setGuidePages([])
+    expect(webView.url).toBe("http://example.com/guide")
+
+    webView.setGuidePages([{ title: "Page 1", url: "http://example.com/page1" }])
+    expect(webView.url).toBe("http://example.com/page1")
+    webView.setGuidePages([])
+    expect(webView.url).toBe("")
   })
   it("needsLocaleReload returns true for all plugin candidates", () => {
     const webView = WebViewModel.create({ url: "https://example.com/plugins/SomePlugin/index.html" })

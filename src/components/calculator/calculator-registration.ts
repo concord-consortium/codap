@@ -72,7 +72,8 @@ registerV2TileExporter(kCalculatorTileType, () => {
 
 registerComponentHandler(kV2CalculatorDIType, {
   create() {
-    return { content: { type: kCalculatorTileType } }
+    // shows a hidden calculator and leaves a showing one alone, where the toolbar button toggles it
+    return { content: { type: kCalculatorTileType }, options: { setSingletonHidden: false } }
   },
   get(content) {
     return {}
