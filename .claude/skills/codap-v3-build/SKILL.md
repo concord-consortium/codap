@@ -807,7 +807,7 @@ and announce.
    the page must serve the new build:
    ```bash
    curl -s https://codap.concord.org/app | grep -o 'location.replace("/app/"'
-   curl -s https://codap.concord.org/app/ | grep -oE 'version/[^/"]+/|buildNumber:"[0-9]+"' | sort -u
+   curl -s https://codap.concord.org/app/ | grep -oE 'version/[^/"]+/|buildNumber: ?"[0-9]+"' | sort -u
    ```
 
 5. **Deploy to beta** (gated) — dispatch, watch, and verify `release-v3-beta.yml`. Expect
@@ -824,8 +824,11 @@ and announce.
      awk '/^## Version {version} /{f=1;next} /^## Version /{f=0} f' CHANGELOG.md; } > <scratchpad>/notes.md
    ```
    Show the user the file before creating the release. If the release went out on a different day than
-   CHANGELOG.md says, put the actual date in the notes' header, and correct any asset size that
-   a respin changed; the repo is corrected afterwards ([Correcting the Record](#correcting-the-record)):
+   CHANGELOG.md says, put the actual date in the notes' header. After a respin without a respin
+   PR, the CHANGELOG still has the first build's asset sizes: build the tag locally (in a
+   separate worktree if a dev server is running) and measure as in Phase 4, steps 2–3, the
+   same way the CHANGELOG figures were measured, then correct any that changed. The
+   repo is corrected afterwards ([Correcting the Record](#correcting-the-record)):
    ```bash
    gh release create {version} --title "Version {version}" --notes-file <scratchpad>/notes.md
    gh release view {version} --json url,isDraft,isPrerelease
@@ -988,11 +991,13 @@ When invoked, introduce the situation:
    >
    > **The respin PR is often unnecessary in the production phase.** Merging the fix's PR
    > already lands an "Increment the build number" commit on `main`. If no version file
-   > needs a change, skip Steps 3–4 and tag that commit (Step 5; skip its branch cleanup). With the
+   > needs a change and no translation sync is needed (Step 3.2), skip Steps 3–4 and tag that
+   > commit (Step 5; skip its branch cleanup). A fix that needs a translation sync either does it
+   > in its own PR, before the merge that gets tagged, or goes through a respin PR. With the
    > version unchanged, the only candidates are the CHANGELOG (a fix the notes must mention;
    > see Step 2), its asset sizes, and the release date. Neither a shift in asset sizes nor a
    > slipped release date is worth a PR: release with the files as they are and correct them
-   > after the release goes out (Step 4 below and [Correcting the Record](#correcting-the-record)).
+   > after the release goes out (Step 1.4 below and [Correcting the Record](#correcting-the-record)).
    > In the 3.2.1 respin, `main.css` grew 91 bytes and `index.js` was unchanged, so the tag
    > moved straight to the increment commit after the fix's merge. QA then took until
    > December 15, two days past the planned December 13, and the date was fixed only after the
@@ -1269,7 +1274,7 @@ references the new version folder **and the tag's build number**:
 git show {version}:build_number.json    # the build number the tag's build carries
 for p in index-staging.html staging "" beta; do
   printf '%-20s ' "/$p"
-  curl -s "https://codap3.concord.org/$p" | grep -oE 'version/[^/"]+/|buildNumber:"[0-9]+"' \
+  curl -s "https://codap3.concord.org/$p" | grep -oE 'version/[^/"]+/|buildNumber: ?"[0-9]+"' \
     | sort -u | tr '\n' ' '
   echo
 done
