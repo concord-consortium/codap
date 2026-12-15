@@ -285,12 +285,21 @@ describe("DataInteractive ComponentHandler WebView and Game", () => {
       { URL: urlOnlyValues.URL, items: urlOnlyValues.items, currentItemIndex: urlOnlyValues.currentItemIndex })
       .success).toBe(true)
     expect(urlOnly.model.url).toBe("https://example.com/guide")
+    // and so does an update without a URL
+    expect(handler.update!({ component: urlOnly.tile }, { currentItemIndex: 0 }).success).toBe(true)
+    expect(urlOnly.model.url).toBe("https://example.com/guide")
+    expect(handler.update!({ component: urlOnly.tile }, { items: [] }).success).toBe(true)
+    expect(urlOnly.model.url).toBe("https://example.com/guide")
     // with pages, the current page's URL wins
     expect(handler.update!({ component: urlOnly.tile }, { URL: "https://example.com/other", items }).success)
       .toBe(true)
     expect(urlOnly.model.url).toBe("https://example.com/one")
     expect(handler.update!({ component: urlOnly.tile }, { URL: "https://example.com/other" }).success).toBe(true)
     expect(urlOnly.model.url).toBe("https://example.com/one")
+    // so does a page with no URL, as it does after an update
+    removeGuides()
+    const noUrlPage = createWebView({ type: kV2GuideViewType, items: [{ itemTitle: "One" }], URL: "https://x.com" })
+    expect(noUrlPage.model.url).toBe("")
     removeGuides()
     expect(createWebView({ type: kV2GuideViewType, items, currentItemIndex: 5 }).model.pageIndex).toBe(1)
 

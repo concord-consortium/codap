@@ -340,10 +340,11 @@ const webViewComponentHandler: DIComponentHandler = {
                           .find(tile => isWebViewModel(tile.content) && tile.content.isGuide)
       if (guideTile) return { showExisting: { tile: guideTile, undoStrings: "guide.show", log: "Show guide" } }
 
-      // a guide shows its current page
+      // a guide shows its current page, or with no pages its URL
       const pageIndex = clampPageIndex(currentItemIndex ?? 0, pages.length)
+      const url = pages.length > 0 ? pages[pageIndex].url ?? "" : URL
       const content: SetRequired<IWebViewSnapshot, "type"> =
-        { type: kWebViewTileType, subType, pages, pageIndex, url: pages[pageIndex]?.url ?? URL }
+        { type: kWebViewTileType, subType, pages, pageIndex, url }
       return { content }
     }
     return { content: { type: kWebViewTileType, subType, url: URL } as SetRequired<IWebViewSnapshot, "type"> }

@@ -182,17 +182,19 @@ export const WebViewModel = TileContentModel
     setHandlesLocaleChange(value: boolean) {
       self.handlesLocaleChange = value
     },
+    // a guide with no pages shows its own URL, which these leave alone
     setGuidePageIndex(index: number) {
-      if (self.subType === "guide") {
+      if (self.subType === "guide" && self.pages.length > 0) {
         self.pageIndex = clampPageIndex(index, self.pages.length)
         self.url = self.pages[self.pageIndex]?.url || ""
       }
     },
     setGuidePages(pages: Array<{ title?: string, url?: string }>) {
       if (self.subType === "guide") {
+        const hadPages = self.pages.length > 0
         self.pages.replace(pages.map(p => ({ title: p.title, url: p.url })))
         self.pageIndex = clampPageIndex(self.pageIndex, self.pages.length)
-        self.url = self.pages[self.pageIndex]?.url || ""
+        if (hadPages || self.pages.length > 0) self.url = self.pages[self.pageIndex]?.url || ""
       }
     },
     setPluginCandidate(isPlugin: boolean) {

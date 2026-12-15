@@ -72,6 +72,18 @@ describe("WebViewContentModel", () => {
     expect(webView.pageIndex).toBe(0) // min index
     expect(webView.url).toBe("http://example.com/page1")
   })
+  it("a guide with no pages keeps its URL, which removing its pages clears", () => {
+    const webView = WebViewModel.create({ url: "http://example.com/guide", subType: "guide", pageIndex: 0 })
+    webView.setGuidePageIndex(0)
+    expect(webView.url).toBe("http://example.com/guide")
+    webView.setGuidePages([])
+    expect(webView.url).toBe("http://example.com/guide")
+
+    webView.setGuidePages([{ title: "Page 1", url: "http://example.com/page1" }])
+    expect(webView.url).toBe("http://example.com/page1")
+    webView.setGuidePages([])
+    expect(webView.url).toBe("")
+  })
   it("needsLocaleReload returns true for all plugin candidates", () => {
     const webView = WebViewModel.create({ url: "https://example.com/plugins/SomePlugin/index.html" })
     webView.setPluginCandidate(true)
