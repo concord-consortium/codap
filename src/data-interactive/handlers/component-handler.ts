@@ -129,8 +129,9 @@ export const diComponentHandler: DIHandler = {
       const { undoStringKey, redoStringKey } = historyOptions
       // The toolbar would hide a singleton already showing, but a plugin's create leaves it as it is, its title
       // included, so there is nothing to undo, announce or log, and the redo list is kept. The calculator is the
-      // only singleton with a V2 type, and its handler always asks not to hide it
-      const isUnchanged = historyOptions.showHide === "hide" && _options.setSingletonHidden === false
+      // only singleton with a V2 type, and its handler always asks not to hide it. For it, anything but "show"
+      // means it's showing: "hide", or undefined for one in a layout that can't hide it
+      const isUnchanged = _options.setSingletonHidden === false && historyOptions.showHide !== "show"
       const showHide = isUnchanged ? undefined : historyOptions.showHide
       const log = isUnchanged ? undefined : historyOptions.log
       const undoStrings = kCreateUndoStrings[type]
