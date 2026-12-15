@@ -350,9 +350,12 @@ A map's `geoRaster` is an object of its own:
 
 ### caseTable
 
-`dataContext` is **required** for `create`, despite being optional in the table below, and must
-name a data context that exists. For `caseTable` only, CODAP also accepts the data context's name
-in `name` — a v2 compatibility shim that does not apply to `caseCard`.
+For `create`, `dataContext` must name a data context that exists. Without it, CODAP shows a table
+for the plugin's [default data context](../README.md#the-default-data-context), as when a plugin
+creates a data context and its items and then asks for a table, and replies
+`dataContext required` if the plugin has none. v2 showed a table for every data context in the
+document then; CODAP shows only the plugin's own. For `caseTable` only, CODAP also accepts the data
+context's name in `name` — a v2 compatibility shim that does not apply to `caseCard`.
 
 <!-- BEGIN GENERATED: values-case-table source=V2CaseTable -->
 | Property | Type | | Declared in |
@@ -374,8 +377,9 @@ in `name` — a v2 compatibility shim that does not apply to `caseCard`.
 
 ### caseCard
 
-`dataContext` is **required** for `create`, as for `caseTable`, and must name a data context that
-exists.
+`dataContext` is **required** for `create`, despite being optional in the table below, and must
+name a data context that exists. Unlike `caseTable`, a card is never made for the default data
+context.
 
 <!-- BEGIN GENERATED: values-case-card source=V2CaseCard -->
 | Property | Type | | Declared in |
@@ -704,7 +708,7 @@ notifies nobody at all, not just the sender.
 | `Unsupported component type` | `get` found a component whose type has no handler |
 | `Could not create component` | the type was valid but the component could not be made |
 | `Component does not support rescale` | `autoScale` on a type other than graph, map or case table |
-| `<action> <type>: dataContext required` | `create` of a `caseTable` or `caseCard` without a resolvable `dataContext` |
+| `<action> <type>: dataContext required` | `create` of a `caseTable` or `caseCard` whose `dataContext` doesn't resolve, or of a `caseCard` without one, or of a `caseTable` without one from a plugin with no default data context |
 | `DataSetMetadata not found for <value>` | the data context resolved but carries no metadata |
 | `DataContext not found: <value>` | a graph `create` or `update`, or a map `create`, named a `dataContext` that does not exist |
 | `Attribute not found: <value>` | a graph or map `create` or `update` named an attribute, by id or by name, that its data set does not have |
