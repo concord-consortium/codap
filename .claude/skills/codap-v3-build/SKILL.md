@@ -803,15 +803,29 @@ and announce.
    If QA finds a show-stopper, switch to [Staging QA Failure](#staging-qa-failure--revised-release).
 
 4. **Deploy to production** (gated) — dispatch, watch, and verify `release-v3-production.yml`.
-   Expect `version/{version}/` on `/`.
+   Expect `version/{version}/` on `/`. Also check `codap.concord.org/app`, the primary URL users
+   are sent to, both with and without the trailing slash. Without it, the page is a script that
+   redirects to `/app/` (curl doesn't follow it), so check that the redirect is there; with it,
+   the page must serve the new build:
+   ```bash
+   curl -s https://codap.concord.org/app | grep -o 'location.replace("/app/"'
+   curl -s https://codap.concord.org/app/ | grep -oE 'version/[^/"]+/|buildNumber:"[0-9]+"' | sort -u
+   ```
 
 5. **Deploy to beta** (gated) — dispatch, watch, and verify `release-v3-beta.yml`. Expect
    `version/{version}/` on `/beta`.
 
 6. **Publish the GitHub release** (gated). Do this only after step 4 has verified that production
    serves `{version}`, so external users never see a published release for a version that isn't
-   live yet (staging QA can take 1+ days). Write the Phase 2 release notes to a file in the
-   scratchpad and pass it with `--notes-file`. If the release went out on a different day than
+   live yet (staging QA can take 1+ days). Take the notes from the `{version}` entry in
+   CHANGELOG.md at this point, not from a file saved earlier: QA can take days, and the scratchpad
+   may have been cleared since. Write them to a file in the scratchpad, with the
+   `## Version {version} - …` header, and pass it with `--notes-file`:
+   ```bash
+   { echo "## Version {version} - <Month Day, Year>"; \
+     awk '/^## Version {version} /{f=1;next} /^## Version /{f=0} f' CHANGELOG.md; } > <scratchpad>/notes.md
+   ```
+   Show the user the file before creating the release. If the release went out on a different day than
    CHANGELOG.md says, put the actual date in the notes' header, and correct any asset size that
    a respin changed; the repo is corrected afterwards ([Correcting the Record](#correcting-the-record)):
    ```bash
@@ -1115,7 +1129,17 @@ Follow the same process as Phase 4:
 ### Step 5: After PR Merge — Clean Up and Re-tag
 
 **Prerequisite:** Release PR must be merged, **and** the automatic "Increment the
-build number" commit that follows the merge must have landed on `main`.
+build number" commit that follows the merge must have landed on `main`. In the production
+phase without a respin PR (Step 1.3), "Release PR" means the fix's PR.
+
+**Also wait for CI on the merge to pass** before moving the tag: both "Continuous Integration
+(CODAP v3)" and "CI v3 Regression" on the merge commit. The fix's PR ran CI on its branch, but
+the merge with `main` is what gets tagged, and a failure found after the retag means another
+respin. Find the runs for the merge commit and watch them, in the background if they are long:
+```bash
+gh run list --commit <merge-sha> --json databaseId,workflowName,status,conclusion
+gh run watch <id> --exit-status
+```
 
 1. **Checkout main, pull, and wait for the increment commit:**
    ```bash
@@ -1186,32 +1210,28 @@ build number" commit that follows the merge must have landed on `main`.
      `{new-version}`. The Atlassian MCP tools can't edit versions, so ask the user to do it in
      the Jira UI (CODAPv3 → Releases).
    - If the release date changed, ask the user to update it in the same place.
-   - If new stories were added to release notes (Step 2), update their Fix Versions. This is a
-     gated Jira edit; delegate it to a subagent (same pattern as Phase 2, step 9).
+   - Set the Fix Version on the fix's own story, and on any stories added to the release notes
+     (Step 2). The fix's story gets it even when the notes leave it out because users never saw
+     the bug: as in Phase 2, step 5, completed work in the release carries its version. This
+     is a gated Jira edit; delegate it to a subagent (same pattern as Phase 2, step 9).
 
 2. **Re-deploy to staging** (gated) — [dispatch, watch, and verify](#dispatch-watch-verify)
    `release-v3-staging.yml` with `{new-version}`.
 
-3. **Post the updated announcement** (gated) as a new top-level message in `#codap-v3`, following
-   [Slack Posts](#slack-posts). Use the same format and rules as Phase 6, step 2 (linked Jira
-   keys, `- ` on every item), with a line noting the revised build. Record the new message's
-   `ts`; the production-live reply (Phase 6, step 7) goes in *this* message's thread.
+3. **Announce the revised build** (gated) as a reply in the original announcement's thread
+   (Phase 6, step 2), following [Slack Posts](#slack-posts). The full announcement went out only
+   days before, so a short reply is enough, and keeping it in that thread keeps one thread per
+   release: the production-live reply (Phase 6, step 7) goes in the same thread. The person who
+   found the show-stopper usually replied in that thread, so the reply reaches them too. Name
+   the fix with a linked Jira key, for example:
 
    ```markdown
-   CODAP {new-version} is available for testing at https://codap3.concord.org/staging.
-   (Revised build — replaces {old-version} which had a staging QA issue.)
-
-   ### ✨ Features & Improvements:
-   - **[CODAP-XXX](https://concord-consortium.atlassian.net/browse/CODAP-XXX):** Feature title here
-
-   ### 🐞 Bug Fixes:
-   - **[CODAP-AAA](https://concord-consortium.atlassian.net/browse/CODAP-AAA):** Bug fix title
-
-   The [beta](https://codap3.concord.org/beta) and [production](https://codap3.concord.org/) URLs will be updated once the staging build passes QA.
+   A revised build of CODAP {version} is now on [staging](https://codap3.concord.org/staging). It fixes <what the user saw> ([CODAP-AAA](https://concord-consortium.atlassian.net/browse/CODAP-AAA)), the problem <name> found above; the rest of the release is unchanged. As demonstrated by this occurrence, project team support in smoke testing the new build is crucial.
    ```
 
-   In the production phase `{new-version}` and `{old-version}` are the same string, so say
-   "revised build of {version}" instead.
+   In the pre-release phase the version changes, so say which version the new build replaces
+   (e.g. "{new-version}, replacing {old-version}"). If the developer wants the reply to show in the
+   channel too, see the note on "Also send to" in [Slack Posts](#slack-posts).
 
 4. **Inform user:**
    > **Revised release {new-version} deployed to staging.**
@@ -1245,15 +1265,23 @@ gh run watch <id> --exit-status
 A non-zero exit means the deploy failed: stop and show the user `gh run view <id> --log-failed`.
 
 **Verify what is served.** A successful run is not proof the page changed. Check the page
-references the new version folder:
+references the new version folder **and the tag's build number**:
 
 ```bash
+git show {version}:build_number.json    # the build number the tag's build carries
 for p in index-staging.html staging "" beta; do
   printf '%-20s ' "/$p"
-  curl -s "https://codap3.concord.org/$p" | grep -oE 'version/[^/"]+/' | sort -u | tr '\n' ' '
+  curl -s "https://codap3.concord.org/$p" | grep -oE 'version/[^/"]+/|buildNumber:"[0-9]+"' \
+    | sort -u | tr '\n' ' '
   echo
 done
 ```
+
+The version folder alone isn't enough after a production-phase respin, which reuses
+`version/{version}/`. In the 3.2.1 respin, the tag's CI rewrote the folder but left the
+previous build's files in place, so the staging pages still named `version/3.2.1/` while
+loading the old bundle and showing build 3131 instead of 3132. Only the build number showed
+that the redeploy was still needed.
 
 Each workflow updates only its own pages (staging: `/index-staging.html` and `/staging`;
 production: `/`; beta: `/beta`), so only those are expected to change. The pages are served with
@@ -1293,6 +1321,16 @@ Every message to `#codap-v3` (or anyone other than the developer) goes through t
 
 If the Slack MCP server isn't available, show the user the draft and ask them to paste it into
 Slack themselves.
+
+**"Also send to #channel" needs the developer.** The Slack MCP server's post tool has no option
+for Slack's "Also send to" box (the API's `reply_broadcast`), so a thread reply Claude posts
+stays in the thread. If the developer wants the reply in the channel too, they post it
+themselves with the box checked.
+
+**The developer may post a message themselves** instead of approving Claude's post. Then read
+the thread with `mcp__slack__conversations_replies` (or the channel with
+`mcp__slack__conversations_history`) to confirm the message is there, record its `ts` as in
+step 4, and go on to the next step without asking again.
 
 ## File Locations
 
