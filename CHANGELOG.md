@@ -1,6 +1,6 @@
 # Changelog
 
-## Version 3.2.1 - December 13, 2026
+## Version 3.2.1 - December 15, 2026
 
 ### ✨ Features & Improvements:
 - **CODAP-1632:** Screen readers announce slider names and values as displayed, with dates and units
@@ -33,7 +33,7 @@
 ### Asset Sizes
 |      File |          Size | % Change from Previous Release |
 |-----------|---------------|--------------------------------|
-|  main.css |  262061 bytes |                          2.57% |
+|  main.css |  262152 bytes |                          2.61% |
 |  index.js | 7778832 bytes |                          1.69% |
 
 ## Version 3.2.0 - November 25, 2026
