@@ -186,7 +186,7 @@ export function v2GraphImporter({v2Component, v2Document, getCaseData, insertTil
   const hiddenCases = combinedHiddenCaseIds.map(id => `CASE${id}`)
   // configure plot
   const primaryPlot = plotModels[0]
-  const plot = v2PlotImporter(primaryPlot)
+  const plot = v2PlotImporter(primaryPlot, { binWidthUnit: v3?.binWidthUnit })
 
   // configure adornmentsStore
   const adornmentImporterProps: IAdornmentImporterProps = {

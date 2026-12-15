@@ -1,8 +1,16 @@
 import { ICodapV2PlotModel } from "../../v2/codap-v2-types"
 import { IBarChartSnapshot } from "./plots/bar-chart/bar-chart-model"
+import { isFixedBinWidthUnit } from "./plots/binned-dot-plot/bin-details"
 import { IPlotModelUnionSnapshot } from "./plots/plot-model-union"
 
-export function v2PlotImporter(plotModel: ICodapV2PlotModel): IPlotModelUnionSnapshot {
+interface IV2PlotImporterOptions {
+  // from the graph's v3 namespace; only units bins can use are kept
+  binWidthUnit?: string
+}
+
+export function v2PlotImporter(
+  plotModel: ICodapV2PlotModel, options?: IV2PlotImporterOptions
+): IPlotModelUnionSnapshot {
   switch (plotModel.plotClass) {
     case "DG.CasePlotModel":
       return { type: "casePlot" }
@@ -25,7 +33,9 @@ export function v2PlotImporter(plotModel: ICodapV2PlotModel): IPlotModelUnionSna
       return { type: "dotPlot" }
     case "DG.BinnedPlotModel": {
       const { dotsAreFused, alignment: _binAlignment, width: _binWidth } = plotModel.plotModelStorage
-      return { type: dotsAreFused ? "histogram" : "binnedDotPlot", _binAlignment, _binWidth }
+      const binWidthUnit = options?.binWidthUnit
+      const _binWidthUnit = isFixedBinWidthUnit(binWidthUnit) ? binWidthUnit : undefined
+      return { type: dotsAreFused ? "histogram" : "binnedDotPlot", _binAlignment, _binWidth, _binWidthUnit }
     }
     case "DG.LinePlotModel":
       return { type: "linePlot" }

@@ -16,7 +16,8 @@ jest.mock("../../../../assets/icons/inspector-panel/configuration-icon.svg", () 
 
 // Mock translation to return the key
 jest.mock("../../../../utilities/translation/translate", () => ({
-  t: (key: string) => key
+  t: (key: string) => key,
+  translate: (key: string) => key
 }))
 
 // Mock mstReaction to be a no-op
@@ -86,7 +87,8 @@ const createMockBinnedPlot = (overrides?: Partial<MockPlot>) => ({
   binAlignment: 0,
   binDetails: () => ({ binWidth: 10, binAlignment: 0 }),
   setBinWidth: jest.fn(),
-  setBinAlignment: jest.fn()
+  setBinAlignment: jest.fn(),
+  setBinWidthUnit: jest.fn()
 })
 
 const createMockTile = (content: unknown) => ({
@@ -230,6 +232,56 @@ describe("DisplayConfigPalette", () => {
       )
     })
 
+    it("shows the model's width after a commit, even when the model keeps its width", async () => {
+      // e.g. when the minimum bin width sets the width back to what it was
+      const user = userEvent.setup()
+      const binnedPlot = createMockBinnedPlot({ showDisplayTypeSelection: true })
+      const graphModel = createMockGraphModel(undefined, { plot: binnedPlot })
+      mockIsGraphContentModel.mockReturnValue(true)
+      mockIsBinnedPlotModel.mockReturnValue(true)
+      render(<DisplayConfigPalette tile={createMockTile(graphModel)} setShowPalette={mockSetShowPalette} />)
+
+      const binWidthInput =
+        within(screen.getByTestId("graph-bin-width-setting")).getByRole<HTMLInputElement>("textbox")
+      await waitFor(() => {
+        expect(binWidthInput).toHaveFocus()
+        expect(binWidthInput.selectionEnd).toBe(binWidthInput.value.length)
+      })
+      await user.type(binWidthInput, "3{Enter}", {
+        initialSelectionStart: 0,
+        initialSelectionEnd: binWidthInput.value.length
+      })
+      expect(binnedPlot.setBinWidth).toHaveBeenCalledWith(3)
+      // the mock's width stays 10
+      expect(binWidthInput).toHaveValue("10")
+    })
+
+    it("doesn't commit a value the same as the one shown", async () => {
+      const user = userEvent.setup()
+      const binnedPlot = createMockBinnedPlot({ showDisplayTypeSelection: true })
+      const graphModel = createMockGraphModel(undefined, { plot: binnedPlot })
+      mockIsGraphContentModel.mockReturnValue(true)
+      mockIsBinnedPlotModel.mockReturnValue(true)
+      render(<DisplayConfigPalette tile={createMockTile(graphModel)} setShowPalette={mockSetShowPalette} />)
+
+      const binWidthInput =
+        within(screen.getByTestId("graph-bin-width-setting")).getByRole<HTMLInputElement>("textbox")
+      // wait for the palette's on-mount selection of the field, which would otherwise swallow what's typed
+      await waitFor(() => {
+        expect(binWidthInput).toHaveFocus()
+        expect(binWidthInput.selectionStart).toBe(0)
+        expect(binWidthInput.selectionEnd).toBe(binWidthInput.value.length)
+      })
+      // the same width written differently, committed by Enter and then again by blur
+      await user.type(binWidthInput, "10.0{Enter}", {
+        initialSelectionStart: 0,
+        initialSelectionEnd: binWidthInput.value.length
+      })
+      await user.tab()
+      expect(graphModel.applyModelChange).not.toHaveBeenCalled()
+      expect(binWidthInput).toHaveValue("10")
+    })
+
     it("commits bin alignment on blur", async () => {
       const user = userEvent.setup()
       const binnedPlot = createMockBinnedPlot({ showDisplayTypeSelection: true })
@@ -247,6 +299,69 @@ describe("DisplayConfigPalette", () => {
       await user.type(alignmentInput, "5")
       await user.tab()
       expect(graphModel.applyModelChange).toHaveBeenCalled()
+    })
+  })
+
+  describe("date bin width unit", () => {
+    function renderDateBins() {
+      const binnedPlot = {
+        ...createMockBinnedPlot({ showDisplayTypeSelection: true }),
+        binWidth: 7200,
+        binWidthUnit: "hour",
+        binDetails: () => ({ binWidth: 7200, binAlignment: 0 })
+      }
+      const graphModel = createMockGraphModel(undefined, {
+        plot: binnedPlot, dataConfiguration: { primaryAttributeType: "date" }
+      })
+      mockIsGraphContentModel.mockReturnValue(true)
+      mockIsBinnedPlotModel.mockReturnValue(true)
+      render(<DisplayConfigPalette tile={createMockTile(graphModel)} setShowPalette={mockSetShowPalette} />)
+      const widthInput =
+        within(screen.getByTestId("graph-bin-width-setting")).getByRole<HTMLInputElement>("textbox")
+      return { binnedPlot, graphModel, widthInput }
+    }
+
+    it("shows the width as a count of the unit", () => {
+      const { widthInput } = renderDateBins()
+      expect(widthInput).toHaveValue("2")
+      expect(screen.getByTestId("graph-bin-width-unit")).toHaveTextContent("V3.dateUnit.hour.other")
+    })
+
+    it("has no unit menu for a numeric attribute", () => {
+      const binnedPlot = createMockBinnedPlot({ showDisplayTypeSelection: true })
+      const graphModel = createMockGraphModel(undefined, { plot: binnedPlot })
+      mockIsGraphContentModel.mockReturnValue(true)
+      mockIsBinnedPlotModel.mockReturnValue(true)
+      render(<DisplayConfigPalette tile={createMockTile(graphModel)} setShowPalette={mockSetShowPalette} />)
+      expect(screen.queryByTestId("graph-bin-width-unit")).not.toBeInTheDocument()
+    })
+
+    it("commits a typed count in the unit, logging the width in seconds", async () => {
+      const user = userEvent.setup()
+      const { binnedPlot, widthInput } = renderDateBins()
+      // the palette focuses and selects the field two frames after mounting (see the bin width log test)
+      await waitFor(() => {
+        expect(widthInput).toHaveFocus()
+        expect(widthInput.selectionEnd).toBe(widthInput.value.length)
+      })
+      await user.type(widthInput, "3{Enter}", { initialSelectionStart: 0, initialSelectionEnd: 1 })
+      expect(binnedPlot.setBinWidth).toHaveBeenCalledWith(3 * 3600)
+      expect(mockLogMessageWithReplacement).toHaveBeenCalledWith(
+        "change %@ from %@ to %@", { changedProperty: "binWidth", fromValue: 7200, toValue: 10800 })
+    })
+
+    it("keeps the width when the unit changes", async () => {
+      const user = userEvent.setup()
+      const { binnedPlot, graphModel, widthInput } = renderDateBins()
+      // wait for the palette's on-mount focus of the width field, which would otherwise close the menu
+      await waitFor(() => expect(widthInput).toHaveFocus())
+      await user.click(screen.getByTestId("graph-bin-width-unit"))
+      await user.click(await screen.findByTestId("graph-bin-width-unit-minute"))
+      expect(graphModel.applyModelChange).toHaveBeenCalled()
+      expect(binnedPlot.setBinWidthUnit).toHaveBeenCalledWith("minute")
+      // The width stays 7200 seconds; only the unit it's shown in changes. (Clicking the menu blurs the width
+      // field, whose unchanged value isn't committed.)
+      expect(binnedPlot.setBinWidth).not.toHaveBeenCalled()
     })
   })
 
