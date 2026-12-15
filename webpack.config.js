@@ -62,9 +62,8 @@ const { buildNumber } = require('./build_number.json')
 // Rollbar links (source-mapped) stack trace files to GitHub. For this it needs two values:
 // - the code version (`rollbarCodeVersion`), which must be the git commit SHA, to pick the commit
 // - `server.root` (`rollbarServerRoot`), the prefix of the file names in the source maps, which it
-//   strips to get the path in the repo. The Rollbar project's Project Root setting is `v3/` while
-//   production runs a build from before the app moved to the repo root, so links from newer builds
-//   (main, staging, beta) point at the wrong path until it is cleared
+//   strips to get the path in the repo. The paths left are already relative to the repo root, so the
+//   Rollbar project's Project Root setting must stay empty
 
 // GITHUB_SHA is set in CI; since the v3 workflow only runs on `push`, it is the pushed commit
 // (not a pull request merge commit).

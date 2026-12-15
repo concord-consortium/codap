@@ -746,16 +746,14 @@ build number" commit that follows the merge must have landed on `main` (see step
 **Goal:** Stage, test, deploy to production and beta, publish the GitHub release, finalize Jira,
 and announce.
 
-> **One-time step: the first production release built from the root layout.** Until production runs
-> a build made after `v3/` moved to the repo root, two things remain from the old layout. Once this
-> release is live in production (step 4 or later), do both, then delete this note:
-> - Clear the Rollbar project's **Project Root** setting (it is `v3/`), then check that a
->   production error's stack frame links to the right file on GitHub. Also update the Rollbar
->   comment in `webpack.config.js`, which describes the setting.
-> - Open a PR that deletes `v3/LICENSE` and, in the "Check that no files came back under v3/" step
->   of `.github/workflows/v3.yml`, the `':!v3/LICENSE'` exception and the comment about it. Also
->   remove the `v3/LICENSE` paragraph in `CLAUDE.md`. The About dialog in builds before the move
->   links to `main/v3/LICENSE`; later builds link to their own `LICENSE.txt`.
+> **One-time step, from mid-January 2027: remove `v3/LICENSE`.** 3.2.1 (December 15, 2026) was the
+> first production release built after `v3/` moved to the repo root. The About dialog in builds
+> before the move links to `main/v3/LICENSE`, and pages left open on 3.2.0 or earlier still use
+> those builds, so the file stays for about a month; later builds link to their own `LICENSE.txt`.
+> In the first release after mid-January 2027, ask the developer whether it's time, then open a PR
+> that deletes `v3/LICENSE` and, in the "Check that no files came back under v3/" step of
+> `.github/workflows/v3.yml`, the `':!v3/LICENSE'` exception and the comment about it. Also remove
+> the `v3/LICENSE` paragraph in `CLAUDE.md`. Then delete this note.
 
 ### Steps
 
@@ -803,15 +801,34 @@ and announce.
    If QA finds a show-stopper, switch to [Staging QA Failure](#staging-qa-failure--revised-release).
 
 4. **Deploy to production** (gated) — dispatch, watch, and verify `release-v3-production.yml`.
-   Expect `version/{version}/` on `/`.
+   Expect `version/{version}/` on `/`. Also check `codap.concord.org/app`, the primary URL users
+   are sent to, both with and without the trailing slash. Without it, the page is a script that
+   redirects to `/app/` (curl doesn't follow it), so check that the redirect is there; with it,
+   the page must serve the new build:
+   ```bash
+   curl -s https://codap.concord.org/app | grep -o 'location.replace("/app/"'
+   curl -s https://codap.concord.org/app/ | grep -oE 'version/[^/"]+/|buildNumber: ?"[0-9]+"' | sort -u
+   ```
 
 5. **Deploy to beta** (gated) — dispatch, watch, and verify `release-v3-beta.yml`. Expect
    `version/{version}/` on `/beta`.
 
 6. **Publish the GitHub release** (gated). Do this only after step 4 has verified that production
    serves `{version}`, so external users never see a published release for a version that isn't
-   live yet (staging QA can take 1+ days). Write the Phase 2 release notes to a file in the
-   scratchpad and pass it with `--notes-file`:
+   live yet (staging QA can take 1+ days). Take the notes from the `{version}` entry in
+   CHANGELOG.md at this point, not from a file saved earlier: QA can take days, and the scratchpad
+   may have been cleared since. Write them to a file in the scratchpad, with the
+   `## Version {version} - …` header, and pass it with `--notes-file`:
+   ```bash
+   { echo "## Version {version} - <Month Day, Year>"; \
+     awk '/^## Version {version} /{f=1;next} /^## Version /{f=0} f' CHANGELOG.md; } > <scratchpad>/notes.md
+   ```
+   Show the user the file before creating the release. If the release went out on a different day than
+   CHANGELOG.md says, put the actual date in the notes' header. After a respin without a respin
+   PR, the CHANGELOG still has the first build's asset sizes: build the tag locally (in a
+   separate worktree if a dev server is running) and measure as in Phase 4, steps 2–3, the
+   same way the CHANGELOG figures were measured, then correct any that changed. The
+   repo is corrected afterwards ([Correcting the Record](#correcting-the-record)):
    ```bash
    gh release create {version} --title "Version {version}" --notes-file <scratchpad>/notes.md
    gh release view {version} --json url,isDraft,isPrerelease
@@ -845,9 +862,12 @@ and announce.
 
 9. **Mark the Jira version released.** The Atlassian MCP tools have no version-management tool,
    so the user does this in the Jira UI: CODAPv3 → Releases → `{version}` → **Release**, with the
-   release date agreed in Phase 1. Wait for the user to confirm.
+   date production went live (which differs from the Phase 1 date if the release slipped). Wait
+   for the user to confirm.
 
-10. **Go through the [Done when](#done-when) checklist** before calling the release finished.
+10. **Correct the record if the release slipped** ([Correcting the Record](#correcting-the-record)).
+
+11. **Go through the [Done when](#done-when) checklist** before calling the release finished.
 
 ### Done when
 
@@ -860,6 +880,19 @@ true:
 - [ ] The Jira version `{version}` is marked Released
 - [ ] Unresolved issues on the version were reviewed with the user (step 8)
 - [ ] The staging announcement is in `#codap-v3` and the production-live reply is in its thread
+- [ ] CHANGELOG.md and `versions.md` carry the date production went live, and the asset sizes
+      of the build that shipped (a follow-up PR, if the release slipped or was respun)
+
+### Correcting the Record
+
+A respin or a slow QA can leave CHANGELOG.md and `versions.md` out of step with what shipped:
+the release date (Fix, Step 1.4) and, after a respin, the asset sizes. Don't rebuild or move the
+tag to fix them; they aren't part of the build. Once production is live:
+
+1. The GitHub release notes (step 6) and the Jira version (step 9) already carry the actual
+   date and sizes.
+2. Fix both files in a docs-only follow-up PR to `main`. It can share a PR with other
+   post-release cleanup. Show the user the diff and the PR text first.
 
 ### Manual Completion Instructions
 
@@ -956,18 +989,39 @@ When invoked, introduce the situation:
    > `release-{new-version}` (no collision, since the version is new). Do not reuse or
    > force-push the original release branch.
    >
-   > This production-phase path has **not yet been exercised** as of 3.0.5. Confirm the
-   > approach with the user before running it rather than assuming these notes are
+   > **The respin PR is often unnecessary in the production phase.** Merging the fix's PR
+   > already lands an "Increment the build number" commit on `main`. If no version file
+   > needs a change and no translation sync is needed (Step 3.2), skip Steps 3–4 and tag that
+   > commit (Step 5; skip its branch cleanup). A fix that needs a translation sync either does it
+   > in its own PR, before the merge that gets tagged, or goes through a respin PR. With the
+   > version unchanged, the only candidates are the CHANGELOG (a fix the notes must mention;
+   > see Step 2), its asset sizes, and the release date. Neither a shift in asset sizes nor a
+   > slipped release date is worth a PR: release with the files as they are and correct them
+   > after the release goes out (Step 1.4 below and [Correcting the Record](#correcting-the-record)).
+   > In the 3.2.1 respin, `main.css` grew 91 bytes and `index.js` was unchanged, so the tag
+   > moved straight to the increment commit after the fix's merge. QA then took until
+   > December 15, two days past the planned December 13, and the date was fixed only after the
+   > release.
+   >
+   > This production-phase path was first exercised in the 3.2.1 respin (December 2026),
+   > using the direct tag described above. The respin-PR route is still untried, so confirm
+   > the approach with the user before running it rather than assuming these notes are
    > complete.
 
-4. **Confirm release date:**
-   - The original release date (from Phase 1) may no longer be appropriate if QA and the fix took multiple days.
-   - Show the original release date and today's date.
-   - Ask the user to confirm or update the release date.
-   - This date is used in CHANGELOG.md and the Jira release — plus `versions.md` in the
-     pre-release phase, where the row's version string changes. In the production phase
-     the `versions.md` row already carries the right version, so it needs an edit only if
-     the date itself changed.
+4. **Don't change the release date for a respin.** The original release date (from Phase 1)
+   may no longer hold if QA and the fix took several days, and the real date isn't known until
+   the build passes QA. Keep the original date in CHANGELOG.md and `versions.md`, and don't
+   move the tag or rebuild to change it: a rebuild after QA would put an untested build in
+   production, and a tag on newer `main` would also ship whatever merged in the meantime.
+   - If a respin PR happens anyway (always in the pre-release phase, where the version
+     changes), it keeps the original date too. Its header changes only the version.
+   - Once production is live, use the actual date in the GitHub release notes (Phase 6,
+     step 6) and in the Jira version (Phase 6, step 9), then fix CHANGELOG.md and
+     `versions.md` in a follow-up PR
+     ([Correcting the Record](#correcting-the-record)).
+
+   Show the user the original release date and today's date, and tell them it will be
+   corrected after the release if it slips.
 
 5. **Confirm with user** — use the wording for the current phase:
 
@@ -975,13 +1029,13 @@ When invoked, introduce the situation:
    > The fix is on main. The version stays **{version}**; the respin changes only the
    > build number ({old-build} → {new-build}) and moves the `{version}` tag to the new
    > increment commit.
-   > Release date: **{release-date}**
+   > Release date: **{release-date}** in the files for now; it is corrected after the release if it slips.
    >
    > Does this look correct?
 
    **Pre-release phase** (version changes):
    > The fix is on main. New version will be **{new-version}** (old was {old-version}).
-   > Release date: **{release-date}**
+   > Release date: **{release-date}** in the files for now; it is corrected after the release if it slips.
    >
    > Does this look correct?
 
@@ -1013,13 +1067,14 @@ Follow the same working directory rules as Phase 3.
    git checkout -b {respin-branch}
    ```
 
-2. **Sync translations:**
-   - **Always pull** translations from POEditor (Phase 3, step 2c) — every build
-     must pull, since translators may have added or updated non-English strings
-     even when the English strings are unchanged. Do not skip this.
-   - **Only push** English strings (Phase 3, steps 2a–2b) if the bug fix introduced
-     new or changed translatable strings. For most bug fixes there are none, so the
-     push is skipped — but the pull still runs.
+2. **Translations: don't pull from POEditor on the fix path.** A respin should change only what
+   fixes the show-stopper. Translations pulled now would reach a build whose staging QA is
+   already under way, and nothing on this path reviews them; the next regular release picks
+   them up. Unlike Phase 3, where every build pulls, pull here (Phase 3, steps 2c–2d) only when:
+   - **The show-stopper is in the translated strings**, e.g. a broken placeholder or a
+     mistranslation that blocks a workflow. Fix it in POEditor first (Phase 3, step 2d).
+   - **The fix adds or changes English strings.** Push them (Phase 3, steps 2a–2b), then pull,
+     so the other languages get the new keys.
 
 3. **Update package.json:**
    ```bash
@@ -1027,11 +1082,11 @@ Follow the same working directory rules as Phase 3.
    ```
 
 4. **Update versions.md:**
-   - **Replace** the `{old-version}` row with the `{new-version}` row (using the confirmed release date)
+   - **Replace** the `{old-version}` row with the `{new-version}` row, keeping the original release date (Step 1.4)
    - Do NOT add a second row — this is a revision, not a separate release
 
 5. **Update CHANGELOG.md:**
-   - **Replace** the `## Version {old-version}` header with `## Version {new-version}`, using the confirmed release date
+   - **Replace** the `## Version {old-version}` header with `## Version {new-version}`, keeping the original release date (Step 1.4)
    - If release notes content changed (Step 2), update the content as well
    - The Asset Sizes section will be updated after the build (Step 4)
 
@@ -1077,7 +1132,17 @@ Follow the same process as Phase 4:
 ### Step 5: After PR Merge — Clean Up and Re-tag
 
 **Prerequisite:** Release PR must be merged, **and** the automatic "Increment the
-build number" commit that follows the merge must have landed on `main`.
+build number" commit that follows the merge must have landed on `main`. In the production
+phase without a respin PR (Step 1.3), "Release PR" means the fix's PR.
+
+**Also wait for CI on the merge to pass** before moving the tag: both "Continuous Integration
+(CODAP v3)" and "CI v3 Regression" on the merge commit. The fix's PR ran CI on its branch, but
+the merge with `main` is what gets tagged, and a failure found after the retag means another
+respin. Find the runs for the merge commit and watch them, in the background if they are long:
+```bash
+gh run list --commit <merge-sha> --json databaseId,workflowName,status,conclusion
+gh run watch <id> --exit-status
+```
 
 1. **Checkout main, pull, and wait for the increment commit:**
    ```bash
@@ -1148,32 +1213,28 @@ build number" commit that follows the merge must have landed on `main`.
      `{new-version}`. The Atlassian MCP tools can't edit versions, so ask the user to do it in
      the Jira UI (CODAPv3 → Releases).
    - If the release date changed, ask the user to update it in the same place.
-   - If new stories were added to release notes (Step 2), update their Fix Versions. This is a
-     gated Jira edit; delegate it to a subagent (same pattern as Phase 2, step 9).
+   - Set the Fix Version on the fix's own story, and on any stories added to the release notes
+     (Step 2). The fix's story gets it even when the notes leave it out because users never saw
+     the bug: as in Phase 2, step 5, completed work in the release carries its version. This
+     is a gated Jira edit; delegate it to a subagent (same pattern as Phase 2, step 9).
 
 2. **Re-deploy to staging** (gated) — [dispatch, watch, and verify](#dispatch-watch-verify)
    `release-v3-staging.yml` with `{new-version}`.
 
-3. **Post the updated announcement** (gated) as a new top-level message in `#codap-v3`, following
-   [Slack Posts](#slack-posts). Use the same format and rules as Phase 6, step 2 (linked Jira
-   keys, `- ` on every item), with a line noting the revised build. Record the new message's
-   `ts`; the production-live reply (Phase 6, step 7) goes in *this* message's thread.
+3. **Announce the revised build** (gated) as a reply in the original announcement's thread
+   (Phase 6, step 2), following [Slack Posts](#slack-posts). The full announcement went out only
+   days before, so a short reply is enough, and keeping it in that thread keeps one thread per
+   release: the production-live reply (Phase 6, step 7) goes in the same thread. The person who
+   found the show-stopper usually replied in that thread, so the reply reaches them too. Name
+   the fix with a linked Jira key, for example:
 
    ```markdown
-   CODAP {new-version} is available for testing at https://codap3.concord.org/staging.
-   (Revised build — replaces {old-version} which had a staging QA issue.)
-
-   ### ✨ Features & Improvements:
-   - **[CODAP-XXX](https://concord-consortium.atlassian.net/browse/CODAP-XXX):** Feature title here
-
-   ### 🐞 Bug Fixes:
-   - **[CODAP-AAA](https://concord-consortium.atlassian.net/browse/CODAP-AAA):** Bug fix title
-
-   The [beta](https://codap3.concord.org/beta) and [production](https://codap3.concord.org/) URLs will be updated once the staging build passes QA.
+   A revised build of CODAP {version} is now on [staging](https://codap3.concord.org/staging). It fixes <what the user saw> ([CODAP-AAA](https://concord-consortium.atlassian.net/browse/CODAP-AAA)), the problem <name> found above; the rest of the release is unchanged. As demonstrated by this occurrence, project team support in smoke testing the new build is crucial.
    ```
 
-   In the production phase `{new-version}` and `{old-version}` are the same string, so say
-   "revised build of {version}" instead.
+   In the pre-release phase the version changes, so say which version the new build replaces
+   (e.g. "{new-version}, replacing {old-version}"). If the developer wants the reply to show in the
+   channel too, see the note on "Also send to" in [Slack Posts](#slack-posts).
 
 4. **Inform user:**
    > **Revised release {new-version} deployed to staging.**
@@ -1207,15 +1268,23 @@ gh run watch <id> --exit-status
 A non-zero exit means the deploy failed: stop and show the user `gh run view <id> --log-failed`.
 
 **Verify what is served.** A successful run is not proof the page changed. Check the page
-references the new version folder:
+references the new version folder **and the tag's build number**:
 
 ```bash
+git show {version}:build_number.json    # the build number the tag's build carries
 for p in index-staging.html staging "" beta; do
   printf '%-20s ' "/$p"
-  curl -s "https://codap3.concord.org/$p" | grep -oE 'version/[^/"]+/' | sort -u | tr '\n' ' '
+  curl -s "https://codap3.concord.org/$p" | grep -oE 'version/[^/"]+/|buildNumber: ?"[0-9]+"' \
+    | sort -u | tr '\n' ' '
   echo
 done
 ```
+
+The version folder alone isn't enough after a production-phase respin, which reuses
+`version/{version}/`. In the 3.2.1 respin, the tag's CI rewrote the folder but left the
+previous build's files in place, so the staging pages still named `version/3.2.1/` while
+loading the old bundle and showing build 3131 instead of 3132. Only the build number showed
+that the redeploy was still needed.
 
 Each workflow updates only its own pages (staging: `/index-staging.html` and `/staging`;
 production: `/`; beta: `/beta`), so only those are expected to change. The pages are served with
@@ -1255,6 +1324,16 @@ Every message to `#codap-v3` (or anyone other than the developer) goes through t
 
 If the Slack MCP server isn't available, show the user the draft and ask them to paste it into
 Slack themselves.
+
+**"Also send to #channel" needs the developer.** The Slack MCP server's post tool has no option
+for Slack's "Also send to" box (the API's `reply_broadcast`), so a thread reply Claude posts
+stays in the thread. If the developer wants the reply in the channel too, they post it
+themselves with the box checked.
+
+**The developer may post a message themselves** instead of approving Claude's post. Then read
+the thread with `mcp__slack__conversations_replies` (or the channel with
+`mcp__slack__conversations_history`) to confirm the message is there, record its `ts` as in
+step 4, and go on to the next step without asking again.
 
 ## File Locations
 
