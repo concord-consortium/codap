@@ -87,8 +87,9 @@ export const WebViewModel = TileContentModel
     const guideIndex = getGuideIndex()
     if (guideIndex != null && newSnap.subType === "guide" && newSnap.pageIndex !== guideIndex) {
       const pageIndex = clampPageIndex(guideIndex, newSnap.pages?.length)
-      const pageUrl = newSnap.pages?.[pageIndex]?.url
-      newSnap = { ...newSnap, pageIndex, url: pageUrl ?? newSnap.url }
+      // as in setGuidePageIndex, the page's URL wins, even when it has none; a guide with no pages keeps its own
+      const pageUrl = newSnap.pages?.length ? newSnap.pages[pageIndex]?.url ?? "" : newSnap.url
+      newSnap = { ...newSnap, pageIndex, url: pageUrl }
     }
     return newSnap
   })

@@ -51,6 +51,15 @@ describe("WebViewContentModel", () => {
     // only for guides
     const nonGuideWebView = WebViewModel.create({ url: originalUrl, subType: "plugin", pageIndex: 0 })
     expect(nonGuideWebView.pageIndex).toBe(0)
+
+    // the selected page's URL wins, even when it has none; a guide with no pages keeps its own
+    setUrlParams(`?guideIndex=1`)
+    const noUrlPage = WebViewModel.create({ url: "http://example.com/one", subType: "guide", pageIndex: 0,
+      pages: [{ title: "One", url: "http://example.com/one" }, { title: "Two" }] })
+    expect(noUrlPage).toMatchObject({ pageIndex: 1, url: "" })
+    const noPages = WebViewModel.create({ url: originalUrl, subType: "guide", pageIndex: 0 })
+    expect(noPages).toMatchObject({ pageIndex: 0, url: originalUrl })
+    setUrlParams("")
   })
   it("setGuidePageIndex sets pageIndex and url correctly", () => {
     const pages = [
