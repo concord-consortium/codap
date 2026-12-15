@@ -231,7 +231,7 @@ export const SliderScalesPalette =
               value={scaleType}
               onChange={handleScaleTypeChange}
             >
-              <Button className="slider-select scaleType" data-testid="slider-scale-type-button">
+              <Button className="inspector-select-button scaleType" data-testid="slider-scale-type-button">
                 <SelectValue />
                 <span aria-hidden="true" className="select-arrow">▾</span>
               </Button>

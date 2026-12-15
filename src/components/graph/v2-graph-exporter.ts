@@ -337,7 +337,8 @@ export const v2GraphExporter: V2TileExportFn = ({ tile }) => {
     // v3 extensions
     ...exportV3Properties(graph.dataConfiguration, {
       axisTypes: getV3AxisTypes(graph),
-      pointShape: graph.pointDescription.pointShape
+      pointShape: graph.pointDescription.pointShape,
+      binWidthUnit: isBinnedPlotModel(graph.plot) ? graph.plot._binWidthUnit : undefined
     })
   }
 

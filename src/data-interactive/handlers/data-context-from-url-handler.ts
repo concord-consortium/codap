@@ -1,62 +1,51 @@
-import { appState } from "../../models/app-state"
-import { dataContextCountChangedNotification } from "../../models/data/data-set-notifications"
-import { convertParsedCsvToDataSet, CsvParseResult, downloadCsvFile } from "../../utilities/csv-import"
-import { t } from "../../utilities/translation/translate"
+import { initiateImportFromCsv } from "../../utilities/csv-import"
 import { registerDIHandler } from "../data-interactive-handler"
-import { basicDataSetInfo } from "../data-interactive-type-utils"
-import { DIAsyncHandler, DIResources, DIUrl, DIValues } from "../data-interactive-types"
-import { errorResult, fieldRequiredResult } from "./di-results"
+import { DIHandler, DIResources, DIUrl, DIValues } from "../data-interactive-types"
+import { fieldRequiredResult } from "./di-results"
 
-export function getFilenameFromUrl(url: string) {
-  return new URL(url, window.location.href).pathname.split("/").pop()
+// The name v2 gave a data set imported from a URL: the last part of the URL's path, without its extension,
+// or the whole URL if that leaves nothing. A data: URL is named "data".
+export function getDataSetNameFromUrl(url: string) {
+  let parsedUrl: URL
+  try {
+    parsedUrl = new URL(url, window.location.href)
+  } catch {
+    return url
+  }
+  if (parsedUrl.protocol === "data:") return "data"
+  return parsedUrl.pathname.replace(/\/$/, "").replace(/.*\//, "").replace(/\.[^.]*$/, "") || url
 }
 
-export const diDataContextFromURLHandler: DIAsyncHandler = {
+// The Importer fetches the file from its own page, so a relative URL is resolved against CODAP's page first.
+// A URL that can't be parsed is passed on as is, and the Importer reports the error to the user.
+function resolveUrl(url: string) {
+  try {
+    return new URL(url, window.location.href).href
+  } catch {
+    return url
+  }
+}
 
-  // The API tester has a template for this under the dataContext section.
-  // Because the download is async, this is an DIAsyncHandler which
-  // resolves with the API response.
-  async create(_resources: DIResources, _values?: DIValues) {
+export const diDataContextFromURLHandler: DIHandler = {
+
+  // As v2 did (data_interactive_phone_handler.js:857-864, app_controller.js:449-463), opens the Importer
+  // plugin with the URL and the name and replies at once. The Importer downloads the file, makes the name
+  // unique, sets the title and metadata, and asks the user whether to add to or replace a matching data set.
+  create(_resources: DIResources, _values?: DIValues) {
     const values = _values as DIUrl | undefined
-    if (!values || !(typeof values === "object") || !values.URL) {
+    if (!values || !(typeof values === "object") || typeof values.URL !== "string" || !values.URL.trim()) {
       return fieldRequiredResult("create", "dataContextFromURL", "URL")
     }
 
     const url = values.URL
-
-    return new Promise((resolve) => {
-      const downloadFailedResult =
-        errorResult(t("V3.DI.Error.downloadCSV", {vars: {url}}))
-      try {
-        downloadCsvFile(url,
-          (results: CsvParseResult) => {
-            const filename = getFilenameFromUrl(url)
-            const ds = convertParsedCsvToDataSet(results, filename || url)
-            if (ds) {
-              if (values.title && typeof values.title === "string") ds.setTitle(values.title)
-              const createDefaultTile = values.showCaseTable !== false
-              appState.document.applyModelChange(() => {
-                appState.document.content?.importDataSet(ds, { createDefaultTile })
-              }, { notify: dataContextCountChangedNotification })
-              resolve({
-                success: true,
-                values: basicDataSetInfo(ds)
-              })
-            }
-            else {
-              resolve(downloadFailedResult)
-            }
-          },
-          (error) => {
-            // It seems the error object returned by papaparse does not include useful information for
-            // the user.
-            resolve(downloadFailedResult)
-          }
-        )
-      } catch (e) {
-        resolve(downloadFailedResult)
-      }
+    const { title } = values
+    initiateImportFromCsv({
+      url: resolveUrl(url),
+      datasetName: getDataSetNameFromUrl(url),
+      datasetTitle: typeof title === "string" && title.trim() ? title : undefined,
+      openCaseTable: values.showCaseTable !== false
     })
+    return { success: true }
   }
 }
 

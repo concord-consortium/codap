@@ -1,6 +1,6 @@
 import {
-  convertToDate, createDate, dateUnits, durationUnits, durationUnitSeconds, getDateUnitLabel, offsetDateSeconds,
-  unitsStringToMilliseconds
+  convertToDate, createDate, dateUnits, durationUnitMilliseconds, durationUnits, durationUnitSeconds,
+  exactDatePrecision, getDateUnitLabel, dateWidthUnits, offsetDateSeconds
 } from "./date-utils"
 
 describe('createDate', () => {
@@ -121,21 +121,49 @@ describe("getDateUnitLabel", () => {
 describe("duration units", () => {
   it("are the date units plus week, largest first", () => {
     expect(durationUnits).toEqual(["year", "month", "week", "day", "hour", "minute", "second", "millisecond"])
-    expect(durationUnits.filter(unit => unit !== "week")).toEqual(dateUnits)
+    expect(dateUnits).toEqual(["year", "month", "day", "hour", "minute", "second", "millisecond"])
+  })
+
+  it("offer every unit but millisecond in menus", () => {
+    expect(dateWidthUnits).toEqual(["year", "month", "week", "day", "hour", "minute", "second"])
   })
 
   it("convert to seconds with 7-day weeks, 30-day months and 365-day years", () => {
     const day = 24 * 60 * 60
+    expect(durationUnitSeconds("second")).toBe(1)
+    expect(durationUnitSeconds("minute")).toBe(60)
+    expect(durationUnitSeconds("hour")).toBe(3600)
+    expect(durationUnitSeconds("day")).toBe(day)
     expect(durationUnitSeconds("week")).toBe(7 * day)
     expect(durationUnitSeconds("month")).toBe(30 * day)
     expect(durationUnitSeconds("year")).toBe(365 * day)
     expect(durationUnitSeconds("millisecond")).toBe(0.001)
-    expect(unitsStringToMilliseconds("week")).toBe(7 * day * 1000)
+    expect(durationUnitMilliseconds("week")).toBe(7 * day * 1000)
   })
 
   it("have translated labels, weeks included", () => {
     expect(getDateUnitLabel("week")).toBe("week")
     expect(getDateUnitLabel("week", 2)).toBe("weeks")
+  })
+})
+
+describe("exactDatePrecision", () => {
+  const seconds = (...args: [number, number, number, number?, number?, number?, number?]) =>
+    new Date(...args).valueOf() / 1000
+
+  it("shows dates at midnight as days", () => {
+    expect(exactDatePrecision([seconds(2005, 5, 20), seconds(2005, 5, 30)])).toBe("day")
+  })
+
+  it("uses the finest precision any of the dates needs", () => {
+    expect(exactDatePrecision([seconds(2005, 5, 20), seconds(2005, 5, 20, 15)])).toBe("hour")
+    expect(exactDatePrecision([seconds(2005, 5, 20, 15), seconds(2005, 5, 20, 15, 30)])).toBe("minute")
+    expect(exactDatePrecision([seconds(2005, 5, 20, 15, 30, 5), seconds(2005, 5, 20)])).toBe("second")
+    expect(exactDatePrecision([seconds(2005, 5, 20, 0, 0, 0, 250)])).toBe("millisecond")
+  })
+
+  it("shows no dates as days", () => {
+    expect(exactDatePrecision([])).toBe("day")
   })
 })
 
