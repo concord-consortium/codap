@@ -25,7 +25,7 @@ highlights it everywhere it appears.
 <!-- END GENERATED: actions -->
 
 `create` **replaces** the selection. `update` **adds** to it. There is no `delete` — clear the
-selection by sending `create` with an empty array.
+selection by sending `create` or `update` with an empty array.
 
 ## Resource selector patterns
 
@@ -33,16 +33,17 @@ selection by sending `create` with an empty array.
 | Pattern | Actions |
 |---|---|
 | `dataContext[<context>].selectionList` | get, create, update |
-| `dataContext[<context>].collection[<collection>].selectionList` | get |
+| `dataContext[<context>].collection[<collection>].selectionList` | get, create, update |
 <!-- END GENERATED: selectors -->
 
 On `get`, naming a collection restricts the result to cases in that collection; omitting it
 returns the selected cases at every level. A collection name that does not resolve is not an
 error — `get` quietly returns the selection for every collection, as if you had omitted it.
 
-`create` and `update` accept the collection form of the selector and ignore the collection: a
-write applies to the whole data context. v2 narrowed writes to the named collection, so this is a
-known bug — see [Known limitations](#known-limitations).
+On `create` and `update`, naming a collection narrows which ids the write accepts: only the ids
+of cases in that collection are selected, and any other id — a case in another collection, or an
+item id — is dropped. A collection name that does not resolve is treated the same way as on
+`get`: the write applies to the whole data context.
 
 <!-- BEGIN GENERATED: scope -->
 This resource is scoped to a data context. Omitting one selects `#default`, your plugin's
@@ -69,7 +70,8 @@ Two different shapes. The first is an array of case ids:
 [ 12, 15, 22 ]
 ```
 
-Item ids are also accepted: each value is tried as a case id first, then as an item id.
+Item ids are also accepted when the selector names no collection: each value is tried as a case
+id first, then as an item id.
 
 The second is a **selection expression**, which selects by formula instead of by id:
 
@@ -152,19 +154,12 @@ Clear the selection:
 
 ## Known limitations
 
-**Ids that do not resolve are dropped silently.** A value matching neither a case nor an item is
-discarded and the request still reports success. Sending
-ten ids of which three are stale selects seven and tells you nothing went wrong. This matches v2.
+**Ids that do not resolve are dropped silently.** A value matching neither a case nor an item —
+or, when the selector names a collection, any value that is not a case in it — is discarded
+and the request still reports success. Sending ten ids of which three are stale selects seven
+and tells you nothing went wrong. This matches v2.
 There is also no way to find out which were dropped: a following `get` will not match what you
 sent, because parent cases expand to their children and the result spans every collection.
-
-**`update` with an empty array does nothing.** In v2 it cleared the selection; in v3 it is a
-no-op. To deselect everything, send `create` with `[]`. This is a known bug.
-
-**A collection in the selector does not narrow a write.** `create` and `update` apply to the
-whole data context even when the selector names a collection. v2 resolved the ids within the
-named collection, so ids outside it were ignored; v3 resolves them against the whole context.
-This is a known bug.
 
 **A failed formula is reported with the engine's own message.** A selection expression that
 does not parse returns `Unable to parse query.`; one that parses but fails to evaluate returns

@@ -61,6 +61,31 @@ describe("DataInteractive SelectionListHandler", () => {
     expect(handler.update?.({ dataContext: dataset }, caseId1 as DIValues).success).toBe(false)
   })
 
+  it("update with an empty list clears the selection", () => {
+    dataset.setSelectedCases([caseId1, caseId2])
+    expect(update([])?.success).toBe(true)
+    expect(selection().length).toBe(0)
+  })
+
+  it("a collection in the selector limits create and update to that collection's cases", () => {
+    const { dataset: ds, c1, a1 } = setupTestDataset()
+    const [parentCaseA, parentCaseB] = c1.caseIds
+    const childCaseId = ds.childCollection.caseIds[1]
+    const itemId = ds.items[1].__id__
+
+    // Only the parent case resolves; the child case and the item id are dropped
+    const values = [toV2Id(parentCaseA), toV2Id(childCaseId), itemId]
+    expect(handler.create?.({ dataContext: ds, collection: c1 }, values)?.success).toBe(true)
+    expect(ds.selection.size).toBe(3)
+    expect(ds.items.filter(item => ds.isCaseSelected(item.__id__)).map(item => ds.getValue(item.__id__, a1.id)))
+      .toEqual(["a", "a", "a"])
+
+    expect(handler.update?.({ dataContext: ds, collection: c1 }, [toV2Id(childCaseId)])?.success).toBe(true)
+    expect(ds.selection.size).toBe(3)
+    expect(handler.update?.({ dataContext: ds, collection: c1 }, [toV2Id(parentCaseB)])?.success).toBe(true)
+    expect(ds.selection.size).toBe(6)
+  })
+
   describe("expression-based selection", () => {
     // Test dataset: 6 cases across 3 collections
     // collection1 (attribute a1): 2 groups ("a", "b")

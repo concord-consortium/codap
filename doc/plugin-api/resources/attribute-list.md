@@ -31,8 +31,8 @@ formula, or display settings, `get` that [`attribute`](attribute.md).
 | `dataContext[<context>].collection[<collection>].attributeList` | get |
 <!-- END GENERATED: selectors -->
 
-**The `collection` segment is required in practice.** See
-[Known limitations](#known-limitations) — omitting it does not report an error.
+**The `collection` segment is required.** Omitting it, or naming a collection that does not
+exist, returns `Collection not found`.
 
 <!-- BEGIN GENERATED: scope -->
 This resource's handler does not read a data context itself. CODAP still resolves one —
@@ -77,14 +77,6 @@ A response:
 
 ## Known limitations
 
-**A selector with no resolvable collection returns an empty list instead of an error.** CODAP
-builds the attribute list from the collection the selector names. With no collection — omitted,
-or naming one that does not exist — it builds the list from nothing and replies
-`{"success": true, "values": []}`. A data context with fifty attributes reports zero, and the
-response is indistinguishable from a collection that genuinely has none.
-
-This is a known bug: v2 returned `Collection not found` here, which is the intended behavior.
-
 There is no selector that lists every attribute of a data context — read `collectionList` and ask
 for each collection in turn.
 
@@ -100,9 +92,6 @@ not; see [`attribute`](attribute.md#known-limitations). See
 | Error | Condition |
 |---|---|
 | `Collection not found` | The selector names no collection, or names one that does not exist |
-
-**CODAP does not return this error today** — it returns an empty list with `success: true`
-instead. See [Known limitations](#known-limitations).
 
 ## See also
 

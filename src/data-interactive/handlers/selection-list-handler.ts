@@ -1,3 +1,4 @@
+import { ICollectionModel } from "../../models/data/collection"
 import { IDataSet } from "../../models/data/data-set"
 import { selectCases, setSelectedCases } from "../../models/data/data-set-utils"
 import { toV2Id, toV3CaseId } from "../../utilities/codap-utils"
@@ -56,7 +57,8 @@ function updateSelectionByExpression(
 }
 
 function updateSelection(
-  action: string, dataSet?: IDataSet, values?: DIValues, applySelection?: (caseIds: string[]) => void
+  action: string, dataSet?: IDataSet, values?: DIValues, applySelection?: (caseIds: string[]) => void,
+  collection?: ICollectionModel
 ) {
   if (!dataSet || !applySelection) return dataContextNotFoundResult
   if (!values || !Array.isArray(values)) return illegalValuesResult(action)
@@ -68,7 +70,10 @@ function updateSelection(
     }
     else {
       const caseId = toV3CaseId(value)
-      if (dataSet?.caseInfoMap.get(caseId)) return caseId
+      const caseInfo = dataSet?.caseInfoMap.get(caseId)
+      // A collection in the selector limits the ids to that collection's cases, as in v2
+      if (collection) return caseInfo?.collectionId === collection.id ? caseId : undefined
+      if (caseInfo) return caseId
       const itemId = findV3ItemId(dataSet, value)
       if (dataSet?.hasItem(itemId)) return itemId
     }
@@ -76,19 +81,18 @@ function updateSelection(
   const caseIds = values.map(value => _toV3Id(value)).filter(id => id != null)
   if (isIllegalValues) return illegalValuesResult(action)
 
-  // TODO Filter based on collection
   applySelection(caseIds)
   return { success: true }
 }
 
 export const diSelectionListHandler: DIHandler = {
   create(resources: DIResources, values?: DIValues) {
-    const { dataContext } = resources
+    const { collection, dataContext } = resources
     if (isSelectionExpression(values)) {
       return updateSelectionByExpression(dataContext, values, (caseIds) => setSelectedCases(caseIds, dataContext))
     }
     const applySelection = (caseIds: string[]) => setSelectedCases(caseIds, dataContext)
-    return updateSelection("Create", dataContext, values, applySelection)
+    return updateSelection("Create", dataContext, values, applySelection, collection)
   },
   get(resources: DIResources) {
     const { collection, dataContext } = resources
@@ -107,12 +111,15 @@ export const diSelectionListHandler: DIHandler = {
     }
   },
   update(resources: DIResources, values?: DIValues) {
-    const { dataContext } = resources
+    const { collection, dataContext } = resources
     if (isSelectionExpression(values)) {
       return updateSelectionByExpression(dataContext, values, (caseIds) => selectCases(caseIds, dataContext))
     }
-    const applySelection = (caseIds: string[]) => selectCases(caseIds, dataContext)
-    return updateSelection("Update", dataContext, values, applySelection)
+    // An empty list deselects everything, as in v2
+    const applySelection = Array.isArray(values) && values.length === 0
+                            ? (caseIds: string[]) => setSelectedCases(caseIds, dataContext)
+                            : (caseIds: string[]) => selectCases(caseIds, dataContext)
+    return updateSelection("Update", dataContext, values, applySelection, collection)
   }
 }
 

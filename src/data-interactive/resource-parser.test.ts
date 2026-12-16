@@ -148,6 +148,11 @@ describe("DataInteractive ResourceParser", () => {
     expect(resources.attributeList?.[0].name).toBe("a1")
   })
 
+  it("resolves no attributeList without a collection", () => {
+    expect(resolve("dataContext[data].attributeList").attributeList).toBeUndefined()
+    expect(resolve("dataContext[data].collection[unknown].attributeList").attributeList).toBeUndefined()
+  })
+
   it("finds caseByID", () => {
     expect(resolve(`dataContext[data].caseByID[unknown]`).caseByID).toBeUndefined()
 
