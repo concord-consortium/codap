@@ -8,7 +8,7 @@
     "os": false,
     "path": false
   },
-  "browserslist": "> 0.2%, last 5 versions, Firefox ESR, not dead, not ie > 0",
+  "browserslist": "chrome >= 103, edge >= 103, firefox >= 115, safari >= 15.4, ios_saf >= 15.4, and_chr >= 103",
   "jest": {
     "preset": "ts-jest/presets/js-with-ts",
     "resolver": "<rootDir>/src/test/jest-resolver.js",
@@ -193,7 +193,9 @@
     "npm-run-all": "^4.1.5",
     "parse5": "^7.3.0",
     "patch-package": "^8.0.1",
+    "postcss": "^8.5.35",
     "postcss-loader": "^8.2.1",
+    "postcss-nesting": "^14.0.3",
     "resize-observer-polyfill": "^1.5.1",
     "rimraf": "^6.1.4",
     "sass": "^1.108.2",
