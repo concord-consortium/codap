@@ -51,8 +51,8 @@ export const diItemSearchHandler: DIHandler = {
     if (!itemOrder) return fieldRequiredResult("Notify", "itemSearch", "itemOrder")
 
     const priorItemIds = Array.from(dataContext._itemIds)
-    // V2 sent the requester its own moveCases, which regrouping the cases sent with no requester
-    // (data_context.js:906)
+    // as in V2, where regrouping the cases sent moveCases with no requester (data_context.js:906), the
+    // requester is sent the moveCases too
     withNoticesToRequester(["moveCases"], () => dataContext.applyModelChange(() => {
       const itemIds = itemSearch.map(({ __id__ }) => __id__)
       if (itemOrder === "first" || itemOrder === "last") {

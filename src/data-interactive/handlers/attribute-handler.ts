@@ -73,7 +73,9 @@ export const diAttributeHandler: DIHandler = {
 
     const attributeId = attribute.id
     let removedCollectionId: string | undefined
-    dataContext.applyModelChange(() => {
+    // as in V2, the requester is sent the deleteCollection for a collection that loses its last attribute,
+    // but not the deleteAttributes (data_interactive_phone_handler.js:1043-1048)
+    withNoticesToRequester(["deleteCollection"], () => dataContext.applyModelChange(() => {
       removedCollectionId = dataContext.removeAttribute(attributeId)?.removedCollectionId
     }, {
       notify: () => {
@@ -81,7 +83,7 @@ export const diAttributeHandler: DIHandler = {
         if (removedCollectionId) notifications.unshift(deleteCollectionNotification(dataContext))
         return notifications
       }
-    })
+    }))
     return { success: true }
   },
 

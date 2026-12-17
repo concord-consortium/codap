@@ -51,26 +51,30 @@ every connected plugin. The exceptions:
   - `drag`, `dragenter`, `dragleave` and `drop` go only to the plugin under the pointer. See
     [Attribute drag](#attribute-drag--dragdropattribute).
 
-**Your own changes.** A plugin is not sent component or `dataContextChangeNotice[<context>]`
-notifications about changes it requested itself, so it never has to recognize and ignore its own
-work. Changes the user makes are sent to every plugin. The changes a request makes after it waits
-are an exception; see [Known limitations](#known-limitations).
+**Your own changes.** A plugin is not sent component notifications, or most
+`dataContextChangeNotice[<context>]` notifications, about changes it requested itself. Changes the
+user makes are sent to every plugin, and so are those an embedding page requests. The changes a
+request makes after it waits are an exception; see [Known limitations](#known-limitations).
 
-As in v2, some data context changes are sent to the plugin that asked for them as well:
+As in v2, these data context changes are sent to the plugin that asked for them as well:
 
 - `dependentCases`, which reports values the plugin didn't send, such as the new random values
   drawn when the plugin updates a data context with `rerandomize`. A plugin that rerandomizes can
   wait for it to learn that its data changed.
+- `updateCases` and `deleteCases`, when the plugin updates or deletes cases through `case`,
+  `caseByID`, `caseByIndex` or `allCases`, and `deleteCases` when it sets cases aside.
+- `createCases`, when the plugin creates items, restores set-aside cases, or updates items so that
+  they move to new parent cases. The plugin isn't sent the `createItems`, `updateCases` or
+  `updateItems` that come with them.
+- `moveCases`, when the plugin sorts a data context or moves items through `itemSearch`.
 - `updateAttributes`, when the plugin updates an `attribute`. A plugin can redraw its own view of
   an attribute, such as whether it's hidden, when it hears about the change.
 - `moveAttribute`, when the plugin updates an `attributeLocation`, and `deleteCollection`, when
-  that move empties a collection.
-- `createCases`, when the plugin creates items. The plugin isn't sent the `createItems` that
-  follows them; every other plugin gets both in one notification.
-- `moveCases`, when the plugin moves items through `itemSearch`.
+  that move or an `attribute` delete empties a collection.
+- `selectCases`, when the plugin restores set-aside cases, which selects them.
 
-v2 sent these because it recorded no requester for them. It sent component notifications to every
-plugin, the requester included.
+v2 recorded no requester for these changes, so it sent them to every plugin. It sent component
+notifications to every plugin, the requester included.
 
 ## The envelope
 
