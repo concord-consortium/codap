@@ -52,6 +52,10 @@ interface IImportFromCsvFileArgs {
 }
 interface IImportFromCsvUrlArgs {
   url: string
+  // the Importer reads these from its state
+  datasetName?: string
+  datasetTitle?: string
+  openCaseTable?: boolean
 }
 type IImportFromCsvArgs = IImportFromCsvContentArgs | IImportFromCsvFileArgs | IImportFromCsvUrlArgs
 
@@ -63,8 +67,10 @@ export function initiateImportFromCsv(options: IImportFromCsvArgs) {
     file: "file" in options ? options.file : undefined,
     targetDatasetName: "data" in options ? options.data?.name : undefined,
     datasetName: "datasetName" in options ? options.datasetName : undefined,
+    datasetTitle: "datasetTitle" in options ? options.datasetTitle : undefined,
     text: "text" in options ? options.text : undefined,
-    url: "url" in options ? options.url : undefined
+    url: "url" in options ? options.url : undefined,
+    openCaseTable: "openCaseTable" in options ? options.openCaseTable : undefined
   })
 }
 

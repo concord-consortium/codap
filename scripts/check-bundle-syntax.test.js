@@ -25,8 +25,8 @@ describe("check-bundle-syntax", () => {
     return spawnSync(process.execPath, [kScript, ...(targets.length ? targets : [dir])], { encoding: "utf8" })
   }
 
-  it("passes ES2022 syntax, including class fields and static blocks", () => {
-    write("assets/a.js", "class A { #x = 1; static y = /a/d; static { this.z = 1 } has(o) { return #x in o } }")
+  it("passes ES2022 syntax, including class fields and private methods", () => {
+    write("assets/a.js", "class A { #x = 1; static y = /a/d; #m() {} has(o) { return #x in o } }")
     write("assets/b.js", "const n = a?.b ?? 0")
     const result = check()
     expect(result.stderr).toBe("")
@@ -42,6 +42,55 @@ describe("check-bundle-syntax", () => {
     expect(result.stderr).toContain(path.join(dir, "assets/index.js"))
     expect(result.stderr).toContain("Invalid regular expression flag")
     expect(result.stderr).toContain("1 of 2 scripts")
+  })
+
+  it("fails a file that uses an ES2022 class static block, which Safari 15 can't parse", () => {
+    write("assets/index.js", "class A { static y = 1 }\nclass B { static { this.type = \"item\" } }")
+    const result = check()
+    expect(result.status).toBe(1)
+    expect(result.stderr).toContain("Class static blocks are not supported before Safari 16.4 (2:10)")
+    expect(result.stderr).toContain("1 of 1 scripts use syntax newer than ES2022 or class static blocks")
+  })
+
+  it("passes flat CSS, including rules inside @layer and @media", () => {
+    write("assets/a.js", "const ok = 1")
+    write("assets/a.css", "@layer rdg { .rdg { color: red } @media (hover) { .rdg:hover { color: blue } } }")
+    const result = check()
+    expect(result.stderr).toBe("")
+    expect(result.stdout).toContain("1 stylesheets have no native CSS nesting")
+    expect(result.status).toBe(0)
+  })
+
+  it.each([
+    [".rdg { color: red; &[aria-selected=true] { color: blue } }", "1:20"],
+    [".rdg {\n  color: red;\n  @media (hover) { color: blue }\n}", "3:3"]
+  ])("fails a stylesheet with native CSS nesting: %s", (css, position) => {
+    write("assets/a.js", "const ok = 1")
+    write("assets/ok.css", ".flat { color: red }")
+    write("assets/main.css", css)
+    const result = check()
+    expect(result.status).toBe(1)
+    expect(result.stderr).toContain(
+      `${path.join(dir, "assets/main.css")}: Native CSS nesting is not supported before Chrome 112 or Safari 16.5 (${position})`)
+    expect(result.stderr).toContain("1 of 2 stylesheets use native CSS nesting")
+  })
+
+  it("checks a stylesheet given as the only target", () => {
+    write("assets/flat.css", ".rdg { color: red }")
+    write("assets/nested.css", ".rdg { &:hover { color: blue } }")
+    const passing = check(path.join(dir, "assets/flat.css"))
+    expect(passing.stdout).toBe("1 stylesheets have no native CSS nesting\n")
+    expect(passing.status).toBe(0)
+    const failing = check(path.join(dir, "assets/nested.css"))
+    expect(failing.stderr).toContain("1 of 1 stylesheets use native CSS nesting")
+    expect(failing.status).toBe(1)
+  })
+
+  it("fails a default dist that has stylesheets but no JavaScript", () => {
+    write("dist/assets/main.css", ".rdg { color: red }")
+    const result = spawnSync(process.execPath, [kScript], { cwd: dir, encoding: "utf8" })
+    expect(result.status).toBe(2)
+    expect(result.stderr).toContain("No JavaScript to check")
   })
 
   it("shows the code around an error, on one line", () => {

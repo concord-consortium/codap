@@ -420,6 +420,43 @@ describe("WebView registration", () =>  {
     expect(contentStorage.items[8].url).toBe("https://inquiryspace-resources.concord.org/guides/how-to-guide/9.html")
   })
 
+  it("keeps the URL of a guide with no pages through a v2 save", () => {
+    const codapDoc = createCodapDocument()
+    const docContent = codapDoc.content!
+    docContent.setRowCreator(() => FreeTileRow.create())
+    const sharedModelManager = getSharedModelManager(docContent)
+    const url = "https://example.com/guide.html"
+    const tile = docContent.insertTileSnapshotInDefaultRow({
+      content: { type: kWebViewTileType, subType: "guide", url }
+    } as ITileModelSnapshotIn)!
+    const row = docContent.getRowByIndex(0) as IFreeTileRow
+    const componentExport = exportV2Component({ tile, row, sharedModelManager })!
+    const storage = componentExport.componentStorage as ICodapV2GuideViewStorage
+    expect(storage.items).toEqual([])
+    expect(storage.currentURL).toBe(url)
+
+    // a guide with pages saves no currentURL
+    const pagesTile = docContent.insertTileSnapshotInDefaultRow({
+      content: { type: kWebViewTileType, subType: "guide", url, pages: [{ title: "One", url }] }
+    } as ITileModelSnapshotIn)!
+    const pagesExport = exportV2Component({ tile: pagesTile, row, sharedModelManager })!
+    expect(hasOwnProperty(pagesExport.componentStorage!, "currentURL")).toBe(false)
+
+    const file = path.join(__dirname, "../../test/v2", "ramp-game-multi-guide.codap")
+    const v2Document = new CodapV2Document(safeJsonParse<ICodapV2DocumentJson>(fs.readFileSync(file, "utf8"))!)
+    const importDoc = createCodapDocument()
+    const importContent = importDoc.content!
+    importContent.setRowCreator(() => FreeTileRow.create())
+    const imported = importV2Component({
+      v2Component: { ...v2Document.components[3], componentStorage: storage },
+      v2Document,
+      insertTile: (tileSnap: ITileModelSnapshotIn) => importContent.insertTileSnapshotInDefaultRow(tileSnap),
+      ...mockImportArgs
+    })!
+    expect(imported.content).toMatchObject({ subType: "guide", url, pageIndex: 0 })
+    expect((imported.content as IWebViewModel).pages).toHaveLength(0)
+  })
+
   it("imports/exports v2 image component view with url", () => {
     const file = path.join(__dirname, "../../test/v2", "four-seals-image-url.codap")
     const json = fs.readFileSync(file, "utf8")
