@@ -223,9 +223,9 @@ attribute matches `Endangered==false` too, where v2 did not match it.
 ## Notifications
 
 `get` sends none. `delete` sends `deleteCases` for every case it removes, in every collection, with
-their ids in `caseIDs` as in v2, then `deleteItems` with the deleted items' ids (new in v3), to the
-other plugins. `notify` sends `moveCases` to every plugin, the one that asked included, as in v2.
-Both use `dataContextChangeNotice[<context>]`.
+their ids in `caseIDs` as in v2, then `deleteItems` with the deleted items' ids (new in v3). `notify`
+sends `moveCases`. Both use `dataContextChangeNotice[<context>]`. Whether the plugin that asked is
+sent these is provisional; see [your own changes](../notifications.md#receiving-them).
 `moveCases` is sent only when the order changes, and does not list the moved cases, as in v2; read
 the cases again if you need their new order. See [the notification
 catalog](../notifications.md#data-changes--datacontextchangenoticecontext).

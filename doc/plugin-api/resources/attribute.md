@@ -289,9 +289,8 @@ the plugin's own iframe, so a request that arrives without one falls through to
 `create`, `update` and `delete` notify the plugins listening to the data context, with
 `createAttributes`, `updateAttributes` and `deleteAttributes` on
 `dataContextChangeNotice[<context>]`. When `delete` removes the last attribute of a collection,
-`deleteCollection` comes first, as in CODAP's interface; v2 sent `deleteCollection` alone. As in v2,
-the plugin that asked is sent the `updateAttributes` and `deleteCollection`, but not the
-`createAttributes` or `deleteAttributes`; see [your own changes](../notifications.md#receiving-them). Moving
+`deleteCollection` comes first, as in CODAP's interface; v2 sent `deleteCollection` alone. Which of
+these the plugin that asked is sent is provisional; see [your own changes](../notifications.md#receiving-them). Moving
 an attribute is done through `attributeLocation`, which sends `moveAttribute`. See
 [the notification catalog](../notifications.md#data-changes--datacontextchangenoticecontext) for
 what each carries.

@@ -51,28 +51,34 @@ every connected plugin. The exceptions:
   - `drag`, `dragenter`, `dragleave` and `drop` go only to the plugin under the pointer. See
     [Attribute drag](#attribute-drag--dragdropattribute).
 
-**Your own changes.** A plugin is not sent component notifications, or most
-`dataContextChangeNotice[<context>]` notifications, about changes it requested itself. Changes the
-user makes are sent to every plugin, and so are those an embedding page requests. The changes a
+**Your own changes.** Which notifications a plugin is sent about changes it requested itself is
+provisional. CODAP v3 reproduces v2's behavior here so that existing plugins keep working, but that
+behavior follows from how v2 was built rather than from a consistent rule. A future version of CODAP
+will let plugins opt into a consistent rule, and the behavior described here will then be deprecated.
+
+Don't depend on whether a notification about your own change arrives. If your plugin needs the
+result of its own request, use the reply, or ask CODAP for the current state.
+
+Changes the user makes are sent to every plugin, and so are those an embedding page requests. A
+plugin is not sent component notifications about changes it requested, or
+`dataContextChangeNotice[<context>]` notifications, except those in the table below. The changes a
 request makes after it waits are an exception; see [Known limitations](#known-limitations).
 
-As in v2, these data context changes are sent to the plugin that asked for them as well:
+| Your request | Also sent to you |
+|---|---|
+| `update` on `attribute` | `updateAttributes` |
+| `delete` on `attribute` | `deleteCollection`, when the delete empties a collection |
+| `update` on `attributeLocation` | `moveAttribute`, and `deleteCollection` when the move empties a collection |
+| `update` on `case`, `caseByID` or `caseByIndex` | `updateCases` |
+| `delete` on `caseByID`, `caseByIndex` or `allCases` | `deleteCases` |
+| `create` on `item` | `createCases`, but not the `createItems` that follows |
+| `notify` on `dataContext` with `request: "setAside"` | `deleteCases`; with `operation: "restore"`, `createCases` and `selectCases` instead; with `operation: "replace"`, all three |
+| `notify` on `dataContext` with `request: "restoreSetAsides"` | `createCases` and `selectCases` |
+| `update` on `dataContext` with `sort` | `moveCases` |
+| `notify` on `itemSearch` | `moveCases` |
+| Any request that changes values the plugin didn't send, such as `update` on `dataContext` with `rerandomize` | `dependentCases`. A plugin that rerandomizes can wait for it to learn that its data changed |
 
-- `dependentCases`, which reports values the plugin didn't send, such as the new random values
-  drawn when the plugin updates a data context with `rerandomize`. A plugin that rerandomizes can
-  wait for it to learn that its data changed.
-- `updateCases` and `deleteCases`, when the plugin updates or deletes cases through `case`,
-  `caseByID`, `caseByIndex` or `allCases`, and `deleteCases` when it sets cases aside.
-- `createCases`, when the plugin creates items or restores set-aside cases. The plugin isn't sent
-  the `createItems` that follows its item creates.
-- `moveCases`, when the plugin sorts a data context or moves items through `itemSearch`.
-- `updateAttributes`, when the plugin updates an `attribute`. A plugin can redraw its own view of
-  an attribute, such as whether it's hidden, when it hears about the change.
-- `moveAttribute`, when the plugin updates an `attributeLocation`, and `deleteCollection`, when
-  that move or an `attribute` delete empties a collection.
-- `selectCases`, when the plugin restores set-aside cases, which selects them.
-
-v2 recorded no requester for these changes, so it sent them to every plugin. It sent component
+v2 recorded no requester for these changes, so it sent them to every plugin. v2 also sent component
 notifications to every plugin, the requester included.
 
 ## The envelope

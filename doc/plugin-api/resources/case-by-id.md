@@ -248,8 +248,8 @@ with its values, in `cases`, as v2 did.
 `update` and `delete` notify plugins on `dataContextChangeNotice[<context>]` with
 `updateCases` or `deleteCases`, as the same change made in a case table does. An `update` that
 moves the case to a different parent case also sends `createCases` for the cases it creates; v2
-sent a second `updateCases` listing them instead. As in v2, the plugin that asked is sent the
-`updateCases` or `deleteCases`, but not the `createCases`; see [your own changes](../notifications.md#receiving-them).
+sent a second `updateCases` listing them instead. Which of these the plugin
+that asked is sent is provisional; see [your own changes](../notifications.md#receiving-them).
 
 An `update` that replies `success: false` because a name matches no attribute still sends
 `updateCases` for the values it did set, and that notice's `result` says `success: true`. v2 sent

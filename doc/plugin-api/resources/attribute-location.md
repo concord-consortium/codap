@@ -150,10 +150,11 @@ collection that does not exist was ignored in v2 too.
 
 ## Notifications
 
-A move sends `moveAttribute` on `dataContextChangeNotice[<context>]` to every plugin listening to
-the data context, the one that asked included, as in v2. When the move leaves a
-collection with no attributes, `deleteCollection` is sent as well. In v3, a move to the attribute's own
-position plus one, or to position `0` when it is already first, sends nothing; other moves that
+A move sends `moveAttribute` on `dataContextChangeNotice[<context>]` to the plugins listening to
+the data context. When the move leaves a collection with no attributes, `deleteCollection` is sent
+as well. Whether the plugin that asked is sent these is provisional; see
+[your own changes](../notifications.md#receiving-them). In v3, a move to the attribute's
+own position plus one, or to position `0` when it is already first, sends nothing; other moves that
 leave the attribute where it was still send `moveAttribute`. v2 sent `moveAttribute` for every
 move. See
 [the notification catalog](../notifications.md#data-changes--datacontextchangenoticecontext)

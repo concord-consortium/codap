@@ -36,9 +36,10 @@ export function withNotificationRequester<T>(tileId: string | undefined, fn: () 
   }
 }
 
-// Sends the requester the data context changes with these operations made while fn runs. V2 recorded no
-// requester for some requests' changes, so it sent them to the requesting plugin too, and plugins rely on
-// that. Choosy, for instance, redraws its show/hide toggles when it's told about the change it asked for.
+// Sends the requester the data context changes with these operations made while fn runs. This is a
+// compatibility layer, not a design: V2 recorded no requester for some requests' changes, so it sent them to
+// the requesting plugin too, and plugins rely on that. Choosy, for instance, redraws its show/hide toggles
+// when it's told about the change it asked for. The plugin API docs describe this behavior as provisional.
 export function withNoticesToRequester<T>(operations: string[], fn: () => T): T {
   const prevOperations = operationsToRequester
   operationsToRequester = new Set([...prevOperations, ...operations])
