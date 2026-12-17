@@ -48,7 +48,7 @@ every connected plugin. The exceptions:
     undoable action. See [Undo and redo](#undo-and-redo--undochangenotice).
   - A `logMessageNotice` goes only to the plugin, or the host page, that registered the matching
     monitor.
-  - `drag`, `dragenter`, `dragleave` and `drop` go only to the plugin under the pointer. See
+  - `drag`, `dragenter`, `dragleave` and `drop` go only to the plugin the drag is over. See
     [Attribute drag](#attribute-drag--dragdropattribute).
 
 **Your own changes.** A plugin is not sent component or `dataContextChangeNotice[<context>]`
@@ -386,12 +386,15 @@ Sent while a user drags an attribute, so a plugin can offer a drop target or rea
 |---|---|---|
 | `dragstart` | an attribute drag begins. Sent to every plugin | `attribute`, `collection`, `context`, `text` |
 | `dragend` | the drag ends, dropped or not. Sent to every plugin | `attribute`, `collection`, `context`, `text` |
-| `dragenter`, `dragleave` | the pointer enters or leaves your plugin during the drag | `attribute`, `collection`, `context`, `text` |
+| `dragenter`, `dragleave` | the drag enters or leaves your plugin | `attribute`, `collection`, `context`, `text` |
 | `drag` | the pointer moves over your plugin during the drag | `attribute`, `collection`, `context`, `position`, `text` |
 | `drop` | the attribute is dropped on your plugin | `attribute`, `collection`, `context`, `position`, `text` |
 <!-- END GENERATED: notifications-drag -->
 
 `drag` and `drop` carry `position`, measured from the top-left corner of your plugin.
+
+A drag made with the keyboard has no pointer position, so it sends `dragenter` and `dragleave`
+but no `drag` or `drop`.
 
 ## Undo and redo — `undoChangeNotice`
 
