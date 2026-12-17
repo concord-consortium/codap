@@ -162,10 +162,10 @@ function itemResult({ changedCases, createdCases, deletedCases }: DIUpdateItemRe
   } as DISuccessResult
 }
 
-// As in V2, the requester is sent its own case update's `updateCases` (data_context.js:1159, :1207), and
-// the `createCases` for any cases its item update creates by regrouping (data_context.js:871-883)
+// As in V2, the requester is sent its own case update's `updateCases` (data_context.js:1159, :1207), but
+// none of its item update's notices: V2 sent only `updateCases`, with the requester (data_context.js:835-843)
 function updateNoticesToRequester(itemReturnStyle?: boolean) {
-  return itemReturnStyle ? ["createCases"] : ["updateCases"]
+  return itemReturnStyle ? [] : ["updateCases"]
 }
 
 export interface IUpdateCaseByOptions {

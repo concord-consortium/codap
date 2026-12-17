@@ -63,9 +63,8 @@ As in v2, these data context changes are sent to the plugin that asked for them 
   wait for it to learn that its data changed.
 - `updateCases` and `deleteCases`, when the plugin updates or deletes cases through `case`,
   `caseByID`, `caseByIndex` or `allCases`, and `deleteCases` when it sets cases aside.
-- `createCases`, when the plugin creates items, restores set-aside cases, or updates items so that
-  they move to new parent cases. The plugin isn't sent the `createItems`, `updateCases` or
-  `updateItems` that come with them.
+- `createCases`, when the plugin creates items or restores set-aside cases. The plugin isn't sent
+  the `createItems` that follows its item creates.
 - `moveCases`, when the plugin sorts a data context or moves items through `itemSearch`.
 - `updateAttributes`, when the plugin updates an `attribute`. A plugin can redraw its own view of
   an attribute, such as whether it's hidden, when it hears about the change.

@@ -98,15 +98,13 @@ describe("data context change notices and the requesting plugin", () => {
     expect(sentTo(otherTileId)).toEqual([["updateCases", "updateItems"]])
   })
 
-  it("sends a plugin the createCases of its own item update that regroups cases", async () => {
+  it("doesn't send a plugin the notices of its own item update that regroups cases", async () => {
     const result = await processAction(
       { action: "update", resource: `dataContext[${datasetName}].itemByCaseID[${lastCollectionCaseId()}]`,
         values: { a1: "regrouped" } },
       { tile: pluginTile })
     expect(result.success).toBe(true)
-    const toPlugin = sentTo(pluginTile.id).flat()
-    expect(toPlugin.length).toBeGreaterThan(0)
-    toPlugin.forEach(operation => expect(operation).toBe("createCases"))
+    expect(sentTo(pluginTile.id)).toEqual([])
     expect(sentTo(otherTileId).flat()).toEqual(expect.arrayContaining(["updateCases", "createCases", "updateItems"]))
   })
 
@@ -304,23 +302,25 @@ describe("data context change notices and the requesting plugin", () => {
 
   // run near the end, since it removes a collection
   it("sends a plugin the deleteCollection of a collection its attribute move empties", async () => {
+    const collectionCount = dataset.collections.length
     const result = await processAction(
       { action: "update", resource: `dataContext[${datasetName}].collection[collection1].attributeLocation[a1]`,
         values: { collection: "collection3" } },
       { tile: pluginTile })
     expect(result.success).toBe(true)
-    expect(dataset.collections.length).toBe(2)
+    expect(dataset.collections.length).toBe(collectionCount - 1)
     expect(sentTo(pluginTile.id)).toEqual([["deleteCollection", "moveAttribute"]])
     expect(sentTo(otherTileId)).toEqual([["deleteCollection", "moveAttribute"]])
   })
 
-  // run after the attribute move above, which leaves a2 alone in its collection
+  // a2 is alone in its collection
   it("sends a plugin the deleteCollection, but not the deleteAttributes, of its own attribute delete", async () => {
+    const collectionCount = dataset.collections.length
     const result = await processAction(
       { action: "delete", resource: `dataContext[${datasetName}].collection[collection2].attribute[a2]` },
       { tile: pluginTile })
     expect(result.success).toBe(true)
-    expect(dataset.collections.length).toBe(1)
+    expect(dataset.collections.length).toBe(collectionCount - 1)
     expect(sentTo(pluginTile.id)).toEqual([["deleteCollection"]])
     expect(sentTo(otherTileId)).toEqual([["deleteCollection", "deleteAttributes"]])
   })
