@@ -3,6 +3,7 @@ import { registerDIHandler } from "../data-interactive-handler"
 import { DIHandler, DIResources, DIValues } from "../data-interactive-types"
 import { DIAttributeLocationValues } from "../data-interactive-data-set-types"
 import { getCollection } from "../data-interactive-utils"
+import { withNoticesToRequester } from "../notification-requester"
 import { attributeNotFoundResult, collectionNotFoundResult, dataContextNotFoundResult } from "./di-results"
 
 export const diAttributeLocationHandler: DIHandler = {
@@ -29,13 +30,18 @@ export const diAttributeLocationHandler: DIHandler = {
     const _position = pos < 0 ? 0 : pos > targetAttrs.length ? targetAttrs.length : pos
     const afterAttrId = targetAttrs[_position - 1]?.id
 
-    moveAttribute({
-      afterAttrId,
-      attrId: attributeLocation.id,
-      dataset: dataContext,
-      includeNotifications: true,
-      sourceCollection,
-      targetCollection
+    // V2 sent the requester its own moveAttribute, and the deleteCollection of a collection the move emptied,
+    // since the change recorded no requester (document_helper.js:407-410, where `this` is the document helper,
+    // which has no id)
+    withNoticesToRequester(["moveAttribute", "deleteCollection"], () => {
+      moveAttribute({
+        afterAttrId,
+        attrId: attributeLocation.id,
+        dataset: dataContext,
+        includeNotifications: true,
+        sourceCollection,
+        targetCollection
+      })
     })
 
     return { success: true }

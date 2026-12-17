@@ -15,6 +15,7 @@ import { registerDIHandler } from "../data-interactive-handler"
 import { dataInteractiveState } from "../data-interactive-state"
 import { convertAttributeToV2, convertAttributeToV2FromResources } from "../data-interactive-type-utils"
 import { DIHandler, DIResources, DIValues } from "../data-interactive-types"
+import { withNoticesToRequester } from "../notification-requester"
 import { DIAttribute, DINotifyAttribute } from "../data-interactive-data-set-types"
 import { createAttribute, updateAttribute } from "./di-handler-utils"
 import {
@@ -171,10 +172,14 @@ export const diAttributeHandler: DIHandler = {
     if (!attribute || Array.isArray(_values)) return attributeNotFoundResult
 
     const values = _values as DIAttribute
-    attribute.applyModelChange(() => {
-      updateAttribute(attribute, values, dataContext)
-    }, {
-      notify: () => updateAttributesNotification([attribute], dataContext)
+    // V2 sent the requester its own updateAttributes, since the change recorded no requester
+    // (document_helper.js:390-395, where `this` is the document helper, which has no id)
+    withNoticesToRequester(["updateAttributes"], () => {
+      attribute.applyModelChange(() => {
+        updateAttribute(attribute, values, dataContext)
+      }, {
+        notify: () => updateAttributesNotification([attribute], dataContext)
+      })
     })
 
     const attributeV2 = convertAttributeToV2FromResources(resources)
