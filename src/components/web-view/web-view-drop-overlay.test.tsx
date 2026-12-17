@@ -46,9 +46,9 @@ let mockOverId: string | null = null
 function overFor(id: string | null) {
   return id ? { id } : null
 }
-function dragStart(active: Active) {
+function dragStart(active: Active, activatorEvent?: Event) {
   mockOverId = null
-  forEachMonitor(m => m.onDragStart?.({ active } as DragStartEvent))
+  forEachMonitor(m => m.onDragStart?.({ active, activatorEvent } as DragStartEvent))
 }
 // As in dnd-kit, a move's `over` is still the one from before the move; its collisions are current.
 // When the move changes what the drag is over, onDragOver follows with the new `over`.
@@ -206,6 +206,19 @@ describe("WebViewDropOverlay", () => {
       { operation: "drag", position: { x: 30, y: 20 } },
       { operation: "dragend" },
       { operation: "drop", position: { x: 30, y: 20 } }
+    ])
+  })
+
+  it("sends no drag or drop for a keyboard drag, even if the mouse moves", () => {
+    setUpOverlay()
+    dragStart(active, new KeyboardEvent("keydown", { key: " " }))
+    touchMove(130, 70)
+    dragMove(active, kDropId)
+    dragEnd(active)
+    expect(sentOperations()).toEqual([
+      { operation: "dragstart" },
+      { operation: "dragenter" },
+      { operation: "dragend" }
     ])
   })
 

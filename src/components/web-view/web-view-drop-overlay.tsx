@@ -33,12 +33,16 @@ export const WebViewDropOverlay = observer(function WebViewDropOverlay() {
   const clientPoint = useRef<IPoint|undefined>()
   const overlayPoint = useRef<IPoint|undefined>()
   const isOver = useRef(false)
+  // A keyboard drag has no pointer, so a mouse that happens to move during it is ignored
+  const isKeyboardDrag = useRef(false)
 
   // Track the pointer while an attribute is dragged. Mouse events too, for dnd-kit's MouseSensor
   // (the `mouseSensor` URL parameter), which drags with mouse events only.
   useEffect(() => {
     if (!isDraggingAttribute) return
-    const handleMove = (e: MouseEvent) => { clientPoint.current = { x: e.clientX, y: e.clientY } }
+    const handleMove = (e: MouseEvent) => {
+      if (!isKeyboardDrag.current) clientPoint.current = { x: e.clientX, y: e.clientY }
+    }
     const kMoveEvents = ["pointermove", "mousemove"] as const
     kMoveEvents.forEach(type => document.addEventListener(type, handleMove, { capture: true }))
     return () => kMoveEvents.forEach(type => document.removeEventListener(type, handleMove, { capture: true }))
@@ -87,6 +91,7 @@ export const WebViewDropOverlay = observer(function WebViewDropOverlay() {
     onDragStart: (e: DragStartEvent) => {
       clientPoint.current = overlayPoint.current = undefined
       isOver.current = false
+      isKeyboardDrag.current = e.activatorEvent instanceof KeyboardEvent
       handleDragStartEnd(dragStartNotification, e.active)
     },
     // A move event's `over` is the one from before the move, so the first collision, which is
