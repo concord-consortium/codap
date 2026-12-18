@@ -5,9 +5,12 @@ import { appState } from "../models/app-state"
 import { SharedDataSet } from "../models/shared/shared-data-set"
 import { ITileModel } from "../models/tiles/tile-model"
 import { setupTestDataset } from "../test/dataset-test-utils"
+import { toV2Id } from "../utilities/codap-utils"
 import { processAction, setupRequestQueueProcessor } from "./data-interactive-request-processor"
-import { getNotificationRequesterTileId, withNotificationRequester } from "./notification-requester"
-import { isDependentCasesNotice, notification } from "./notification-utils"
+import {
+  getNotificationRequesterTileId, isSentToRequester, withNoticesToRequester, withNotificationRequester
+} from "./notification-requester"
+import { notification } from "./notification-utils"
 
 describe("data context change notices and the requesting plugin", () => {
   const { content } = appState.document
@@ -15,6 +18,7 @@ describe("data context change notices and the requesting plugin", () => {
   const dataset = content!.getFirstSharedModelByType(SharedDataSet)!.dataSet
   const datasetName = dataset.name
   const pluginTile = { id: "PLUGIN_TILE" } as ITileModel
+  const otherTileId = "OTHER_TILE"
 
   let broadcastSpy: jest.SpyInstance
 
@@ -29,6 +33,22 @@ describe("data context change notices and the requesting plugin", () => {
   function dataContextNoticeCalls() {
     return broadcastSpy.mock.calls.filter(([message]) => message.resource.startsWith("dataContextChangeNotice"))
   }
+
+  // the operations of the data context changes a tile is sent, notice by notice; as broadcastMessage does,
+  // this ignores the exclusion for the host page
+  function sentTo(tileId: string) {
+    return dataContextNoticeCalls()
+      .filter(([, , targetTileId, excludeTileId]) =>
+        (!targetTileId || targetTileId === tileId) && (excludeTileId !== tileId || tileId === kHostPageId))
+      .map(([message]) => ([] as any[]).concat(message.values).map(({ operation }) => operation))
+  }
+
+  function lastCollectionCaseId() {
+    dataset.validateCases()
+    return toV2Id(dataset.collections[dataset.collections.length - 1].caseIds[0])
+  }
+
+  const kCreateCases = ["createCases", "createCases", "createCases"]
 
   it("tracks the requester only while the function runs", () => {
     expect(getNotificationRequesterTileId()).toBeUndefined()
@@ -46,25 +66,112 @@ describe("data context change notices and the requesting plugin", () => {
     expect(getNotificationRequesterTileId()).toBeUndefined()
   })
 
-  it("doesn't send a plugin the data context notices caused by its own request", async () => {
+  it("tracks which changes are sent to the requester only while the function runs", () => {
+    expect(isSentToRequester("dependentCases")).toBe(true)
+    expect(isSentToRequester("updateAttributes")).toBe(false)
+    expect(isSentToRequester(undefined)).toBe(false)
+    withNotificationRequester("outer", () => {
+      withNoticesToRequester(["updateAttributes"], () => {
+        expect(isSentToRequester("updateAttributes")).toBe(true)
+        withNoticesToRequester(["moveCases"], () => {
+          expect(isSentToRequester("updateAttributes")).toBe(true)
+          expect(isSentToRequester("moveCases")).toBe(true)
+        })
+        expect(isSentToRequester("moveCases")).toBe(false)
+        // a request handled meanwhile starts with none of them
+        withNotificationRequester("inner", () => expect(isSentToRequester("updateAttributes")).toBe(false))
+        expect(isSentToRequester("updateAttributes")).toBe(true)
+      })
+    })
+    expect(isSentToRequester("updateAttributes")).toBe(false)
+    expect(() => withNoticesToRequester(["createCases"], () => { throw new Error("oops") })).toThrow()
+    expect(isSentToRequester("createCases")).toBe(false)
+  })
+
+  it("doesn't send a plugin the data context notices caused by its own item update", async () => {
+    const result = await processAction(
+      { action: "update", resource: `dataContext[${datasetName}].itemByCaseID[${lastCollectionCaseId()}]`,
+        values: { a4: 8 } },
+      { tile: pluginTile })
+    expect(result.success).toBe(true)
+    expect(sentTo(pluginTile.id)).toEqual([])
+    expect(sentTo(otherTileId)).toEqual([["updateCases", "updateItems"]])
+  })
+
+  it("doesn't send a plugin the notices of its own item update that regroups cases", async () => {
+    const result = await processAction(
+      { action: "update", resource: `dataContext[${datasetName}].itemByCaseID[${lastCollectionCaseId()}]`,
+        values: { a1: "regrouped" } },
+      { tile: pluginTile })
+    expect(result.success).toBe(true)
+    expect(sentTo(pluginTile.id)).toEqual([])
+    expect(sentTo(otherTileId).flat()).toEqual(expect.arrayContaining(["updateCases", "createCases", "updateItems"]))
+  })
+
+  it("sends a plugin the updateCases of its own case update", async () => {
+    const result = await processAction(
+      { action: "update", resource: `dataContext[${datasetName}].collection[collection3].caseByIndex[0]`,
+        values: { values: { a4: 7 } } },
+      { tile: pluginTile })
+    expect(result.success).toBe(true)
+    expect(sentTo(pluginTile.id)).toEqual([["updateCases"]])
+    expect(sentTo(otherTileId)).toEqual([["updateCases"]])
+  })
+
+  // V2 recorded a requester for createItems, but not for the createCases that preceded it
+  it("sends a plugin only the createCases of its own item create", async () => {
     const result = await processAction(
       { action: "create", resource: `dataContext[${datasetName}].item`, values: { a1: "a", a2: "x", a3: 1 } },
       { tile: pluginTile })
     expect(result.success).toBe(true)
 
-    // one notice, as in V2, whose values array holds a createCases per collection, then createItems
-    const calls = dataContextNoticeCalls()
-    expect(calls.length).toBe(1)
-    const [[message, , , excludeTileId]] = calls
-    expect(excludeTileId).toBe(pluginTile.id)
-    expect(message.values.map(({ operation }: any) => operation))
-      .toEqual(["createCases", "createCases", "createCases", "createItems"])
-    message.values.forEach((value: any) => {
-      expect(value).toEqual({
-        operation: value.operation,
-        result: expect.objectContaining({ success: true, caseIDs: expect.any(Array), itemIDs: expect.any(Array) })
+    // other plugins get one notice, as in V2, whose values array holds a createCases per collection, then
+    // createItems
+    expect(sentTo(otherTileId)).toEqual([[...kCreateCases, "createItems"]])
+    expect(sentTo(pluginTile.id)).toEqual([kCreateCases])
+    dataContextNoticeCalls().forEach(([message]) => {
+      message.values.forEach((value: any) => {
+        expect(value).toEqual({
+          operation: value.operation,
+          result: expect.objectContaining({ success: true, caseIDs: expect.any(Array), itemIDs: expect.any(Array) })
+        })
       })
     })
+  })
+
+  // Choosy redraws its show/hide toggles when it's told about the change it asked for
+  it("sends a plugin the updateAttributes of its own attribute update", async () => {
+    const result = await processAction(
+      { action: "update", resource: `dataContext[${datasetName}].collection[collection3].attribute[a4]`,
+        values: { hidden: true } },
+      { tile: pluginTile })
+    expect(result.success).toBe(true)
+    expect(dataContextNoticeCalls().length).toBe(1)
+    expect(sentTo(pluginTile.id)).toEqual([["updateAttributes"]])
+    expect(sentTo(otherTileId)).toEqual([["updateAttributes"]])
+  })
+
+  it("sends a plugin the moveCases of its own item move", async () => {
+    // the document's copy of the data set has no values, so create the item to move, which goes last
+    await processAction({ action: "create", resource: `dataContext[${datasetName}].item`, values: { a3: 99 } })
+    broadcastSpy.mockClear()
+    const result = await processAction(
+      { action: "notify", resource: `dataContext[${datasetName}].itemSearch[a3==99]`,
+        values: { itemOrder: "first" } },
+      { tile: pluginTile })
+    expect(result.success).toBe(true)
+    expect(sentTo(pluginTile.id)).toEqual([["moveCases"]])
+    expect(sentTo(otherTileId)).toEqual([["moveCases"]])
+  })
+
+  it("sends a plugin the moveAttribute of its own attribute move", async () => {
+    const result = await processAction(
+      { action: "update", resource: `dataContext[${datasetName}].collection[collection3].attributeLocation[a4]`,
+        values: { position: 0 } },
+      { tile: pluginTile })
+    expect(result.success).toBe(true)
+    expect(sentTo(pluginTile.id)).toEqual([["moveAttribute"]])
+    expect(sentTo(otherTileId)).toEqual([["moveAttribute"]])
   })
 
   it("sends every plugin the notices for changes not made by a plugin", async () => {
@@ -109,33 +216,71 @@ describe("data context change notices and the requesting plugin", () => {
     expect(excludeTileId).toBeUndefined()
   })
 
-  it("still excludes the requester from the other notices of a request that also rerandomizes", async () => {
+  it("sends a plugin the moveCases of its own sort, along with the dependentCases of its rerandomize", async () => {
     const result = await processAction(
       { action: "update", resource: `dataContext[${datasetName}]`,
         values: { sort: { attr: "a3" }, rerandomize: true } },
       { tile: pluginTile })
     expect(result.success).toBe(true)
-    const excludeTileIds = dataContextNoticeCalls().map(([message, , , excludeTileId]) =>
-      [message.values.map(({ operation }: any) => operation).join(), excludeTileId])
-    expect(excludeTileIds).toContainEqual(["dependentCases", undefined])
-    const others = excludeTileIds.filter(([operations]) => operations !== "dependentCases")
-    expect(others.length).toBeGreaterThan(0)
-    others.forEach(([, excludeTileId]) => expect(excludeTileId).toBe(pluginTile.id))
+    expect(new Set(sentTo(pluginTile.id).flat())).toEqual(new Set(["moveCases", "dependentCases"]))
+    expect(new Set(sentTo(otherTileId).flat())).toEqual(new Set(["moveCases", "dependentCases"]))
   })
 
-  it("recognizes a dependentCases notice only when that is all it reports", () => {
-    expect(isDependentCasesNotice([{ operation: "dependentCases" }])).toBe(true)
-    expect(isDependentCasesNotice({ operation: "dependentCases" })).toBe(true)
-    expect(isDependentCasesNotice([{ operation: "dependentCases" }, { operation: "updateCases" }])).toBe(false)
-    expect(isDependentCasesNotice([{ operation: "updateCases" }])).toBe(false)
-    expect(isDependentCasesNotice([])).toBe(false)
+  it("sends a plugin the deleteCases of its own case delete", async () => {
+    const result = await processAction(
+      { action: "delete", resource: `dataContext[${datasetName}].collection[collection3].caseByIndex[0]` },
+      { tile: pluginTile })
+    expect(result.success).toBe(true)
+    expect(sentTo(pluginTile.id)).toEqual([["deleteCases"]])
+    expect(sentTo(otherTileId)).toEqual([["deleteCases"]])
+  })
+
+  it("sends a plugin the deleteCases of its own set-aside, and every notice of its restore", async () => {
+    const caseId = lastCollectionCaseId()
+    // a selected case, so setting it aside also deselects it
+    dataset.setSelectedCases([dataset.collections[dataset.collections.length - 1].caseIds[0]])
+    broadcastSpy.mockClear()
+    const setAside = await processAction(
+      { action: "notify", resource: `dataContext[${datasetName}]`,
+        values: { request: "setAside", caseIDs: [caseId] } },
+      { tile: pluginTile })
+    expect(setAside.success).toBe(true)
+    expect(sentTo(pluginTile.id).flat()).toEqual(["deleteCases"])
+    expect(sentTo(otherTileId).flat()).toEqual(expect.arrayContaining(["selectCases", "deleteCases"]))
+
+    broadcastSpy.mockClear()
+    const restore = await processAction(
+      { action: "notify", resource: `dataContext[${datasetName}]`, values: { request: "restoreSetasides" } },
+      { tile: pluginTile })
+    expect(restore.success).toBe(true)
+    expect(sentTo(pluginTile.id)).toEqual(sentTo(otherTileId))
+    expect(sentTo(pluginTile.id).flat()).toContain("createCases")
   })
 
   // each creates cases in new groups (a1), so every collection gets a createCases
-  it.each([
-    ["a plugin", { tile: pluginTile }, pluginTile.id, "c"],
-    ["the host page", { requesterId: kHostPageId }, kHostPageId, "d"]
-  ])("doesn't send %s the notices for its own coalesced item creates", async (_requester, options, requesterId, a1) => {
+  it("sends a plugin only the createCases of its own coalesced item creates", async () => {
+    const responses = await createCoalescedItems({ tile: pluginTile }, "c")
+    expect(responses.length).toBe(3)
+    // one notice for the batch, holding a createCases per collection, then one createItems
+    expect(sentTo(otherTileId)).toEqual([[...kCreateCases, "createItems"]])
+    expect(sentTo(pluginTile.id)).toEqual([kCreateCases])
+    dataContextNoticeCalls().forEach(([message]) => {
+      message.values.forEach((value: any) => {
+        expect(value).toEqual({ operation: value.operation, result: expect.objectContaining({ success: true }) })
+      })
+    })
+  })
+
+  // as in V2, whose embedded server's requests carried no requester
+  it("sends the host page every notice of its own requests, once", async () => {
+    const responses = await createCoalescedItems({ requesterId: kHostPageId }, "d")
+    expect(responses.length).toBe(3)
+    expect(dataContextNoticeCalls().length).toBe(1)
+    expect(sentTo(kHostPageId)).toEqual([[...kCreateCases, "createItems"]])
+    expect(sentTo(otherTileId)).toEqual([[...kCreateCases, "createItems"]])
+  })
+
+  async function createCoalescedItems(options: Parameters<typeof setupRequestQueueProcessor>[1], a1: string) {
     jest.useFakeTimers()
     const queue = new RequestQueue()
     const disposer = setupRequestQueueProcessor(queue, options)
@@ -152,17 +297,31 @@ describe("data context change notices and the requesting plugin", () => {
       disposer()
       jest.useRealTimers()
     }
+    return responses
+  }
 
-    expect(responses.length).toBe(3)
-    const calls = dataContextNoticeCalls()
-    // one notice for the batch, holding a createCases per collection, then one createItems
-    expect(calls.length).toBe(1)
-    const [[message, , , excludeTileId]] = calls
-    expect(excludeTileId).toBe(requesterId)
-    expect(message.values.map(({ operation }: any) => operation))
-      .toEqual(["createCases", "createCases", "createCases", "createItems"])
-    message.values.forEach((value: any) => {
-      expect(value).toEqual({ operation: value.operation, result: expect.objectContaining({ success: true }) })
-    })
+  // run near the end, since it removes a collection
+  it("sends a plugin the deleteCollection of a collection its attribute move empties", async () => {
+    const collectionCount = dataset.collections.length
+    const result = await processAction(
+      { action: "update", resource: `dataContext[${datasetName}].collection[collection1].attributeLocation[a1]`,
+        values: { collection: "collection3" } },
+      { tile: pluginTile })
+    expect(result.success).toBe(true)
+    expect(dataset.collections.length).toBe(collectionCount - 1)
+    expect(sentTo(pluginTile.id)).toEqual([["deleteCollection", "moveAttribute"]])
+    expect(sentTo(otherTileId)).toEqual([["deleteCollection", "moveAttribute"]])
+  })
+
+  // a2 is alone in its collection
+  it("sends a plugin the deleteCollection, but not the deleteAttributes, of its own attribute delete", async () => {
+    const collectionCount = dataset.collections.length
+    const result = await processAction(
+      { action: "delete", resource: `dataContext[${datasetName}].collection[collection2].attribute[a2]` },
+      { tile: pluginTile })
+    expect(result.success).toBe(true)
+    expect(dataset.collections.length).toBe(collectionCount - 1)
+    expect(sentTo(pluginTile.id)).toEqual([["deleteCollection"]])
+    expect(sentTo(otherTileId)).toEqual([["deleteCollection", "deleteAttributes"]])
   })
 })

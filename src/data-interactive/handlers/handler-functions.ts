@@ -1,6 +1,6 @@
 import {
-  createCasesNotification, deleteCasesNotification, deleteItemsNotification, moveCasesNotification,
-  updateCasesNotificationFromIds, updateItemsNotification
+  createCasesNotification, DataContextChangeOperation, deleteCasesNotification, deleteItemsNotification,
+  moveCasesNotification, updateCasesNotificationFromIds, updateItemsNotification
 } from "../../models/data/data-set-notifications"
 import { IDataSet } from "../../models/data/data-set"
 import { getGroupedCases, getVanishingCases } from "../../models/data/data-set-utils"
@@ -13,6 +13,7 @@ import {
 import { getV2ItemResult, getCaseRequestResultValues } from "../data-interactive-type-utils"
 import { findV3ItemId, resolveAttrNames } from "../data-interactive-utils"
 import { t } from "../../utilities/translation/translate"
+import { withNoticesToRequester } from "../notification-requester"
 import { planCaseMove } from "./case-move-utils"
 import {
   caseNotFoundResult, dataContextNotFoundResult, errorResult, fieldRequiredResult, itemNotFoundResult,
@@ -30,8 +31,8 @@ export function deleteCaseBy(resources: DIResources, aCase?: ICase) {
   const setAsideItemIds = pseudoCase?.hiddenChildItemIds.filter(itemId => dataContext.isItemSetAside(itemId)) ?? []
   const itemIds = pseudoCase ? [...pseudoCase.childItemIds, ...setAsideItemIds] : [aCase.__id__]
 
-  // as in V2, the notice lists only the deleted case
-  dataContext.applyModelChange(() => {
+  // as in V2, the notice lists only the deleted case, and goes to the requester too (data_context.js:1286)
+  withNoticesToRequester(["deleteCases"], () => dataContext.applyModelChange(() => {
     // the set-aside items are deleted, so they no longer count as set aside
     if (setAsideItemIds.length) dataContext.showHiddenCasesAndItems(setAsideItemIds)
     dataContext.removeCases(itemIds)
@@ -39,7 +40,7 @@ export function deleteCaseBy(resources: DIResources, aCase?: ICase) {
     // as in V2, deleting cases keeps the undo history (data_context.js:520, :575)
     keepRedo: true,
     notify: deleteCasesNotification(dataContext, getGroupedCases(dataContext, [aCase.__id__]))
-  })
+  }))
 
   return { success: true as const, values: [toV2Id(aCase.__id__)] }
 }
@@ -161,6 +162,12 @@ function itemResult({ changedCases, createdCases, deletedCases }: DIUpdateItemRe
   } as DISuccessResult
 }
 
+// As in V2, the requester is sent its own case update's `updateCases` (data_context.js:1159, :1207), but
+// none of its item update's notices: V2 sent only `updateCases`, with the requester (data_context.js:835-843)
+function updateNoticesToRequester(itemReturnStyle?: boolean): DataContextChangeOperation[] {
+  return itemReturnStyle ? [] : ["updateCases"]
+}
+
 export interface IUpdateCaseByOptions {
   itemReturnStyle?: boolean
   nestedValues?: boolean // Case requests expect values: { values: { ... } }
@@ -194,7 +201,7 @@ export function updateCaseBy(
   const hasUpdates = Object.keys(updatedAttributes).length > 0
   dataContext.validateCases()
   const priorCaseIds = new Set(dataContext.caseInfoMap.keys())
-  dataContext.applyModelChange(() => {
+  withNoticesToRequester(updateNoticesToRequester(itemReturnStyle), () => dataContext.applyModelChange(() => {
     dataContext.setCaseValues([{ ...updatedAttributes, __id__: aCase.__id__ }])
   }, {
     // as in V2, updating items keeps the undo history (data_context.js:532, :575); updating cases
@@ -214,7 +221,7 @@ export function updateCaseBy(
       if (itemReturnStyle) notifications.push(updateItemsNotification(dataContext, [aCase.__id__]))
       return notifications
     }
-  })
+  }))
 
   if (itemReturnStyle) {
     return itemResult({ changedCases: [toV2ItemIdValue(aCase.__id__)], ...regroupedCases(dataContext, priorCaseIds) })
@@ -263,7 +270,7 @@ export function updateCasesBy(resources: DIResources, values?: DIValues, itemRet
       }
     }
   })
-  dataContext.applyModelChange(() => {
+  withNoticesToRequester(updateNoticesToRequester(itemReturnStyle), () => dataContext.applyModelChange(() => {
     dataContext.setCaseValues(updatedCases)
   }, {
     // as in V2, updating items keeps the undo history (data_context.js:532, :575); updating cases
@@ -283,7 +290,7 @@ export function updateCasesBy(resources: DIResources, values?: DIValues, itemRet
       if (itemReturnStyle) notifications.push(updateItemsNotification(dataContext, Array.from(changedItemIds)))
       return notifications
     }
-  })
+  }))
 
   if (caseIDs.length > 0) {
     if (itemReturnStyle) {

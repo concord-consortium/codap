@@ -25,6 +25,6 @@
 }
 
 .dnd-kit-drag-overlay {
-  // This element was preventing WebViewDropOverlays from receiving pointerenter, pointermove, and pointerleave events.
+  // Lets collision detection (elementFromPoint in dndDetectCollision) find the tile under the pointer.
   pointer-events: none;
 }

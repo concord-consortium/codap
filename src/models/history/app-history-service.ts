@@ -5,8 +5,10 @@ import { ILogFunctionEnv } from "../../lib/log-message"
 import { DEBUG_UNDO } from "../../lib/debug"
 import { ICoreNotification, ICoreNotifyFunctionEnv } from "../../data-interactive/notification-core-types"
 import { sendNotice } from "../../data-interactive/notification-batch"
-import { getNotificationRequesterTileId } from "../../data-interactive/notification-requester"
-import { isDataContextChangeNotice, isDependentCasesNotice } from "../../data-interactive/notification-utils"
+import {
+  getNoticeRequesterTileId, getNotificationRequesterTileId, isSentToRequester
+} from "../../data-interactive/notification-requester"
+import { isDataContextChangeNotice } from "../../data-interactive/notification-utils"
 import { isAnsweringUndoRedo } from "../../data-interactive/undo-redo-answer"
 import { getRunningActionCall, isChildOfUndoRedo, isUndoingOrRedoing, runningCalls } from "./tree-types"
 import { withoutUndo } from "./without-undo"
@@ -87,14 +89,15 @@ export class AppHistoryService implements IHistoryService {
     // Broadcast notifications to plugins
     if (notify && this.tileEnv?.notify) {
       for (const { message, callback } of resolveNotifications(notify)) {
-        // a plugin isn't sent the data context change notices broadcast while its own request is being
-        // handled (see notification-requester.ts), except dependentCases, which reports values the plugin
-        // didn't send, such as those its rerandomize request drew. V2 sent it with no requester
-        // (data_context.js:2376-2378), so every plugin got it.
-        const _excludeTileId = excludeTileId ??
-          (isDataContextChangeNotice(message.resource) && !isDependentCasesNotice(message.values)
-            ? getNotificationRequesterTileId() : undefined)
-        sendNotice(this.tileEnv.notify, message, callback ?? (() => null), notifyTileId, _excludeTileId)
+        // A plugin is sent only some of the data context changes made while its own request is being handled
+        // (see notification-requester.ts)
+        const requesterTileId = excludeTileId == null && isDataContextChangeNotice(message.resource)
+                                  ? getNoticeRequesterTileId() : undefined
+        const valuesForRequester = requesterTileId
+          ? ([] as any[]).concat(message.values).filter(value => isSentToRequester(value?.operation))
+          : undefined
+        sendNotice(this.tileEnv.notify, message, callback ?? (() => null), notifyTileId,
+                   requesterTileId ?? excludeTileId, valuesForRequester)
       }
     }
   }

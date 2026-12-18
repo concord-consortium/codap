@@ -149,13 +149,14 @@ stays text. This is a deliberate difference.
 
 This resource takes no `notify` requests of its own.
 
-`update` and `delete` notify other plugins on `dataContextChangeNotice[<context>]` with
+`update` and `delete` notify plugins on `dataContextChangeNotice[<context>]` with
 `updateCases` for the item's case in the last collection, or `deleteCases` for every case the delete
 removes, followed by `updateItems` or `deleteItems` with the item's id. The `deleteCases` notice
 includes a parent case whose last shown item goes, and lists the cases' ids in `caseIDs` too, as in
 v2. v2 sent `updateItems` but no `deleteItems`. An `update` that moves the item to a different
 parent case also sends `createCases` for the cases it creates, before `updateItems`; v2 did not, and
-its `updateCases` result listed the cases created and deleted instead.
+its `updateCases` result listed the cases created and deleted instead. Which of these the plugin
+that asked is sent is provisional; see [your own changes](../notifications.md#receiving-them).
 
 ## Errors
 

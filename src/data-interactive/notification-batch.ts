@@ -17,10 +17,34 @@ interface IPendingNotice {
   callbacks: Array<NotifyArgs[1]>
   targetTileId?: string
   excludeTileId?: string
+  // the values the excluded tile is sent nonetheless (see deliver)
+  valuesForExcluded?: any[]
 }
 
 let depth = 0
 let pending: IPendingNotice[] = []
+
+// Sends a notice. When valuesForExcluded is given, the excluded tile is sent those values in a notice of its own,
+// or, when they are all the notice's values, the notice goes to every tile. This way a requesting plugin is
+// sent only some of a request's data context changes, while every other plugin is sent all of them in one
+// notice, as V2 did when it filtered each plugin's changes by requester (notification_manager.js:152-158).
+function deliver(notify: NotifyFn, message: NotifyArgs[0], callback: NotifyArgs[1],
+                 targetTileId?: string, excludeTileId?: string, valuesForExcluded?: any[]) {
+  if (!excludeTileId || !valuesForExcluded?.length) {
+    notify(message, callback, targetTileId, excludeTileId)
+    return
+  }
+  const values = ([] as any[]).concat(message.values)
+  if (valuesForExcluded.length === values.length) {
+    notify(message, callback, targetTileId)
+    return
+  }
+  notify(message, callback, targetTileId, excludeTileId)
+  if (!targetTileId || targetTileId === excludeTileId) {
+    const valuesMessage = { ...message, values: valuesForExcluded as unknown as NotifyArgs[0]["values"] }
+    notify(valuesMessage, () => null, excludeTileId)
+  }
+}
 
 function canCombine(notice: IPendingNotice, notify: NotifyFn, message: NotifyArgs[0],
                     targetTileId?: string, excludeTileId?: string) {
@@ -32,9 +56,9 @@ function canCombine(notice: IPendingNotice, notify: NotifyFn, message: NotifyArg
 // Sends a notice now, or, while a batch is open, when the batch ends. A data context change notice joins an
 // earlier one for the same data context and recipients, so it goes out in that notice's place.
 export function sendNotice(notify: NotifyFn, message: NotifyArgs[0], callback: NotifyArgs[1],
-                           targetTileId?: string, excludeTileId?: string) {
+                           targetTileId?: string, excludeTileId?: string, valuesForExcluded?: any[]) {
   if (!depth) {
-    notify(message, callback, targetTileId, excludeTileId)
+    deliver(notify, message, callback, targetTileId, excludeTileId, valuesForExcluded)
     return
   }
   if (isDataContextChangeNotice(message.resource)) {
@@ -44,10 +68,13 @@ export function sendNotice(notify: NotifyFn, message: NotifyArgs[0], callback: N
       const values = ([] as any[]).concat(earlier.message.values, message.values)
       earlier.message = { ...earlier.message, values: values as unknown as NotifyArgs[0]["values"] }
       earlier.callbacks.push(callback)
+      if (valuesForExcluded?.length) {
+        earlier.valuesForExcluded = [...(earlier.valuesForExcluded ?? []), ...valuesForExcluded]
+      }
       return
     }
   }
-  pending.push({ notify, message, callbacks: [callback], targetTileId, excludeTileId })
+  pending.push({ notify, message, callbacks: [callback], targetTileId, excludeTileId, valuesForExcluded })
 }
 
 // A notice that fails to send is skipped, so it neither loses the rest of the batch nor replaces an exception
@@ -55,7 +82,7 @@ export function sendNotice(notify: NotifyFn, message: NotifyArgs[0], callback: N
 function flush() {
   const notices = pending
   pending = []
-  notices.forEach(({ notify, message, callbacks, targetTileId, excludeTileId }) => {
+  notices.forEach(({ notify, message, callbacks, targetTileId, excludeTileId, valuesForExcluded }) => {
     const callback = callbacks.length === 1
                       ? callbacks[0]
                       : (response: any) => callbacks.forEach(aCallback => {
@@ -66,7 +93,7 @@ function flush() {
                           }
                         })
     try {
-      notify(message, callback, targetTileId, excludeTileId)
+      deliver(notify, message, callback, targetTileId, excludeTileId, valuesForExcluded)
     } catch (error) {
       console.warn("exception sending notification", error)
     }

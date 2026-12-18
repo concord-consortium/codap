@@ -48,21 +48,37 @@ every connected plugin. The exceptions:
     undoable action. See [Undo and redo](#undo-and-redo--undochangenotice).
   - A `logMessageNotice` goes only to the plugin, or the host page, that registered the matching
     monitor.
-  - `drag`, `dragenter`, `dragleave` and `drop` go only to the plugin under the pointer. See
+  - `drag`, `dragenter`, `dragleave` and `drop` go only to the plugin the drag is over. See
     [Attribute drag](#attribute-drag--dragdropattribute).
 
-**Your own changes.** A plugin is not sent component or `dataContextChangeNotice[<context>]`
-notifications about changes it requested itself, so it never has to recognize and ignore its own
-work. Changes the user makes are sent to every plugin. The changes a request makes after it waits
-are an exception; see [Known limitations](#known-limitations).
+**Your own changes.** Which notifications a plugin is sent about changes it requested itself is
+provisional. CODAP v3 reproduces v2's behavior here so that existing plugins keep working, but that
+behavior follows from how v2 was built rather than from a consistent rule. A future version of CODAP
+will let plugins opt into a consistent rule, and the behavior described here will then be deprecated.
 
-`dependentCases` is also sent to the plugin that asked for the change. It reports values the
-plugin didn't send, such as the new random values drawn when the plugin updates a data context
-with `rerandomize`, so a plugin that rerandomizes can wait for it to learn that its data changed.
+Don't depend on whether a notification about your own change arrives. If your plugin needs the
+result of its own request, use the reply, or ask CODAP for the current state.
 
-v2 followed this rule only for data changes that recorded which plugin asked for them. `update`
-on `attribute`, the `createCases` sent when items are created, the `moveCases` sent when items are
-moved through `itemSearch`, and `moveAttribute` all went to the requester too, and v2 sent component
+Changes the user makes are sent to every plugin, and so are those an embedding page requests. A
+plugin is not sent component notifications about changes it requested, or
+`dataContextChangeNotice[<context>]` notifications, except those in the table below. The changes a
+request makes after it waits are an exception; see [Known limitations](#known-limitations).
+
+| Your request | Also sent to you |
+|---|---|
+| `update` on `attribute` | `updateAttributes` |
+| `delete` on `attribute` | `deleteCollection`, when the delete empties a collection |
+| `update` on `attributeLocation` | `moveAttribute`, and `deleteCollection` when the move empties a collection |
+| `update` on `case`, `caseByID` or `caseByIndex` | `updateCases` |
+| `delete` on `caseByID`, `caseByIndex` or `allCases` | `deleteCases` |
+| `create` on `item` | `createCases`, but not the `createItems` that follows |
+| `notify` on `dataContext` with `request: "setAside"` | `deleteCases`; with `operation: "restore"`, `createCases` and `selectCases` instead; with `operation: "replace"`, all three |
+| `notify` on `dataContext` with `request: "restoreSetAsides"` | `createCases` and `selectCases` |
+| `update` on `dataContext` with `sort` | `moveCases` |
+| `notify` on `itemSearch` | `moveCases` |
+| Any request that changes values the plugin didn't send, such as `update` on `dataContext` with `rerandomize` | `dependentCases`. A plugin that rerandomizes can wait for it to learn that its data changed |
+
+v2 recorded no requester for these changes, so it sent them to every plugin. v2 also sent component
 notifications to every plugin, the requester included.
 
 ## The envelope
@@ -386,12 +402,15 @@ Sent while a user drags an attribute, so a plugin can offer a drop target or rea
 |---|---|---|
 | `dragstart` | an attribute drag begins. Sent to every plugin | `attribute`, `collection`, `context`, `text` |
 | `dragend` | the drag ends, dropped or not. Sent to every plugin | `attribute`, `collection`, `context`, `text` |
-| `dragenter`, `dragleave` | the pointer enters or leaves your plugin during the drag | `attribute`, `collection`, `context`, `text` |
+| `dragenter`, `dragleave` | the drag enters or leaves your plugin | `attribute`, `collection`, `context`, `text` |
 | `drag` | the pointer moves over your plugin during the drag | `attribute`, `collection`, `context`, `position`, `text` |
 | `drop` | the attribute is dropped on your plugin | `attribute`, `collection`, `context`, `position`, `text` |
 <!-- END GENERATED: notifications-drag -->
 
 `drag` and `drop` carry `position`, measured from the top-left corner of your plugin.
+
+A drag made with the keyboard has no pointer position, so it sends `dragenter` and `dragleave`
+but no `drag` or `drop`.
 
 ## Undo and redo — `undoChangeNotice`
 
