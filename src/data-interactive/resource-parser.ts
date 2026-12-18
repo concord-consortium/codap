@@ -171,10 +171,10 @@ export function resolveResources(
     result[attrKey] = getAttribute(attrNameOrId, dataContext, collectionModel)
   }
 
-  if ("attributeList" in resourceSelector) {
+  // With no resolvable collection, attributeList stays undefined so the handler reports Collection not found
+  if ("attributeList" in resourceSelector && collectionModel) {
     const attributeList: IAttribute[] = []
-    const attributes = collectionModel?.attributes ?? []
-    attributes.forEach(attribute => {
+    collectionModel.attributes.forEach(attribute => {
       if (attribute) attributeList.push(attribute)
     })
     result.attributeList = attributeList
