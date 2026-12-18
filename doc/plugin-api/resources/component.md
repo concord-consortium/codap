@@ -350,11 +350,10 @@ A map's `geoRaster` is an object of its own:
 
 ### caseTable
 
-For `create`, `dataContext` must name a data context that exists. Without it, CODAP shows a table
-for the plugin's [default data context](../README.md#the-default-data-context), as when a plugin
-creates a data context and its items and then asks for a table, and replies
+For `create`, `dataContext` names an existing data context. If it is omitted, CODAP shows a table
+for the plugin's [default data context](../README.md#the-default-data-context), or replies
 `dataContext required` if the plugin has none. v2 showed a table for every data context in the
-document then; CODAP shows only the plugin's own. For `caseTable` only, CODAP also accepts the data
+document; CODAP shows only the plugin's own. For `caseTable` only, CODAP also accepts the data
 context's name in `name` — a v2 compatibility shim that does not apply to `caseCard`.
 
 <!-- BEGIN GENERATED: values-case-table source=V2CaseTable -->
@@ -708,7 +707,7 @@ notifies nobody at all, not just the sender.
 | `Unsupported component type` | `get` found a component whose type has no handler |
 | `Could not create component` | the type was valid but the component could not be made |
 | `Component does not support rescale` | `autoScale` on a type other than graph, map or case table |
-| `<action> <type>: dataContext required` | `create` of a `caseTable` or `caseCard` whose `dataContext` doesn't resolve, or of a `caseCard` without one, or of a `caseTable` without one from a plugin with no default data context |
+| `<action> <type>: dataContext required` | `create` of a `caseTable` or `caseCard` with no data context to use (see [caseTable](#casetable) and [caseCard](#casecard)) |
 | `DataSetMetadata not found for <value>` | the data context resolved but carries no metadata |
 | `DataContext not found: <value>` | a graph `create` or `update`, or a map `create`, named a `dataContext` that does not exist |
 | `Attribute not found: <value>` | a graph or map `create` or `update` named an attribute, by id or by name, that its data set does not have |

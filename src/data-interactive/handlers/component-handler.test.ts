@@ -134,6 +134,9 @@ describe("DataInteractive ComponentHandler", () => {
 
     // a case card still needs its dataContext
     expect(handler.create!({ defaultDataContextLink }, { type: "caseCard" }).success).toBe(false)
+
+    // a plugin with no default data context still needs a dataContext
+    expect(handler.create!({}, { type: "caseTable" }).success).toBe(false)
   })
 
   it("update caseTable works", () => {

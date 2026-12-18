@@ -61,14 +61,6 @@ export function parseResourceSelector(iResource: string) {
   return result
 }
 
-/**
- *
- * @param {DIResourceSelector} resourceSelector  ResourceSelector returned by parseResourceSelector
- * @param {string} action                        Action name: get, create, update, delete, notify
- * @param {ITileModel} interactiveFrame          Model of web view tile communicating with plugin
- * @param {CloudFileManager | null} cfm          Cloud file manager, if available
- * @returns {{interactiveFrame: DG.DataInteractivePhoneHandler}}
- */
 // The plugin's default data context (`#default`): the one linked to it, else one named for it; no other
 // fallback (as in V2)
 export function resolveDefaultDataContext(
@@ -81,6 +73,14 @@ export function resolveDefaultDataContext(
   return linked ?? (pluginName ? dataSets.find(dataSet => dataSet.name === pluginName) : undefined)
 }
 
+/**
+ *
+ * @param {DIResourceSelector} resourceSelector  ResourceSelector returned by parseResourceSelector
+ * @param {string} action                        Action name: get, create, update, delete, notify
+ * @param {ITileModel} interactiveFrame          Model of web view tile communicating with plugin
+ * @param {CloudFileManager | null} cfm          Cloud file manager, if available
+ * @returns {{interactiveFrame: DG.DataInteractivePhoneHandler}}
+ */
 export function resolveResources(
   _resourceSelector: DIResourceSelector | string,
   action: ActionName,

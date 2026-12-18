@@ -18,9 +18,9 @@ export const caseTableCardComponentHandler: DIComponentHandler = {
     const { document } = appState
     const { dataContext, horizontalScrollOffset, isIndexHidden } = values as V2CaseTable
     const dataContextNotFound = fieldRequiredResult("Create", type, "dataContext")
-    // A case table with no dataContext is for the plugin's default data context. V2 showed a table for every
-    // data context then (document_controller.js openCaseTablesForEachContext); a plugin like Lab's, which
-    // asks for one after sending its data, means its own
+    // With no dataContext, show the table for the plugin's default data context. V2 showed one for every data
+    // context (document_controller.js openCaseTablesForEachContext), but a plugin like Lab's, asking after
+    // sending its data, means its own
     const dataSet = dataContext
                       ? getDataSetByNameOrId(document, dataContext)
                       : type === kV2CaseTableType ? resolveDefaultDataContext(resources) : undefined
