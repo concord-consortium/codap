@@ -2,6 +2,7 @@ import { moveCasesNotification } from "../../models/data/data-set-notifications"
 import { toV2ItemIdValue } from "../../utilities/codap-utils"
 import { registerDIHandler } from "../data-interactive-handler"
 import { getV2ItemResult } from "../data-interactive-type-utils"
+import { withNoticesToRequester } from "../notification-requester"
 import { DIHandler, DIItemSearchNotify, DIResources, DIValues } from "../data-interactive-types"
 import {
   couldNotParseQueryResult, dataContextNotFoundResult, fieldRequiredResult, valuesRequiredResult
@@ -50,7 +51,9 @@ export const diItemSearchHandler: DIHandler = {
     if (!itemOrder) return fieldRequiredResult("Notify", "itemSearch", "itemOrder")
 
     const priorItemIds = Array.from(dataContext._itemIds)
-    dataContext.applyModelChange(() => {
+    // as in V2, where regrouping the cases sent moveCases with no requester (data_context.js:906), the
+    // requester is sent the moveCases too
+    withNoticesToRequester(["moveCases"], () => dataContext.applyModelChange(() => {
       const itemIds = itemSearch.map(({ __id__ }) => __id__)
       if (itemOrder === "first" || itemOrder === "last") {
         // Move all the items to the beginning or end. "first" anchors on the first item not being moved
@@ -84,7 +87,7 @@ export const diItemSearchHandler: DIHandler = {
         const moved = itemIds.length !== priorItemIds.length || itemIds.some((id, i) => id !== priorItemIds[i])
         if (moved) return moveCasesNotification(dataContext)
       }
-    })
+    }))
 
     return { success: true }
   }

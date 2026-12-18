@@ -161,9 +161,10 @@ converted; `TRUE` stays text. This is a deliberate difference.
 
 This resource takes no `notify` requests.
 
-`delete` notifies other plugins on `dataContextChangeNotice[<context>]` with `deleteCases`, whose
+`delete` notifies plugins on `dataContextChangeNotice[<context>]` with `deleteCases`, whose
 `cases` list every case removed from view, in every collection, parents first, as in v2. A parent
 that still has set-aside or filtered-out items is listed too, since those items have no cases.
+Whether the plugin that asked is sent it is provisional; see [your own changes](../notifications.md#receiving-them).
 
 ## Errors
 

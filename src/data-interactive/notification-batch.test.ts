@@ -77,6 +77,48 @@ describe("sendNotice", () => {
     expect(otherNotify).toHaveBeenCalledTimes(1)
   })
 
+  it("sends the excluded tile only the values meant for it, in a notice of its own", () => {
+    const callback = jest.fn()
+    const createCases = dataNotice("A", "createCases")
+    withNoticeBatch(() => {
+      sendNotice(notify, createCases, callback, undefined, "TILE", createCases.values)
+      sendNotice(notify, dataNotice("A", "createItems"), jest.fn(), undefined, "TILE", [])
+    })
+    expect(sent()).toEqual([
+      ["dataContextChangeNotice[A]", ["createCases", "createItems"], undefined, "TILE"],
+      ["dataContextChangeNotice[A]", ["createCases"], "TILE", undefined]
+    ])
+    // the excluded tile's reply isn't passed on, since the other tiles' reply already is
+    notify.mock.calls[1][1]({ success: true })
+    expect(callback).not.toHaveBeenCalled()
+
+    // outside a batch too
+    notify.mockClear()
+    const notice = { ...dataNotice("A", "updateCases"), values: [...dataNotice("A", "updateCases").values,
+                                                                ...createCases.values] }
+    sendNotice(notify, notice, jest.fn(), undefined, "TILE", createCases.values)
+    expect(sent()).toEqual([
+      ["dataContextChangeNotice[A]", ["updateCases", "createCases"], undefined, "TILE"],
+      ["dataContextChangeNotice[A]", ["createCases"], "TILE", undefined]
+    ])
+  })
+
+  it("sends every tile a notice whose values are all meant for the excluded tile", () => {
+    const callback = jest.fn()
+    const notice = dataNotice("A", "updateAttributes")
+    sendNotice(notify, notice, callback, undefined, "TILE", notice.values)
+    expect(sent()).toEqual([["dataContextChangeNotice[A]", ["updateAttributes"], undefined, undefined]])
+    notify.mock.calls[0][1]({ success: true })
+    expect(callback).toHaveBeenCalledWith({ success: true })
+  })
+
+  it("sends the excluded tile nothing more when the notice is for another tile", () => {
+    const notice = dataNotice("A", "createCases")
+    sendNotice(notify, { ...notice, values: [...notice.values, ...dataNotice("A", "createItems").values] },
+               jest.fn(), "OTHER", "TILE", notice.values)
+    expect(sent()).toEqual([["dataContextChangeNotice[A]", ["createCases", "createItems"], "OTHER", "TILE"]])
+  })
+
   it("sends the notices when the outermost batch ends, even if it throws", () => {
     beginNoticeBatch()
     try {
