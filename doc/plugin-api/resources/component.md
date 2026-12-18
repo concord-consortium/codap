@@ -350,11 +350,12 @@ A map's `geoRaster` is an object of its own:
 
 ### caseTable
 
-For `create`, `dataContext` names an existing data context. If it is omitted, CODAP shows a table
-for the plugin's [default data context](../README.md#the-default-data-context), or replies
-`dataContext required` if the plugin has none. v2 showed a table for every data context in the
-document; CODAP shows only the plugin's own. For `caseTable` only, CODAP also accepts the data
-context's name in `name` — a v2 compatibility shim that does not apply to `caseCard`.
+For `create`, `dataContext` names an existing data context. For `caseTable` only, CODAP also
+accepts the data context's name in `name` — a v2 compatibility shim that does not apply to
+`caseCard`. If neither is given, CODAP shows a table for the plugin's
+[default data context](../README.md#the-default-data-context), or replies `dataContext required`
+if the plugin has none. v2 showed a table for every data context in the document; CODAP shows only
+the plugin's own.
 
 <!-- BEGIN GENERATED: values-case-table source=V2CaseTable -->
 | Property | Type | | Declared in |
