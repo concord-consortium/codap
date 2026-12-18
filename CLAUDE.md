@@ -249,6 +249,10 @@ Set `debug` key in localStorage with space-separated flags:
 - `plugins` - logs plugin communication
 - `caseIds` - shows case IDs in table index column
 
+When driving CODAP in a browser for testing (local dev server, branch builds, or `/app/version/<tag>/` builds), add
+the `suppressUnsavedWarning` URL parameter (e.g. `?suppressUnsavedWarning=true`). Without it, an edited document's
+"Leave site?" prompt blocks reloading, navigating away and closing the tab, which leaves test tabs stuck open.
+
 ### File Naming Conventions
 - Components: `component-name.tsx`, `component-name.scss`
 - Models: `model-name.ts`, `model-name.test.ts`
