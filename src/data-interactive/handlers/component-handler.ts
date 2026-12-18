@@ -39,6 +39,7 @@ export type CreateOrShowTileFn = (type: string, options?: INewTileOptions) => Ma
 interface ICreateArgs {
   type: string  // v2 type
   values?: DIValues
+  resources: DIResources
 }
 
 // An existing tile that a create shows instead of making another (the guide; see showExistingTile)
@@ -110,7 +111,7 @@ export const diComponentHandler: DIHandler = {
     // check if there's a registered handler for this type
     const handler = diComponentHandlers.get(type)
     if (handler) {
-      const result = handler?.create({ type, values })
+      const result = handler?.create({ type, values, resources })
       if (isErrorResult(result)) return result
       if (result.showExisting) return showExistingTile(result.showExisting, type)
 

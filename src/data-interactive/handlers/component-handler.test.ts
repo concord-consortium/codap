@@ -110,6 +110,35 @@ describe("DataInteractive ComponentHandler", () => {
     })
   })
 
+  it("create caseTable with no dataContext shows a table for the plugin's default data context", () => {
+    // as Lab's interactives send after creating an unnamed data context and its items
+    const defaultDataContextLink = { dataContextId: dataset.id, setDataContextId: jest.fn() }
+    const result = handler.create!({ defaultDataContextLink }, { type: "caseTable" })
+    expect(result.success).toBe(true)
+    const tileId = toV3Id(kCaseTableIdPrefix, (result.values as DIComponentInfo).id!)
+    const tile = documentContent.tileMap.get(tileId)!
+    expect((tile.content as ICaseTableModel).data?.id).toBe(dataset.id)
+
+    // asking again shows the same table rather than adding another
+    const tileCount = documentContent.tileMap.size
+    expect(handler.create!({ defaultDataContextLink }, { type: "caseTable" }).success).toBe(true)
+    expect(documentContent.tileMap.size).toBe(tileCount)
+
+    // a table the user closed is shown again, as in V2
+    documentContent.toggleNonDestroyableTileVisibility(tileId)
+    expect(documentContent.isTileHidden(tileId)).toBe(true)
+    const result2 = handler.create!({ defaultDataContextLink }, { type: "caseTable" })
+    expect((result2.values as DIComponentInfo).id).toBe(toV2Id(tileId))
+    expect(documentContent.isTileHidden(tileId)).toBe(false)
+    expect(documentContent.tileMap.size).toBe(tileCount)
+
+    // a case card still needs its dataContext
+    expect(handler.create!({ defaultDataContextLink }, { type: "caseCard" }).success).toBe(false)
+
+    // a plugin with no default data context still needs a dataContext
+    expect(handler.create!({}, { type: "caseTable" }).success).toBe(false)
+  })
+
   it("update caseTable works", () => {
     const sharedDataSet = getSharedDataSets(documentContent)[0]
     const component = createOrShowTableOrCardForDataset(sharedDataSet, kCaseTableTileType)!
