@@ -226,13 +226,15 @@ export const CollectionModel = V2Model
     const groupKey = self.caseIdToGroupKeyMap.get(caseId)
     const caseGroup = groupKey ? self.caseGroupMap.get(groupKey) : undefined
     const childItemIds = caseGroup?.childItemIds.length ? caseGroup.childItemIds : undefined
-    return childItemIds?.sort().join()
+    // sort a copy; childItemIds keeps the items in data set order
+    return childItemIds && [...childItemIds].sort().join()
   },
   getPrevChildItemsToken(caseId: string) {
     const groupKey = self.prevCaseIdToGroupKeyMap?.get(caseId)
     const caseGroup = groupKey ? self.prevCaseGroupMap?.get(groupKey) : undefined
     const childItemIds = caseGroup?.childItemIds.length ? caseGroup.childItemIds : undefined
-    return childItemIds?.sort().join()
+    // sort a copy; childItemIds keeps the items in data set order
+    return childItemIds && [...childItemIds].sort().join()
   }
 }))
 .actions(self => ({

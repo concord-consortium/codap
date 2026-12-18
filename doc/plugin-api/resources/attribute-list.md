@@ -79,11 +79,12 @@ A response:
 
 **A selector with no resolvable collection returns an empty list instead of an error.** CODAP
 builds the attribute list from the collection the selector names. With no collection — omitted,
-or naming one that does not exist — it builds the list from nothing and replies
+or a name that matches none — it builds the list from nothing and replies
 `{"success": true, "values": []}`. A data context with fifty attributes reports zero, and the
 response is indistinguishable from a collection that genuinely has none.
 
 This is a known bug: v2 returned `Collection not found` here, which is the intended behavior.
+[A numeric segment](../quick-reference.md#selector-grammar) that matches no collection does fail.
 
 There is no selector that lists every attribute of a data context — read `collectionList` and ask
 for each collection in turn.
@@ -101,7 +102,9 @@ not; see [`attribute`](attribute.md#known-limitations). See
 |---|---|
 | `Collection not found` | The selector names no collection, or names one that does not exist |
 
-**CODAP does not return this error today** — it returns an empty list with `success: true`
+CODAP returns this error today only for
+[a numeric segment](../quick-reference.md#selector-grammar) that matches no collection. With no
+collection named, or a name that matches none, it returns an empty list with `success: true`
 instead. See [Known limitations](#known-limitations).
 
 ## See also

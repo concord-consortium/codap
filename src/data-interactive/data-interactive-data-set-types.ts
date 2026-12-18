@@ -94,6 +94,7 @@ export interface DIUpdateCase {
   values: DIRequestCaseValues
 }
 export interface DIUpdateCollection {
+  name?: string
   title?: string
   labels?: DICollectionLabels
 }

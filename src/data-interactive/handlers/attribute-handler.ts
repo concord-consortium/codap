@@ -7,6 +7,7 @@ import {
   createAttributesNotification, deleteCollectionNotification, removeAttributesNotification,
   updateAttributesNotification
 } from "../../models/data/data-set-notifications"
+import { getItemsDeletedWithAttribute } from "../../models/data/data-set-utils"
 import { IFreeTileLayout, isFreeTileRow } from "../../models/document/free-tile-row"
 import { getMetadataFromDataSet } from "../../models/shared/shared-data-utils"
 import { uiState } from "../../models/ui-state"
@@ -72,10 +73,12 @@ export const diAttributeHandler: DIHandler = {
     if (!dataContext) return dataContextNotFoundResult
 
     const attributeId = attribute.id
+    const deletedItemIds = getItemsDeletedWithAttribute(dataContext, attributeId)
     let removedCollectionId: string | undefined
     // as in V2, the requester is sent the deleteCollection for a collection that loses its last attribute,
     // but not the deleteAttributes (data_interactive_phone_handler.js:1043-1048)
     withNoticesToRequester(["deleteCollection"], () => dataContext.applyModelChange(() => {
+      if (deletedItemIds.length) dataContext.removeCases(deletedItemIds)
       removedCollectionId = dataContext.removeAttribute(attributeId)?.removedCollectionId
     }, {
       notify: () => {

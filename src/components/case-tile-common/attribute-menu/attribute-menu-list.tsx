@@ -5,11 +5,9 @@ import { useDataSetContext } from "../../../hooks/use-data-set-context"
 import { useDataSetMetadata } from "../../../hooks/use-data-set-metadata"
 import { useMenuItemScrollIntoView } from "../../../hooks/use-menu-item-scroll-into-view"
 import { logMessageWithReplacement, logStringifiedObjectMessage } from "../../../lib/log-message"
-import {
-  deleteCollectionNotification, dependentCasesNotification, hideAttributeNotification, removeAttributesNotification
-} from "../../../models/data/data-set-notifications"
-import { IAttributeChangeResult } from "../../../models/data/data-set-types"
+import { dependentCasesNotification, hideAttributeNotification } from "../../../models/data/data-set-notifications"
 import { sortItemsWithCustomUndoRedo } from "../../../models/data/data-set-undo"
+import { deleteAttributeFromTable } from "../../../models/data/data-set-utils"
 import { getTileModel } from "../../../models/tiles/tile-model"
 import { isFeatureEnabled } from "../../../models/feature-flags/feature-flag-manager"
 import { uiState } from "../../../models/ui-state"
@@ -231,24 +229,7 @@ const AttributeMenuListComponent = forwardRef<HTMLDivElement, IProps>(
         return allowAttributeDeletion(data, attribute)
       },
       handleClick: () => {
-        if (data && attribute) {
-          let result: IAttributeChangeResult | undefined
-          // instantiate values so they're captured by undo/redo patches
-          attribute.prepareSnapshot()
-          // delete the attribute
-          data.applyModelChange(() => {
-            result = data.removeAttribute(attributeId)
-          }, {
-            notify: () => {
-              const notifications = [removeAttributesNotification([attributeId], data)]
-              if (result?.removedCollectionId) notifications.unshift(deleteCollectionNotification(data))
-              return notifications
-            },
-            undoStringKey: "DG.Undo.caseTable.deleteAttribute",
-            redoStringKey: "DG.Redo.caseTable.deleteAttribute",
-            log: logMessageWithReplacement("Delete attribute %@", { name: attribute.name }, "data")
-          })
-        }
+        if (data && attribute) deleteAttributeFromTable(data, attribute)
       }
     }
   ]

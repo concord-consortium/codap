@@ -89,6 +89,19 @@ describe("setupRequestQueueProcessor", () => {
     actionDisposer()
   })
 
+  it("refuses each coalesced create whose numeric collection segment matches no collection", async () => {
+    const responses: DIRequestResponse[] = []
+    const itemCountBefore = dataset.items.length
+    const resource = `dataContext[${datasetName}].collection[99].item`
+    for (let i = 0; i < 3; ++i) {
+      const request = createItemRequest({ a1: "a", a2: "x", a3: i }, resource)
+      queue.push({ request, callback: r => responses.push(r) })
+    }
+    await jest.runAllTimersAsync()
+    expect(responses).toEqual(Array(3).fill({ success: false, values: { error: "Collection not found" } }))
+    expect(dataset.items.length).toBe(itemCountBefore)
+  })
+
   it("sends one createCases per collection, then one createItems, for a coalesced batch of creates", async () => {
     // an existing parent "m" with child "y"
     queue.push({ request: createItemRequest({ a1: "m", a2: "y", a3: 16 }), callback: () => null })

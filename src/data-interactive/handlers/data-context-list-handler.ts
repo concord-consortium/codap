@@ -16,7 +16,8 @@ export const diDataContextListHandler: DIHandler = {
         return {
           name: dataSet.name,
           guid: id,
-          title: dataSet._title,
+          // the title CODAP shows, as in V2 (data_interactive_phone_handler.js:297, data_context_record.js:51-56)
+          title: dataSet.displayTitle,
           id
         }
       })

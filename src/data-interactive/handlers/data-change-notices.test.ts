@@ -555,6 +555,43 @@ describe("API data changes send dataContextChangeNotice", () => {
     expect(changes()).toEqual([{ operation: "deleteCollection", result: { success: true } }])
   })
 
+  it("deleting the child-most collection sends no deleteCases for the items it deletes, as in V2", async () => {
+    await request("delete", "collection[collection3]")
+    expect(dataset.items.length).toBe(4)
+    expect(operations()).toEqual(["deleteCollection"])
+
+    // the same through its last attribute
+    broadcastSpy.mockClear()
+    await request("delete", "collection[collection2].attribute[a2]")
+    expect(dataset.items.length).toBe(2)
+    expect(operations()).toEqual(["deleteCollection", "deleteAttributes"])
+  })
+
+  it("create with an existing collection's name notifies only the attributes it creates or changes", async () => {
+    await request("create", "collection", { name: "collection3", attributes: [{ name: "a3" }] })
+    expect(operations()).toEqual([])
+
+    broadcastSpy.mockClear()
+    await request("create", "collection",
+      { name: "collection3", attributes: [{ name: "a5" }, { name: "a3", unit: "m" }, { name: "a4" }] })
+    expect(operations()).toEqual(["createAttributes", "updateAttributes"])
+    const [created, updated] = changes()
+    expect(created.result.attrs.map((attr: any) => attr.name)).toEqual(["a5"])
+    expect(updated.result.attrs.map((attr: any) => attr.name)).toEqual(["a3"])
+  })
+
+  it("update collection with name renames it, trimmed, and ignores an empty or unchanged name", async () => {
+    await request("update", "collection[collection1]", { name: " First " })
+    expect(operations()).toEqual(["updateCollection"])
+    expect(changes()[0].result.properties).toEqual({ name: "First", title: "First" })
+
+    broadcastSpy.mockClear()
+    await request("update", "collection[First]", { name: "First" })
+    await request("update", "collection[First]", { name: "  " })
+    expect(operations()).toEqual([])
+    expect(dataset.collections[0].name).toBe("First")
+  })
+
   it("update collection sends updateCollection when something changes", async () => {
     await request("update", "collection[collection1]", { title: "First" })
     expect(operations()).toEqual(["updateCollection"])
