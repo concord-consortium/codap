@@ -114,8 +114,8 @@ function validateInput(values: DIValues | undefined, sliderModel?: ISliderModel)
   }
 
   if (animationRate != null) {
-    // as for multipleOf; a rate that isn't finite, or of 0, can't animate. Taken as positive, as
-    // setAnimationRate does for the inspector
+    // a number or text that reads as one, other than 0 (a rate of 0 can't animate); taken as
+    // positive, as setAnimationRate does for the inspector
     const _animationRate = toGlobalValue(animationRate)
     if (_animationRate == null || _animationRate === 0) {
       return {error: errorResult(t("V3.DI.Error.valueNotNonZeroNumber", { vars: ["animationRate"] }))}

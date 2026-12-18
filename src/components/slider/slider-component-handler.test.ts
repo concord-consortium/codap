@@ -432,7 +432,6 @@ describe("Slider ComponentHandler", () => {
 
   test("create and update take bounds and an animation rate only as finite numbers", () => {
     const globalValueName = createGlobalValue("boundedGlobal", 1)
-    // a bound that isn't finite would be saved as null, and the document would then fail to load
     for (const values of [{ lowerBound: Infinity, upperBound: 10 }, { lowerBound: 0, upperBound: NaN },
                           { lowerBound: "abc", upperBound: 10 }, { animationRate: 0 }, { animationRate: NaN }]) {
       const tileCount = documentContent.tileMap.size
