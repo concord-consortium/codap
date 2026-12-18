@@ -172,6 +172,20 @@ describe("App initialization with a `di` URL", () => {
     Logger.resetForTesting()
   })
 
+  it("loads the requested plugin with lang and locale from the start", async () => {
+    setUrlParams(`?di=${kPluginUrl}`)
+    render(<App/>)
+
+    await waitFor(() => expect(appState.document.content?.getTilesOfType(kWebViewTileType)).toHaveLength(1))
+    const tile = appState.document.content?.getTilesOfType(kWebViewTileType)[0]
+    pluginTileId = tile?.id
+    const webView = tile?.content
+    expect(isWebViewModel(webView) && webView.url).toBe(kPluginUrl)
+    // so it isn't reloaded with them when it connects, as in V2, where it was a game view
+    expect(isWebViewModel(webView) && webView.isPluginCandidate).toBe(true)
+    expect(isWebViewModel(webView) && webView.needsLocaleReload).toBe(true)
+  })
+
   it("completes initialization when the document already shows the requested plugin", async () => {
     // the document already contains the plugin that the `di` URL parameter asks for
     const tile = appState.document.content?.createTile?.(kWebViewTileType)

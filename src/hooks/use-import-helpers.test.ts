@@ -1,5 +1,7 @@
 import { renderHook } from "@testing-library/react"
+import "../components/web-view/web-view-registration"
 import { kWebViewTileType } from "../components/web-view/web-view-defs"
+import { isWebViewModel } from "../components/web-view/web-view-model"
 import { appState } from "../models/app-state"
 import { getDropPriority, useImportHelpers } from "./use-import-helpers"
 
@@ -113,5 +115,21 @@ describe("useImportHelpers loadWebView URL scheme guard", () => {
 
     createSpy.mockRestore()
     alertSpy.mockRestore()
+  })
+
+  it("loads a dropped URL as a possible plugin, with lang and locale from the start", () => {
+    const { result } = renderImportHelpers()
+    const content = appState.document.content!
+    const tileCount = content.tileMap.size
+
+    result.current.handleUrlImported("https://example.com/plugin/index.html")
+
+    const tiles = content.getTilesOfType(kWebViewTileType)
+    expect(content.tileMap.size).toBe(tileCount + 1)
+    const webView = tiles[tiles.length - 1].content
+    expect(isWebViewModel(webView) && webView.isPluginCandidate).toBe(true)
+    // so it isn't reloaded with them when it connects
+    expect(isWebViewModel(webView) && webView.needsLocaleReload).toBe(true)
+    content.deleteTile(tiles[tiles.length - 1].id)
   })
 })
