@@ -254,7 +254,7 @@ as a test might, shows nowhere. Tests that need the logo set it with
 
 The header logo uses the cloud-file-manager's `secondaryLogo` option, which first
 shipped in its `2.4.0-pre.1` prerelease (npm's `next` tag). `package.json` pins
-that prerelease exactly, with no `~` or `^`, until a cloud-file-manager release
+a 2.4.0 prerelease exactly, with no `~` or `^`, until a cloud-file-manager release
 that includes the option replaces it.
 
 On a partner link with an applied config, the welcome view doesn't open when
@@ -314,19 +314,23 @@ The production and staging release workflows promote `partner-lms-demo-top.html`
 
 `partner-config.html` is where Concord staff make and edit partner configs: sign in
 with the Learn Portal, pick one of your configs, edit it in a form built from the
-registry, open it in CODAP and copy a partner link. The code is in
-`src/partner-config/`, built as its own webpack entry with plain React, native
+registry, open it in CODAP or in the mock partner LMS page, and copy a partner
+link. The code is in `src/partner-config/`, built as its own webpack entry with plain React, native
 controls and its own styles (no Chakra or MobX), so it bundles none of CODAP. It
 imports only `partner-environment.ts`, `partner-setting-values.ts`,
 `partner-settings-manifest.ts` and the registry, never CODAP's app modules. It uses the token service and S3 client that
 CODAP already bundles through the cloud-file-manager, so `oss-libraries.json`
 already lists them; a library only this page used would be added to it.
 
-| Page | Portal | Configs | Open |
-| --- | --- | --- | --- |
-| `/app/partner-config/` | `learn.concord.org` | production | `/app/?partner=<id>` |
-| `/app/partner-config-staging/` | `learn.portal.staging.concord.org` | staging | `/app/staging?partner=<id>` |
-| `/app/branch/<name>/partner-config.html`, the dev server | `learn.portal.staging.concord.org` | staging | that build's `index.html?partner=<id>` |
+| Page | Portal | Configs | Open in CODAP | Open in mock LMS page |
+| --- | --- | --- | --- | --- |
+| `/app/partner-config/` | `learn.concord.org` | production | `/app/?partner=<id>` | `/app/partner-lms-demo/?partner=<id>` |
+| `/app/partner-config-staging/` | `learn.portal.staging.concord.org` | staging | `/app/staging?partner=<id>` | `/app/partner-lms-demo-staging/?partner=<id>` |
+| `/app/branch/<name>/partner-config.html`, the dev server | `learn.portal.staging.concord.org` | staging | that build's `index.html?partner=<id>` | that build's `partner-lms-demo.html?partner=<id>` |
+
+Both addresses come from `getPageBesidePage` in `partner-environment.ts`, which the
+mock page also uses to find its CODAP, so each page opens the copy deployed with it,
+which reads the same environment's configs.
 
 The environment comes from `getPartnerEnvironment` on the page's own address, with
 no override. The page won't run with a `token-service-url` parameter, since the
@@ -392,17 +396,50 @@ description to anyone without signing in, and every `config.json` and logo can b
 read publicly. Nothing in a config, its name or its description should identify a
 prospect during sales conversations.
 
+### Document links
+
+A document link is the document's file address. Sharing a document in CODAP gives
+a link to CODAP (`https://codap.concord.org/app/?v=3#shared=<ref>`), not to the
+document, and CODAP fails to load it as one. The page's share-link handling is in
+`src/partner-config/share-links.ts`, and it is the page's alone: CODAP itself still
+accepts a share link as a valid https link.
+
+When a link from the Share dialog is pasted, dropped or autofilled into a
+document's link, the page replaces it with the document's file address and
+announces the change. A link counts when it is on a `concord.org` host and carries
+a `#shared=`, `documentId` or `wrappedInteractive` parameter, or is embed code whose
+iframe `src` is such a link; embed code for any other page gets the ordinary
+message for a link that isn't one. A link typed a
+character at a time is left alone, since part of one can name another document.
+
+The page reads `<ref>` the way the cloud-file-manager does. It is either the file
+address (`https://cfm-shared.concord.org/<id>/file.json`) or, for a document shared
+through the old document store, a numeric id, which becomes the
+cloud-file-manager's own address for it,
+`https://models-resources.concord.org/legacy-document-store/<id>` (a redirect to
+the file). The Share dialog's embed code and its LARA and Interactive API links
+(`?documentId=<ref>`, possibly inside `?wrappedInteractive=`) are read the same way.
+
+A share link already saved in a config, or one that names no file this way, is
+flagged and blocks saving. The message gives the file address to use when the link
+names one. The page never rewrites a loaded value.
+
+The file is a copy of the document as last shared: it changes only when the author
+updates the shared view in CODAP, and turning sharing off deletes it.
+
 ### Copy link and pinned versions
 
-Open and Copy link act on the saved config, so both are disabled while there are
-unsaved changes. On the production page, Copy link can pin a CODAP version: the
+Open in CODAP, Open in mock LMS page and Copy link act on the saved config, so all
+three are disabled while there are unsaved changes. A config the page can't read
+offers no mock LMS page, which would show nothing of it. The pinned version applies
+only to Copy link. On the production page, Copy link can pin a CODAP version: the
 link becomes `/app/version/<tag>/?partner=<id>`, and before copying it the page
 reads that version's settings manifest and warns, offering Copy anyway, when it
 can't read the manifest (as for a version that predates partner configs), or the
 version doesn't accept the config's version, or lacks a
 setting the config uses, reads it as another type, or would drop its value. On
 other pages, and for a config the page can't read, there is no version field and
-the link is Open's address.
+the link is Open in CODAP's address.
 
 ### Setup in each environment
 

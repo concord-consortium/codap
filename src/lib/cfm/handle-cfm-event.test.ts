@@ -3,7 +3,11 @@ import {
   ClientEventCallback, CloudFileManagerClient, CloudFileManagerClientEvent
 } from "@concord-consortium/cloud-file-manager"
 import { getSnapshot } from "mobx-state-tree"
+import "../../components/web-view/web-view-registration"
+import { kWebViewTileType } from "../../components/web-view/web-view-defs"
+import { diInteractiveFrameHandler } from "../../data-interactive/handlers/interactive-frame-handler"
 import { appState } from "../../models/app-state"
+import { TreeManagerType } from "../../models/history/tree-manager"
 import { uiState } from "../../models/ui-state"
 import { createCodapDocument, isCodapDocument } from "../../models/codap/create-codap-document"
 import { ICodapV2DocumentJson } from "../../v2/codap-v2-types"
@@ -89,6 +93,82 @@ describe("handleCFMEvent", () => {
     expect(isCodapDocument(contentArg)).toBe(true)
 
     expect(contentArg.metadata.shared).toEqual(mockSharingInfo)
+  })
+
+  describe("savedFile", () => {
+    // An unedited document's revisionId is "", which snapshots leave out, so give it one
+    let treeManager: TreeManagerType
+    let originalRevisionId: string
+    beforeEach(() => {
+      treeManager = appState.document.treeManagerAPI as TreeManagerType
+      originalRevisionId = treeManager.revisionId
+      treeManager.setRevisionId("saved-revision")
+    })
+    afterEach(() => {
+      treeManager.setRevisionId(originalRevisionId)
+    })
+
+    // Runs getContent and returns the content it produced, as the CFM does when a save starts
+    async function getContent() {
+      const getContentEvent = { type: "getContent", callback: jest.fn() }
+      await handleCFMEvent({} as CloudFileManagerClient, getContentEvent as unknown as CloudFileManagerClientEvent)
+      return getContentEvent.callback.mock.calls[0][0]
+    }
+
+    // Runs savedFile with that content, as the CFM does when the save completes, and returns the dirty mock
+    async function savedFile(content: unknown) {
+      const dirty = jest.fn()
+      const savedFileEvent = { type: "savedFile", data: { content } }
+      await handleCFMEvent({ dirty } as unknown as CloudFileManagerClient,
+        savedFileEvent as unknown as CloudFileManagerClientEvent)
+      return dirty
+    }
+
+    // A whole save. duringSave runs while the save is in progress.
+    async function save(duringSave?: () => void) {
+      const content = await getContent()
+      duringSave?.()
+      return savedFile(content)
+    }
+
+    it("leaves the document clean when nothing changed during the save", async () => {
+      expect(await save()).not.toHaveBeenCalled()
+    })
+
+    it("marks the document dirty again when the document changed during the save", async () => {
+      expect(await save(() => treeManager.setRevisionId("changed-during-save"))).toHaveBeenCalledWith(true)
+    })
+
+    it("marks the document dirty again when a plugin sends dirty: true during the save", async () => {
+      const tile = appState.document.content!.createOrShowTile(kWebViewTileType)!
+      try {
+        const dirty = await save(() => {
+          const result = diInteractiveFrameHandler.notify?.({ interactiveFrame: tile }, { dirty: true })
+          expect(result?.success).toBe(true)
+        })
+        expect(dirty).toHaveBeenCalledWith(true)
+
+        // once that change is saved, the document stays clean
+        expect(await save()).not.toHaveBeenCalled()
+      } finally {
+        appState.document.content!.deleteTile(tile.id)
+      }
+    })
+
+    it("marks the document dirty again for each save whose snapshot preceded a plugin's dirty: true", async () => {
+      const tile = appState.document.content!.createOrShowTile(kWebViewTileType)!
+      try {
+        const first = await getContent()
+        const second = await getContent()
+        diInteractiveFrameHandler.notify?.({ interactiveFrame: tile }, { dirty: true })
+
+        expect(await savedFile(first)).toHaveBeenCalledWith(true)
+        // completing the first save doesn't make the second snapshot look current
+        expect(await savedFile(second)).toHaveBeenCalledWith(true)
+      } finally {
+        appState.document.content!.deleteTile(tile.id)
+      }
+    })
   })
 
   it("handles the sharedFile message", async () => {

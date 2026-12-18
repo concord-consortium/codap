@@ -4,7 +4,7 @@ import { IDataSet } from "../../models/data/data-set"
 import { setSelectedCases } from "../../models/data/data-set-utils"
 import { featureFlagManager } from "../../models/feature-flags/feature-flag-manager"
 import { SliderInspector } from "./slider-inspector"
-import { setupSliderAndData } from "./slider-test-utils"
+import { setupSliderAndData, spySliderEvents } from "./slider-test-utils"
 
 describe("SliderInspector", () => {
   afterEach(() => {
@@ -76,6 +76,20 @@ describe("SliderInspector", () => {
       await userEvent.click(screen.getByTestId(testId))
       expect(slider.ownsSelection).toBe(true)
       expect(selectedA3(dataSet)).toEqual([2, 3, 4])
+    })
+
+    it("logs resuming and notifies plugins only when the slider was paused", async () => {
+      const { content, tile, slider } = await setupPausedSelectionSlider()
+      render(<SliderInspector tile={tile} show={true}/>)
+      const events = spySliderEvents(content)
+      await userEvent.click(screen.getByTestId("slider-values-button"))
+      expect(events.logs().map(({ message }) => message))
+        .toEqual([`sliderResumeSelection: { "name": "${slider.name}", "range": [2, 4] }`])
+      expect(events.notices()).toEqual([expect.objectContaining({ operation: "resume slider selection" })])
+      events.clear()
+      fireEvent.pointerDown(palette(), { button: 0, isPrimary: true })
+      expect(events.logs()).toEqual([])
+      expect(events.notices()).toEqual([])
     })
 
     it("resumes when an inspector button is activated by keyboard", async () => {

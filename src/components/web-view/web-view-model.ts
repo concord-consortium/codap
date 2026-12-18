@@ -27,9 +27,10 @@ export const WebPageModel = types.model("WebPageModel", {
   url: types.maybe(types.string)
 })
 
-function clampPageIndex(index: number, pageCount = 0): number {
+// a plugin's index may not be a number; one that isn't is the first page
+export function clampPageIndex(index: number, pageCount = 0): number {
   const maxIndex = Math.max(0, pageCount - 1)
-  return Math.max(0, Math.min(index, maxIndex))
+  return Number.isFinite(index) ? Math.max(0, Math.min(Math.trunc(index), maxIndex)) : 0
 }
 
 export const WebViewModel = TileContentModel
@@ -86,8 +87,9 @@ export const WebViewModel = TileContentModel
     const guideIndex = getGuideIndex()
     if (guideIndex != null && newSnap.subType === "guide" && newSnap.pageIndex !== guideIndex) {
       const pageIndex = clampPageIndex(guideIndex, newSnap.pages?.length)
-      const pageUrl = newSnap.pages?.[pageIndex]?.url
-      newSnap = { ...newSnap, pageIndex, url: pageUrl ?? newSnap.url }
+      // as in setGuidePageIndex, the page's URL wins, even when it has none; a guide with no pages keeps its own
+      const pageUrl = newSnap.pages?.length ? newSnap.pages[pageIndex]?.url ?? "" : newSnap.url
+      newSnap = { ...newSnap, pageIndex, url: pageUrl }
     }
     return newSnap
   })
@@ -182,17 +184,19 @@ export const WebViewModel = TileContentModel
     setHandlesLocaleChange(value: boolean) {
       self.handlesLocaleChange = value
     },
+    // a guide with no pages shows its own URL, which these leave alone
     setGuidePageIndex(index: number) {
-      if (self.subType === "guide") {
+      if (self.subType === "guide" && self.pages.length > 0) {
         self.pageIndex = clampPageIndex(index, self.pages.length)
         self.url = self.pages[self.pageIndex]?.url || ""
       }
     },
     setGuidePages(pages: Array<{ title?: string, url?: string }>) {
       if (self.subType === "guide") {
+        const hadPages = self.pages.length > 0
         self.pages.replace(pages.map(p => ({ title: p.title, url: p.url })))
         self.pageIndex = clampPageIndex(self.pageIndex, self.pages.length)
-        self.url = self.pages[self.pageIndex]?.url || ""
+        if (hadPages || self.pages.length > 0) self.url = self.pages[self.pageIndex]?.url || ""
       }
     },
     setPluginCandidate(isPlugin: boolean) {

@@ -18,6 +18,7 @@ import { DIHandler, DIResources, DIValues } from "../data-interactive-types"
 import { DIUpdateDataContext, DIDataContext, DINotifyDataContext } from "../data-interactive-data-set-types"
 import { basicDataSetInfo, convertDataSetToV2, getV2SetAsideItems } from "../data-interactive-type-utils"
 import { getAttribute, getCaseValues } from "../data-interactive-utils"
+import { withNoticesToRequester } from "../notification-requester"
 import { findTileFromNameOrId } from "../resource-parser-utils"
 import { createCollection } from "./di-handler-utils"
 import { attributeNotFoundResult, dataContextNotFoundResult, errorResult, fieldRequiredResult } from "./di-results"
@@ -100,10 +101,13 @@ export const diDataContextHandler: DIHandler = {
     if (!request) return requestRequiredResult
 
     const successResult = { success: true as const, values: {} }
+    // As in V2, the requester is sent the deleteCases for the cases it sets aside (data_context.js:1286), and
+    // the createCases and selectCases for those it restores (data_context.js:3037-3051)
     if (request === "setAside") {
       if (operation === "restore") {
         const v3CaseIDs = caseIDs?.map(caseID => toV3CaseId(caseID))
-        restoreSetAsideCases(dataContext, v3CaseIDs, false)
+        withNoticesToRequester(["createCases", "selectCases"],
+          () => restoreSetAsideCases(dataContext, v3CaseIDs, false))
         return successResult
 
       } else {
@@ -111,16 +115,17 @@ export const diDataContextHandler: DIHandler = {
         const v3CaseIds = caseIDs.map(caseId => toV3CaseId(caseId))
 
         if (operation === "replace") {
-          replaceSetAsideCases(dataContext, v3CaseIds)
+          withNoticesToRequester(["createCases", "deleteCases", "selectCases"],
+            () => replaceSetAsideCases(dataContext, v3CaseIds))
         } else {
-          addSetAsideCases(dataContext, v3CaseIds, false)
+          withNoticesToRequester(["deleteCases"], () => addSetAsideCases(dataContext, v3CaseIds, false))
         }
 
         return successResult
       }
 
     } else if (request.toLowerCase() === "restoresetasides") {
-      restoreSetAsideCases(dataContext, undefined, false)
+      withNoticesToRequester(["createCases", "selectCases"], () => restoreSetAsideCases(dataContext, undefined, false))
       return successResult
 
     } else {
@@ -156,10 +161,12 @@ export const diDataContextHandler: DIHandler = {
         const attribute = getAttribute(`${attr}`, dataContext)
         if (!attribute) return attributeNotFoundResult
 
-        dataContext.applyModelChange(() => {
+        // as in V2, where the case table's refresh sent moveCases with no requester
+        // (case_table_controller.js:1023-1040), the requester is sent the moveCases too
+        withNoticesToRequester(["moveCases"], () => dataContext.applyModelChange(() => {
           const direction = isDescending ? "descending" : "ascending"
           sortItemsWithCustomUndoRedo(dataContext, attribute.id, direction)
-        })
+        }))
       }
 
       if (rerandomize) {

@@ -125,10 +125,19 @@ describe("AttributeFormulaAdapter", () => {
       expect([3, 4].map(i => ciAttr.numValue(i))).toEqual([2, 2])
     })
 
-    it("skips results that match the case's first item when forceWrite isn't set", () => {
+    it("writes the stale items of a parent case whose first item matches when forceWrite isn't set", () => {
+      const { adapter, ciAttr, context, extraMetadata } = getStaleParentCaseEnv()
+      expect(adapter.recalculateFormula(context, extraMetadata, "ALL_CASES")).toBe(true)
+      expect([0, 1, 2, 3, 4].map(i => ciAttr.numValue(i))).toEqual([1, 1, 1, 2, 2])
+    })
+
+    it("writes nothing and reports no change when every item matches", () => {
       const { adapter, ciAttr, context, extraMetadata } = getStaleParentCaseEnv()
       adapter.recalculateFormula(context, extraMetadata, "ALL_CASES")
-      expect([0, 1, 2, 3, 4].map(i => ciAttr.numValue(i))).toEqual([1, 99, 98, 2, 97])
+      const setValues = jest.spyOn(context.dataSet, "setComputedCaseValues")
+      expect(adapter.recalculateFormula(context, extraMetadata, "ALL_CASES")).toBe(false)
+      expect(setValues).not.toHaveBeenCalled()
+      expect([0, 1, 2, 3, 4].map(i => ciAttr.numValue(i))).toEqual([1, 1, 1, 2, 2])
     })
   })
 

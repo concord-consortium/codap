@@ -133,6 +133,7 @@ the string is what reaches your plugin.
 | Error | Prebuilt result |
 |---|---|
 | `<value> must be a number or a string.` | — |
+| `<value> must be a number other than 0.` | — |
 | `<value> must be a number.` | — |
 | `<value> must be a string.` | — |
 | `<value> must be an array.` | — |
@@ -166,7 +167,7 @@ the string is what reaches your plugin.
 | `DataDisplay not found` | `dataDisplayNotFoundResult` |
 | `DataSetMetadata not found for <value>` | — |
 | `Document content not found` | — |
-| `Failed to download and import CSV: <url>` | — |
+| `Failed to parse image data uri: <value>` | — |
 | `Global not found: <value>` | — |
 | `Interactive Frame not found` | `noInteractiveFrameResult` |
 | `Interactive frame content not found` | — |
@@ -198,6 +199,7 @@ the string is what reaches your plugin.
 | `global values must be numbers` | — |
 | `globals must have unique names` | — |
 | `id or clientId required` | — |
+| `items must be an array of objects whose itemTitle and url are strings` | — |
 | `missing global or value` | — |
 | `monitor id required` | — |
 | `not implemented (yet)` | `diNotImplementedYetResult` |

@@ -9,8 +9,18 @@ import { IDataSet } from "./data-set"
 import { getDataSetNotificationAdapter } from "./data-set-notification-adapter"
 import { ICase } from "./data-set-types"
 
+// The operations of the data context change notices CODAP sends (dataContextChangeNotice[<context>], plus the
+// documentChangeNotice ones a data context's creation and deletion send)
+export type DataContextChangeOperation =
+  "dataContextCountChanged" | "dataContextDeleted" | "updateDataContext" |
+  "createCollection" | "deleteCollection" | "updateCollection" |
+  "createAttributes" | "deleteAttributes" | "updateAttributes" | "moveAttribute" |
+  "hideAttributes" | "unhideAttributes" | "showAttributes" |
+  "createCases" | "updateCases" | "deleteCases" | "moveCases" | "selectCases" | "dependentCases" |
+  "createItems" | "updateItems" | "deleteItems"
+
 function dataSetNotification(
-  operation: string, result?: any, dataSet?: IDataSet, callback?: (result: any) => void,
+  operation: DataContextChangeOperation, result?: any, dataSet?: IDataSet, callback?: (result: any) => void,
   extraValues?: Record<string, any>
 ) {
   const resource = dataSet ? dataContextChangeNoticeResource(dataSet.name) : `documentChangeNotice`
@@ -62,7 +72,7 @@ export function updateCollectionNotification(collection?: ICollectionModel, data
 }
 
 function attributeNotification(
-  operation: string, data?: IDataSet, attrIDs?: string[], attrs?: IAttribute[]
+  operation: DataContextChangeOperation, data?: IDataSet, attrIDs?: string[], attrs?: IAttribute[]
 ) {
   const adapter = getDataSetNotificationAdapter()
   const result = {
@@ -77,7 +87,10 @@ export function createAttributesNotification(attrs: IAttribute[], data?: IDataSe
   return attributeNotification("createAttributes", data, attrs.map(attr => attr.id), attrs)
 }
 
-export function hideAttributeNotification(attrIDs: string[], data?: IDataSet, operation: string = "hideAttributes") {
+export function hideAttributeNotification(
+  attrIDs: string[], data?: IDataSet,
+  operation: "hideAttributes" | "unhideAttributes" | "showAttributes" = "hideAttributes"
+) {
   return attributeNotification(operation, data, attrIDs)
 }
 

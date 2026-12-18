@@ -1,4 +1,5 @@
 import { changeSliderValueNotification } from "./slider-notifications"
+import { ISliderState } from "./slider-state"
 
 const v2Id = 66001
 // V2 component-resource notifications carry the SC class name (`DG.SliderView`) in
@@ -19,10 +20,12 @@ jest.mock("../../models/tiles/tile-notifications", () => ({
   })
 }))
 
+const stateWithValue = (value: number) => ({ value } as ISliderState)
+
 describe("changeSliderValueNotification", () => {
   it("emits a 'change slider value' notification with `to: value` for slider tiles", () => {
     const tile = { id: "SLIDER1", content: { type: "CodapSlider" } } as any
-    const notification = changeSliderValueNotification(tile, 3.14)
+    const notification = changeSliderValueNotification(tile, stateWithValue(3.14))
     expect(notification?.message.action).toBe("notify")
     expect(notification?.message.resource).toBe("component")
     expect(notification?.message.values.operation).toBe("change slider value")
@@ -34,23 +37,16 @@ describe("changeSliderValueNotification", () => {
 
   it("includes `to: 0` (not omitted) when value is zero", () => {
     const tile = { id: "SLIDER1", content: { type: "CodapSlider" } } as any
-    const notification = changeSliderValueNotification(tile, 0)
+    const notification = changeSliderValueNotification(tile, stateWithValue(0))
     expect(notification?.message.values.to).toBe(0)
-  })
-
-  it("omits `to` when no value is provided", () => {
-    const tile = { id: "SLIDER1", content: { type: "CodapSlider" } } as any
-    const notification = changeSliderValueNotification(tile)
-    expect(notification?.message.values.operation).toBe("change slider value")
-    expect(notification?.message.values.to).toBeUndefined()
   })
 
   it("returns undefined for non-slider tiles (e.g. graph)", () => {
     const graphTile = { id: "GRAPH1", content: { type: "Graph" } } as any
-    expect(changeSliderValueNotification(graphTile, 3.14)).toBeUndefined()
+    expect(changeSliderValueNotification(graphTile, stateWithValue(3.14))).toBeUndefined()
   })
 
   it("returns undefined when no tile is provided", () => {
-    expect(changeSliderValueNotification(undefined, 3.14)).toBeUndefined()
+    expect(changeSliderValueNotification(undefined, stateWithValue(3.14))).toBeUndefined()
   })
 })

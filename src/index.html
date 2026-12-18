@@ -19,6 +19,13 @@
       Create or add to a web project, and save. This will generate the link to use here.
     -->
     <link href="https://use.typekit.net/ckm7htd.css" rel="stylesheet" >
+    <!--
+      V8 (Chrome, Edge) keeps only 10 stack frames by default, which can cut off the caller of a
+      reported error. Set before any other script so it applies to every error the page creates.
+    -->
+    <script>
+      Error.stackTraceLimit = 50;
+    </script>
     <!-- Rollbar error reporting - must come before other scripts so it can catch their errors -->
     <!-- This script uses ES5 syntax so it runs on older browsers -->
     <script>
@@ -87,16 +94,18 @@
       (function() {
         var isSupported = false;
         try {
-          // Test for ES2020 features: optional chaining and nullish coalescing
-          // These are syntax features that will throw SyntaxError in older browsers
-          new Function('var obj = {}; return obj?.foo ?? "default"')();
-          isSupported = true;
+          // Tests the newest features CODAP needs: ES2022 private methods and `#x in obj` (Chrome 91, Firefox 90,
+          // Safari 15) and CSS cascade layers (Chrome 99, Firefox 97, Safari 15.4). Keep the versions in the
+          // message below in step with these tests and with browserslist in package.json.
+          new Function('class A { #x = 1; #m() { return this.#x } static has(o) { return #x in o } }' +
+            'var a = null; a ??= A.has(new A()); return a')();
+          isSupported = typeof CSSLayerBlockRule === "function";
         } catch (e) {
           isSupported = false;
         }
 
         if (!isSupported) {
-          // Replace the entire document to prevent the ES2020 bundle from loading
+          // Replace the entire document to prevent the bundle from loading
           var html = [
             '<!DOCTYPE html>',
             '<html lang="en" style="height: 100%;">',
@@ -119,13 +128,13 @@
             '<body>',
             '<div class="container">',
             '<h1>Browser Not Supported</h1>',
-            '<p>CODAP requires a modern browser with ES2020 support. Your current browser does not meet the minimum requirements.</p>',
+            '<p>CODAP requires a more recent browser than the one you are using.</p>',
             '<p>Please update your browser to the latest version, or try one of these browsers:</p>',
             '<ul>',
-            '<li>Google Chrome (version 80 or later)</li>',
-            '<li>Mozilla Firefox (version 74 or later)</li>',
-            '<li>Microsoft Edge (version 80 or later)</li>',
-            '<li>Safari (version 13.1 or later)</li>',
+            '<li>Google Chrome (version 103 or later)</li>',
+            '<li>Mozilla Firefox (version 115 or later)</li>',
+            '<li>Microsoft Edge (version 103 or later)</li>',
+            '<li>Safari (version 15.4 or later, including on iPad and iPhone)</li>',
             '</ul>',
             '<p class="footer">For more information, visit <a href="https://codap.concord.org/help/faqs/">codap.concord.org</a></p>',
             '</div>',

@@ -26,6 +26,10 @@ export const kDefaultDateMultipleOfUnit = "day"
 // values are translation string keys; indices are v2 values
 export const AnimationModes = ["nonStop", "onceOnly"] as const
 export type AnimationMode = typeof AnimationModes[number]
+
+// why playback stopped: the play/stop button, a once-only run reaching its end, the user changing the value or
+// range, a selection slider pausing, or a range slider losing its attribute (its prompt replaces the thumb)
+export type SliderStopReason = "button" | "end" | "userChange" | "paused" | "unbound"
 export const kDefaultAnimationMode = "onceOnly"
 
 export const kDefaultAnimationRate = 20 // frames/second

@@ -49,6 +49,17 @@ export class FormulaManager implements IFormulaManager {
   // otherwise propagate back into a formula that is already higher in the call stack.
   recalculatingFormulas = new Set<string>()
 
+  // Plugins are sent a dependentCases notice for each data set whose formula values changed because something they
+  // depend on changed (a global value, a case value, a lookup into another data set, boundary data, the case
+  // hierarchy), as in V2 (data_context.js notifyInvalidationResult). Recalculations made when a formula is created,
+  // edited or loaded, or rerandomized, send none: those changes send their own notices, and loading sends none.
+  // The notices are held until the next animation frame, so a slider drag sends at most one a frame per data set.
+  dependentCasesHandler?: (dataSet: IDataSet) => void
+  // greater than zero while recalculations that should send dependentCases notices are running
+  dependentCasesDepth = 0
+  pendingDependentCasesIds = new Set<string>()
+  isDependentCasesFlushScheduled = false
+
   @observable
   areAdaptersInitialized = false
 
@@ -100,7 +111,46 @@ export class FormulaManager implements IFormulaManager {
     this.hierarchyDisposers.get(dataSetId)?.()
     this.hierarchyDisposers.delete(dataSetId)
     this.hierarchyFormulaVersions.delete(dataSetId)
+    this.pendingDependentCasesIds.delete(dataSetId)
     this.dataSets.delete(dataSetId)
+  }
+
+  setDependentCasesHandler(handler?: (dataSet: IDataSet) => void) {
+    this.dependentCasesHandler = handler
+  }
+
+  // Runs recalculations whose value changes plugins should be told about (see dependentCasesHandler).
+  withDependentCasesNotices(fn: () => void) {
+    ++this.dependentCasesDepth
+    try {
+      fn()
+    } finally {
+      --this.dependentCasesDepth
+    }
+  }
+
+  noteFormulaValuesChanged(dataSetId: string) {
+    if (!this.dependentCasesDepth || !this.dependentCasesHandler) return
+    this.pendingDependentCasesIds.add(dataSetId)
+    if (!this.isDependentCasesFlushScheduled) {
+      this.isDependentCasesFlushScheduled = true
+      const flush = () => this.flushDependentCasesNotices()
+      if (typeof requestAnimationFrame === "function") {
+        requestAnimationFrame(flush)
+      } else {
+        setTimeout(flush)
+      }
+    }
+  }
+
+  flushDependentCasesNotices() {
+    this.isDependentCasesFlushScheduled = false
+    const dataSetIds = Array.from(this.pendingDependentCasesIds)
+    this.pendingDependentCasesIds.clear()
+    dataSetIds.forEach(dataSetId => {
+      const dataSet = this.dataSets.get(dataSetId)
+      if (dataSet) this.dependentCasesHandler?.(dataSet)
+    })
   }
 
   // Recalculates only the attribute formulas affected when collections are added or removed or attributes are
@@ -145,7 +195,7 @@ export class FormulaManager implements IFormulaManager {
           ? getAffectedFormulas(lastSnapshot, after, formulaInfos)
           : formulaInfos.map(({ formulaId }) => ({ formulaId, cases: "ALL_CASES", forceWrite: true }))
         lastSnapshot = after
-        this.recalculateFormulasInOrder(affected)
+        this.withDependentCasesNotices(() => this.recalculateFormulasInOrder(affected))
       },
       { equals: comparer.structural, fireImmediately: true, name: "FormulaManager.observeHierarchyChanges.reaction" }
     )
@@ -230,7 +280,9 @@ export class FormulaManager implements IFormulaManager {
     this.recalculatingFormulas.add(formulaId)
     try {
       const extraMetadata = this.getExtraMetadata(formulaId)
-      adapter.recalculateFormula(formulaContext, extraMetadata, casesToRecalculate)
+      if (adapter.recalculateFormula(formulaContext, extraMetadata, casesToRecalculate)) {
+        this.noteFormulaValuesChanged(extraMetadata.dataSetId)
+      }
 
       // After evaluating, recalculate any downstream formulas that depend on this formula's
       // output attribute. This replaces the reactive onAnyAction cascade for formula-to-formula
@@ -405,7 +457,10 @@ export class FormulaManager implements IFormulaManager {
       const casesToRecalculate = cases === "ALL_CASES" ? cases : cases.map(__id__ => ({ __id__ }))
       this.recalculatingFormulas.add(formulaId)
       try {
-        formulaContext.adapter.recalculateFormula(formulaContext, extraMetadata, casesToRecalculate, { forceWrite })
+        if (formulaContext.adapter.recalculateFormula(formulaContext, extraMetadata, casesToRecalculate,
+          { forceWrite })) {
+          this.noteFormulaValuesChanged(extraMetadata.dataSetId)
+        }
       } finally {
         this.recalculatingFormulas.delete(formulaId)
       }
@@ -594,7 +649,7 @@ export class FormulaManager implements IFormulaManager {
     const dependencies = getFormulaDependencies(formula.canonical, extraMetadata.attributeId, defaultArgument)
 
     const recalculate = (casesToRecalculate: CaseList) => {
-      this.recalculateFormula(formulaId, casesToRecalculate)
+      this.withDependentCasesNotices(() => this.recalculateFormula(formulaId, casesToRecalculate))
     }
     const updateDisplay = () => {
       this.updateFormulaDisplayExpression(formulaId)
@@ -611,7 +666,7 @@ export class FormulaManager implements IFormulaManager {
         // observers from the new canonical form so subsequent value changes are tracked.
         this.formulaMetadata.get(formulaId)?.dispose?.()
         this.setupFormulaObservers(formulaId)
-        this.recalculateFormula(formula.id)
+        this.withDependentCasesNotices(() => this.recalculateFormula(formula.id))
       }
     }
 

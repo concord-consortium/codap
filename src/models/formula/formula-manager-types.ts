@@ -40,8 +40,9 @@ export interface IFormulaManagerAdapter {
   // active tracking and recalculation whenever any of their dependencies change. The adapter might opt not to return
   // formulas that currently shouldn't be recalculated, such as when the formula's adornment is hidden.
   getActiveFormulas: () => ({ formula: IFormula, extraMetadata: any })[]
+  // returns true when it changed case values, so that plugins can be told (see FormulaManager)
   recalculateFormula: (formulaContext: IFormulaContext, extraMetadata: any, casesToRecalculateDesc?: CaseList,
-    options?: IRecalculateOptions) => void
+    options?: IRecalculateOptions) => boolean | void
   getFormulaError: (formulaContext: IFormulaContext, extraMetadata: any) => Maybe<string>
   setFormulaError: (formulaContext: IFormulaContext, extraMetadata: any, errorMsg: string) => void
   setupFormulaObservers?: (formulaContext: IFormulaContext, extraMetadata: any) => () => void

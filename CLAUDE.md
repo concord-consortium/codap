@@ -16,7 +16,7 @@ The `main` branch holds CODAP v3 (React/TypeScript/MobX-State-Tree) at the repos
 
 The legacy CODAP v2 (SproutCore) code lives on the `master` branch, which is where v2 development and deployment happen.
 
-Until production runs a build from the root layout, `v3/LICENSE` remains on `main` as a copy of `LICENSE`, because the About dialog in the current production build links to it. CI fails if any other file appears under `v3/`.
+`v3/LICENSE` remains on `main` as a copy of `LICENSE` until about mid-January 2027, because the About dialog in builds from before the move, which may still be open in browser tabs, links to it. CI fails if any other file appears under `v3/`.
 
 ### Merging a branch that predates the move
 
@@ -248,6 +248,10 @@ Set `debug` key in localStorage with space-separated flags:
 - `formulas` - logs formula recalculation
 - `plugins` - logs plugin communication
 - `caseIds` - shows case IDs in table index column
+
+When driving CODAP in a browser for testing (local dev server, branch builds, or `/app/version/<tag>/` builds), add
+the `suppressUnsavedWarning` URL parameter (e.g. `?suppressUnsavedWarning=true`). Without it, an edited document's
+"Leave site?" prompt blocks reloading, navigating away and closing the tab, which leaves test tabs stuck open.
 
 ### File Naming Conventions
 - Components: `component-name.tsx`, `component-name.scss`

@@ -144,10 +144,12 @@ describe("slider persistence: V3 → V2 → V3", () => {
     const early = convertToDate("2020-01-01")!.valueOf() / 1000
     const middle = convertToDate("2020-01-06")!.valueOf() / 1000
     slider.setRange(early, middle)
+    slider.setRangeWidthUnit("hour")
 
     await reloadDocument("v2")
     const restored = findSlider()
     expect(restored.scaleType).toBe("date")
+    expect(restored.rangeWidthUnit).toBe("hour")
     expect([restored.rangeLow, restored.rangeHigh]).toEqual([early, middle])
     expect(findDataSet("when").itemIds).toHaveLength(2)
   })
@@ -197,6 +199,12 @@ describe("slider persistence: importing a damaged V2 range slider", () => {
     const slider = await importEdited(v3 => { (v3 as any).sliderType = "mystery" })
     expect(slider.sliderType).toBe("variable")
     expect(findDataSet("a3").itemIds).toHaveLength(6)
+  })
+
+  it("imports an unknown width unit as none, so the width shows in the unit its span suggests", async () => {
+    const slider = await importEdited(v3 => { v3.rangeWidthUnit = "fortnight" })
+    expect(slider.sliderType).toBe("visibility")
+    expect(slider.rangeWidthUnit).toBeUndefined()
   })
 
   it.each([

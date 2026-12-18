@@ -126,8 +126,28 @@ export const mapComponentHandler: DIComponentHandler = {
 
   get(content) {
     if (isMapContentModel(content)) {
-      // a map keeps its data sets in its layers; one showing several reports the first
-      return { dataContext: content.datasetsArray[0]?.name }
+      // a map keeps its data sets, and their legend attributes, in its layers; one showing several reports
+      // the legend of the first visible layer that has one, with that layer's data set, so that create accepts
+      // the pair; without a legend, it reports its first data set
+      let legend: Maybe<{ dataContext?: string, legendAttributeName: string }>
+      for (const layer of content.layers) {
+        if (!isMapLayerModel(layer) || !layer.isVisible) continue
+        const name = layer.data?.getAttribute(layer.dataConfiguration.attributeID("legend"))?.name
+        if (name) {
+          legend = { dataContext: layer.data?.name, legendAttributeName: name }
+          break
+        }
+      }
+      const { center, geoRaster, zoom } = content
+      const values: Partial<V2Map> = {
+        dataContext: legend ? legend.dataContext : content.datasetsArray[0]?.name,
+        center: [center.lat, center.lng],
+        // a zoom of -1 means the map hasn't been shown yet
+        zoom: zoom >= 0 ? zoom : undefined,
+        legendAttributeName: legend?.legendAttributeName,
+        geoRaster: geoRaster ? { type: geoRaster.type, url: geoRaster.url, opacity: geoRaster.opacity } : undefined
+      }
+      return values
     }
   },
 

@@ -3,7 +3,7 @@ import { diComponentHandler } from "../../data-interactive/handlers/component-ha
 import { diGlobalHandler } from "../../data-interactive/handlers/global-handler"
 import { appState } from "../../models/app-state"
 import { toV3Id } from "../../utilities/codap-utils"
-import { isSliderModel } from "./slider-model"
+import { ISliderModel, isSliderModel } from "./slider-model"
 import { kSliderIdPrefix } from "./slider-registration"
 import { IDocumentContentModel } from "../../models/document/document-content"
 import { Logger } from "../../lib/logger"
@@ -11,6 +11,7 @@ import { testGetComponent } from "../../data-interactive/handlers/component-hand
 import { applySnapshot, getSnapshot } from "mobx-state-tree"
 import { kSliderTileType } from "./slider-defs"
 import { GlobalValueManager } from "../../models/global/global-value-manager"
+import { setupSliderAndData } from "./slider-test-utils"
 
 // The logger has to be initialized with a document before a new document
 // can be created.
@@ -34,6 +35,16 @@ describe("Slider ComponentHandler", () => {
     // Create a new document
     await appState.setDocument({type: "CODAP"})
     documentContent = appState.document.content!
+  })
+
+  test("get describes a bound range slider's type, attribute and range", async () => {
+    const { dataSet, tile, slider } = await setupSliderAndData()
+    slider.configureFromAttribute(dataSet, dataSet.attrFromName("a3")!.id)
+    const values = handler.get!({ component: tile }).values as any
+    expect(values).toMatchObject({
+      type: "slider", sliderType: "visibility", dataContext: dataSet.name, attribute: "a3",
+      lowValue: slider.rangeLow, highValue: slider.rangeHigh, value: slider.rangeLow
+    })
   })
 
   test("create slider without a global", () => {
@@ -294,6 +305,22 @@ describe("Slider ComponentHandler", () => {
     })
   })
 
+  test("update sets a date range slider's width unit, which get reports, and refuses an unknown unit", () => {
+    const globalValueName = createGlobalValue("testGlobalValue", 1)
+    const result = handler.create!({}, { type: "slider", globalValueName, scaleType: "date" })
+    const tile = documentContent.tileMap.get(toV3Id(kSliderIdPrefix, (result.values as DIComponentInfo).id!))!
+    const sliderModel = tile.content
+    if (!isSliderModel(sliderModel)) throw new Error("Expected tile content to be a slider model")
+    sliderModel.setSliderType("visibility")
+    expect(handler.update!({ component: tile }, { rangeWidthUnit: "hour" } as any).success).toBe(true)
+    expect(sliderModel.rangeWidthUnit).toBe("hour")
+    expect(handler.update!({ component: tile }, { rangeWidthUnit: "millisecond" } as any).success).toBe(false)
+    expect(sliderModel.rangeWidthUnit).toBe("hour")
+    testGetComponent(tile, handler, (_ignored, values) => {
+      expect(values).toMatchObject({ rangeWidthUnit: "hour" })
+    })
+  })
+
   test("update slider value", () => {
     expect(documentContent.tileMap.size).toBe(0)
     const globalValueName = createGlobalValue("testGlobalValue", 5)
@@ -383,7 +410,12 @@ describe("Slider ComponentHandler", () => {
       [{ multipleOf: "abc" }, "multipleOf must be a number."],
       [{ value: "abc" }, "global values must be numbers"],
       [{ scaleType: "bogus" }, "Unsupported scaleType bogus"],
-      [{ animationDirection: 9 }, "Unsupported animationDirection 9"]
+      [{ animationDirection: 9 }, "Unsupported animationDirection 9"],
+      [{ lowerBound: Infinity }, "lowerBound must be a number."],
+      [{ upperBound: NaN }, "upperBound must be a number."],
+      [{ upperBound: "abc" }, "upperBound must be a number."],
+      [{ animationRate: 0 }, "animationRate must be a number other than 0."],
+      [{ animationRate: -Infinity }, "animationRate must be a number other than 0."]
     ]
     for (const [values, error] of refusals) {
       broadcastSpy.mockClear()
@@ -396,6 +428,33 @@ describe("Slider ComponentHandler", () => {
       expect(broadcastSpy).not.toHaveBeenCalled()
     }
     broadcastSpy.mockRestore()
+  })
+
+  test("create and update take bounds and an animation rate only as finite numbers", () => {
+    const globalValueName = createGlobalValue("boundedGlobal", 1)
+    for (const values of [{ lowerBound: Infinity, upperBound: 10 }, { lowerBound: 0, upperBound: NaN },
+                          { lowerBound: "abc", upperBound: 10 }, { animationRate: 0 }, { animationRate: NaN }]) {
+      const tileCount = documentContent.tileMap.size
+      expect(handler.create!({}, { type: "slider", globalValueName, ...values } as any).success).toBe(false)
+      expect(documentContent.tileMap.size).toBe(tileCount)
+    }
+
+    // numeric text is read as a number, as for value, and a negative rate is taken as positive
+    const result = handler.create!({}, {
+      type: "slider", globalValueName, lowerBound: "-5", upperBound: " 20 ", animationRate: -3
+    } as any)
+    expect(result.success).toBe(true)
+    const tile = documentContent.tileMap.get(toV3Id(kSliderIdPrefix, (result.values as DIComponentInfo).id!))!
+    const sliderModel = tile.content as ISliderModel
+    expect(sliderModel.axis.min).toBe(-5)
+    expect(sliderModel.axis.max).toBe(20)
+    expect(sliderModel.animationRate).toBe(3)
+
+    expect(handler.update!({ component: tile }, { lowerBound: "1", upperBound: 9, animationRate: "2" } as any).success)
+      .toBe(true)
+    expect(sliderModel.axis.min).toBe(1)
+    expect(sliderModel.axis.max).toBe(9)
+    expect(sliderModel.animationRate).toBe(2)
   })
 
   test("update global rounds to the multipleOf of the slider showing it, as in v2", () => {

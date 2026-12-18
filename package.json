@@ -1,6 +1,6 @@
 {
   "name": "codap3",
-  "version": "3.2.0",
+  "version": "3.2.1",
   "description": "Common Online Data Analysis Platform v3",
   "main": "index.js",
   "browser": {
@@ -8,7 +8,7 @@
     "os": false,
     "path": false
   },
-  "browserslist": "> 0.2%, last 5 versions, Firefox ESR, not dead, not ie > 0",
+  "browserslist": "chrome >= 103, edge >= 103, firefox >= 115, safari >= 15.4, ios_saf >= 15.4, and_chr >= 103",
   "jest": {
     "preset": "ts-jest/presets/js-with-ts",
     "resolver": "<rootDir>/src/test/jest-resolver.js",
@@ -193,7 +193,9 @@
     "npm-run-all": "^4.1.5",
     "parse5": "^7.3.0",
     "patch-package": "^8.0.1",
+    "postcss": "^8.5.35",
     "postcss-loader": "^8.2.1",
+    "postcss-nesting": "^14.0.3",
     "resize-observer-polyfill": "^1.5.1",
     "rimraf": "^6.1.4",
     "sass": "^1.108.2",
@@ -222,7 +224,7 @@
     "@codemirror/commands": "^6.11.1",
     "@codemirror/language": "^6.13.1",
     "@codemirror/view": "^6.43.15",
-    "@concord-consortium/cloud-file-manager": "2.4.0-pre.2",
+    "@concord-consortium/cloud-file-manager": "2.4.0",
     "@concord-consortium/coachmarks": "0.0.1-pre.13",
     "@concord-consortium/log-monitor": "^1.0.0",
     "@concord-consortium/mobx-state-tree": "^6.0.0-cc.1",

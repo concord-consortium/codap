@@ -21,8 +21,18 @@ export const screenWidthToWorldWidth = (scale: ScaleLinear<number, number>, scre
   return Math.abs(getDomainExtentForPixelWidth(screenWidth, scale))
 }
 
-export const worldWidthToScreenWidth = (scale: ScaleLinear<number, number>, worldWidth: number) => {
-  return Math.abs(scale(worldWidth) - scale(0))
+// The most bins an axis of the given length holds with each at least kMinBinScreenWidth wide. The axis's domain
+// is the bins' extent, so each bin's pixel width is the axis length over the number of bins.
+export function maxBinsForAxis(axisPixels: number) {
+  return Math.floor(axisPixels / kMinBinScreenWidth)
+}
+
+// The smallest bin width that keeps every bin at least kMinBinScreenWidth wide, whatever the alignment.
+// An axis too short for more than three such bins still has a minimum: the whole range, so there are only two or three
+// bins, however small the tile. An axis with no length (not yet laid out) has none.
+export function minBinWidthForAxis(dataRange: number, axisPixels: number) {
+  if (!(dataRange > 0) || !(axisPixels > 0)) return undefined
+  return dataRange / Math.max(1, maxBinsForAxis(axisPixels) - 2)
 }
 
 interface IUseBinBoundaryDragProps {
@@ -173,16 +183,19 @@ export function useBinBoundaryDrag({
     })
   }, [addBinBoundaryDragHandlers, binnedPlot, drawBinBoundaries, graphModel, primaryPlace])
 
-  // If the pixel width of binWidth would be less than kMinBinScreenWidth, set it to kMinBinScreenWidth.
+  // If bins of binWidth would be narrower than kMinBinScreenWidth, widen them to the minimum width.
   // Skip during drag to avoid creating incremental undo entries.
   useEffect(function enforceMinBinPixelWidth() {
     return mstReaction(
       () => binnedPlot?.binWidth,
       () => {
         if (binnedPlot?.binWidth && primaryAxisScale && !binnedPlot.isDraggingBinBoundary) {
-          if (worldWidthToScreenWidth(primaryAxisScale, binnedPlot.binWidth) < kMinBinScreenWidth) {
-            const newBinWidth = screenWidthToWorldWidth(primaryAxisScale, kMinBinScreenWidth)
-            binnedPlot.setBinWidth(newBinWidth)
+          const { minValue, maxValue, totalNumberOfBins } = binnedPlot.binDetails()
+          const [rangeStart, rangeEnd] = primaryAxisScale.range()
+          const axisPixels = Math.abs(rangeEnd - rangeStart)
+          if (totalNumberOfBins > maxBinsForAxis(axisPixels)) {
+            const minBinWidth = minBinWidthForAxis(maxValue - minValue, axisPixels)
+            minBinWidth != null && binnedPlot.setBinWidth(minBinWidth)
           }
         }
       }, {name: "enforceMinBinPixelWidth"}, binnedPlot

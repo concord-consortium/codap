@@ -48,21 +48,37 @@ every connected plugin. The exceptions:
     undoable action. See [Undo and redo](#undo-and-redo--undochangenotice).
   - A `logMessageNotice` goes only to the plugin, or the host page, that registered the matching
     monitor.
-  - `drag`, `dragenter`, `dragleave` and `drop` go only to the plugin under the pointer. See
+  - `drag`, `dragenter`, `dragleave` and `drop` go only to the plugin the drag is over. See
     [Attribute drag](#attribute-drag--dragdropattribute).
 
-**Your own changes.** A plugin is not sent component or `dataContextChangeNotice[<context>]`
-notifications about changes it requested itself, so it never has to recognize and ignore its own
-work. Changes the user makes are sent to every plugin. The changes a request makes after it waits
-are an exception; see [Known limitations](#known-limitations).
+**Your own changes.** Which notifications a plugin is sent about changes it requested itself is
+provisional. CODAP v3 reproduces v2's behavior here so that existing plugins keep working, but that
+behavior follows from how v2 was built rather than from a consistent rule. A future version of CODAP
+will let plugins opt into a consistent rule, and the behavior described here will then be deprecated.
 
-`dependentCases` is also sent to the plugin that asked for the change. It reports values the
-plugin didn't send, such as the new random values drawn when the plugin updates a data context
-with `rerandomize`, so a plugin that rerandomizes can wait for it to learn that its data changed.
+Don't depend on whether a notification about your own change arrives. If your plugin needs the
+result of its own request, use the reply, or ask CODAP for the current state.
 
-v2 followed this rule only for data changes that recorded which plugin asked for them. `update`
-on `attribute`, the `createCases` sent when items are created, the `moveCases` sent when items are
-moved through `itemSearch`, and `moveAttribute` all went to the requester too, and v2 sent component
+Changes the user makes are sent to every plugin, and so are those an embedding page requests. A
+plugin is not sent component notifications about changes it requested, or
+`dataContextChangeNotice[<context>]` notifications, except those in the table below. The changes a
+request makes after it waits are an exception; see [Known limitations](#known-limitations).
+
+| Your request | Also sent to you |
+|---|---|
+| `update` on `attribute` | `updateAttributes` |
+| `delete` on `attribute` | `deleteCollection`, when the delete empties a collection |
+| `update` on `attributeLocation` | `moveAttribute`, and `deleteCollection` when the move empties a collection |
+| `update` on `case`, `caseByID` or `caseByIndex` | `updateCases` |
+| `delete` on `caseByID`, `caseByIndex` or `allCases` | `deleteCases` |
+| `create` on `item` | `createCases`, but not the `createItems` that follows |
+| `notify` on `dataContext` with `request: "setAside"` | `deleteCases`; with `operation: "restore"`, `createCases` and `selectCases` instead; with `operation: "replace"`, all three |
+| `notify` on `dataContext` with `request: "restoreSetAsides"` | `createCases` and `selectCases` |
+| `update` on `dataContext` with `sort` | `moveCases` |
+| `notify` on `itemSearch` | `moveCases` |
+| Any request that changes values the plugin didn't send, such as `update` on `dataContext` with `rerandomize` | `dependentCases`. A plugin that rerandomizes can wait for it to learn that its data changed |
+
+v2 recorded no requester for these changes, so it sent them to every plugin. v2 also sent component
 notifications to every plugin, the requester included.
 
 ## The envelope
@@ -145,7 +161,7 @@ plugin watching one data set can filter on it.
 | `updateCases` | case values change |
 | `deleteCases` | cases are removed. `cases` lists the deleted cases. When items are deleted through an item resource, it lists every case that disappears, in every collection, including a parent case whose last shown item goes, and `caseIDs` lists the same cases' ids, as in v2. Deleting a case lists only that case, as in v2. Deleting all cases through [`allCases`](resources/all-cases.md#notifications) lists every case removed from view, in every collection, with no `caseIDs`, as in v2 |
 | `moveCases` | cases are reordered |
-| `dependentCases` | case values change as a consequence of another change: random values are rerandomized, or a join adds values |
+| `dependentCases` | case values change as a consequence of another change: formula values change because a global value (such as a slider), a case value, a looked-up data context, boundary data or the collection hierarchy changed; random values are rerandomized; or a join adds values |
 | `selectCases` | the selection changes |
 | `createCollection` | a collection is added |
 | `updateCollection` | a collection's properties change |
@@ -271,16 +287,35 @@ numeric axis, whose menu had none in v2.
 <!-- BEGIN GENERATED: notifications-component-axis -->
 | Operation | Fires when | `values` also carries |
 |---|---|---|
-| `change axis bounds` | the user finishes dragging or stretching a numeric axis, or option-clicks to zoom. Option-clicking the plot zooms both numeric axes and sends one notification for each. Rescaling the graph sends `rescaleGraph` instead | `newBounds` |
+| `change axis bounds` | the user finishes dragging or stretching a numeric axis, or option-clicks to zoom. Option-clicking the plot zooms both numeric axes and sends one notification for each. Rescaling the graph sends `rescaleGraph` instead. A slider's axis sends it too, from the slider, with the slider's `state`, as does changing a slider's minimum or maximum in its Scale palette. A slider's `state.value` is the value it keeps within the new bounds | `newBounds`, `state`, … |
 <!-- END GENERATED: notifications-component-axis -->
 
 ### Slider
 
 <!-- BEGIN GENERATED: notifications-component-slider -->
-| Operation | Fires when | `values` also carries |
-|---|---|---|
-| `change slider value` | the user finishes changing a slider's value: releasing the thumb, entering a value, or using the arrow keys. While the thumb is being dragged, and while the slider animates, only the value notice on `global[<name>]` is sent; see [Everything else](#everything-else). For an entered value, the value notice follows this one; for the thumb and the arrow keys, it comes first | _not readable from the code_ |
+| Operation | Fires when |
+|---|---|
+| `change slider value` | the user finishes changing a slider's value: releasing the thumb, entering a value, or using the arrow keys. While the thumb is being dragged, and while the slider animates, only the value notice on `global[<name>]` is sent; see [Everything else](#everything-else). For an entered value, the value notice follows this one; for the thumb and the arrow keys, it comes first. A range slider sends it when the user finishes moving or resizing its range, or changes its width in the Configuration palette. As in v2, it is also sent when the user changes a setting in the slider's palettes (multiples, speed, direction, repetition, scale type or date unit), or a date range slider's width unit, with `setting` naming the setting and `settingValue` its new value. `to` is the value |
+| `change slider attribute` | the user binds a slider to an attribute, by dropping it on the slider or choosing it from the slider's menu. `dataContext` and `attribute` name it |
+| `change slider type` | the user changes a slider's type (Variable, Visibility or Selection) in its Configuration palette. `from` and `to` are the types |
+| `resume slider selection` | the user touches a paused selection slider, or its inspector, or presses play, and it selects its range again |
+| `start slider animation` | the slider starts playing |
+| `stop slider animation` | the slider stops playing. `reason` says why: `button` (the play/stop button), `end` (a once-only run reaches its end), `userChange` (the user moves the slider), `paused` (a selection slider pauses because the user selected elsewhere) or `unbound` (a range slider loses its attribute) |
+
+Every one carries `state`, … in `values`.
 <!-- END GENERATED: notifications-component-slider -->
+
+Each one's `state` is the slider's state after the change, with the properties
+[`get component`](resources/component.md#slider) returns for a slider, apart from `type`. CODAP
+sends the notice again when the user undoes or redoes the change, with the slider's state after the
+undo or redo, so a plugin that keeps a copy of the slider's state can replace it from each notice.
+That state is read when the notice is sent: a value that playback or a plugin moved since the
+change, which the undo doesn't restore, is reported as it is. Playback and resuming a selection
+slider aren't undoable, so they are sent only once. A range slider's `value` is its low end.
+
+Renaming a slider sends no component notice, as in v2, though it can be undone. A plugin that keeps
+a copy of the slider's state should read its `globalValueName` with `get component` when it needs
+the current name.
 
 ### Map
 
@@ -367,12 +402,15 @@ Sent while a user drags an attribute, so a plugin can offer a drop target or rea
 |---|---|---|
 | `dragstart` | an attribute drag begins. Sent to every plugin | `attribute`, `collection`, `context`, `text` |
 | `dragend` | the drag ends, dropped or not. Sent to every plugin | `attribute`, `collection`, `context`, `text` |
-| `dragenter`, `dragleave` | the pointer enters or leaves your plugin during the drag | `attribute`, `collection`, `context`, `text` |
+| `dragenter`, `dragleave` | the drag enters or leaves your plugin | `attribute`, `collection`, `context`, `text` |
 | `drag` | the pointer moves over your plugin during the drag | `attribute`, `collection`, `context`, `position`, `text` |
 | `drop` | the attribute is dropped on your plugin | `attribute`, `collection`, `context`, `position`, `text` |
 <!-- END GENERATED: notifications-drag -->
 
 `drag` and `drop` carry `position`, measured from the top-left corner of your plugin.
+
+A drag made with the keyboard has no pointer position, so it sends `dragenter` and `dragleave`
+but no `drag` or `drop`.
 
 ## Undo and redo — `undoChangeNotice`
 
@@ -468,8 +506,8 @@ one notification for several of them, with one `createCases` for each collection
 cases and one `createItems`, covering them all. Read the ids these carry rather than counting
 notifications or changes.
 
-**Formula recalculation rarely sends `dependentCases`.** v2 sent `dependentCases` for formula
-attributes whose values had to be recalculated:
+**Formula recalculation sends `dependentCases` separately, and not after a formula edit.** v2 sent
+`dependentCases` for formula attributes whose values had to be recalculated:
 
 - after `updateCases`, for formulas that use the changed cases' values directly and for formulas
   that aggregate over them
@@ -477,8 +515,14 @@ attributes whose values had to be recalculated:
 - for every dependent formula when a global value changed, a formula was edited, or random values
   were rerandomized
 
-v3 sends it only when random values are rerandomized or a join adds values, so a plugin that relies
-on it to see recalculated values misses them. This is a known bug; the intended behavior is v2's.
+v3 sends it to a data context when a recalculation changes its formula values because a global
+value, a case value, a looked-up data context, boundary data or the collection hierarchy changed.
+It is sent on the next animation frame, in a notification of its own, after the notifications of
+the change that caused it, and at most once a frame for each data context, so dragging a slider
+doesn't send one for every small movement. It is sent after cases are created or deleted whenever a
+formula's values change, not only for aggregating formulas. It is not sent for formulas that depend
+on a formula that was edited; this is a known bug, and the intended behavior is v2's. Neither v2
+nor v3 says which attributes or cases changed: the notification's `result` is `{ success: true }`.
 
 **`resetCollections` is not sent.** v2 sent it when moving an attribute to another collection was
 undone. v3 sends no notification when that move is undone. This is a known bug; the intended

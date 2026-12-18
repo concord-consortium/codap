@@ -20,8 +20,9 @@ const webpack = require('webpack')
 const TSCONFIG_PATH = path.resolve(__dirname, 'tsconfig.json')
 
 // swc-loader doesn't read tsconfig.json, and defaults to ES5 if no target is specified. Our
-// support floor (Chrome 109, Safari/iOS 15.4) handles ES2020 syntax natively, so that default
-// is bloat downloaded by every user and benefiting none of them. Rather than hard-coding a
+// support floor (Chrome 103, Safari/iOS 15.4) handles ES2022 syntax natively, apart from class
+// static blocks (Safari 16.4), which check:bundle-syntax rejects. So that default is bloat
+// downloaded by every user and benefiting none of them. Rather than hard-coding a
 // second target that can drift from tsconfig's, derive it from tsconfig.json. Note that
 // TSCONFIG_PATH is also listed in `cache.buildDependencies` below, so that changing the target
 // invalidates the persistent cache. `ts.readConfigFile()` is used instead of `require()`
@@ -62,9 +63,8 @@ const { buildNumber } = require('./build_number.json')
 // Rollbar links (source-mapped) stack trace files to GitHub. For this it needs two values:
 // - the code version (`rollbarCodeVersion`), which must be the git commit SHA, to pick the commit
 // - `server.root` (`rollbarServerRoot`), the prefix of the file names in the source maps, which it
-//   strips to get the path in the repo. The Rollbar project's Project Root setting is `v3/` while
-//   production runs a build from before the app moved to the repo root, so links from newer builds
-//   (main, staging, beta) point at the wrong path until it is cleared
+//   strips to get the path in the repo. The paths left are already relative to the repo root, so the
+//   Rollbar project's Project Root setting must stay empty
 
 // GITHUB_SHA is set in CI; since the v3 workflow only runs on `push`, it is the pushed commit
 // (not a pull request merge commit).
@@ -291,6 +291,16 @@ module.exports = (env, argv) => {
                 }
               },
             },
+          },
+        },
+        // react-aria ships ES2022 class static blocks, which Safari before 16.4 can't parse, so compile
+        // it to ES2021. check:bundle-syntax catches static blocks from any other dependency.
+        {
+          test: /\.m?js$/,
+          include: /node_modules[\\/](react-aria|react-aria-components|react-stately|@react-aria|@react-stately)[\\/]/,
+          use: {
+            loader: "swc-loader",
+            options: { jsc: { target: "es2021", parser: { syntax: "ecmascript" } } },
           },
         },
         // This code coverage instrumentation should only be added when needed. It makes

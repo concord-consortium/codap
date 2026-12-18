@@ -5,6 +5,7 @@ import { registerDIHandler } from "../data-interactive-handler"
 import { DIHandler, DIHandlerFnResult, DIResources, DIValues } from "../data-interactive-types"
 import { DIItem, DIItemValues } from "../data-interactive-data-set-types"
 import { findV3ItemId, withAttrNamesTrimmed } from "../data-interactive-utils"
+import { withNoticesToRequester } from "../notification-requester"
 import { deleteItem, getItem, updateCaseBy, updateCasesBy } from "./handler-functions"
 import { dataContextNotFoundResult, valuesRequiredResult } from "./di-results"
 
@@ -16,6 +17,12 @@ import { dataContextNotFoundResult, valuesRequiredResult } from "./di-results"
  * is the single-segment case.
  */
 export function createItemsInSegments(dataContext: IDataSet, segments: DIItemValues[][]): DIHandlerFnResult[] {
+  // V2 sent the requester the createCases of its item creates, which recorded no requester
+  // (data_context.js:1694-1708), but not the createItems, which did
+  return withNoticesToRequester(["createCases"], () => createItemsInSegmentsImpl(dataContext, segments))
+}
+
+function createItemsInSegmentsImpl(dataContext: IDataSet, segments: DIItemValues[][]): DIHandlerFnResult[] {
   // Normalize all segments' items into one flat array, remembering each segment's range
   // (used both to slice itemIDs per segment and to map each item back to its segment below).
   const items: DIItem[] = []

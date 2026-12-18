@@ -3,6 +3,7 @@ import { isObject } from "../models/partner-settings/partner-setting-values"
 import { kPartnerSettings } from "../models/partner-settings/partner-settings-registry"
 import { getDocumentFlagInput, getDocumentFlags } from "./partner-config-form"
 import type { IFieldProps } from "./setting-field"
+import { documentLinkFromInput, readShareLink } from "./share-links"
 
 type Item = Record<string, unknown>
 type Update = (path: number[], fn: (list: unknown[], index: number) => unknown[]) => void
@@ -36,6 +37,12 @@ function updateAt(items: unknown[], path: number[], fn: (list: unknown[], index:
     return keepItem(item, { ...item, children: updateAt(children, rest, fn) })
   })
 }
+// whether a list holds a document, whose link input the setting's note describes
+function hasDocument(items: unknown[]): boolean {
+  return items.some(item => isObject(item) &&
+    (item.type === "folder" ? Array.isArray(item.children) && hasDocument(item.children) : true))
+}
+
 const newDocument = (revealCount: number) => fresh({ name: "", url: "" }, revealCount)
 const newFolder = (revealCount: number) => fresh({ name: "", type: "folder", children: [] }, revealCount)
 
@@ -51,10 +58,16 @@ interface IItemProps {
   update: Update
   revealCount: number
   onSettled: () => void
+  // the id of the setting's note, which says what a document link is
+  noteId?: string
+  onLinkReplaced: (label: string, url: string) => void
 }
 
 function ItemEditor(props: IItemProps) {
-  const { idPrefix, testIdPrefix, item, path, parentLabel, count, flags, update, revealCount, onSettled } = props
+  const {
+    idPrefix, testIdPrefix, item, path, parentLabel, count, flags, update, revealCount, onSettled, noteId,
+    onLinkReplaced
+  } = props
   const key = path.join(".")
   // test ids are kebab-case, so their path uses dashes
   const testKey = path.join("-")
@@ -137,9 +150,28 @@ function ItemEditor(props: IItemProps) {
                 </span>
               : <>
                   <input type="text" inputMode="url" placeholder="https://…" aria-label={`Link of ${label}`}
-                    aria-describedby={flag ? flagId : undefined} aria-invalid={flagInput === "url"} value={text("url")}
+                    aria-describedby={[flag && flagId, noteId].filter(Boolean).join(" ") || undefined}
+                    aria-invalid={flagInput === "url"} value={text("url")}
                     data-testid={`${testIdPrefix}-${testKey}-url`}
-                    onChange={e => set({ url: e.target.value })} />
+                    onChange={e => {
+                      const { value } = e.target
+                      const url = documentLinkFromInput(value, text("url"), (e.nativeEvent as InputEvent).inputType)
+                      set({ url })
+                      if (url !== value) onLinkReplaced(label, url)
+                    }}
+                    onPaste={e => {
+                      // a paste that leaves the link as it was fires no change, so a share link pasted over itself
+                      // is replaced here
+                      const { selectionStart, selectionEnd, value } = e.currentTarget
+                      const pasted = value.slice(0, selectionStart ?? value.length) +
+                        e.clipboardData.getData("text/plain") + value.slice(selectionEnd ?? value.length)
+                      const url = pasted === value ? readShareLink(value)?.url : undefined
+                      if (url) {
+                        e.preventDefault()
+                        set({ url })
+                        onLinkReplaced(label, url)
+                      }
+                    }} />
                   <input type="text" placeholder="Optional" aria-label={`Description of ${label}`}
                     aria-describedby={descriptionFlag ? descriptionFlagId : undefined}
                     aria-invalid={!!descriptionFlag} value={text("description")}
@@ -173,7 +205,7 @@ function ItemEditor(props: IItemProps) {
       {isFolder && children.length > 0 &&
         <ItemList idPrefix={idPrefix} testIdPrefix={testIdPrefix} items={children} path={path}
           parentLabel={` in ${folderName}`} flags={flags} update={update} revealCount={revealCount}
-          onSettled={onSettled} />}
+          onSettled={onSettled} noteId={noteId} onLinkReplaced={onLinkReplaced} />}
     </li>
   )
 }
@@ -188,30 +220,49 @@ interface IListProps {
   update: Update
   revealCount: number
   onSettled: () => void
+  noteId?: string
+  onLinkReplaced: (label: string, url: string) => void
 }
 
 function ItemList(props: IListProps) {
-  const { idPrefix, testIdPrefix, items, path, parentLabel, flags, update, revealCount, onSettled } = props
+  const {
+    idPrefix, testIdPrefix, items, path, parentLabel, flags, update, revealCount, onSettled, noteId, onLinkReplaced
+  } = props
   return (
     <ul className="doc-list">
       {items.map((item, i) =>
         <ItemEditor key={isObject(item) ? itemKey(item) : `index-${i}`} idPrefix={idPrefix} testIdPrefix={testIdPrefix}
           item={item} path={[...path, i]} parentLabel={parentLabel} count={items.length} flags={flags}
-          update={update} revealCount={revealCount} onSettled={onSettled} />)}
+          update={update} revealCount={revealCount} onSettled={onSettled} noteId={noteId}
+          onLinkReplaced={onLinkReplaced} />)}
     </ul>
   )
 }
 
-export function DocumentsField({ name, value, onChange, describedBy, testId, revealCount = 0 }: IFieldProps) {
+export function DocumentsField(
+  { name, value, onChange, describedBy, noteId, testId, revealCount = 0 }: IFieldProps
+) {
   const [, setSettled] = useState(0)
+  const [status, setStatus] = useState("")
+  // any edit clears the status; a replacement then sets it on the next tick, so a repeated message is announced
+  const onLinkReplaced = (label: string, url: string) => {
+    setTimeout(() => setStatus(`Replaced the share link of ${label} with its file address: ${url}`))
+  }
   const onSettled = () => setSettled(n => n + 1)
   const items = Array.isArray(value) ? value : []
   const flags = getDocumentFlags(items)
-  const update: Update = (path, fn) => onChange(updateAt(items, path, fn))
+  const update: Update = (path, fn) => {
+    setStatus("")
+    onChange(updateAt(items, path, fn))
+  }
   const append = (child: unknown) => update([items.length], list => [...list, child])
   const labelId = `partner-config-${name}-label`
+  // the note describes the link inputs once there are any, so it isn't read twice on entering one
+  const groupDescribedBy = hasDocument(items)
+    ? describedBy?.split(" ").filter(id => id !== noteId).join(" ") || undefined
+    : describedBy
   return (
-    <div className="documents-field" role="group" aria-labelledby={labelId} aria-describedby={describedBy}>
+    <div className="documents-field" role="group" aria-labelledby={labelId} aria-describedby={groupDescribedBy}>
       <p id={labelId} className="field-label">{kPartnerSettings[name].description}</p>
       {items.length > 0 && <div className="doc-row doc-header" aria-hidden="true">
         <span className="doc-kind" />
@@ -221,7 +272,8 @@ export function DocumentsField({ name, value, onChange, describedBy, testId, rev
         <span className="doc-buttons" />
                            </div>}
       <ItemList idPrefix={`partner-config-${name}-document`} testIdPrefix={`${testId}-document`} items={items}
-        path={[]} parentLabel="" flags={flags} update={update} revealCount={revealCount} onSettled={onSettled} />
+        path={[]} parentLabel="" flags={flags} update={update} revealCount={revealCount} onSettled={onSettled}
+        noteId={noteId} onLinkReplaced={onLinkReplaced} />
       <div className="doc-add">
         <button type="button" data-testid={`${testId}-add-document`}
           onClick={() => append(newDocument(revealCount))}>
@@ -232,6 +284,7 @@ export function DocumentsField({ name, value, onChange, describedBy, testId, rev
           Add folder
         </button>
       </div>
+      <p className="field-note" role="status">{status}</p>
     </div>
   )
 }

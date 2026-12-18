@@ -1,5 +1,5 @@
 import {
-  getCodapBesidePage, getPartnerEnvironment, isValidPartnerConfigId, kPartnerConfigLocations, PartnerConfigId,
+  getPageBesidePage, getPartnerEnvironment, isValidPartnerConfigId, kPartnerConfigLocations, PartnerConfigId,
   partnerConfigUrl, partnerLogoUrl, parsePartnerConfig
 } from "./partner-environment"
 
@@ -107,7 +107,7 @@ describe("parsePartnerConfig", () => {
   })
 })
 
-describe("getCodapBesidePage", () => {
+describe("getPageBesidePage", () => {
   it.each([
     ["https://codap.concord.org/app/partner-lms-demo/", "https://codap.concord.org/app/"],
     ["https://codap.concord.org/app/partner-lms-demo/index.html", "https://codap.concord.org/app/"],
@@ -134,6 +134,25 @@ describe("getCodapBesidePage", () => {
       "https://codap.concord.org/app/partner-lms-demo/x/index.html"]
   ])("gives the CODAP beside %s", (page, codap) => {
     const { pathname } = new URL(page)
-    expect(getCodapBesidePage({ href: page, pathname }).href).toBe(codap)
+    expect(getPageBesidePage({ href: page, pathname }, "codap").href).toBe(codap)
+  })
+
+  it.each([
+    ["https://codap.concord.org/app/partner-config/", "https://codap.concord.org/app/partner-lms-demo/"],
+    ["https://codap.concord.org/app/partner-config/index.html", "https://codap.concord.org/app/partner-lms-demo/"],
+    ["https://codap.concord.org/app/partner-config-staging/",
+      "https://codap.concord.org/app/partner-lms-demo-staging/"],
+    ["https://example.org/partner-config/", "https://example.org/partner-lms-demo/"],
+    ["https://example.org/partner-config-staging/index.html", "https://example.org/partner-lms-demo-staging/"],
+    ["https://codap.concord.org/app/partner-lms-demo-staging/",
+      "https://codap.concord.org/app/partner-lms-demo-staging/"],
+    ["https://codap.concord.org/app/version/3.3.0/partner-config.html",
+      "https://codap.concord.org/app/version/3.3.0/partner-lms-demo.html"],
+    ["https://codap.concord.org/app/branch/main/partner-config.html",
+      "https://codap.concord.org/app/branch/main/partner-lms-demo.html"],
+    ["http://localhost:8080/partner-config.html", "http://localhost:8080/partner-lms-demo.html"]
+  ])("gives the mock partner LMS page beside %s", (page, lmsDemo) => {
+    const { pathname } = new URL(page)
+    expect(getPageBesidePage({ href: page, pathname }, "partner-lms-demo").href).toBe(lmsDemo)
   })
 })

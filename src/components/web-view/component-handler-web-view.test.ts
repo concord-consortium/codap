@@ -6,7 +6,9 @@ import { appState } from "../../models/app-state"
 import { isFreeTileRow } from "../../models/document/free-tile-row"
 import { getTileComponentInfo } from "../../models/tiles/tile-component-info"
 import { toV3Id } from "../../utilities/codap-utils"
-import { kV2GameType, kV2GuideViewType, kV2ImageComponentViewType } from "./web-view-defs"
+import {
+  kV2GameType, kV2GuideViewType, kV2ImageComponentViewType, kV2ImageType, kWebViewTileType
+} from "./web-view-defs"
 import { IWebViewModel, isWebViewModel } from "./web-view-model"
 import {
   kDefaultWebViewHeight, kDefaultWebViewWidth, kWebViewIdPrefix
@@ -223,5 +225,112 @@ describe("DataInteractive ComponentHandler WebView and Game", () => {
     expect(guideModel.pages.length).toBe(3)
     expect(guideModel.pageIndex).toBe(1)
     expect(guideModel.url).toBe("https://b.com")
+  })
+
+  it("create makes the kind of web view requested, as V2's separate components did", () => {
+    const createWebView = (values: Record<string, unknown>) => {
+      const result = handler.create!({}, values)
+      expect(result.success).toBe(true)
+      const tile = documentContent.tileMap.get(toV3Id(kWebViewIdPrefix, (result.values as DIComponentInfo).id!))!
+      return { result, tile, model: tile.content as IWebViewModel }
+    }
+    const reportedType = (tile: ReturnType<typeof createWebView>["tile"]) =>
+      (handler.get!({ component: tile }).values as V2WebView).type
+
+    // a game is a plugin before it connects
+    const game = createWebView({ type: kV2GameType, URL: "https://example.com/plugin/" })
+    expect(game.model.subType).toBe("plugin")
+    expect(reportedType(game.tile)).toBe(kV2GameType)
+
+    // a plain web view has no kind
+    const webView = createWebView({ type: "webView", URL: "https://example.com/page" })
+    expect(webView.model.subType).toBeUndefined()
+    expect(reportedType(webView.tile)).toBe("webView")
+
+    // a guide gets its pages and shows the current one; closing it hides it
+    const removeGuides = () => documentContent.getTilesOfType(kWebViewTileType)
+      .filter(tile => isWebViewModel(tile.content) && tile.content.isGuide)
+      .forEach(tile => documentContent.deleteTile(tile.id))
+    removeGuides()
+    const items = [
+      { itemTitle: "One", url: "https://example.com/one" },
+      { itemTitle: "Two", url: "https://example.com/two" }
+    ]
+    const guide = createWebView({ type: kV2GuideViewType, items, currentItemIndex: 1 })
+    expect(guide.model.isGuide).toBe(true)
+    expect(guide.model.pages.map(page => page.title)).toEqual(["One", "Two"])
+    expect(guide.model.pageIndex).toBe(1)
+    expect(guide.model.url).toBe("https://example.com/two")
+    const guideValues = handler.get!({ component: guide.tile }).values as V2Guide
+    expect(guideValues).toMatchObject({ type: kV2GuideViewType, currentItemIndex: 1, items })
+    expect(handler.update!({ component: guide.tile }, { currentItemIndex: 0 }).success).toBe(true)
+    expect(guide.model.url).toBe("https://example.com/one")
+    expect(handler.delete!({ component: guide.tile }).success).toBe(true)
+    expect(documentContent.tileMap.has(guide.tile.id)).toBe(true)
+    expect(documentContent.isTileHidden(guide.tile.id)).toBe(true)
+
+    // as in V2, a document has one guide: another create shows it, leaving its pages as they are
+    const again = createWebView({ type: kV2GuideViewType, items: [{ itemTitle: "X", url: "https://x.com" }] })
+    expect(again.tile).toBe(guide.tile)
+    expect(documentContent.isTileHidden(guide.tile.id)).toBe(false)
+    expect(guide.model.pages.map(page => page.title)).toEqual(["One", "Two"])
+
+    // a guide with no items, or an index past the end
+    removeGuides()
+    const urlOnly = createWebView({ type: kV2GuideViewType, URL: "https://example.com/guide" })
+    expect(urlOnly.model).toMatchObject({ subType: "guide", pageIndex: 0, url: "https://example.com/guide" })
+    // sending its own values back keeps its URL
+    const urlOnlyValues = handler.get!({ component: urlOnly.tile }).values as V2Guide
+    expect(handler.update!({ component: urlOnly.tile },
+      { URL: urlOnlyValues.URL, items: urlOnlyValues.items, currentItemIndex: urlOnlyValues.currentItemIndex })
+      .success).toBe(true)
+    expect(urlOnly.model.url).toBe("https://example.com/guide")
+    // and so does an update without a URL
+    expect(handler.update!({ component: urlOnly.tile }, { currentItemIndex: 0 }).success).toBe(true)
+    expect(urlOnly.model.url).toBe("https://example.com/guide")
+    expect(handler.update!({ component: urlOnly.tile }, { items: [] }).success).toBe(true)
+    expect(urlOnly.model.url).toBe("https://example.com/guide")
+    // with pages, the current page's URL wins
+    expect(handler.update!({ component: urlOnly.tile }, { URL: "https://example.com/other", items }).success)
+      .toBe(true)
+    expect(urlOnly.model.url).toBe("https://example.com/one")
+    expect(handler.update!({ component: urlOnly.tile }, { URL: "https://example.com/other" }).success).toBe(true)
+    expect(urlOnly.model.url).toBe("https://example.com/one")
+    // so does a page with no URL, as it does after an update
+    removeGuides()
+    const noUrlPage = createWebView({ type: kV2GuideViewType, items: [{ itemTitle: "One" }], URL: "https://x.com" })
+    expect(noUrlPage.model.url).toBe("")
+    removeGuides()
+    expect(createWebView({ type: kV2GuideViewType, items, currentItemIndex: 5 }).model.pageIndex).toBe(1)
+    // and an index that isn't a number shows the first page
+    removeGuides()
+    const badIndex = createWebView({ type: kV2GuideViewType, items, currentItemIndex: "abc" })
+    expect(badIndex.model).toMatchObject({ pageIndex: 0, url: "https://example.com/one" })
+
+    // items that aren't an array of objects with string titles and urls are refused; a null itemTitle or url is
+    // allowed, as V2's documents write them
+    removeGuides()
+    for (const badItems of ["one", [1], [["a", "b"]], [{ itemTitle: 1, url: "https://x.com" }]]) {
+      expect(handler.create!({}, { type: kV2GuideViewType, items: badItems })).toEqual({ success: false,
+        values: { error: "items must be an array of objects whose itemTitle and url are strings" } })
+    }
+    expect(documentContent.getTilesOfType(kWebViewTileType).some(tile => (tile.content as IWebViewModel).isGuide))
+      .toBe(false)
+    const nullItems = createWebView({ type: kV2GuideViewType, items: [{ itemTitle: null, url: "https://x.com" }] })
+    expect(nullItems.model.pages.map(page => [page.title, page.url])).toEqual([[undefined, "https://x.com"]])
+    expect(handler.update!({ component: nullItems.tile }, { items: 5 }).success).toBe(false)
+    expect(nullItems.model.pages.length).toBe(1)
+    // the second create checks its items too, though it ignores them
+    expect(handler.create!({}, { type: kV2GuideViewType, items: "one" }).success).toBe(false)
+
+    // an image, by either name, reports as imageComponentView; the reply echoes the type sent, as V2's did
+    const imageUrl = "https://example.com/images/picture.png"
+    for (const type of [kV2ImageType, kV2ImageComponentViewType]) {
+      const image = createWebView({ type, URL: imageUrl })
+      expect((image.result.values as DIComponentInfo).type).toBe(type)
+      expect(image.model.isImage).toBe(true)
+      expect(image.model.url).toBe(imageUrl)
+      expect(reportedType(image.tile)).toBe(kV2ImageComponentViewType)
+    }
   })
 })

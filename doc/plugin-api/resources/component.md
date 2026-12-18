@@ -68,10 +68,12 @@ Eleven component types are available to plugins.
 
 `game`, `guideView`, `imageComponentView` and `webView` are all web views, and all four accept
 and return a `URL`. They differ in how the component presents itself and in the `type` CODAP
-reports back: a `guideView` is a multi-page guide with `items`, a `game` hosts a plugin.
+reports back: a `guideView` is a multi-page guide with `items`, a `game` hosts a plugin, and an
+`imageComponentView` shows an image. A component reports the type it was created as, as in v2,
+until a plugin in it connects to CODAP, when it reports `game`.
 
-A component created as one of these should report its own type, and a `guideView` should be a
-working guide. Neither holds today — see [Known limitations](#known-limitations).
+`create` also accepts `image`, v2's name for an image component. The component it makes reports
+`imageComponentView`, though the reply to `create` repeats the type you sent, as v2's did.
 
 ## Values
 
@@ -239,10 +241,18 @@ global can have only one slider.
 **Omitting `globalValueName` on `create` discards everything else you sent.** CODAP makes a
 default slider and ignores `lowerBound`, `upperBound`, `multipleOf`, `scaleType` and the
 animation settings, reporting success. A malformed `multipleOf`, `scaleType`,
-`dateMultipleOfUnit` or animation setting is still refused. Always name a global when creating a
+`dateMultipleOfUnit`, `rangeWidthUnit`, bound or animation setting is still refused. Always name a global when creating a
 slider with properties, or set them with a following `update`.
 
-`lowerBound` and `upperBound` apply only when **both** are given; one alone is ignored.
+`lowerBound` and `upperBound` apply on `create` only when **both** are given; one alone is ignored.
+Each must be a finite number or text that reads as one, as for `value`; anything else, `Infinity`
+and `NaN` included, is refused on `create` and `update` with `lowerBound must be a number.` or
+`upperBound must be a number.`, and nothing changes. A lower bound above the upper bound is
+accepted, so a plugin can move both bounds in two requests.
+
+`animationRate` must be a finite number other than 0, or text that reads as one, and is refused
+otherwise with `animationRate must be a number other than 0.` A negative rate is taken as positive,
+as the inspector takes it. v2 ignored an `animationRate` sent by a plugin.
 
 `animationDirection` and `animationMode` are numeric indexes, not names. `value` is honored on
 `update` only, and must be a number or text that reads as one, as for `update global`; anything
@@ -276,11 +286,26 @@ now refused as a whole.
 | `globalValueName` | `string` | optional | `V2Slider` |
 | `multipleOf` | `number` | optional | `V2Slider` |
 | `dateMultipleOfUnit` | `string` | optional | `V2Slider` |
+| `rangeWidthUnit` | `string` | optional | `V2Slider` |
 | `scaleType` | `string` | optional | `V2Slider` |
 | `upperBound` | `number` | optional | `V2Slider` |
 | `lowerBound` | `number` | optional | `V2Slider` |
 | `value` | `number` | optional | `V2Slider` |
 <!-- END GENERATED: values-slider -->
+
+`rangeWidthUnit` is the unit a date visibility or selection slider's width is shown in, in its
+Configuration palette: `year`, `month`, `week`, `day`, `hour`, `minute` or `second`. The palette
+offers three of them, chosen from the span of the slider's dates. `get` reports it only for a date
+visibility or selection slider: the unit set, while the span still offers it, else the largest unit
+the span offers. Any other unit is refused with `Unsupported dateUnit <value>`, and nothing
+changes. It is new in v3.
+
+`get` also returns properties that describe what the slider is configured to do, which are read
+only: `create` and `update` ignore them. `sliderType` is `variable`, `visibility` or
+`selection`. While the slider is bound to an attribute, `dataContext` and `attribute` name it, and a
+visibility or selection slider adds its range as `lowValue` and `highValue`. Its notifications
+carry the same properties, without `type`, as `state`; see
+[Notifications](../notifications.md#slider).
 
 ### map
 
@@ -304,12 +329,15 @@ now refused as a whole.
 | `geoRaster` | `V2MapGeoRaster` | optional | `V2Map` |
 <!-- END GENERATED: values-map -->
 
-**A map's `get` returns only `dataContext`.** A map with several data sets, one per layer, reports
-the first layer's. `center`, `zoom`, `legendAttributeName` and `geoRaster` can be set but not read
-back; a plugin that reads a map's position in order to restore it later gets nothing. `geoRaster`
-is also ignored on `create` — set it with a following `update`. That `get` returns all four is the
-intended behavior and a known bug today. (v2 meant to report the data context too, but looked for
-it where a map didn't keep it, so it never did.)
+**A map's `get` reports what `update` sets.** A map with several data sets, one per layer,
+reports the legend attribute of the first visible layer that has one as `legendAttributeName`,
+with that layer's data set as `dataContext`, so `create` accepts the pair. With no legend, it
+reports the first layer's data set. `center` is `[latitude, longitude]`; until the map has been
+shown or given a center, it is `[0, 0]`. `zoom` is missing until the map has been shown or given
+one, and `geoRaster` when the map has none. `geoRaster` is ignored on
+`create`; set it with a following `update`. v2 meant to report the data context, legend
+attribute, center and zoom, but looked for them where a map didn't keep them, so a map's `get`
+reported none of them.
 
 **A `dataContext`, or a `legendAttributeName` in it, that isn't found is refused** on `create`,
 as on a graph, and nothing is created. As in v2, `create` uses `legendAttributeName` only with a
@@ -330,9 +358,12 @@ A map's `geoRaster` is an object of its own:
 
 ### caseTable
 
-`dataContext` is **required** for `create`, despite being optional in the table below, and must
-name a data context that exists. For `caseTable` only, CODAP also accepts the data context's name
-in `name` — a v2 compatibility shim that does not apply to `caseCard`.
+For `create`, `dataContext` names an existing data context. For `caseTable` only, CODAP also
+accepts the data context's name in `name` — a v2 compatibility shim that does not apply to
+`caseCard`. If neither is given, CODAP shows a table for the plugin's
+[default data context](../README.md#the-default-data-context), or replies `dataContext required`
+if the plugin has none. v2 showed a table for every data context in the document; CODAP shows only
+the plugin's own.
 
 <!-- BEGIN GENERATED: values-case-table source=V2CaseTable -->
 | Property | Type | | Declared in |
@@ -354,8 +385,9 @@ in `name` — a v2 compatibility shim that does not apply to `caseCard`.
 
 ### caseCard
 
-`dataContext` is **required** for `create`, as for `caseTable`, and must name a data context that
-exists.
+`dataContext` is **required** for `create`, despite being optional in the table below, and must
+name a data context that exists. Unlike `caseTable`, a card is never made for the default data
+context.
 
 <!-- BEGIN GENERATED: values-case-card source=V2CaseCard -->
 | Property | Type | | Declared in |
@@ -463,10 +495,18 @@ exists.
 | `type` | `"guideView"` | required | `V2Guide` |
 | `currentItemIndex` | `number` | optional | `V2Guide` |
 | `items` | `V2GuidePage[]` | optional | `V2Guide` |
+| `URL` | `string` | optional | `V2Guide` |
 <!-- END GENERATED: values-guide -->
 
-These properties are returned only for a web view CODAP itself built as a guide — not for one a
-plugin created, for the reason given under [Known limitations](#known-limitations).
+`create` builds the guide's pages from `items` and shows the page at `currentItemIndex`, or the
+first page; an index past the last page shows the last, and one that isn't a number the first.
+With no `items`, the guide shows `URL`. Closing a guide hides it, as the user's close box does. A
+document has one guide, as in v2: see [Known limitations](#known-limitations) for what a second
+`create` does. `items` that isn't an array of objects whose `itemTitle` and `url` are strings is
+refused on `create` and `update`; either may be `null`, as v2's documents write them.
+
+On `update`, a guide with pages shows the page at `currentItemIndex`, so a `URL` sent with them is
+ignored; a guide with no pages shows `URL`.
 
 A guide's `items` are pages:
 
@@ -590,19 +630,6 @@ see [Known limitations](#known-limitations):
 **`autoScale` applies to three types.** Graphs and maps rescale; a case table resizes its
 columns instead. Every other type returns `Component does not support rescale`. This matches v2.
 
-**Creating a web view does not set its type.** `create` with `guideView`, `game` or
-`imageComponentView` makes a plain web view: CODAP decides the type it reports from an internal
-subtype that `create` never sets. The consequences are specific:
-
-- A `guideView` is not a guide. `items` and `currentItemIndex` are ignored on `create`, `update`
-  cannot add them afterwards, and `delete` removes the component instead of hiding it.
-- A `game` reports as `webView` until the plugin it hosts completes its handshake with CODAP,
-  and as `game` from then on.
-- `get` and `componentList` report `webView` for all three until that happens.
-
-This is a known bug. The intended behavior is the one described under
-[Component types](#component-types).
-
 **An unrecognized or missing `request` succeeds silently.** `notify` requires a `values` object,
 but once it has one it recognizes only `select` and `autoScale` and returns success for anything
 else. A misspelled request is indistinguishable from one that worked.
@@ -626,23 +653,23 @@ changes, including for an `update` that re-sends the current attributes with the
 the graph with no x or y attribute. Send the attributes in one request and
 `pointsAreFusedIntoBars` in the next to have nothing change when it's refused.
 
-**The `image` component type is not accepted.** v2 took `"type": "image"` for an image component;
-v3 registers only `imageComponentView` and returns `Unsupported component type <value>` for
-`image`. A v2 plugin carrying that spelling breaks. This is a known bug — unlike `guide`, this
-spelling really worked in v2.
-
-**`create` does not always create.** Three types reuse a component that already exists:
+**`create` does not always create.** Four types reuse a component that already exists:
 
 - **`caseTable` and `caseCard`.** If one of that type already exists for the data context, CODAP
   re-shows that tile and ignores every other value you sent — title, dimensions, position,
   `isIndexHidden`, `horizontalScrollOffset`. If the *other* type exists for that context, CODAP
   hides it and creates the requested one, applying the title and dimensions. This is deliberate,
   and matches v2: there is one table and one card per data context.
-- **`calculator`.** There is one calculator, and `create` toggles its visibility rather than
-  showing it. Creating a calculator when one is already on screen **hides** it, and still
-  returns `success: true` with the existing component's id. `title` is applied to the existing
-  tile; dimensions and position are ignored. This is a known bug, inherited from v2; `create`
-  should show a hidden calculator and leave a visible one alone.
+- **`calculator`.** There is one calculator. `create` shows a hidden calculator, applying
+  `title`, and leaves one that is showing as it is, `title` included, with no undo entry and no
+  notification, and what the user can redo is kept. Either way it returns `success: true` with
+  the calculator's id. Dimensions and position are ignored. v2 toggled the calculator, as its
+  toolbar button does: a `create` while one was showing hid it and failed with
+  `Component creation failed`.
+- **`guideView`.** There is one guide, as in v2. If the document has one, `create` shows it, with
+  an undo entry ("Undo showing the guide") if it was hidden, and returns `success: true` with its
+  id. Every other value you sent, `items` and `title` included, is ignored, as v2 ignored them;
+  send `update` to change the guide. No notification is sent, as in v2.
 
 ## Notifications
 
@@ -671,7 +698,7 @@ all, grouped by the area of CODAP that raises them.
 |---|---|
 | `create` | A component is created, by a plugin or by the user |
 | `update` | A component's properties change |
-| `delete` | A component is removed — **also sent when the component is only hidden**. A `create` that hides a visible calculator still sends `create` |
+| `delete` | A component is removed — **also sent when the component is only hidden** |
 | `titleChange` | The user renames a component |
 | `hide`, `show` | A singleton component is hidden or revealed. Closing a case table sends `delete`, not `hide` |
 
@@ -689,7 +716,7 @@ notifies nobody at all, not just the sender.
 | `Unsupported component type` | `get` found a component whose type has no handler |
 | `Could not create component` | the type was valid but the component could not be made |
 | `Component does not support rescale` | `autoScale` on a type other than graph, map or case table |
-| `<action> <type>: dataContext required` | `create` of a `caseTable` or `caseCard` without a resolvable `dataContext` |
+| `<action> <type>: dataContext required` | `create` of a `caseTable` or `caseCard` with no data context to use (see [caseTable](#casetable) and [caseCard](#casecard)) |
 | `DataSetMetadata not found for <value>` | the data context resolved but carries no metadata |
 | `DataContext not found: <value>` | a graph `create` or `update`, or a map `create`, named a `dataContext` that does not exist |
 | `Attribute not found: <value>` | a graph or map `create` or `update` named an attribute, by id or by name, that its data set does not have |
@@ -700,8 +727,10 @@ notifies nobody at all, not just the sender.
 | `Invalid bar chart scale: <value>` | `barChartScale` with a value that is not a breakdown type |
 | `Global not found: <value>` | a slider named a `globalValueName` that does not exist |
 | `Cannot create multiple sliders for <value>` | a second slider for a global that already has one |
-| `Unsupported scaleType <value>`, `Unsupported dateUnit <value>` | a slider `scaleType` or `dateMultipleOfUnit` CODAP does not recognize |
+| `Unsupported scaleType <value>`, `Unsupported dateUnit <value>` | a slider `scaleType`, `dateMultipleOfUnit` or `rangeWidthUnit` CODAP does not recognize |
 | `multipleOf must be a number.` | a slider `multipleOf` that is neither a number nor text that reads as one |
+| `lowerBound must be a number.`, `upperBound must be a number.` | a slider bound that isn't a finite number or text that reads as one |
+| `animationRate must be a number other than 0.` | a slider `animationRate` that is 0, or isn't a finite number or text that reads as one |
 | `Unsupported animationDirection <value>`, `Unsupported animationMode <value>` | a slider animation index out of range |
 
 ## See also

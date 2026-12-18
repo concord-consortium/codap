@@ -96,8 +96,10 @@ export interface DIInteractiveFrame {
 }
 
 export interface DINotification {
-  request?: string
   cursorMode?: boolean | string
+  dirty?: boolean
+  image?: string
+  request?: string
 }
 export interface DIItemSearchNotify {
   itemOrder?: "first" | "last" | number | string | Array<number | string | null>
@@ -115,8 +117,9 @@ export interface DILogMessage {
 
 export interface DIUrl {
   URL: string
+  // passed to the Importer as datasetTitle
   title?: string
-  // defaults to true; pass false to import the data without opening a case table
+  // passed to the Importer as openCaseTable
   showCaseTable?: boolean
 }
 export interface DIDataDisplay {

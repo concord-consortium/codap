@@ -78,12 +78,17 @@ export function parsePartnerConfig(data: unknown): IPartnerConfig | undefined {
  */
 const kReleasedPage = /^(\/app)?\/partner-(?:lms-demo|config)(-staging)?\/(index\.html)?$/
 
+export type PartnerBesidePage = "codap" | "partner-lms-demo"
+
 /*
- * The CODAP deployed beside one of the partner pages: the released CODAP for a release copy, otherwise the
- * index.html in the page's own folder (versioned and branch builds, the dev server).
+ * A page deployed beside one of the partner pages, CODAP or the mock partner LMS page: for a release copy, the
+ * release of that page in the same environment; otherwise its file in the page's own folder (versioned and branch
+ * builds, the dev server).
  */
-export function getCodapBesidePage(location: Pick<Location, "href" | "pathname">) {
+export function getPageBesidePage(location: Pick<Location, "href" | "pathname">, page: PartnerBesidePage) {
   const released = kReleasedPage.exec(location.pathname)
-  const path = released ? `${released[1] ?? ""}/${released[2] ? "staging" : ""}` : "index.html"
-  return new URL(path, location.href)
+  if (!released) return new URL(page === "codap" ? "index.html" : `${page}.html`, location.href)
+  const [, prefix = "", staging = ""] = released
+  const path = page === "codap" ? (staging ? "staging" : "") : `${page}${staging}/`
+  return new URL(`${prefix}/${path}`, location.href)
 }

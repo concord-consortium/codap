@@ -149,6 +149,33 @@ describe("getDocumentFlags", () => {
       .toBe(false)
   })
 
+  it("flags a share link CODAP would keep, at its link, and still counts its name", () => {
+    const fileUrl = "https://cfm-shared.concord.org/abc/file.json"
+    const share = `https://codap.concord.org/app/?v=3#shared=${encodeURIComponent(fileUrl)}`
+    const item = { name: "Plate Tectonics", url: share }
+    const flags = getDocumentFlags([item, { name: "Plate Tectonics", url: kDocUrl }])
+    expect(Object.fromEntries(flags)).toEqual({
+      "0": `This is a CODAP share link, which opens CODAP, not a document. Use the document's file address: ${fileUrl}`,
+      "1": "CODAP keeps only the first document with this name."
+    })
+    expect(getDocumentFlagInput(item)).toBe("url")
+    expect(canSave(draft({ partnerDocuments: [item] }))).toBe(false)
+  })
+
+  it("gives embed code for another page the ordinary message for a link that isn't one", () => {
+    const embed = `<iframe width="560" height="315" src="https://www.youtube.com/embed/abc123"></iframe>`
+    expect(Object.fromEntries(getDocumentFlags([{ name: "Video", url: embed }])))
+      .toEqual({ "0": "Links must be absolute and start with https://." })
+  })
+
+  it("explains the Share dialog's embed code, which CODAP drops, as a share link", () => {
+    const embed = `<iframe src="https://codap.concord.org/app/?v=3#shared=1234"></iframe>`
+    expect(Object.fromEntries(getDocumentFlags([{ name: "Plate Tectonics", url: embed }]))).toEqual({
+      "0": "This is a CODAP share link, which opens CODAP, not a document. Use the document's file address: " +
+        "https://models-resources.concord.org/legacy-document-store/1234"
+    })
+  })
+
   it("doesn't count the names of documents in a folder CODAP drops", () => {
     const flags = getDocumentFlags([
       { name: kMarkup, type: "folder", children: [{ name: "Mammals", url: kDocUrl }] },

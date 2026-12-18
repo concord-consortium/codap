@@ -5,6 +5,7 @@ import {AxisPlace, placeTestId} from "../axis-types"
 import {useAxisProviderContext} from "../hooks/use-axis-provider-context"
 import {useSubAxis} from "../hooks/use-sub-axis"
 import { isAnyNumericAxisModel } from "../models/numeric-axis-models"
+import {AxisDomainChangeNotices} from "../models/axis-notifications"
 import {NumericAxisDragRects} from "./numeric-axis-drag-rects"
 
 import "./axis.scss"
@@ -16,12 +17,13 @@ interface ISubAxisProps {
   showScatterPlotGridLines?: boolean
   showZeroAxisLine?: boolean
   centerCategoryLabels?: boolean
+  domainChangeNotices?: AxisDomainChangeNotices
 }
 
 export const SubAxis = observer(function SubAxis({
                                                numSubAxes, subAxisIndex, axisPlace, showScatterPlotGridLines = false,
                                                showZeroAxisLine = false,
-                                               centerCategoryLabels = true /*, getCategorySet*/
+                                               centerCategoryLabels = true, domainChangeNotices
                                              }: ISubAxisProps) {
   const
     axisProvider = useAxisProviderContext(),
@@ -50,6 +52,7 @@ export const SubAxis = observer(function SubAxis({
           axisWrapperElt={subWrapperElt.current}
           numSubAxes={numSubAxes}
           subAxisIndex={subAxisIndex}
+          domainChangeNotices={domainChangeNotices}
         />
       }
     </g>

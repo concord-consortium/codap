@@ -61,6 +61,18 @@ export function parseResourceSelector(iResource: string) {
   return result
 }
 
+// The plugin's default data context (`#default`): the one linked to it, else one named for it; no other
+// fallback (as in V2)
+export function resolveDefaultDataContext(
+  { interactiveFrame, defaultDataContextLink }: Pick<DIResources, "interactiveFrame" | "defaultDataContextLink">
+) {
+  const dataSets = getSharedDataSets(appState.document).map(sharedDataSet => sharedDataSet.dataSet)
+  const linkedId = defaultDataContextLink?.dataContextId
+  const linked = linkedId ? dataSets.find(dataSet => dataSet.id === linkedId) : undefined
+  const pluginName = interactiveFrame?.name
+  return linked ?? (pluginName ? dataSets.find(dataSet => dataSet.name === pluginName) : undefined)
+}
+
 /**
  *
  * @param {DIResourceSelector} resourceSelector  ResourceSelector returned by parseResourceSelector
@@ -88,14 +100,10 @@ export function resolveResources(
     if (!selector) {
       return
     }
-    const dataSets = getSharedDataSets(document).map(sharedDataSet => sharedDataSet.dataSet)
     if (selector === '#default') {
-      // The plugin's linked data context, else one named for it; no other fallback (as in V2)
-      const linkedId = defaultDataContextLink?.dataContextId
-      const linked = linkedId ? dataSets.find(dataSet => dataSet.id === linkedId) : undefined
-      const pluginName = interactiveFrame?.name
-      return linked ?? (pluginName ? dataSets.find(dataSet => dataSet.name === pluginName) : undefined)
+      return resolveDefaultDataContext({ interactiveFrame, defaultDataContextLink })
     }
+    const dataSets = getSharedDataSets(document).map(sharedDataSet => sharedDataSet.dataSet)
     return dataSets.find(dataSet => dataSet.matchTitleOrNameOrId(selector))
   }
 

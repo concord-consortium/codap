@@ -1,5 +1,5 @@
 import {
-  getCodapBesidePage, getPartnerEnvironment, PartnerConfigId, PartnerEnvironment
+  getPageBesidePage, getPartnerEnvironment, PartnerBesidePage, PartnerConfigId, PartnerEnvironment
 } from "../models/partner-settings/partner-environment"
 
 export const kPortalUrls: Record<PartnerEnvironment, string> = {
@@ -18,8 +18,11 @@ export function hasTokenServiceUrlParam(search: string) {
   return new URLSearchParams(search).has("token-service-url")
 }
 
-export function getOpenUrl(location: Pick<Location, "href" | "pathname">, id: PartnerConfigId) {
-  const url = getCodapBesidePage(location)
+// the address of a page beside this one, CODAP or the mock partner LMS page, showing a config
+export function getOpenUrl(
+  location: Pick<Location, "href" | "pathname">, id: PartnerConfigId, page: PartnerBesidePage
+) {
+  const url = getPageBesidePage(location, page)
   url.searchParams.set("partner", id)
   return url.href
 }
@@ -36,12 +39,12 @@ export function getPinnedCodapUrl(tag: string) {
 /*
  * The link to send a partner, or undefined for a version tag that isn't valid. Only the production page
  * offers pinned versions: a versioned CODAP is production and reads only production configs. Elsewhere,
- * and for the latest CODAP, the link is Open's address.
+ * and for the latest CODAP, the link is Open in CODAP's address.
  */
 export function getCopyLinkUrl(
   location: Pick<Location, "href" | "hostname" | "pathname">, id: PartnerConfigId, tag = ""
 ) {
-  if (!tag || getPageEnvironment(location) !== "production") return getOpenUrl(location, id)
+  if (!tag || getPageEnvironment(location) !== "production") return getOpenUrl(location, id, "codap")
   if (!isValidVersionTag(tag)) return undefined
   const url = new URL(getPinnedCodapUrl(tag))
   url.searchParams.set("partner", id)

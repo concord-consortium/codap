@@ -1,3 +1,6 @@
+import { CloudFileManager } from "@concord-consortium/cloud-file-manager"
+import { when } from "mobx"
+import { getSnapshot, Instance } from "mobx-state-tree"
 import { kDefaultWebViewHeight, kDefaultWebViewWidth } from "../../components/web-view/web-view-registration"
 import { kWebViewTileType } from "../../components/web-view/web-view-defs"
 import {
@@ -6,6 +9,7 @@ import {
   kDefaultRespectEditableItemAttribute, kDefaultWebViewVersion
 } from "../../components/web-view/web-view-model"
 import { appState } from "../../models/app-state"
+import { TreeManager } from "../../models/history/tree-manager"
 import { uiState } from "../../models/ui-state"
 import { toV2Id } from "../../utilities/codap-utils"
 import { gLocale } from "../../utilities/translation/locale"
@@ -227,6 +231,169 @@ describe("DataInteractive InteractiveFrameHandler", () => {
       const result = handler.notify?.({ interactiveFrame: tile }, { request: "indicateIdle" })
       expect(result?.success).toBe(true)
       expect(uiState.isBusy).toBe(false)
+    })
+
+    describe("dirty", () => {
+      const dirty = jest.fn()
+
+      beforeEach(() => {
+        dirty.mockClear()
+        appState.setCFM({ client: { dirty } } as unknown as CloudFileManager)
+      })
+
+      afterEach(() => {
+        appState.setCFM(undefined as unknown as CloudFileManager)
+      })
+
+      it("dirty: true marks the document dirty", () => {
+        const tile = appState.document.content!.createOrShowTile(kWebViewTileType)!
+        const result = handler.notify?.({ interactiveFrame: tile }, { dirty: true })
+        expect(result?.success).toBe(true)
+        expect(dirty).toHaveBeenCalledTimes(1)
+        expect(dirty).toHaveBeenCalledWith(true)
+      })
+
+      it("dirty: false or a missing dirty doesn't change the dirty state", () => {
+        const tile = appState.document.content!.createOrShowTile(kWebViewTileType)!
+        expect(handler.notify?.({ interactiveFrame: tile }, { dirty: false }).success).toBe(true)
+        expect(handler.notify?.({ interactiveFrame: tile }, { request: "unknownRequest" }).success).toBe(true)
+        expect(dirty).not.toHaveBeenCalled()
+      })
+
+      it("dirty is handled along with a request", () => {
+        const tile = appState.document.content!.createOrShowTile(kWebViewTileType)!
+        const result = handler.notify?.({ interactiveFrame: tile }, { dirty: true, request: "indicateBusy" })
+        expect(result?.success).toBe(true)
+        expect(dirty).toHaveBeenCalledWith(true)
+        expect(uiState.isBusy).toBe(true)
+      })
+
+      it("dirty doesn't change the document or add to its undo history", async () => {
+        const { document } = appState
+        const treeManager = document.treeManagerAPI as Instance<typeof TreeManager>
+        const historySettled = () => when(() => treeManager.activeHistoryEntries.length === 0, { timeout: 2000 })
+        const tile = document.content!.createOrShowTile(kWebViewTileType)!
+        document.treeMonitor!.enableMonitoring()
+        try {
+          await historySettled()
+          const undoLevels = treeManager.undoManager.undoLevels
+          const redoLevels = treeManager.undoManager.redoLevels
+          const historyLength = treeManager.document.history.length
+          const revisionId = treeManager.revisionId
+          const snapshot = JSON.stringify(getSnapshot(document))
+
+          expect(handler.notify?.({ interactiveFrame: tile }, { dirty: true }).success).toBe(true)
+          await historySettled()
+
+          expect(dirty).toHaveBeenCalledWith(true)
+          expect(treeManager.undoManager.undoLevels).toBe(undoLevels)
+          expect(treeManager.undoManager.redoLevels).toBe(redoLevels)
+          expect(treeManager.document.history.length).toBe(historyLength)
+          expect(treeManager.revisionId).toBe(revisionId)
+          expect(JSON.stringify(getSnapshot(document))).toBe(snapshot)
+        } finally {
+          document.treeMonitor!.disableMonitoring()
+        }
+      })
+
+      it("dirty doesn't mark the document dirty without an interactiveFrame", () => {
+        expect(handler.notify?.({}, { dirty: true }).success).toBe(false)
+        expect(dirty).not.toHaveBeenCalled()
+      })
+
+      it("dirty succeeds when there is no CFM", () => {
+        appState.setCFM(undefined as unknown as CloudFileManager)
+        const tile = appState.document.content!.createOrShowTile(kWebViewTileType)!
+        expect(handler.notify?.({ interactiveFrame: tile }, { dirty: true }).success).toBe(true)
+        expect(dirty).not.toHaveBeenCalled()
+      })
+    })
+
+    describe("image", () => {
+      // 16x16 red PNG and 1x1 transparent GIF
+      const pngContent = "iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAIAAACQkWg2AAAAFklEQVR4nGO4o6FBEmIY1TCqYfhqAAAy" +
+        "BCwQhvh37QAAAABJRU5ErkJggg=="
+      const gifContent = "R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7"
+      const dirty = jest.fn()
+      const saveSecondaryFileAsDialog = jest.fn()
+
+      beforeEach(() => {
+        dirty.mockClear()
+        saveSecondaryFileAsDialog.mockClear()
+        appState.setCFM({ client: { dirty, saveSecondaryFileAsDialog } } as unknown as CloudFileManager)
+      })
+
+      afterEach(() => {
+        appState.setCFM(undefined as unknown as CloudFileManager)
+      })
+
+      it.each([
+        ["PNG", `data:image/png;base64,${pngContent}`, pngContent, "png", "image/png"],
+        ["GIF", `data:image/gif;base64,${gifContent}`, gifContent, "gif", "image/gif"],
+        ["URL-safe GIF", `data:image/gif;base64,${gifContent.replace(/\//g, "_")}`, gifContent, "gif", "image/gif"]
+      ])("a %s opens the save dialog with its base64 content, extension and MIME type",
+      (_type, image, content, extension, mimeType) => {
+        const tile = appState.document.content!.createOrShowTile(kWebViewTileType)!
+        const result = handler.notify?.({ interactiveFrame: tile }, { image })
+        expect(result?.success).toBe(true)
+        expect(saveSecondaryFileAsDialog).toHaveBeenCalledTimes(1)
+        expect(saveSecondaryFileAsDialog).toHaveBeenCalledWith(content, extension, mimeType, expect.any(Function))
+        expect(dirty).not.toHaveBeenCalled()
+      })
+
+      it.each([
+        ["an unsupported image type", `data:image/jpeg;base64,${pngContent}`],
+        ["a non-image type", `data:text/plain;base64,${pngContent}`],
+        ["a data URI that isn't base64", "data:image/png,abc"],
+        ["a data URI with no content", "data:image/png;base64,"],
+        ["a data URI whose content isn't valid base64", "data:image/png;base64,not*base64!"],
+        ["a string that isn't a data URI", pngContent],
+        ["an empty string", ""],
+        ["a number", 42],
+        ["an object", { image: "data:image/png;base64,abc" }]
+      ])("%s returns an error and doesn't open the save dialog", (_desc, image) => {
+        const tile = appState.document.content!.createOrShowTile(kWebViewTileType)!
+        const result = handler.notify?.({ interactiveFrame: tile }, { image } as any)
+        expect(result).toEqual({
+          success: false,
+          values: { error: `Failed to parse image data uri: ${String(image).slice(0, 20)}` }
+        })
+        expect(saveSecondaryFileAsDialog).not.toHaveBeenCalled()
+      })
+
+      it("dirty, image and indicateBusy in one message all take effect", () => {
+        const tile = appState.document.content!.createOrShowTile(kWebViewTileType)!
+        expect(uiState.isBusy).toBe(false)
+        const result = handler.notify?.({ interactiveFrame: tile }, {
+          dirty: true, image: `data:image/png;base64,${pngContent}`, request: "indicateBusy"
+        })
+        expect(result?.success).toBe(true)
+        expect(dirty).toHaveBeenCalledWith(true)
+        expect(saveSecondaryFileAsDialog).toHaveBeenCalledWith(pngContent, "png", "image/png", expect.any(Function))
+        expect(uiState.isBusy).toBe(true)
+      })
+
+      it("an invalid image prevents dirty and the request from taking effect", () => {
+        const tile = appState.document.content!.createOrShowTile(kWebViewTileType)!
+        expect(uiState.isBusy).toBe(false)
+        const image = `data:image/jpeg;base64,${pngContent}`
+        const result = handler.notify?.({ interactiveFrame: tile }, { dirty: true, image, request: "indicateBusy" })
+        expect(result).toEqual({
+          success: false,
+          values: { error: `Failed to parse image data uri: ${image.slice(0, 20)}` }
+        })
+        expect(dirty).not.toHaveBeenCalled()
+        expect(saveSecondaryFileAsDialog).not.toHaveBeenCalled()
+        expect(uiState.isBusy).toBe(false)
+      })
+
+      it("an image succeeds when there is no CFM", () => {
+        appState.setCFM(undefined as unknown as CloudFileManager)
+        const tile = appState.document.content!.createOrShowTile(kWebViewTileType)!
+        const result = handler.notify?.({ interactiveFrame: tile }, { image: `data:image/png;base64,${pngContent}` })
+        expect(result?.success).toBe(true)
+        expect(saveSecondaryFileAsDialog).not.toHaveBeenCalled()
+      })
     })
 
     // Unrecognized requests return success to avoid breaking plugins.

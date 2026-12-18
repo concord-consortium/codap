@@ -61,6 +61,7 @@ export interface ICodapV2SliderStorage extends ICodapV2BaseComponentStorage {
     dataContext?: number  // v2 id of the bound dataset
     attribute?: number    // v2 id of the bound attribute
     rangeWidth?: number   // in axis units (epoch seconds for dates)
+    rangeWidthUnit?: string  // date range sliders only: the unit chosen to show the width in, if any
     ownsSelection?: boolean  // selection sliders only: whether it owned the selection when saved
   }
 }
@@ -475,6 +476,8 @@ export interface ICodapV2GraphStorage extends ICodapV2BaseComponentStorage {
     // The shape used when no legend attribute assigns one per category. Per-category shapes are
     // attribute state and travel on the attribute's own v3 namespace instead.
     pointShape?: string
+    // The unit a binned plot's bin width is shown in; the width itself is v2's plot model `width`, in seconds
+    binWidthUnit?: string
   } & ICodapV2LegendQuantileV3Extensions
 }
 

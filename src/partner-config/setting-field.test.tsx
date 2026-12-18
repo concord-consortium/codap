@@ -38,6 +38,22 @@ describe("SettingField", () => {
     expect(onChange).toHaveBeenLastCalledWith(false)
   })
 
+  it("names each checkbox's label for its id, so the label names it for every screen reader", () => {
+    render(<>
+      <Harness name="hidePlugins" initial={undefined} />
+      <Harness name="hideGoogleDrive" initial={undefined} />
+           </>)
+    const labels = [
+      "Hide the Plugins button on the tool shelf", "Hide Google Drive in the Open, Save and export dialogs"
+    ]
+    const boxes = labels.map(name => screen.getByRole("checkbox", { name }))
+    expect(boxes[0].id).not.toBe(boxes[1].id)
+    labels.forEach((label, i) => {
+      expect(boxes[i].id).not.toBe("")
+      expect(screen.getByText(label, { selector: "label" })).toHaveAttribute("for", boxes[i].id)
+    })
+  })
+
   it("edits text and links with a text input labeled by the description", async () => {
     const onChange = jest.fn()
     render(<Harness name="partnerTermsUrl" initial={undefined} onChange={onChange} />)

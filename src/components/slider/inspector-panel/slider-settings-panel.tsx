@@ -6,10 +6,13 @@ import {
 import { If } from "../../common/if"
 import { InspectorPalette } from "../../inspector-panel"
 import { ISliderModel } from "../slider-model"
+import {
+  dateUnitLog, directionLog, maxPerSecondLog, multiplesOfLog, repetitionLog
+} from "../slider-log-messages"
+import { sliderSettingNotices } from "../slider-notifications"
 import {AnimationDirection, AnimationDirections, AnimationMode, AnimationModes, kDefaultAnimationRate}
   from "../slider-types"
 import PlaybackIcon from "../../../assets/icons/inspector-panel/playback-settings-icon.svg"
-import { logStringifiedObjectMessage } from "../../../lib/log-message"
 import { DateUnit, dateUnits, getDateUnitLabel } from "../../../utilities/date-utils"
 import { t } from "../../../utilities/translation/translate"
 
@@ -47,15 +50,17 @@ export const SliderSettingsPalette =
 
     const handleAcceptMultiplesOf = useCallback((value: string) => {
       const parsed = value ? parseFloat(value) : undefined
-      const multipleOf = parsed === undefined || isFinite(parsed) ? parsed : undefined
-      if (multipleOf === undefined || isFinite(multipleOf)) {
+      // as the slider keeps it: 0 (or nothing) is no restriction, and a negative multiple is taken as positive
+      const multipleOf = parsed && isFinite(parsed) ? Math.abs(parsed) : undefined
+      // (a value it already has, e.g. committed again as the field unmounts, isn't a change)
+      if (multipleOf !== sliderModel.multipleOf) {
         sliderModel.applyModelChange(() => {
           sliderModel.setMultipleOf(multipleOf)
         }, {
+          ...sliderSettingNotices(sliderModel, "multipleOf"),
           undoStringKey: "DG.Undo.slider.changeMultiples",
           redoStringKey: "DG.Redo.slider.changeMultiples",
-          log: logStringifiedObjectMessage("sliderMultiplesOf: %@",
-            {name: sliderModel.name, restrictMultiplesOf: multipleOf})
+          log: multiplesOfLog(sliderModel.name, multipleOf)
         })
       }
       setIsEditing(false)
@@ -75,23 +80,28 @@ export const SliderSettingsPalette =
       sliderModel.applyModelChange(() => {
         sliderModel.setDateMultipleOfUnit(precision)
       }, {
+        ...sliderSettingNotices(sliderModel, "dateMultipleOfUnit"),
         undoStringKey: "DG.Undo.slider.changeDateMultipleOfUnit",
         redoStringKey: "DG.Redo.slider.changeDateMultipleOfUnit",
-        log: logStringifiedObjectMessage("sliderDateMultipleOfUnit: %@",
-          {name: sliderModel.name, dateMultipleOfUnit: precision})
+        log: dateUnitLog(sliderModel.name, precision)
       })
     }
 
     const handleAnimationRateBlur = () => {
-      const animationRate = animationRateValue ? parseFloat(animationRateValue) : kDefaultAnimationRate
-      if (isFinite(animationRate)) {
+      // as the slider keeps it, a negative speed taken as positive; a speed of 0 is refused, like text
+      const animationRate = Math.abs(animationRateValue ? parseFloat(animationRateValue) : kDefaultAnimationRate)
+      if (isFinite(animationRate) && animationRate !== 0) {
+        if (animationRate === sliderModel.animationRate) {
+          setAnimationRateValue(String(animationRate))
+          return
+        }
         sliderModel.applyModelChange(() => {
           sliderModel.setAnimationRate(animationRate)
         }, {
+          ...sliderSettingNotices(sliderModel, "animationRate"),
           undoStringKey: "DG.Undo.slider.changeSpeed",
           redoStringKey: "DG.Redo.slider.changeSpeed",
-          log: logStringifiedObjectMessage("sliderMaxPerSecond: %@",
-            {name: sliderModel.name, maxPerSecond: animationRate})
+          log: maxPerSecondLog(sliderModel.name, animationRate)
         })
       } else {
         setAnimationRateValue(String(sliderModel.animationRate))
@@ -104,10 +114,10 @@ export const SliderSettingsPalette =
       sliderModel.applyModelChange(() => {
         sliderModel.setAnimationDirection(direction)
       }, {
+        ...sliderSettingNotices(sliderModel, "animationDirection"),
         undoStringKey: "DG.Undo.slider.changeDirection",
         redoStringKey: "DG.Redo.slider.changeDirection",
-        log: logStringifiedObjectMessage("sliderAnimationDirection: %@",
-          {name: sliderModel.name, direction})
+        log: directionLog(sliderModel.name, direction)
       })
     }
 
@@ -117,10 +127,10 @@ export const SliderSettingsPalette =
       sliderModel.applyModelChange(() => {
         sliderModel.setAnimationMode(mode)
       }, {
+        ...sliderSettingNotices(sliderModel, "animationMode"),
         undoStringKey: "DG.Undo.slider.changeRepetition",
         redoStringKey: "DG.Redo.slider.changeRepetition",
-        log: logStringifiedObjectMessage("sliderRepetitionMode: %@",
-          {name: sliderModel.name, mode})
+        log: repetitionLog(sliderModel.name, mode)
       })
     }
 
@@ -165,7 +175,10 @@ export const SliderSettingsPalette =
                 value={sliderModel.dateMultipleOfUnit}
                 onChange={handleDateMultipleOfUnitChange}
               >
-                <Button className="slider-select direction" data-testid="slider-date-unit">
+                <Button
+                  className="inspector-select-button attached-select-button direction"
+                  data-testid="slider-date-unit"
+                >
                   {getDateUnitLabel(sliderModel.dateMultipleOfUnit, multiplesCount)}
                   <span aria-hidden="true" className="select-arrow">▾</span>
                 </Button>
@@ -236,7 +249,7 @@ export const SliderSettingsPalette =
               onChange={handleAnimationDirectionChange}
               className="slider-select-container"
             >
-              <Button className="slider-select direction" data-testid="slider-animation-direction">
+              <Button className="inspector-select-button direction" data-testid="slider-animation-direction">
                 <SelectValue />
                 <span aria-hidden="true" className="select-arrow">▾</span>
               </Button>
@@ -259,7 +272,7 @@ export const SliderSettingsPalette =
               onChange={handleSliderAnimationModeChange}
               className="slider-select-container"
             >
-              <Button className="slider-select mode" data-testid="slider-animation-repetition">
+              <Button className="inspector-select-button mode" data-testid="slider-animation-repetition">
                 <SelectValue />
                 <span aria-hidden="true" className="select-arrow">▾</span>
               </Button>

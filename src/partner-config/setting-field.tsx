@@ -7,12 +7,15 @@ import {
 import { DocumentsField } from "./documents-field"
 import { getSettingFlag, kDemoStorageNote } from "./partner-config-form"
 import { LogoField } from "./logo-field"
+import { kDocumentLinkNote } from "./share-links"
 
 export interface IFieldProps {
   name: PartnerSettingName
   value: unknown
   onChange: (value: unknown) => void
   describedBy?: string
+  // the id of the setting's note, for a field whose inputs it describes too
+  noteId?: string
   // whether the field's value is flagged
   invalid?: boolean
   // prefix of every test id in the field, unique to each setting
@@ -26,11 +29,13 @@ export interface IFieldProps {
 }
 
 const testIdName = (name: PartnerSettingName) => name.replace(/[A-Z]/g, letter => `-${letter.toLowerCase()}`)
+const fieldId = (name: PartnerSettingName) => `partner-config-setting-${name}`
 
 function BooleanField({ name, value, onChange, describedBy, testId }: IFieldProps) {
+  const id = fieldId(name)
   return (
-    <label className="field-checkbox">
-      <input type="checkbox" checked={value === true} aria-describedby={describedBy}
+    <label className="field-checkbox" htmlFor={id}>
+      <input id={id} type="checkbox" checked={value === true} aria-describedby={describedBy}
         data-testid={testId} onChange={e => onChange(e.target.checked)} />
       {kPartnerSettings[name].description}
     </label>
@@ -38,7 +43,7 @@ function BooleanField({ name, value, onChange, describedBy, testId }: IFieldProp
 }
 
 function TextField({ name, value, onChange, describedBy, invalid, testId }: IFieldProps) {
-  const id = `partner-config-setting-${name}`
+  const id = fieldId(name)
   return (
     <>
       <label htmlFor={id}>{kPartnerSettings[name].description}</label>
@@ -47,6 +52,11 @@ function TextField({ name, value, onChange, describedBy, invalid, testId }: IFie
         data-testid={testId} onChange={e => onChange(e.target.value)} />
     </>
   )
+}
+
+const kSettingNotes: Partial<Record<PartnerSettingName, string>> = {
+  partnerDocuments: kDocumentLinkNote,
+  partnerStorageDemoLabel: kDemoStorageNote
 }
 
 const kFieldComponents: Record<PartnerSettingType, (props: IFieldProps) => ReactElement> = {
@@ -64,7 +74,7 @@ function hasFieldShape(type: PartnerSettingType, value: unknown) {
   return typeof value === (type === "boolean" ? "boolean" : "string")
 }
 
-interface ISettingFieldProps extends Omit<IFieldProps, "describedBy" | "invalid" | "testId"> {
+interface ISettingFieldProps extends Omit<IFieldProps, "describedBy" | "noteId" | "invalid" | "testId"> {
   // ids of config-wide rule messages that involve this setting
   ruleIds?: string[]
 }
@@ -73,7 +83,7 @@ export function SettingField({ ruleIds = [], ...props }: ISettingFieldProps) {
   const { name, value, onChange } = props
   const { type } = kPartnerSettings[name]
   const flag = getSettingFlag(name, value)
-  const note = name === "partnerStorageDemoLabel" ? kDemoStorageNote : undefined
+  const note = kSettingNotes[name]
   const flagId = `partner-config-flag-${name}`
   const noteId = `partner-config-note-${name}`
   const describedBy = [flag && flagId, note && noteId, ...ruleIds].filter(Boolean).join(" ") || undefined
@@ -90,7 +100,8 @@ export function SettingField({ ruleIds = [], ...props }: ISettingFieldProps) {
               Clear
             </button>
           </div>
-        : <Field {...props} describedBy={describedBy} invalid={!!flag} testId={testId} />}
+        : <Field {...props} describedBy={describedBy} noteId={note ? noteId : undefined} invalid={!!flag}
+            testId={testId} />}
       {note && <p id={noteId} className="field-note">{note}</p>}
       {flag && <p id={flagId} className="field-flag">{flag}</p>}
     </div>

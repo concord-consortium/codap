@@ -66,8 +66,8 @@ export class GeoRasterLayerClass extends L.GridLayer {
 
   rawToRgb!: (values: number[]) => string
 
-  // Options
-  options!: GeoRasterLayerOptions
+  // GridLayer already defines options; declare narrows its type without emitting a field
+  declare options: GeoRasterLayerOptions
 
   protected _cache!: {innerTile: Record<string, L.Rectangle>, tile: Record<string, L.Rectangle>}
 
