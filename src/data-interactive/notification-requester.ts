@@ -1,4 +1,5 @@
 import { kHostPageId } from "../lib/embedded-mode/embedded-mode-registry"
+import { DataContextChangeOperation } from "../models/data/data-set-notifications"
 
 // Tracks the plugin tile, or the host page (kHostPageId), whose request is currently being handled, so
 // that data context change notices caused by a plugin's own request aren't sent back to that plugin (as
@@ -40,7 +41,7 @@ export function withNotificationRequester<T>(tileId: string | undefined, fn: () 
 // compatibility layer, not a design: V2 recorded no requester for some requests' changes, so it sent them to
 // the requesting plugin too, and plugins rely on that. Choosy, for instance, redraws its show/hide toggles
 // when it's told about the change it asked for. The plugin API docs describe this behavior as provisional.
-export function withNoticesToRequester<T>(operations: string[], fn: () => T): T {
+export function withNoticesToRequester<T>(operations: DataContextChangeOperation[], fn: () => T): T {
   const prevOperations = operationsToRequester
   operationsToRequester = new Set([...prevOperations, ...operations])
   try {

@@ -84,8 +84,8 @@ describe("data context change notices and the requesting plugin", () => {
       })
     })
     expect(isSentToRequester("updateAttributes")).toBe(false)
-    expect(() => withNoticesToRequester(["thrown"], () => { throw new Error("oops") })).toThrow()
-    expect(isSentToRequester("thrown")).toBe(false)
+    expect(() => withNoticesToRequester(["createCases"], () => { throw new Error("oops") })).toThrow()
+    expect(isSentToRequester("createCases")).toBe(false)
   })
 
   it("doesn't send a plugin the data context notices caused by its own item update", async () => {
