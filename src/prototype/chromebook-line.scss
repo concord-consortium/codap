@@ -1,0 +1,27 @@
+// PROTOTYPE (never merged): see chromebook-line.tsx
+$chromebook-line-color: #c2185b; // 5.9:1 on white
+
+// `top` is the viewport height, so the line starts on the first row a Chromebook CAN'T show:
+// everything above the dashes (rows 0 to top - 1) is exactly what fits.
+.chromebook-line {
+  border-top: 2px dashed $chromebook-line-color;
+  left: 0;
+  pointer-events: none;
+  position: fixed;
+  right: 0;
+  z-index: 3000; // above Chakra modals (1400)
+
+  .chromebook-line-label {
+    background-color: white;
+    border: 1px solid $chromebook-line-color;
+    border-radius: 4px;
+    color: $chromebook-line-color;
+    display: flex;
+    flex-direction: column; // four lines: "Chromebook (1366×768)" / "viewable area:" / "609 px above line" / "browser width: N px"
+    font: 500 16px Roboto, sans-serif;
+    padding: 2px 8px;
+    position: absolute;
+    right: 12px;
+    top: 4px; // below the line: offsets from the line's bottom edge (its border sits above this box)
+  }
+}

@@ -18,7 +18,6 @@ import { useSectionNavigation } from "../hooks/use-section-navigation"
 import { useTileNavigation } from "../hooks/use-tile-navigation"
 import { ProgressContext, useProgressContextProviderValue } from "../hooks/use-progress"
 import { useUncaughtErrorHandler } from "../hooks/use-uncaught-error-handler"
-import { hideSplashScreen } from "../lib/cfm/splash-screen"
 import { useEmbeddedMode } from "../lib/embedded-mode/use-embedded-mode"
 import { IUseCloudFileManagerHookOptions, useCloudFileManager } from "../lib/cfm/use-cloud-file-manager"
 import { CodapDndContext } from "../lib/dnd-kit/codap-dnd-context"
@@ -47,7 +46,10 @@ import { If } from "./common/if"
 import { kCodapAppElementId, kUserEntryDropOverlay } from "./constants"
 import { Container } from "./container/container"
 import { MenuBar, kMenuBarElementId } from "./menu-bar/menu-bar"
-import { UserEntryModal } from "./menu-bar/user-entry-modal"
+// PROTOTYPE (intro dialog): IntroDialog replaces UserEntryModal and the About dialog's welcome view
+import { requestSplashHide } from "../prototype/intro-dialog/splash-handoff"
+import { IntroDialog } from "../prototype/intro-dialog/intro-dialog"
+import { ChromebookLine } from "../prototype/chromebook-line"
 import { Progress } from "./progress"
 import { ToolShelf } from "./tool-shelf/tool-shelf"
 import { kWebViewTileType } from "./web-view/web-view-defs"
@@ -99,7 +101,8 @@ export const App = observer(function App() {
   useLayoutEffect(() => {
     return autorun(() => {
       if (uiState.hideSplashScreen) {
-        hideSplashScreen()
+        // PROTOTYPE: was hideSplashScreen(); the intro dialog may animate the splash away instead (splash-handoff.ts)
+        requestSplashHide()
       }
     })
   }, [])
@@ -155,8 +158,8 @@ export const App = observer(function App() {
   })
 
   // open the About dialog's welcome view when CODAP loads
+  // PROTOTYPE (intro dialog): the intro dialog has the welcome, so the About dialog's welcome view isn't opened
   useEffect(() => {
-    if (uiState.shouldShowWelcome) uiState.openAboutDialog("welcome")
     setCheckedWelcome(true)
   }, [])
 
@@ -284,9 +287,10 @@ export const App = observer(function App() {
               <div id={`${kUserEntryDropOverlay}`} ref={userEntryOverlayRef}
                 className={clsx({ "show-highlight": showUserEntry && isDragOver })}
               >
-                <UserEntryModal
+                <IntroDialog
                   isOpen={showUserEntry}
                   onClose={onCloseUserEntry}
+                  onFileChosen={file => handleFileImported({ name: file.name, contents: "", object: file })}
                   containerRef={userEntryOverlayRef}
                 />
               </div>
@@ -297,6 +301,8 @@ export const App = observer(function App() {
               returnFocusRef={uiState.aboutDialogReturnFocusRef}
               onClose={() => uiState.closeAboutDialog()}
             />
+            {/* PROTOTYPE: bottom of a school Chromebook's viewport */}
+            <ChromebookLine />
             <ClipboardHost />
             <Progress />
             <LogMonitorSidebar />
