@@ -60,8 +60,11 @@ export function useImportHelpers({ cfmRef, onCloseUserEntry }: IProps) {
     }
     const tile = appState.document.content?.createOrShowTile(kWebViewTileType, tileOptions)
     if (isWebViewModel(tile?.content)) {
-      subType && tile.content.setSubType(subType)
       tile.content.setUrl(url)
+      // A dropped or imported URL may be a plugin. As V2 made it a game view, it loads with lang and
+      // locale from the start rather than being reloaded with them when it connects
+      if (subType) tile.content.setSubType(subType)
+      else tile.content.setPluginCandidate(true)
     }
   }, [])
 

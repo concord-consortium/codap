@@ -210,7 +210,12 @@ export const App = observer(function App() {
           setTimeout(() => {
             appState.document.content?.applyModelChange(() => {
               const plugin = appState.document.content?.createTile?.(kWebViewTileType)
-              if (isWebViewModel(plugin?.content)) plugin.content.setUrl(di)
+              if (isWebViewModel(plugin?.content)) {
+                plugin.content.setUrl(di)
+                // as V2 made it a game view, it loads with lang and locale from the start rather than
+                // being reloaded with them when it connects
+                plugin.content.setPluginCandidate(true)
+              }
             })
           })
         }

@@ -132,12 +132,12 @@ v3: the `locale` URL parameter, the `lang` and `locale` values from `interactive
 
 ## Known limitations
 
-**Some plugins load once without `lang` and `locale`, then again with them.** A plugin opened
-from the Plugins menu, or saved in a document, has them from its first load. One opened another
-way — with `create` on `component`, by dropping its URL on CODAP, or with the `di` URL
-parameter — first loads without them, and CODAP loads it again with them once it connects
-through iframe-phone, losing whatever state it had. v2 added `lang` from the first load. This is
-a known bug.
+**A plugin made with `create` on `component` and `type: "webView"` loads twice.** A plugin opened
+from the Plugins menu, by dropping its URL on CODAP, with the `di` URL parameter, with `type:
+"game"`, or saved in a document, has `lang` and `locale` from its first load. One made as a
+`webView` first loads without them, and CODAP loads it again with them once it connects through
+iframe-phone, losing whatever state it had. v2 never added `lang` to a `webView`, so it loaded
+once without it. This is a known bug.
 
 **A plugin that handles locale changes loads twice whenever its document is opened.** Because
 `handlesLocaleChange` is not saved with the document, the plugin first loads with `lang` and
