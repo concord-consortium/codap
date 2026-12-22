@@ -108,10 +108,16 @@ context("CFM dialog layering", () => {
     })
   })
 
-  it("shows Google Drive's file chooser above the CFM dialog that opened it", () => {
+  it("shows Google Drive's file chooser above the CFM dialog that opened it", function() {
     visitCodap("&noEntryModal")
     chooseFileMenuItem("Save...")
     checkTopDialogUncovered("Save")
+
+    // CFM raises the chooser only when it has a Google Drive provider, which needs the GOOGLE_DRIVE_* settings
+    // in .env. Without them there's no Google Drive tab and the chooser can't open.
+    cy.get(".modal-content:visible .workspace-tab").then($tabs => {
+      if (!$tabs.toArray().some(tab => tab.textContent?.includes("Google Drive"))) this.skip()
+    })
 
     // Stand-ins for the Google Picker's overlay, which it adds to <body> with an inline z-index
     cy.document().then(doc => {
