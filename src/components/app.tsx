@@ -49,6 +49,7 @@ import { MenuBar, kMenuBarElementId } from "./menu-bar/menu-bar"
 // PROTOTYPE (intro dialog): IntroDialog replaces UserEntryModal and the About dialog's welcome view
 import { requestSplashHide } from "../prototype/intro-dialog/splash-handoff"
 import { IntroDialog } from "../prototype/intro-dialog/intro-dialog"
+import { introDialogMenuState } from "../prototype/intro-dialog/intro-dialog-menu"
 import { ChromebookLine } from "../prototype/chromebook-line"
 import { Progress } from "./progress"
 import { ToolShelf } from "./tool-shelf/tool-shelf"
@@ -91,6 +92,13 @@ export const App = observer(function App() {
   // loaded via the CFM or the `url` param). Reading it here (App is an observer) keeps the
   // modal hidden reactively for the entire load, rather than only after `openedFile`.
   const showUserEntry = welcomeClosed && !userDismissedEntry && !uiState.hideUserEntryModal
+  // PROTOTYPE (intro dialog): File > "Explore examples…" brings the dialog back
+  const introMenuOpenCount = introDialogMenuState.openCount
+  useEffect(() => {
+    if (!introMenuOpenCount) return
+    uiState.setHideUserEntryModal(false)
+    setUserDismissedEntry(false)
+  }, [introMenuOpenCount])
   const [isDragOver, setIsDragOver] = useState(false)
   const userEntryOverlayRef = useRef<HTMLDivElement>(null)
   const cfmRef = useRef<CloudFileManager | null>(null)
@@ -292,6 +300,7 @@ export const App = observer(function App() {
                   onClose={onCloseUserEntry}
                   onFileChosen={file => handleFileImported({ name: file.name, contents: "", object: file })}
                   containerRef={userEntryOverlayRef}
+                  openedFromMenu={introMenuOpenCount > 0}
                 />
               </div>
             </If>

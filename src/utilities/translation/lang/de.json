@@ -1590,7 +1590,7 @@
     "V3.AboutDialog.license.licensingPage": "concord.org/licensing",
     "V3.AboutDialog.links.licensingDetails": "Licensing details",
     "V3.AboutDialog.links.sourceCode": "Source on GitHub",
-    "V3.AboutDialog.acknowledgementsButton": "Open-source libraries & acknowledgements",
+    "V3.AboutDialog.acknowledgementsButton": "Open-source libraries & acknowledgments",
     "V3.AboutDialog.projectCount": "1 project",
     "V3.AboutDialog.projectCountPlural": "%{count} projects",
     "V3.AboutDialog.libraries.title": "Open-source libraries",

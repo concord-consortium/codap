@@ -1,4 +1,6 @@
 @use "../vars";
+// PROTOTYPE: the intro screens' shared footer and button rules
+@use "../../prototype/intro-dialog/modal-chrome" as chrome;
 
 .back-arrow {
   font-size: 14px;
@@ -141,5 +143,291 @@
 
   .about-dialog-libraries-footer {
     margin-top: 12px;
+  }
+}
+
+// ---- PROTOTYPE (intro screens, Mike 12/23; never merged) ----
+// The About dialog restyled to match the intro (Welcome) dialog (prototype/intro-dialog/intro-dialog.scss): Roboto
+// 16px #222 with 0.2px tracking, the 44px header and close button, 20px side insets, #ddd rules, teal underlined
+// links with the open-link icon, and the intro dialog's button looks and states. Same height as the intro dialog
+// (589px); the width and height are set in about-dialog.tsx.
+// Scoped to this dialog by its test id, so CodapModal needs no change.
+$about-target: 44px;
+$about-font-size: 16px;
+$about-text: vars.$label-color; // #222
+$about-rule: chrome.$modal-rule; // #ddd, every rule in both dialogs (_modal-chrome.scss)
+
+.chakra-modal__content[data-testid="about-dialog"] {
+  border-radius: vars.$border-radius-four-corners;
+  color: $about-text;
+  font-family: Roboto, sans-serif;
+  font-size: $about-font-size;
+  letter-spacing: vars.$letter-spacing;
+  overflow: hidden;
+
+  button {
+    letter-spacing: inherit;
+  }
+
+  // ---- header: as .intro-dialog-header ----
+  .codap-modal-header-v3 {
+    flex-shrink: 0;
+    height: $about-target;
+
+    .codap-header-title-v3 {
+      font-size: $about-font-size;
+      font-weight: 500;
+      height: $about-target;
+      line-height: $about-target;
+      padding-left: 12px;
+    }
+
+    // 10px from the dialog's edge, 8px to the title: the intro dialog's icon spacing (buttons, palette header)
+    .about-dialog-header-icon {
+      flex-shrink: 0;
+      height: 24px;
+      margin-left: 10px;
+      width: 24px;
+    }
+    .codap-header-title-v3.with-icon {
+      padding-left: 8px;
+    }
+
+  }
+
+  .about-dialog-close {
+    align-items: center;
+    display: flex;
+    flex-shrink: 0;
+    height: $about-target;
+    justify-content: center;
+    width: $about-target;
+
+    &:hover {
+      background-color: #d3f4ff;
+    }
+    &:focus-visible {
+      background-color: #d3f4ff;
+      outline: 2px solid #0957d0;
+      outline-offset: -2px;
+    }
+    &:active {
+      background-color: #eaf9ff;
+    }
+  }
+
+  // CODAP's 24px chevron (assets/icons/arrow.svg, which points down), turned to point right on the Acknowledgments
+  // button and left on Back, in the icon teal. Its ink is only the middle ~7.4px of the 24px box (8.6px clear on
+  // each side), so the buttons put no gap next to it: the ink lands ~8.6px from the text, the buttons' icon-to-text 8px.
+  .about-dialog-chevron {
+    &.left {
+      @include chrome.modal-chevron(left);
+    }
+    &.right {
+      @include chrome.modal-chevron(right);
+    }
+  }
+
+  // Back (Libraries footer)
+  .about-dialog-action.back {
+    @include chrome.modal-button-leading-chevron;
+  }
+
+  .about-dialog-acknowledgements-count {
+    align-items: center;
+    display: inline-flex;
+  }
+
+  // the </> icon 10px from the left edge (9px + the 1px border) and 8px to the label, as the intro dialog's buttons;
+  // the chevron's ink ~12px from the right edge
+  .about-dialog-action:has(.about-dialog-acknowledgements-count) {
+    @include chrome.modal-button-leading-icon;
+    padding-right: 3px;
+  }
+
+  .about-dialog-acknowledgements-label {
+    align-items: center;
+    display: inline-flex;
+    gap: 8px;
+  }
+
+  .about-dialog-action-icon {
+    @include chrome.modal-icon;
+  }
+
+  // ---- body ----
+  // takes the height left between the header and footer, and scrolls if its view is taller (Chakra's default
+  // scrollBehavior lets the body grow past a fixed-height dialog instead)
+  .chakra-modal__body {
+    @include chrome.modal-body-weights; // 400 reading text, 500 emphasis (was the theme's 500; bold phrases 700)
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    // dataset-info-modal.scss gives every modal body `padding: 10px !important` (unscoped), which put the text 30px
+    // in; .about-dialog-body sets the insets instead
+    padding: 0 !important;
+  }
+
+  .about-dialog-body {
+    color: $about-text;
+    font-size: $about-font-size;
+    // 20px from the dialog's left and right edges, as the intro dialog's logo row, rule and examples
+    padding: 16px 20px;
+
+    a {
+      color: vars.$accent;  // #006c8e
+      text-decoration: underline;
+    }
+
+    // the libraries view fills the dialog's fixed height; its list takes what's left (was max-height: 300px)
+    &.about-dialog-body-libraries {
+      display: flex;
+      flex-direction: column;
+      height: 100%;
+
+      // a keyboard stop (Tab in to scroll it), so it gets the teal border (3:1+ for WCAG 1.4.11; was #e2e6ea, 1.2:1),
+      // the dialogs' 4px corners (was 6px) and CODAP's focus ring (it showed none) (Mike, 12/24)
+      .about-dialog-library-list {
+        border-color: vars.$accent;  // #006c8e
+        border-radius: vars.$border-radius-four-corners;
+        flex: 1;
+        max-height: none;
+        min-height: 0;
+
+        &:focus-visible {
+          @include vars.button-focus-outline;  // 3px #0957d0, 2px out
+        }
+      }
+    }
+  }
+
+  // About view: the logo 20px below the header, as in the intro dialog. The logo, name, version and copyright stay
+  // stacked and centered (Mike, 12/23; briefly a row, logo left, while the dialog still had a footer)
+  // The Acknowledgments button sits exactly where the Libraries view's footer Back sits, 12px above the dialog's
+  // bottom edge, so switching views doesn't shift it (Mike, 12/23; it was 8.94px higher). The body fills the dialog's
+  // height and the button's margin-top: auto pushes it to the bottom; the space left over goes above it (at least the
+  // 20px below the links row).
+  .about-dialog-body-about {
+    display: flex;
+    flex-direction: column;
+    min-height: 100%;
+    padding-bottom: 12px;
+    padding-top: 20px;
+
+    // at least 12px from the links row to the pinned button; whatever is left over goes here (15.5px with the 254px
+    // logo; it was 20px+ before the logo grew)
+    .about-dialog-links {
+      margin-bottom: 12px;
+    }
+    .about-dialog-identity {
+      flex-shrink: 0;
+    }
+  }
+
+  // the name, version pill and copyright, stacked and centered under the logo: 1px below its box (the identity's 4px
+  // gap less 3px), moved up 7px from 8px (Mike, 12/23)
+  .about-dialog-identity-text {
+    font-weight: chrome.$modal-weight-emphasis;  // 500: the name, version and copyright (Mike, 12/23; was 400)
+    margin-top: -3px;
+    align-items: center;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  // TRYING (Mike, 12/23): "Common Online Data Analysis Platform" at 14px, on one line (as the version and copyright),
+  // below the 16px house minimum. Tried at 11.13px (the 204px logo's width) and 12px; the logo now follows this line's
+  // width instead (254px painted at 14px).
+  .about-dialog-full-name {
+    color: vars.$accent;  // #006c8e, the splash screen's color for this line (Mike, 12/23); 5.9:1 on white
+    font-size: 14px;  // (Mike, 12/23; was 12px)
+    white-space: nowrap;
+  }
+
+  // as wide as the "Common Online Data Analysis Platform" line under it, measured in painted pixels: 254px at 14px,
+  // weight 500 (Mike, 12/23; was its own 204×63, then 219px for the 12px line, 252px while it was 400). Height keeps
+  // the logo's 204:63 shape: 254 × 63 / 204 = 78.44px.
+  .about-dialog-logo {
+    height: calc(254px * 63 / 204);
+    width: 254px;
+  }
+
+  .about-dialog-version {
+    font-size: 14px;  // TRYING (Mike, 12/23; was 16px), the intro dialog's card-description size
+    padding: 0 12px;
+  }
+
+  .about-dialog-copyright {
+    font-size: 14px;  // TRYING (Mike, 12/23; was 16px), as the version pill
+    font-weight: chrome.$modal-weight-regular;  // 400, under the 500 name and version (Mike, 12/23)
+  }
+
+  .about-dialog-divider {
+    border-color: $about-rule;
+    margin: 20px 0;  // the intro dialog's 20px spacing (Mike, 12/23; was 16px, then the footer came out)
+    opacity: 1;
+  }
+
+  .about-dialog-heading {
+    font-weight: 500;  // the intro dialog's headings and titles
+  }
+
+  .about-dialog-text {
+    font-size: $about-font-size;
+  }
+
+  .about-dialog-links {
+    gap: 8px 24px;
+  }
+
+  .about-dialog-open-link-icon {
+    display: inline-block;
+    height: 24px;
+    margin-left: 2px;
+    vertical-align: middle;
+    width: 24px;
+  }
+
+  // the shared text-field style (_modal-chrome.scss) in place of Chakra's gray outline field (Mike, 12/24)
+  .about-dialog-library-search {
+    @include chrome.modal-input;
+    margin-top: 12px;
+  }
+
+  .about-dialog-library {
+    min-height: $about-target;
+
+    // the lines between rows: the dialogs' rule color, #ddd (Mike, 12/24; was #e2e6ea)
+    & + .about-dialog-library {
+      border-top-color: $about-rule;
+    }
+  }
+
+  .about-dialog-library-name {
+    font-weight: chrome.$modal-weight-regular;  // 400: list content to scan, not labels (Mike, 12/23; was 600, then 500)
+  }
+
+  // license tags: 14px, the intro dialog's smallest text (the card descriptions); were Chakra's 12px
+  .about-dialog-library .chakra-badge {
+    font-size: 14px;
+    font-weight: chrome.$modal-weight-emphasis;  // was Chakra's bold 700
+  }
+
+  // ---- buttons: the shared rules (prototype/intro-dialog/_modal-chrome.scss), as the intro dialog's ----
+  .about-dialog-action {
+    @include chrome.modal-button;
+
+    &.primary {
+      @include chrome.modal-button-primary;
+    }
+  }
+
+  // ---- footer: the shared rules, as the intro dialog's ----
+  .about-dialog-footer {
+    @include chrome.modal-footer;
+
+    .chakra-checkbox__label {
+      font-size: $about-font-size;
+    }
   }
 }

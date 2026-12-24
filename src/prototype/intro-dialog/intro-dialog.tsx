@@ -8,29 +8,42 @@
 //   3. Explore Examples: six categories of cards; one click opens the document or plugin.
 // It is rendered where App rendered the UserEntryModal, inside the same drop overlay, so dropping a file
 // anywhere on the window while it's open still imports the file.
-import { Button, Modal, ModalBody, ModalContent, ModalFooter, ModalHeader, ModalOverlay } from "@chakra-ui/react"
+import { Modal, ModalBody, ModalContent, ModalFooter, ModalHeader, ModalOverlay } from "@chakra-ui/react"
 import { clsx } from "clsx"
 import React, { RefObject, useEffect, useLayoutEffect, useRef, useState } from "react"
 import ReactDOM from "react-dom"
-import AboutScreenLogo from "../../assets/codap-about-screen.png"
+// Mike's dialog logo (12/23; was ../../assets/codap-about-screen.png), from splash/modal-logo.svg via inline-splash.py
+import ModalLogo from "./splash/modal-logo.nosvgo.svg"
 // CODAP's File-menu icons (the CFM menu uses the same files)
 import FileNewIcon from "../../assets/cfm/file-new-icon.nosvgr.svg"
 import FileOpenIcon from "../../assets/cfm/file-open-icon.nosvgr.svg"
-import ArrowRightIcon from "../../assets/icons/arrow-right.svg"
+import FileExploreExamplesIcon from "../../assets/cfm/file-explore-examples-icon.nosvgr.svg"
 import GuideIcon from "../../assets/icons/icon-guide.svg"
 import GraphIcon from "../../assets/icons/icon-graph.svg"
 import MapIcon from "../../assets/icons/icon-map.svg"
 import PluginsIcon from "../../assets/icons/icon-plugins.svg"
 import SliderIcon from "../../assets/icons/icon-slider.svg"
-import ChoosyIcon from "../../assets/plugins/plugin-choosy-icon.svg"
-import MicrodataPortalIcon from "../../assets/plugins/plugin-microdata-portal-icon.svg"
-import NasaEarthAirAndWaterIcon from "../../assets/plugins/plugin-nasa-earth-air-and-water-icon.svg"
-import ScramblerIcon from "../../assets/plugins/plugin-scrambler-icon.svg"
-import SimmerIcon from "../../assets/plugins/plugin-simmer-icon.svg"
-import SonifyIcon from "../../assets/plugins/plugin-sonify-icon.svg"
-import StoryBuilderIcon from "../../assets/plugins/plugin-story-builder-icon.svg"
-import TestimateIcon from "../../assets/plugins/plugin-testimate-icon.svg"
-import TransformersIcon from "../../assets/plugins/plugin-transformers-icon.svg"
+import CloseModalIcon from "./close-modal-icon.svg"
+// after every link that opens another site in a new tab (Mike, 12/23)
+import { OpenLinkText } from "./open-link-text"
+import InfoIcon from "./info-icon.svg"
+import ChevronIcon from "../../assets/icons/arrow.svg"
+import BiologyLabImage from "./images/BiologyLab.png"
+import ChemistryLabImage from "./images/ChemistryLab.png"
+import DuckPondImage from "./images/DuckPond.png"
+import EarthScienceLabImage from "./images/EarthScienceLab.png"
+import FourSealsImage from "./images/FourSeals.png"
+import GettingStarted1Image from "./images/GettingStarted1.png"
+import GettingStarted2Image from "./images/GettingStarted2.png"
+import MammalsImage from "./images/Mammals.gif"
+import MapDataImage from "./images/MapData.png"
+import NASAEarthAirandWaterImage from "./images/NASAEarthAirandWater.gif"
+import NetLogoWebImage from "./images/NetLogoWeb.png"
+import ParachuteFrames from "./images/Parachute-frames.png"
+import PhETImage from "./images/PhET.gif"
+import RollerCoastersImage from "./images/RollerCoasters.gif"
+import ScramblerImage from "./images/Scrambler.png"
+import TransformersImage from "./images/Transformers.png"
 import { PluginMenuConfig } from "../../components/tool-shelf/plugin-config-types"
 import { claimSplash, isSplashShowing, playSplashToDialog, prefersReducedMotion } from "./splash-handoff"
 import _standardPlugins from "../../components/tool-shelf/standard-plugins.json"
@@ -60,18 +73,6 @@ const kCategoryIcons: Record<IntroCategoryId, SvgIcon> = {
   "extending-codap": PluginsIcon
 }
 
-const kPluginIcons: Record<string, SvgIcon> = {
-  "Choosy": ChoosyIcon,
-  "Microdata Portal": MicrodataPortalIcon,
-  "NASA: Earth, Air, and Water": NasaEarthAirAndWaterIcon,
-  "Scrambler": ScramblerIcon,
-  "Simmer": SimmerIcon,
-  "Sonify": SonifyIcon,
-  "Story Builder": StoryBuilderIcon,
-  "Testimate": TestimateIcon,
-  "Transformers": TransformersIcon
-}
-
 const standardPlugins = (_standardPlugins as PluginMenuConfig).flatMap(group => group.plugins)
 
 interface IProps {
@@ -79,6 +80,8 @@ interface IProps {
   onClose: () => void
   onFileChosen: (file: File) => void
   containerRef?: RefObject<HTMLElement>
+  // true once File > "Explore examples…" has reopened the dialog (intro-dialog-menu.ts)
+  openedFromMenu?: boolean
 }
 
 type IntroView = "home" | "open"
@@ -98,14 +101,14 @@ function initialLayout(): IntroLayout {
 // the dialog's total height (Mike, 12/18): fits a school Chromebook's 609px viewport with 10px above and below
 const kIntroDialogHeight = 589
 
-export const IntroDialog = ({ isOpen, onClose, onFileChosen, containerRef }: IProps) => {
+export const IntroDialog = ({ isOpen, onClose, onFileChosen, containerRef, openedFromMenu }: IProps) => {
   const cfm = useCfmContext()
   const documentContent = useDocumentContent()
   const [view, setView] = useState<IntroView>("home")
   const [categoryId, setCategoryId] = useState<IntroCategoryId>("getting-started")
   const [layout, setLayout] = useState<IntroLayout>(initialLayout)
   const openButtonRef = useRef<HTMLButtonElement>(null)
-  const backButtonRef = useRef<HTMLButtonElement>(null)
+  const closeButtonRef = useRef<HTMLButtonElement>(null)
   // focus starts on "New document" (Mike, 12/21; was the selected category tab)
   const newButtonRef = useRef<HTMLButtonElement>(null)
   // the selected category tab: the palette layout aims its pointer at it
@@ -130,7 +133,7 @@ export const IntroDialog = ({ isOpen, onClose, onFileChosen, containerRef }: IPr
         await new Promise(resolve => requestAnimationFrame(resolve))
       }
       const content = contentRef.current
-      const logo = content?.querySelector<HTMLImageElement>(".intro-dialog-logo")
+      const logo = content?.querySelector<SVGSVGElement>(".intro-dialog-logo")
       if (splash && content && logo && !prefersReducedMotion()) {
         await playSplashToDialog({ splash, content, overlay: overlayRef.current, logo })
       } else if (splash) {
@@ -172,9 +175,23 @@ export const IntroDialog = ({ isOpen, onClose, onFileChosen, containerRef }: IPr
   }
 
   function openExampleDocument(item: IIntroItem) {
-    if (!item.file) return
-    cfm?.client.openUrlFile(codapResourcesUrl(`example-documents/documents/${item.file}`))
+    if (!item.file || !cfm) return
+    const url = codapResourcesUrl(`example-documents/documents/${item.file}`)
     onClose()
+    // reopened from the File menu, a document may have unsaved changes: ask first, as File > Open does
+    if (cfm.client.state.dirty) {
+      cfm.client.confirm("You have unsaved changes. Are you sure you want to open a new document?",
+        () => cfm.client.openUrlFile(url))
+    } else {
+      cfm.client.openUrlFile(url)
+    }
+  }
+
+  // At startup the empty document is already the new document, so "New document" just closes the dialog. Reopened
+  // from the File menu, it starts a new one, as File > New does (which asks first if there are unsaved changes).
+  function newDocument() {
+    onClose()
+    if (openedFromMenu) cfm?.client.newFileDialog()
   }
 
   // same as choosing the plugin from the Plugins menu (tool-shelf/plugins-button.tsx)
@@ -221,20 +238,17 @@ export const IntroDialog = ({ isOpen, onClose, onFileChosen, containerRef }: IPr
         data-testid="intro-dialog" w="960px" maxW="960px"
         h={`${kIntroDialogHeight}px`}>
         <div className="chakra-modal__header codap-modal-header-v3 intro-dialog-header">
-          {view === "open" &&
-            <Button ref={backButtonRef} className="text-button intro-dialog-back" size="xs" variant="v3Clear"
-              ml="2" onClick={() => showView("home", openButtonRef)} data-testid="intro-dialog-back"
-            >
-              <span aria-hidden="true">‹&nbsp;</span>Back
-            </Button>
-          }
-          <ModalHeader as="h2" className="codap-header-title-v3" p={0} flex="1" boxShadow="none">
+          {/* the "Open a document" view's header starts with the "Open a document…" button's icon, as the About
+              dialog's header starts with the info icon; its Back button is in the footer (Mike, 12/23) */}
+          {view === "open" && <img className="intro-dialog-header-icon" src={FileOpenIcon} alt=""/>}
+          <ModalHeader as="h2" className={clsx("codap-header-title-v3", { "with-icon": view === "open" })}
+            p={0} flex="1" boxShadow="none">
             {title}
           </ModalHeader>
-          <button type="button" className="intro-dialog-close" aria-label="Close" onClick={onClose}
+          <button type="button" ref={closeButtonRef} className="intro-dialog-close" aria-label="Close" onClick={onClose}
             data-testid="intro-dialog-close"
           >
-            <span aria-hidden="true">✕</span>
+            <CloseModalIcon aria-hidden="true" focusable="false"/>
           </button>
         </div>
         <ModalBody className="intro-dialog-body" p={0}>
@@ -244,8 +258,8 @@ export const IntroDialog = ({ isOpen, onClose, onFileChosen, containerRef }: IPr
               layout={layout}
               categoryId={categoryId}
               onCategoryChange={setCategoryId}
-              onNewDocument={onClose}
-              onShowOpen={() => showView("open", backButtonRef)}
+              onNewDocument={newDocument}
+              onShowOpen={() => showView("open", closeButtonRef)}
               onItemClick={handleItemClick}
               openButtonRef={openButtonRef}
               newButtonRef={newButtonRef}
@@ -257,11 +271,26 @@ export const IntroDialog = ({ isOpen, onClose, onFileChosen, containerRef }: IPr
           {view === "open" && <OpenView onFileChosen={onFileChosen} onClose={onClose}/>}
         </ModalBody>
         <ModalFooter className="intro-dialog-footer">
-          <button type="button" className="intro-dialog-link-button" data-testid="intro-dialog-about"
-            onClick={() => uiState.openAboutDialog("about")}
-          >
-            About &amp; Terms of Use
-          </button>
+          {/* a button with Mike's info icon, styled as "Open a document…" (Mike, 12/23; was an underlined text
+              link). Home view only (Mike, 12/24): the open view is one task, and About is a Back away */}
+          {view === "home" &&
+            <button type="button" className="intro-dialog-action" data-testid="intro-dialog-about"
+              onClick={() => uiState.openAboutDialog("about")}
+            >
+              <InfoIcon className="intro-dialog-action-icon" aria-hidden="true" focusable="false"/>
+              About &amp; Terms of Use
+            </button>
+          }
+          {/* Back (Mike, 12/23; was in the header), with CODAP's 24px chevron icon; alone in the open view's footer
+              and kept on the right (margin-left: auto), like the Libraries Back (Mike, 12/24) */}
+          {view === "open" &&
+            <button type="button" className="intro-dialog-action back" onClick={() => showView("home", openButtonRef)}
+              data-testid="intro-dialog-back"
+            >
+              <ChevronIcon className="intro-dialog-back-chevron" aria-hidden="true" focusable="false"/>
+              Back
+            </button>
+          }
         </ModalFooter>
       </ModalContent>
     </Modal>
@@ -337,8 +366,9 @@ function HomeView({
   return (
     <>
       <div className="intro-dialog-top">
-        <img className="intro-dialog-logo" src={AboutScreenLogo} alt="CODAP"/>
-        <p className="intro-dialog-intro">Explore, analyze, and visualize data right in your browser.</p>
+        <ModalLogo className="intro-dialog-logo" role="img" aria-label="CODAP"/>
+        {/* always breaks after "data" (Mike, 12/23) */}
+        <p className="intro-dialog-intro">Explore, analyze, and visualize data<br/>right in your browser</p>
         <div className="intro-dialog-actions">
           <button type="button" ref={newButtonRef} className="intro-dialog-action primary" onClick={onNewDocument}
             onBlur={onNewButtonBlur} data-hide-focus-ring={hideNewButtonRing || undefined}
@@ -360,7 +390,11 @@ function HomeView({
       >
         {/* tabs layout, a 2x2 grid: heading | category description, then tabs | cards, so each pair lines up.
             palette layout: heading, then tabs, in the left column; the palette fills the right column. */}
-        <h3 id="intro-dialog-explore-heading" className="intro-dialog-explore-heading">Explore Examples</h3>
+        <h3 id="intro-dialog-explore-heading" className="intro-dialog-explore-heading">
+          {/* the File menu's "Explore examples..." icon, as New/Open use theirs (Mike, 12/23) */}
+          <img className="intro-dialog-action-icon" src={FileExploreExamplesIcon} alt=""/>
+          Explore Examples
+        </h3>
         {!isPalette &&
           <p id="intro-dialog-panel-description" className="intro-dialog-panel-description">
             {category.description}
@@ -450,18 +484,125 @@ interface ICategoryPanelProps {
   onItemClick: (item: IIntroItem) => void
 }
 
+// Card images (Mike, 12/23): temporary art, keyed by the card's title (plugin and coming-soon cards have no
+// document file). Cards without one get a stand-in box in a color of its own, so each card can be told apart
+// until its image exists.
+const kCardImages: Record<string, string> = {
+  "Getting started tutorial 1": GettingStarted1Image,
+  "Getting started tutorial 2": GettingStarted2Image,
+  // animated (Mike, 12/23, second version): the 640×360 GIF cropped to the 360px square centered on its cream
+  // panel (x 131–491; the motion is x 146–471). 160px (2x), one palette
+  "Mammals": MammalsImage,
+  // animated (Mike, 12/23): the 640×360 scene cropped to the 360px square centered on the bars and both hills
+  // (x 121–481); the car rides in from the left and out past the big hill. 160px (2x), one palette
+  "Roller Coasters": RollerCoastersImage,
+  "Four Seals": FourSealsImage,
+  "Map Data": MapDataImage,
+  "Duck Pond": DuckPondImage,
+  "Scrambler": ScramblerImage,
+  "Transformers": TransformersImage,
+  // animated (Mike, 12/23): the tall 360×640 scene cropped to the 360px square centered on its motion
+  // (rows 131–490 of 167–454 moving), 160px (2x), one palette for all frames
+  "PhET Projectile Data Lab": PhETImage,
+  "NetLogoWeb": NetLogoWebImage,
+  "Biology Lab": BiologyLabImage,
+  "Chemistry Lab": ChemistryLabImage,
+  "Earth Science Lab": EarthScienceLabImage,
+  // animated (Mike, 12/23): cropped to the square inside its frame line, 160px (2x), one palette for all frames
+  "NASA: Earth, Air, and Water": NASAEarthAirandWaterImage
+}
+// Filmstrip cards (Mike, 12/23): still until the card is hovered (or has keyboard focus), then they play; they
+// stop on whatever frame they reach and play on from it next time. A GIF can't be paused or started on a chosen
+// frame, so these are the GIF's frames stacked top to bottom in one PNG, stepped through by FilmstripImage.
+interface IFilmstrip {
+  src: string
+  frames: number
+  startFrame: number // shown until the first hover
+  frameMs: number    // the GIF's own frame duration
+}
+const kCardFilmstrips: Record<string, IFilmstrip> = {
+  // Parachute.gif (360×640, 30 frames at 100ms): each frame cropped to rows 145–505 (the square centered on the
+  // graph), 160px. Frame 15 is the one with the whole parachuter nearest the middle (center 9.5px above it, of 360).
+  "Parachute Model": { src: ParachuteFrames, frames: 30, startFrame: 15, frameMs: 100 }
+}
+
+function FilmstripImage({ strip }: { strip: IFilmstrip }) {
+  const ref = useRef<HTMLSpanElement>(null)
+  const [frame, setFrame] = useState(strip.startFrame)
+
+  useEffect(() => {
+    const card = ref.current?.closest<HTMLElement>(".intro-dialog-card")
+    if (!card) return
+    let timer: number | undefined
+    let hovered = false
+    let focused = false
+    const update = () => {
+      // with reduced motion on, it stays on its frame
+      const play = (hovered || focused) && !prefersReducedMotion()
+      if (play && timer == null) {
+        timer = window.setInterval(() => setFrame(f => (f + 1) % strip.frames), strip.frameMs)
+      } else if (!play && timer != null) {
+        window.clearInterval(timer)
+        timer = undefined
+      }
+    }
+    const onEnter = () => { hovered = true; update() }
+    const onLeave = () => { hovered = false; update() }
+    // keyboard focus plays it too, as it shows the card's hover look; a mouse click's focus doesn't
+    const onFocus = () => { focused = card.matches(":focus-visible"); update() }
+    const onBlur = () => { focused = false; update() }
+    card.addEventListener("mouseenter", onEnter)
+    card.addEventListener("mouseleave", onLeave)
+    card.addEventListener("focus", onFocus)
+    card.addEventListener("blur", onBlur)
+    return () => {
+      window.clearInterval(timer)
+      card.removeEventListener("mouseenter", onEnter)
+      card.removeEventListener("mouseleave", onLeave)
+      card.removeEventListener("focus", onFocus)
+      card.removeEventListener("blur", onBlur)
+    }
+  }, [strip])
+
+  return (
+    <span ref={ref} className="intro-dialog-card-image filmstrip" aria-hidden="true"
+      style={{
+        backgroundImage: `url(${strip.src})`,
+        backgroundSize: `100% ${strip.frames * 100}%`,
+        backgroundPosition: `0 ${(frame / (strip.frames - 1)) * 100}%`
+      }}
+    />
+  )
+}
+
+// one stand-in color per card across every tab (plus an unused slot per tab, where "See more" was): hues a golden
+// angle apart, so neighbors never look alike
+const kStandInColors: Record<string, string[]> = (() => {
+  let n = 0
+  const color = () => `hsl(${Math.round((n++ * 137.508) % 360)} 55% 80%)`
+  return Object.fromEntries(kIntroCategories.map(c => [c.id, [...c.items.map(color), color()]]))
+})()
+
+function CardImage({ categoryId, index, title }: { categoryId: string, index: number, title?: string }) {
+  const strip = title ? kCardFilmstrips[title] : undefined
+  if (strip) return <FilmstripImage strip={strip}/>
+  const src = title ? kCardImages[title] : undefined
+  return src
+    ? <span className="intro-dialog-card-image" aria-hidden="true"><img src={src} alt=""/></span>
+    : <span className="intro-dialog-card-image stand-in" aria-hidden="true"
+        style={{ backgroundColor: kStandInColors[categoryId][index] }}/>
+}
+
 function CategoryPanel({ category, onItemClick }: ICategoryPanelProps) {
-  const CategoryIcon = kCategoryIcons[category.id]
   return (
     <div className="intro-dialog-panel" id="intro-dialog-panel" role="tabpanel"
       aria-labelledby={`intro-tab-${category.id}`} aria-describedby="intro-dialog-panel-description"
     >
       <ul className="intro-dialog-cards">
         {category.items.map((item, i) => {
-          const Icon = (item.plugin && kPluginIcons[item.plugin]) || CategoryIcon
           const body = (
             <>
-              <span className="intro-dialog-card-icon" aria-hidden="true"><Icon/></span>
+              <CardImage categoryId={category.id} index={i} title={item.title}/>
               <span className="intro-dialog-card-text">
                 <span className="intro-dialog-card-title">{item.title}</span>
                 {item.description &&
@@ -481,28 +622,26 @@ function CategoryPanel({ category, onItemClick }: ICategoryPanelProps) {
             </li>
           )
         })}
-        <li>
-          {/* a card, not a bare link, so it reads as one more thing to explore (Mike, 12/20) */}
-          <a className="intro-dialog-card" href={introSeeMoreUrl(category.seeMoreKeyword)} target="_blank"
-            rel="noreferrer" data-testid="intro-dialog-see-more"
-          >
-            <span className="intro-dialog-card-icon" aria-hidden="true"><ArrowRightIcon/></span>
-            <span className="intro-dialog-card-text">
-              <span className="intro-dialog-card-title">See more {category.title} examples</span>
-              <span className="intro-dialog-card-description">
-                Browse the CODAP Resource Database<span className="codap-visually-hidden"> (opens in a new tab)</span>
-              </span>
-            </span>
-          </a>
-        </li>
       </ul>
-      {category.helpLink &&
-        <p className="intro-dialog-help">
-          Need more help?{" "}
-          <a href={kIntroHelpUrl} target="_blank" rel="noreferrer">
-            Visit CODAP Help<span className="codap-visually-hidden"> (opens in a new tab)</span>
-          </a>
-        </p>
+      {/* Getting Started points to CODAP Help; every other tab points to more examples, as a line like the help
+          one (Mike, 12/23; was a "See more" card at the end of every tab's cards) */}
+      {category.helpLink
+        ? <p className="intro-dialog-help">
+            <strong>Need more help?</strong>{" "}
+            <a href={kIntroHelpUrl} target="_blank" rel="noreferrer">
+              <OpenLinkText text="Visit CODAP Help" iconClassName="intro-dialog-open-link-icon"/>
+              <span className="codap-visually-hidden"> (opens in a new tab)</span>
+            </a>
+          </p>
+        : <p className="intro-dialog-help">
+            <strong>Want more examples?</strong>{" "}
+            <a href={introSeeMoreUrl(category.seeMoreKeyword)} target="_blank" rel="noreferrer"
+              data-testid="intro-dialog-see-more"
+            >
+              <OpenLinkText text="Browse the CODAP Resource Database" iconClassName="intro-dialog-open-link-icon"/>
+              <span className="codap-visually-hidden"> (opens in a new tab)</span>
+            </a>
+          </p>
       }
     </div>
   )

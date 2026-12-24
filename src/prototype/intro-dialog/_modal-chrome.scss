@@ -1,0 +1,155 @@
+// PROTOTYPE (never merged): the shared footer and button rules for the intro (Welcome) dialog and the About dialog
+// (Mike, 12/23), so every dialog's footer and buttons look the same. Both stylesheets use these instead of their own
+// copies: change a value here and both dialogs follow.
+//
+// The rules:
+// - Type weights: two only. 400 (Regular) for everything you read: paragraphs, links, the tagline, descriptions,
+//   versions. 500 (Medium) for everything that labels or emphasizes: titles, buttons, tabs, card titles, headings,
+//   bold phrases, library names, license tags, and every link (Mike, 12/23). CODAP's theme sets every dialog body to 500
+//   (styles/modal-style.ts), a 2022 leftover from Museo Sans, which has no 400; in Roboto it made all text semi-bold.
+// - Text fields: 44px, 16px/400 #222 text 12px in, 4px corners, a 1px #006c8e border (CODAP's theme intends this for
+//   every Input; Chakra's default variant was overriding it with #e2e8f0, 1.23:1), placeholder #545454 (7.5:1; was
+//   #718096, 4.02:1), CODAP's focus ring on keyboard focus, no hover change, no animation.
+// - Rules: every horizontal rule is 1px #ddd ($modal-rule): the footers' top edge, the Welcome dialog's rule under the
+//   logo row, the About view's two dividers (Mike, 12/23; the footers were #dfdfdf, CODAP's charcoal-light-4).
+// - Footer: a 1px rule on top, 12px above and below its buttons, 20px from the
+//   dialog's left and right edges. Every footer is 69px tall: 1 + 12 + 44 + 12.
+// - Buttons: 44px tall, 16px text at weight 500, 4px corners, a 1px #006c8e border, no color animation.
+//   - default ("Open a document…"): white; #d3f4ff on hover and keyboard focus; #a5e3f6 pressed
+//   - primary ("New document", the main action): #bbefff; #a5e3f6 on hover and keyboard focus; #8ddaf2 pressed
+//   - keyboard focus also shows CODAP's focus ring (3px #0957d0, 2px out)
+// - Placement: actions that go elsewhere (About & Terms of Use) on the left; Back and the main action on the right,
+//   12px apart. No Close in a footer: the header's Close button and Escape close the dialog.
+// - Icons: 24px, #006c8e. 10px from the button's edge to the icon, 8px icon to text, 12px text to the far edge.
+//   The chevron has its own ~8.6px of space each side, so it takes a 1px gap and a 3px edge padding instead.
+// - A view without a footer whose last control is a button (the About view's Acknowledgments) puts it where a footer
+//   button sits: 12px above the dialog's bottom edge, so switching views doesn't shift it.
+@use "../../components/vars";
+
+$modal-target: 44px;
+$modal-font-size: 16px;
+$modal-text: vars.$label-color;           // #222
+$modal-edge: 20px;                        // the dialogs' left and right insets
+$modal-footer-padding-y: 12px;
+$modal-rule: #ddd;                        // every horizontal rule; CODAP's menu separators (menu-bar.scss)
+$modal-button-gap: 12px;                  // between buttons side by side
+$modal-icon-size: 24px;
+$modal-icon-color: vars.$accent;          // #006c8e
+$modal-weight-regular: 400;
+$modal-weight-emphasis: 500;
+// every modal's scrim (Mike, 12/24): Chakra's own overlay color, blackAlpha.600, one layer per modal
+$modal-scrim: rgba(0, 0, 0, 0.48);
+
+// a dialog body: Regular reading text, Medium for bold phrases and links (overrides the theme's 500 body)
+@mixin modal-body-weights {
+  font-weight: $modal-weight-regular;
+
+  strong, b, a {
+    font-weight: $modal-weight-emphasis;
+  }
+}
+
+@mixin modal-footer {
+  border-top: 1px solid $modal-rule;
+  flex-shrink: 0;
+  padding: $modal-footer-padding-y $modal-edge;
+}
+
+// the default button; 12px from each edge to the text (11px padding + the 1px border)
+@mixin modal-button {
+  align-items: center;
+  background-color: white;
+  border: 1px solid vars.$accent;
+  border-radius: vars.$border-radius-four-corners;
+  color: $modal-text;
+  display: inline-flex;
+  font-size: $modal-font-size;
+  font-weight: $modal-weight-emphasis;
+  height: $modal-target;
+  padding: 0 11px;
+  transition: none;  // Chakra's buttons fade their fill over ~0.2s; plain buttons change at once. Same for all.
+  white-space: nowrap;
+
+  &:hover, &:focus-visible {
+    background-color: vars.$icon-fill-light;  // #d3f4ff
+  }
+  &:active {
+    background-color: vars.$accent-light-2;   // #a5e3f6
+  }
+  &:focus-visible {
+    @include vars.button-focus-outline;
+  }
+}
+
+// the main action ("New document"), on top of modal-button. The same three accent-lights CODAP's own startup
+// dialog buttons use (menu-bar/user-entry-modal.scss).
+@mixin modal-button-primary {
+  background-color: vars.$accent-light-3;   // #bbefff
+
+  &:hover, &:focus-visible {
+    background-color: vars.$accent-light-2; // #a5e3f6
+  }
+  &:active {
+    background-color: vars.$accent-light-1; // #8ddaf2
+  }
+}
+
+// a button that starts with a 24px icon: 10px to the icon (9px + the border), 8px icon to text
+@mixin modal-button-leading-icon {
+  gap: 8px;
+  padding-left: 9px;
+}
+
+// a button that starts with the chevron (Back). The chevron's drawing is only the middle ~7.4px of its 24px box, so
+// it gets its own spacing, set so its painted ink matches the other buttons' icons (measured at 4x, Mike 12/23):
+// ink 12px from the edge (the info icon's 12, </> 11.5) and ~10px to the text (the others' 9.75-10.25).
+// Was padding-left 1px and no gap: ink 10.25px in and 9.25px to the text.
+@mixin modal-button-leading-chevron {
+  gap: 1px;
+  padding-left: 3px;
+}
+
+// a text field (the Libraries search)
+@mixin modal-input {
+  background-color: white;
+  border: 1px solid vars.$accent;          // #006c8e
+  border-radius: vars.$border-radius-four-corners;
+  box-shadow: none;
+  color: $modal-text;
+  font-size: $modal-font-size;
+  font-weight: $modal-weight-regular;
+  height: $modal-target;
+  padding: 0 12px;
+  transition: none;
+
+  &::placeholder {
+    color: vars.$charcoal-dark-1;           // #545454
+    opacity: 1;
+  }
+  // no hover change; Chakra's outline variant turns the border gray (#cbd5e0) on hover and blue (#3182ce, plus a 1px
+  // glow) on focus
+  &:hover, &:focus, &:focus-visible, &[data-focus-visible] {
+    border-color: vars.$accent;
+    box-shadow: none;
+  }
+  &:focus-visible, &[data-focus-visible] {
+    @include vars.button-focus-outline;    // 3px #0957d0, 2px out
+  }
+}
+
+@mixin modal-icon {
+  flex-shrink: 0;
+  height: $modal-icon-size;
+  width: $modal-icon-size;
+}
+
+// CODAP's chevron (assets/icons/arrow.svg points down and fills currentColor), turned to $direction
+@mixin modal-chevron($direction) {
+  @include modal-icon;
+  color: $modal-icon-color;
+  @if $direction == left {
+    transform: rotate(90deg);
+  } @else if $direction == right {
+    transform: rotate(-90deg);
+  }
+}

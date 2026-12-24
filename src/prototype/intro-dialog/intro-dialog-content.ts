@@ -45,33 +45,57 @@ export const kIntroCategories: IIntroCategory[] = [
   {
     id: "getting-started",
     title: "Getting Started",
-    description: "New to CODAP? Start here.",
+    description: "New to CODAP? Start here",
     helpLink: true,
     items: [
-      { title: "Getting started with CODAP", description: "Learn to do basic CODAP tasks",
+      // description: the tutorial's own tasks (Mike, 12/23; was "Learn to do basic CODAP tasks")
+      { title: "Getting started tutorial 1",
+        description: "Learn basic tasks like dragging in data, making a graph, and adding attributes",
         kind: "document", file: "get_started.codap" },
-      { title: "Getting started with CODAP 2", description: "Make graphs in CODAP",
+      // description: the tutorial's own tasks, 3 lines on the card (Mike, 12/23; was "Make graphs in CODAP")
+      { title: "Getting started tutorial 2",
+        description: "Learn to make a scatterplot, select and hide points, rescale it, and add a legend",
         kind: "document", file: "get_started_2.codap" },
-      { title: "Mammals", description: "Dataset of 27 mammals, including lifespan, mass, habitat, and more",
+      // the document opens with a table, three graphs and a guide; 3 lines on the card (Mike, 12/23; was "Dataset of
+      // 27 mammals, including lifespan, mass, habitat, and more")
+      { title: "Mammals",
+        description: "Take a look at data on 27 mammals and see what you can learn from the graphs",
         kind: "document", file: "mammals.codap" },
-      { title: "Roller Coasters", description: "Dataset of 157 roller coasters in the U.S.",
+      // 157 coasters across 32 states, with speed, height, drop, inversions and more; 3 lines on the card (Mike, 12/23;
+      // was "Dataset of 157 roller coasters in the U.S.")
+      { title: "Roller Coasters",
+        description: "Explore data on 157 U.S. roller coasters to find out which are fastest and tallest",
         kind: "document", file: "rollercoasters.codap" },
-      // combined title, no Proposed tag (Mike, 12/18)
-      { title: "Importing data: Bring your own data into CODAP", description: "A short description is coming soon",
-        kind: "coming-soon" }
+      // was "Importing data: Bring your own data into CODAP" (Mike, 12/18); split into a title and a 3-line
+      // description (Mike, 12/23)
+      { title: "Importing data",
+        description: "Bring your own data into CODAP and discover the stories your data has to tell",
+        kind: "coming-soon" },
+      // every tab has 6 cards before "See more" (Mike, 12/23): placeholders fill the rest
+      { title: "Example to be determined", description: "A short description is coming soon", kind: "coming-soon" }
     ]
   },
   {
     id: "data-on-maps",
     title: "Data on Maps",
-    description: "Data you can see on a map.",
+    description: "Data you can see on a map",
     seeMoreKeyword: "map maps", // 4 documents
     items: [
-      { title: "Four Seals", description: "Track four elephant seals as they travel through the ocean",
+      // the seals' tracks run across the North Pacific (longitude -165 to -115) with dives to ~900 m; the document
+      // opens with a table, map, graph and guide text; 3 lines on the card (Mike, 12/23; was "Track four elephant
+      // seals as they travel through the ocean")
+      { title: "Four Seals",
+        description: "Follow four elephant seals across the Pacific and see how deep they dive and how far they swim",
         kind: "document", file: "four-seals.codap", draftDescription: true },
       // the doc: "Map Data (needs a better name)"
-      { title: "Map Data", description: "Population and education data for each U.S. state, on a map",
+      // 49 states: years of schooling, education levels, population by sex; opens with a table, map and guide;
+      // 3 lines on the card (Mike, 12/23; was "Population and education data for each U.S. state, on a map")
+      { title: "Map Data",
+        description: "Color a map of U.S. states by education and population and discover how the states compare",
         kind: "document", file: "statesneducation.codap", draftDescription: true },
+      // every tab has 6 cards before "See more" (Mike, 12/23): placeholders fill the rest
+      { title: "Example to be determined", description: "A short description is coming soon", kind: "coming-soon" },
+      { title: "Example to be determined", description: "A short description is coming soon", kind: "coming-soon" },
       { title: "Example to be determined", description: "A short description is coming soon", kind: "coming-soon" },
       { title: "Example to be determined", description: "A short description is coming soon", kind: "coming-soon" }
     ]
@@ -79,29 +103,37 @@ export const kIntroCategories: IIntroCategory[] = [
   {
     id: "statistics-math",
     title: "Statistics/Math",
-    description: "Sampling, randomness, and testing ideas with data.",
+    description: "Sampling, randomness, and testing ideas with data",
     seeMoreKeyword: "math", // 33 documents: the Math subject
     items: [
-      { title: "Duck Pond", description: "Run sampling experiments and graph how many prizes players win",
+      // a Sampler models a carnival game: 100 ducks, 20 winners, each player picks 3 (the guide, ESTEEM); 3 lines
+      // on the card (Mike, 12/23; was "Run sampling experiments and graph how many prizes players win")
+      { title: "Duck Pond",
+        description: "Run a carnival duck pond game over and over and discover how likely players will win a prize",
         kind: "document", file: "duckpond.codap", draftDescription: true },
       // the doc: "?? Something with scrambler (hypothesis testing)" -- no such document yet, so it opens the plugin
-      { title: "Scrambler", description: "Test hypotheses by randomly varying an attribute.",
+      { title: "Scrambler", description: "Test hypotheses by randomly varying an attribute",
         kind: "plugin", plugin: "Scrambler", proposed: true, draftDescription: true },
-      { title: "Testimate", description: "Test hypotheses using classical inferential methods.",
+      { title: "Testimate", description: "Test hypotheses using classical inferential methods",
         kind: "plugin", plugin: "Testimate", proposed: true, draftDescription: true },
       { title: "Transformers", description: "Transform datasets with a collection of powerful tools",
-        kind: "plugin", plugin: "Transformers", proposed: true, draftDescription: true }
+        kind: "plugin", plugin: "Transformers", proposed: true, draftDescription: true },
+      // every tab has 6 cards before "See more" (Mike, 12/23): placeholders fill the rest
+      { title: "Example to be determined", description: "A short description is coming soon", kind: "coming-soon" },
+      { title: "Example to be determined", description: "A short description is coming soon", kind: "coming-soon" }
     ]
   },
   {
     id: "science-simulations",
     title: "Science Simulations",
-    description: "Explore data that comes from a model.",
+    description: "Explore data that comes from a model",
     seeMoreKeyword: "science", // 60 documents: the Science subject
     items: [
+      // the simulation varies the jumper's mass and the parachute's size and records time, distance and velocity;
+      // 3 lines on the card (Mike, 12/23; was the content designer's "Explore factors that affect terminal velocity
+      // by exploring data from a simulation of a parachuter")
       { title: "Parachute Model",
-        description: "Explore factors that affect terminal velocity by exploring data from a simulation of a " +
-          "parachute jumper",
+        description: "Drop a simulated parachuter with different masses and parachute sizes and see how fast they fall",
         kind: "document", file: "parachute.codap" },
       { title: "PhET Projectile Data Lab",
         description: "Design experiments using a PhET simulation to launch projectiles, then explore the data",
@@ -116,18 +148,18 @@ export const kIntroCategories: IIntroCategory[] = [
   {
     id: "extending-codap",
     title: "Extending CODAP",
-    description: "Add-ons that bring in data or new tools.",
+    description: "Plugins that bring in data or new tools", // CODAP's term (Mike, 12/23; was "Add-ons")
     items: [
-      { title: "Microdata Portal", description: "Investigate populations from the US census at the individual level.",
+      { title: "Microdata Portal", description: "Investigate populations from the US census at the individual level",
         kind: "plugin", plugin: "Microdata Portal", proposed: true, draftDescription: true },
       // the doc: "?? NASA Weather" -- CODAP has "NASA: Earth, Air, and Water" and "NOAA Weather"; the NASA one for now
       { title: "NASA: Earth, Air, and Water", description: "Get global data from NASA",
         kind: "plugin", plugin: "NASA: Earth, Air, and Water", proposed: true, draftDescription: true },
       { title: "Story Builder", description: "Create a narrative of your investigation",
         kind: "plugin", plugin: "Story Builder", proposed: true, draftDescription: true },
-      { title: "Choosy", description: "Organize and simplify datasets, especially those with many attributes.",
+      { title: "Choosy", description: "Organize and simplify datasets, especially those with many attributes",
         kind: "plugin", plugin: "Choosy", proposed: true, draftDescription: true },
-      { title: "Simmer", description: "Create block programmed simulations that generate data.",
+      { title: "Simmer", description: "Create block programmed simulations that generate data",
         kind: "plugin", plugin: "Simmer", draftDescription: true },
       // added by Mike, 12/20; description is CODAP's own Plugins-menu text
       { title: "Sonify", description: "Listen to your data",
@@ -148,5 +180,5 @@ export function introSeeMoreUrl(keyword?: string) {
   return keyword ? `${kIntroResourceDatabaseUrl}?keyword=${encodeURIComponent(keyword)}` : kIntroResourceDatabaseUrl
 }
 // shown on two lines in the prototype panel (top right of the window)
-export const kIntroPrototypeVersion = "Intro Screens v0.1"
-export const kIntroPrototypeUpdated = "12/21/26"
+export const kIntroPrototypeVersion = "Intro Screens v0.2"
+export const kIntroPrototypeUpdated = "12/24/26"

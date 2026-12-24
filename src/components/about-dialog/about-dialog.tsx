@@ -1,11 +1,18 @@
 import {
-  Badge, Button, Checkbox, Input, ModalBody, ModalCloseButton, ModalFooter, ModalHeader, VisuallyHidden
+  Badge, Button, Checkbox, Input, ModalBody, ModalFooter, ModalHeader, VisuallyHidden
 } from "@chakra-ui/react"
 import { observer } from "mobx-react-lite"
 import React, { RefObject, useEffect, useMemo, useRef, useState } from "react"
 import build from "../../../build_number.json"
 import pkg from "../../../package.json"
-import AboutScreenLogo from "../../assets/codap-about-screen.png"
+// PROTOTYPE (intro screens, Mike 12/23): the About dialog restyled to match the intro (Welcome) dialog: its logo,
+// close button and open-link icon
+import CloseModalIcon from "../../prototype/intro-dialog/close-modal-icon.svg"
+import ChevronIcon from "../../assets/icons/arrow.svg"
+import FormatCodeIcon from "../../assets/icons/inspector-panel/format-code-icon.svg"
+import InfoIcon from "../../prototype/intro-dialog/info-icon.svg"
+import { OpenLinkText } from "../../prototype/intro-dialog/open-link-text"
+import ModalLogo from "../../prototype/intro-dialog/splash/modal-logo.nosvgo.svg"
 import { getPartnerLogo, getPartnerTerms } from "../../models/partner-settings/partner-branding"
 import { getPartnerSetting } from "../../models/partner-settings/partner-settings"
 import { persistentState } from "../../models/persistent-state"
@@ -30,6 +37,13 @@ interface IProps {
   onClose: () => void
 }
 
+// PROTOTYPE: the intro dialog's height (kIntroDialogHeight in intro-dialog.tsx), and a width that fits the About
+// view in it without scrolling
+// 635px is the narrowest that keeps every line break of the About and Libraries text as it was at 640px (measured
+// 1px at a time; at 634px "texts:" in the Libraries footnote wraps) (Mike, 12/23; was 680, 670, 660, then 640px)
+const kAboutDialogWidth = "635px"
+const kAboutDialogHeight = "589px"
+
 export function AboutDialog({ isOpen, initialView, returnFocusRef, onClose }: IProps) {
   const [view, setView] = useState<AboutDialogView>(initialView)
 
@@ -46,7 +60,6 @@ export function AboutDialog({ isOpen, initialView, returnFocusRef, onClose }: IP
   }
 
   const closeButtonRef = useRef<HTMLButtonElement>(null)
-  const headerBackButtonRef = useRef<HTMLButtonElement>(null)
   const acknowledgementsButtonRef = useRef<HTMLButtonElement>(null)
   const getStartedButtonRef = useRef<HTMLButtonElement>(null)
   const pendingFocusRef = useRef<RefObject<HTMLElement>>()
@@ -65,10 +78,12 @@ export function AboutDialog({ isOpen, initialView, returnFocusRef, onClose }: IP
 
   const titles: Record<AboutDialogView, string> = {
     welcome: t("V3.AboutDialog.welcome.title"),
-    about: t("DG.AppController.showAboutTitle"),
-    libraries: t("V3.AboutDialog.libraries.title")
+    // PROTOTYPE (Mike, 12/23): each title matches the button that opens it: the intro dialog's "About & Terms of
+    // Use" (was "About CODAP", DG.AppController.showAboutTitle) and the Acknowledgments button's own label (was
+    // "Open-source libraries", V3.AboutDialog.libraries.title)
+    about: "About & Terms of Use",
+    libraries: t("V3.AboutDialog.acknowledgementsButton")
   }
-  const backButtonContent = <><span aria-hidden="true" className="back-arrow">‹&nbsp;</span>{t("V3.general.back")}</>
 
   return (
     <CodapModal
@@ -78,7 +93,8 @@ export function AboutDialog({ isOpen, initialView, returnFocusRef, onClose }: IP
       onClose={onClose}
       isCentered={true}
       isDraggable={false}
-      modalWidth="520px"
+      modalWidth={kAboutDialogWidth}
+      modalHeight={kAboutDialogHeight}
       initialRef={initialView === "welcome" ? getStartedButtonRef : undefined}
       finalFocusRef={openedReturnFocusRef}
       // CodapModal passes returnFocusOnClose through even when it's undefined, which overrides Chakra's default
@@ -87,58 +103,63 @@ export function AboutDialog({ isOpen, initialView, returnFocusRef, onClose }: IP
     >
       {/* The row uses the same classes as other v3 modal headers so it gets the same styling. */}
       <div className="chakra-modal__header codap-modal-header-v3" data-testid="codap-modal-header">
+        {/* PROTOTYPE: no Back button on the Libraries view (Mike, 12/23); the Close button and Escape close
+            the dialog */}
+        {/* PROTOTYPE (Mike, 12/23): each header starts with the icon of the button that opens it: the info icon (the
+            intro dialog's "About & Terms of Use") and the </> icon (the Acknowledgments button) */}
+        {view === "about" &&
+          <InfoIcon className="about-dialog-header-icon" aria-hidden="true" focusable="false"/>
+        }
         {view === "libraries" &&
-          <Button
-            className="text-button"
-            ref={headerBackButtonRef}
-            size="xs"
-            variant="v3Clear"
-            ml="2"
-            onClick={() => showView("about", acknowledgementsButtonRef)}
-            data-testid="about-dialog-header-back"
-          >
-            {backButtonContent}
-          </Button>
+          <FormatCodeIcon className="about-dialog-header-icon" aria-hidden="true" focusable="false"/>
         }
         {/* Chakra names the dialog with the full text of ModalHeader, so only the title goes in it. */}
-        <ModalHeader as="h2" className="codap-header-title-v3" p={0} flex="1" boxShadow="none">
+        <ModalHeader as="h2" className={`codap-header-title-v3${view !== "welcome" ? " with-icon" : ""}`}
+            p={0} flex="1" boxShadow="none">
           {titles[view]}
         </ModalHeader>
-        <ModalCloseButton ref={closeButtonRef} data-testid="modal-close-button"/>
+        {/* PROTOTYPE: the intro dialog's close button (44px, its icon and states) in place of ModalCloseButton */}
+        <button type="button" ref={closeButtonRef} className="about-dialog-close" aria-label={t("V3.general.close")}
+          onClick={onClose} data-testid="modal-close-button"
+        >
+          <CloseModalIcon aria-hidden="true" focusable="false"/>
+        </button>
       </div>
-      <ModalBody>
-        <div className="about-dialog-body">
+      <ModalBody p={0}>
+        <div className={`about-dialog-body about-dialog-body-${view}`}>
           {view === "welcome" && <WelcomeView/>}
           {view === "about" &&
             <AboutView
               acknowledgementsButtonRef={acknowledgementsButtonRef}
               librariesState={librariesState}
-              onShowLibraries={() => showView("libraries", headerBackButtonRef)}
+              onShowLibraries={() => showView("libraries", closeButtonRef)}
             />
           }
           {view === "libraries" && <LibrariesView librariesState={librariesState}/>}
         </div>
       </ModalBody>
-      <ModalFooter>
-        {view === "welcome"
-          ? <WelcomeFooter
-              getStartedButtonRef={getStartedButtonRef}
-              onShowAbout={() => showView("about", closeButtonRef)}
-              onClose={onClose}
-            />
-          : <>
-              {view === "libraries" &&
-                <Button size="xs" variant="v3Clear" ml="3" onClick={() => showView("about", acknowledgementsButtonRef)}
-                    data-testid="about-dialog-footer-back">
-                  {backButtonContent}
-                </Button>
-              }
-              <Button size="xs" variant="v3Default" ml="3" onClick={onClose} data-testid="about-dialog-close-button">
-                {t("V3.general.close")}
-              </Button>
-            </>
-        }
-      </ModalFooter>
+      {/* PROTOTYPE (Mike, 12/23): no footer on the About view (the header's Close and Escape close the dialog); the
+          Libraries view's footer has only Back, on the right, as the intro dialog's "Open a document" view. The
+          welcome view keeps its footer for "Get started" and "Don't show this again". */}
+      {view === "libraries" &&
+        <ModalFooter className="about-dialog-footer">
+          <Button className="about-dialog-action back" variant="v3Clear"
+            onClick={() => showView("about", acknowledgementsButtonRef)} data-testid="about-dialog-footer-back"
+          >
+            <ChevronIcon className="about-dialog-chevron left" aria-hidden="true" focusable="false"/>
+            {t("V3.general.back")}
+          </Button>
+        </ModalFooter>
+      }
+      {view === "welcome" &&
+        <ModalFooter className="about-dialog-footer">
+          <WelcomeFooter
+            getStartedButtonRef={getStartedButtonRef}
+            onShowAbout={() => showView("about", closeButtonRef)}
+            onClose={onClose}
+          />
+        </ModalFooter>
+      }
     </CodapModal>
   )
 }
@@ -161,7 +182,8 @@ function matchesQuery(library: IOssLibrary, lowerCaseQuery: string) {
 }
 
 function CodapLogo() {
-  return <img className="about-dialog-logo" src={AboutScreenLogo} alt={t("V3.AboutDialog.logoAlt")}/>
+  // PROTOTYPE: the intro dialog's logo (204×63) in place of the 240px PNG
+  return <ModalLogo className="about-dialog-logo" role="img" aria-label={t("V3.AboutDialog.logoAlt")}/>
 }
 
 function PartnerIdentity() {
@@ -197,17 +219,21 @@ interface IAboutViewProps {
 
 function AboutView({ acknowledgementsButtonRef, librariesState, onShowLibraries }: IAboutViewProps) {
   const version = displayVersion(pkg.version)
-  const year = new Date().getFullYear()
+  // PROTOTYPE (Mike, 12/23): the copyright reads 2027 now (was this year, 2026); the clock's year once it's later
+  const year = Math.max(new Date().getFullYear(), 2027)
   const partnerTerms = getPartnerTerms()
   return (
     <>
       <div className="about-dialog-identity">
         <Logos/>
-        <div>{t("V3.app.fullName")}</div>
-        <div className="about-dialog-version">
-          {t("V3.AboutDialog.version", { vars: { version, build: build.buildNumber } })}
+        {/* PROTOTYPE: grouped so they can sit beside the logo, as the intro dialog's tagline does */}
+        <div className="about-dialog-identity-text">
+          <div className="about-dialog-full-name">{t("V3.app.fullName")}</div>
+          <div className="about-dialog-version">
+            {t("V3.AboutDialog.version", { vars: { version, build: build.buildNumber } })}
+          </div>
+          <div className="about-dialog-copyright">{t("V3.AboutDialog.copyright", { vars: { year } })}</div>
         </div>
-        <div className="about-dialog-copyright">{t("V3.AboutDialog.copyright", { vars: { year } })}</div>
       </div>
       <hr className="about-dialog-divider"/>
       <h3 className="about-dialog-heading">{t("V3.AboutDialog.license.heading")}</h3>
@@ -216,7 +242,7 @@ function AboutView({ acknowledgementsButtonRef, librariesState, onShowLibraries 
           freeOpenSource: <strong>{t("V3.AboutDialog.license.freeOpenSource")}</strong>,
           mitLicense:
             <ExternalLink href={getBuildAssetUrl(kMitLicenseFile)} data-testid="about-dialog-license-mit">
-              {t("V3.AboutDialog.license.mitLicense")}
+              <OpenLinkText text={t("V3.AboutDialog.license.mitLicense")} iconClassName="about-dialog-open-link-icon"/>
             </ExternalLink>
         })}
       </p>
@@ -225,11 +251,12 @@ function AboutView({ acknowledgementsButtonRef, librariesState, onShowLibraries 
           yourUse: <strong>{t("V3.AboutDialog.license.yourUse")}</strong>,
           termsOfUse:
             <ExternalLink href={kTermsOfUseUrl} data-testid="about-dialog-license-terms-of-use">
-              {t("V3.AboutDialog.termsOfUse")}
+              <OpenLinkText text={t("V3.AboutDialog.termsOfUse")} iconClassName="about-dialog-open-link-icon"/>
             </ExternalLink>,
           licensingPage:
             <ExternalLink href={kLicensingUrl} data-testid="about-dialog-license-licensing-page">
-              {t("V3.AboutDialog.license.licensingPage")}
+              <OpenLinkText text={t("V3.AboutDialog.license.licensingPage")}
+                iconClassName="about-dialog-open-link-icon"/>
             </ExternalLink>,
           licensingEmail:
             <a href={`mailto:${kLicensingEmail}`} data-testid="about-dialog-license-email">{kLicensingEmail}</a>
@@ -237,27 +264,33 @@ function AboutView({ acknowledgementsButtonRef, librariesState, onShowLibraries 
       </p>
       <hr className="about-dialog-divider"/>
       <div className="about-dialog-links">
-        <ExternalLink href={kTermsOfUseUrl} showArrow={true} data-testid="about-dialog-links-terms-of-use">
-          {t("V3.AboutDialog.termsOfUse")}
+        <ExternalLink href={kTermsOfUseUrl} data-testid="about-dialog-links-terms-of-use">
+          <OpenLinkText text={t("V3.AboutDialog.termsOfUse")} iconClassName="about-dialog-open-link-icon"/>
         </ExternalLink>
         {partnerTerms &&
-          <ExternalLink href={partnerTerms.url} showArrow={true} data-testid="about-dialog-links-partner-terms-of-use">
-            {partnerTerms.label}
+          <ExternalLink href={partnerTerms.url} data-testid="about-dialog-links-partner-terms-of-use">
+            <OpenLinkText text={partnerTerms.label} iconClassName="about-dialog-open-link-icon"/>
           </ExternalLink>
         }
-        <ExternalLink href={kLicensingUrl} showArrow={true} data-testid="about-dialog-links-licensing">
-          {t("V3.AboutDialog.links.licensingDetails")}
+        <ExternalLink href={kLicensingUrl} data-testid="about-dialog-links-licensing">
+          <OpenLinkText text={t("V3.AboutDialog.links.licensingDetails")} iconClassName="about-dialog-open-link-icon"/>
         </ExternalLink>
-        <ExternalLink href={kSourceCodeUrl} showArrow={true} data-testid="about-dialog-links-source-code">
-          {t("V3.AboutDialog.links.sourceCode")}
+        <ExternalLink href={kSourceCodeUrl} data-testid="about-dialog-links-source-code">
+          <OpenLinkText text={t("V3.AboutDialog.links.sourceCode")} iconClassName="about-dialog-open-link-icon"/>
         </ExternalLink>
       </div>
-      <Button ref={acknowledgementsButtonRef} variant="v3Clear" size="sm" width="100%" mt="3"
+      <Button ref={acknowledgementsButtonRef} className="about-dialog-action" variant="v3Clear" size="sm" width="100%"
+          mt="auto"
           justifyContent="space-between" onClick={onShowLibraries} data-testid="about-dialog-acknowledgements">
-        {t("V3.AboutDialog.acknowledgementsButton")}{" "}
-        <span>
-          {librariesState.libraries && `${projectCountText(librariesState.libraries.length)} `}
-          <span aria-hidden="true">›</span>
+        {/* PROTOTYPE (Mike, 12/23): CODAP's text-tile "Code" icon (</>) before the label */}
+        <span className="about-dialog-acknowledgements-label">
+          <FormatCodeIcon className="about-dialog-action-icon" aria-hidden="true" focusable="false"/>
+          {t("V3.AboutDialog.acknowledgementsButton")}
+        </span>{" "}
+        {/* PROTOTYPE (Mike, 12/23): CODAP's 24px chevron icon, pointing right, in place of the "›" character */}
+        <span className="about-dialog-acknowledgements-count">
+          {librariesState.libraries && projectCountText(librariesState.libraries.length)}
+          <ChevronIcon className="about-dialog-chevron right" aria-hidden="true" focusable="false"/>
         </span>
       </Button>
     </>
@@ -293,11 +326,13 @@ const WelcomeFooter = observer(function WelcomeFooter({
       >
         {t("V3.AboutDialog.welcome.dontShowAgain")}
       </Checkbox>
-      <Button size="xs" variant="v3Clear" ml="3" onClick={onShowAbout} data-testid="about-dialog-show-about">
+      <Button className="about-dialog-action" size="xs" variant="v3Clear" ml="3" onClick={onShowAbout}
+          data-testid="about-dialog-show-about">
         {t("V3.AboutDialog.welcome.aboutButton")}
       </Button>
       <Button
         ref={getStartedButtonRef}
+        className="about-dialog-action primary"
         size="xs"
         variant="v3Default"
         ml="3"
@@ -354,6 +389,7 @@ function LibrariesView({ librariesState }: ILibrariesViewProps) {
     <>
       <p>{t("V3.AboutDialog.libraries.intro")}</p>
       <Input
+        className="about-dialog-library-search"
         size="sm"
         mt="3"
         value={query}
@@ -376,9 +412,10 @@ function LibrariesView({ librariesState }: ILibrariesViewProps) {
       <p className="about-dialog-libraries-footer">
         {translateToElements("V3.AboutDialog.libraries.footer", {
           noticesLink:
-            <ExternalLink href={getBuildAssetUrl(kThirdPartyNoticesFile)} showArrow={true}
+            <ExternalLink href={getBuildAssetUrl(kThirdPartyNoticesFile)}
               data-testid="about-dialog-libraries-notices">
-              {t("V3.AboutDialog.libraries.noticesLink")}
+              <OpenLinkText text={t("V3.AboutDialog.libraries.noticesLink")}
+                iconClassName="about-dialog-open-link-icon"/>
             </ExternalLink>
         })}
       </p>

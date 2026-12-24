@@ -33,6 +33,9 @@ import FileImportIcon from "../../assets/cfm/file-import-icon.nosvgr.svg"
 import FileMakeACopyIcon from "../../assets/cfm/file-make-a-copy-icon.nosvgr.svg"
 import FileNewIcon from "../../assets/cfm/file-new-icon.nosvgr.svg"
 import FileOpenIcon from "../../assets/cfm/file-open-icon.nosvgr.svg"
+// PROTOTYPE (intro dialog): File > "Explore examples…"
+import FileExploreExamplesIcon from "../../assets/cfm/file-explore-examples-icon.nosvgr.svg"
+import { introDialogMenuState } from "../../prototype/intro-dialog/intro-dialog-menu"
 import FileRecentlyOpenedStateIcon from "../../assets/cfm/file-recently-opened-state-icon.nosvgr.svg"
 import FileRenameIcon from "../../assets/cfm/file-rename-icon.nosvgr.svg"
 import FileRevertIcon from "../../assets/cfm/file-revert-icon.nosvgr.svg"
@@ -173,6 +176,8 @@ export function getFileMenuConfig(cfm: CloudFileManager) {
   return [
     { name: t('DG.fileMenu.menuItem.newDocument'), action: 'newFileDialog', icon: FileNewIcon },
     { name: t('DG.fileMenu.menuItem.openDocument'), action: 'openFileDialog', icon: FileOpenIcon },
+    // PROTOTYPE (intro dialog): reopens the welcome dialog (Mike, 12/23); not translated
+    { name: "Explore examples...", action: () => introDialogMenuState.requestOpen(), icon: FileExploreExamplesIcon },
     {
       name: t('DG.fileMenu.menuItem.closeDocument'),
       action() {
@@ -272,7 +277,9 @@ export function getMenuBar(cfm: CloudFileManager) {
           { separator: true },
           {
             icon: AboutIcon,
-            name: t("DG.AppController.optionMenuItems.about"),
+            // PROTOTYPE (Mike, 12/24): matches the dialog's title and the intro dialog's button (was "About CODAP...",
+            // DG.AppController.optionMenuItems.about); "..." like the other Help items
+            name: "About & Terms of Use...",
             action: () => {
               // the menu item is gone once the menu closes, so return focus to the Help menu button
               uiState.openAboutDialog("about", document.querySelector<HTMLElement>(".help-menu .menu-anchor"))

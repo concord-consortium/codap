@@ -2,17 +2,23 @@
 // Accessibility floor for this prototype: text >= 16px, targets >= 44px, WCAG AA contrast,
 // and every hover look is also shown on :focus-visible.
 @use "../../components/vars";
+@use "modal-chrome" as chrome; // the shared footer and button rules (also the About dialog's)
 
 $intro-header-height: 44px;
 $intro-target: 44px;
 $intro-font-size: 16px;
 $intro-radius: 8px;
+// TRYING 14px card descriptions (Mike, 12/23; below the 16px house minimum, WCAG has no size floor)
+$intro-card-description-size: 14px;
+// 80×80 (Mike, 12/23; was 80px, then 88.4px and 80.6px sized to a 3-line card's text). A 3-line card's text is
+// 80.6px tall (24px title line + 2px gap + 3 × 18.2px), so the image sits 0.6px short of an even bottom gutter.
+$intro-card-image-size: 80px;
 $intro-text: vars.$label-color;          // #222
 $intro-text-secondary: vars.$charcoal-dark-1; // #545454, 7.5:1 on white
 $intro-card-border: vars.$charcoal-light-2;   // #bfbfbf
 $intro-hover-bg: vars.$icon-fill-light;       // #d3f4ff
 // card icon circle: a little bouncy grow on hover/focus/press. easeOutBack overshoots the scale a bit, then settles.
-$intro-icon-hover-scale: 1.15;
+$intro-card-image-hover-scale: 1.05; // 80px -> 84px (Mike, 12/23: less than the icons' 1.15)
 $intro-bounce: cubic-bezier(0.34, 1.56, 0.64, 1);
 // palette layout: how far the palette overlaps the tabs, as CODAP's palette overlaps its inspector buttons
 $intro-palette-overlap: 5px;
@@ -49,30 +55,45 @@ $intro-pointer-reach: vars.$palette-pointer-size - 1px; // 9px
       padding-left: 12px;
     }
 
-    .intro-dialog-back {
-      font-size: $intro-font-size;
-      height: $intro-target;
-      min-width: $intro-target;
+
+    // 10px from the dialog's edge, 8px to the title, as the About dialog's header icon (about-dialog.scss)
+    .intro-dialog-header-icon {
+      flex-shrink: 0;
+      height: 24px;
+      margin-left: 10px;
+      width: 24px;
+    }
+    .codap-header-title-v3.with-icon {
+      padding-left: 8px;
     }
 
     .intro-dialog-close {
       align-items: center;
       display: flex;
-      font-size: 18px;
       height: $intro-target;
       justify-content: center;
       width: $intro-target;
 
-      &:hover, &:focus-visible {
-        background-color: vars.$accent-light-1;
+      // Close-button states (Mike, 12/21): hover #d3f4ff, pressed #eaf9ff,
+      // focus = the hover fill plus a 2px #0957d0 ring drawn inside the button's edge.
+      &:hover {
+        background-color: #d3f4ff;
       }
-      @include intro-focus;
+      &:focus-visible {
+        background-color: #d3f4ff;
+        outline: 2px solid #0957d0;
+        outline-offset: -2px;
+      }
+      &:active {
+        background-color: #eaf9ff;
+      }
     }
   }
 
   // The dialog's total height is set in intro-dialog.tsx (kIntroDialogHeight); the examples area
   // (tabs + cards) gets whatever height is left after the header, welcome row and footer.
   .intro-dialog-body {
+    @include chrome.modal-body-weights; // 400 reading text, 500 emphasis (was the theme's 500 for everything)
     display: flex;
     flex: 1;
     flex-direction: column;
@@ -96,20 +117,33 @@ $intro-pointer-reach: vars.$palette-pointer-size - 1px; // 9px
   // ---- home view: welcome + actions ----
   .intro-dialog-top {
     align-items: center;
-    border-bottom: 1px solid vars.$charcoal-light-4;
+    border-bottom: 1px solid chrome.$modal-rule;  // #ddd, CODAP's menu separators (Mike, 12/23; was $charcoal-light-4)
     display: flex;
-    gap: 16px;
-    padding: 16px 20px;
+    gap: 30px;  // at least this from logo to tagline to buttons (Mike, 12/23; was 16px, then 20px)
+    justify-content: space-between; // the tagline centered between the logo and the buttons (Mike, 12/23)
+    // The rule runs from 20px in on the left to 20px in on the right: the body's 10px padding + this 10px margin.
+    // The logo sits 20px from the dialog's left edge and 20px below the header, and the "Open a document…" button
+    // 20px from its right edge, both lined up with the rule's ends (Mike, 12/23; was padding 16px 20px, which put
+    // the logo 30px in and 26px down and the button 30px in).
+    margin: 0 10px;
+    padding: 10px 0 16px;
   }
 
+  // Mike's dialog logo at its own size, 204×63 (12/23; the old image was 150px wide, ~55px tall)
   .intro-dialog-logo {
     flex-shrink: 0;
-    width: 150px;
+    height: 63px;
+    width: 204px;
   }
 
+  // CODAP's teal, as the splash's "Common Online Data Analysis Platform" line, which fades out as this appears
+  // (Mike, 12/23; was $intro-text-secondary #545454). #006c8e on white is 5.9:1.
+  // only as wide as its longer line, so the row's space-between centers it between the logo and the buttons
+  // (Mike, 12/23; was flex: 1, filling the space)
   .intro-dialog-intro {
-    color: $intro-text-secondary;
-    flex: 1;
+    color: vars.$accent;  // #006c8e
+    font-weight: chrome.$modal-weight-emphasis;  // 500, as the About dialog's name line (Mike, 12/24; was 400)
+    flex: 0 1 auto;
     line-height: 1.4;
   }
 
@@ -124,45 +158,16 @@ $intro-pointer-reach: vars.$palette-pointer-size - 1px; // 9px
   // Only the size differs (44px tall, 16px text, per the a11y floor; CODAP's is 14px text, 5px vertical padding).
   // Keyboard focus shows the hover look plus CODAP's focus ring.
   .intro-dialog-action {
-    background-color: white;             // v3Clear
-    border: 1px solid vars.$accent;      // #006c8e (Mike, 12/18; v3Clear's is lightgray)
-    border-radius: vars.$border-radius-four-corners;
-    color: $intro-text;                  // theme labelText #222
-    font-size: $intro-font-size;
-    align-items: center;
-    display: inline-flex;
-    font-weight: 500;
-    gap: 8px;                            // icon to label
-    height: $intro-target;
-    padding: 0 15px;                     // CODAP's dialog text-button (codap-modal-v3.scss): 5px 15px (Mike, 12/21)
-    white-space: nowrap;
+    @include chrome.modal-button;
+    @include chrome.modal-button-leading-icon;
 
     // CODAP's File-menu "New" and "Open" icons (assets/cfm), 24px (Mike, 12/21)
     .intro-dialog-action-icon {
-      flex-shrink: 0;
-      height: 24px;
-      width: 24px;
-    }
-
-    &:hover, &:focus-visible {
-      background-color: vars.$icon-fill-light;  // #d3f4ff (Mike, 12/18; v3Clear's is #bbefff)
-    }
-    &:active {
-      background-color: vars.$accent-light-2;   // #a5e3f6
+      @include chrome.modal-icon;
     }
 
     &.primary {
-      background-color: vars.$accent-light-3;   // v3Default #bbefff
-      // border stays #006c8e: CODAP's dialog text-button gives every variant the accent border (Mike, 12/21)
-
-      // Mike's values (12/21), replacing theme.ts v3Default's #93d5e4 / #72bfca. The same three accent-lights
-      // CODAP's own startup dialog buttons use (menu-bar/user-entry-modal.scss).
-      &:hover, &:focus-visible {
-        background-color: vars.$accent-light-2; // #a5e3f6
-      }
-      &:active {
-        background-color: vars.$accent-light-1; // #8ddaf2
-      }
+      @include chrome.modal-button-primary;
 
       // focused automatically when the dialog opens: no ring and no focus fill until a key is pressed (Mike, 12/21).
       // A real mouse hover still shows the hover fill.
@@ -173,7 +178,6 @@ $intro-pointer-reach: vars.$palette-pointer-size - 1px; // 9px
         }
       }
     }
-    @include intro-focus;
   }
 
   // ---- home view: explore examples ----
@@ -188,7 +192,9 @@ $intro-pointer-reach: vars.$palette-pointer-size - 1px; // 9px
     grid-template-columns: max-content minmax(0, 1fr);
     grid-template-rows: auto minmax(0, 1fr);
     min-height: 0;
-    padding: 12px 20px 0;
+    // 20px from the dialog's left and right edges with the body's 10px padding, as the logo row and the footer
+    // (Mike, 12/23; was 12px 20px 0, 30px in)
+    padding: 12px 10px 0;
     position: relative; // the palette pointer measures the tabs' and palette's offsetTop from here
     row-gap: 8px;
 
@@ -236,7 +242,7 @@ $intro-pointer-reach: vars.$palette-pointer-size - 1px; // 9px
     margin-left: calc(-1 * $intro-palette-overlap);
     min-height: 0;
     position: relative;
-    z-index: 1; // over the tabs it overlaps
+    z-index: 2; // over the tabs it overlaps, even a focused one (Mike, 12/24: the palette always stays on top)
   }
 
   // CODAP's .palette-pointer.arrow-left (a 10px triangle), outlined to match the palette's border (Mike, 12/20):
@@ -291,9 +297,9 @@ $intro-pointer-reach: vars.$palette-pointer-size - 1px; // 9px
     background-color: vars.$accent-light-2; // #a5e3f6, CODAP's palette header
     display: flex;
     flex-shrink: 0;
-    gap: 5px;                               // CODAP's icon-to-title gap
+    gap: 8px;                               // icon to title, as the tabs (Mike, 12/23; was CODAP's 5px)
     min-height: vars.$palette-header-height; // 34px
-    padding: 0 12px;
+    padding: 0 12px 0 10px;                 // 10px to the icon (Mike, 12/23; was 12px)
 
     .intro-dialog-palette-icon {
       flex-shrink: 0;
@@ -305,12 +311,12 @@ $intro-pointer-reach: vars.$palette-pointer-size - 1px; // 9px
       white-space: nowrap;
     }
     // a thin vertical rule between the name and the description (Mike, 12/21), 12px clear on each side
-    // (7px margin + the header's 5px gap)
+    // (4px margin + the header's 8px gap)
     .intro-dialog-palette-divider {
       align-self: stretch;
       background-color: vars.$accent; // #006c8e, as the palette's border
       flex-shrink: 0;
-      margin: 8px 7px;
+      margin: 8px 4px;
       width: 1px;
     }
     .intro-dialog-palette-description {
@@ -319,9 +325,19 @@ $intro-pointer-reach: vars.$palette-pointer-size - 1px; // 9px
   }
 
   .intro-dialog-explore-heading {
+    align-items: center;
     align-self: baseline;
+    display: flex;
     font-size: $intro-font-size; // 16px (Mike, 12/21; was 18px)
     font-weight: 500;            // same styling as the "New document" button (Mike, 12/21; was 700)
+    gap: 8px;                    // icon to label, as on the New/Open buttons
+
+    // plain 24px icon, no button fill or border, so the heading doesn't read as clickable (Mike, 12/23)
+    .intro-dialog-action-icon {
+      flex-shrink: 0;
+      height: 24px;
+      width: 24px;
+    }
   }
 
   .intro-dialog-tabs {
@@ -343,9 +359,9 @@ $intro-pointer-reach: vars.$palette-pointer-size - 1px; // 9px
     display: flex;
     font-size: $intro-font-size;
     font-weight: 400;                    // 500 when selected (Mike, 12/18)
-    gap: 10px;
+    gap: 8px;                            // icon to label (Mike, 12/23; was 10px)
     min-height: $intro-target;
-    padding: 0 12px;
+    padding: 0 12px 0 11px;              // 12px from the outer edge to the icon: 11px + the 1px border (Mike, 12/23)
     text-align: left;
 
     // Each label also lays out an invisible copy of itself at weight 500, so every tab is always as wide as its
@@ -391,6 +407,13 @@ $intro-pointer-reach: vars.$palette-pointer-size - 1px; // 9px
       }
     }
     @include intro-focus;
+
+    // keyboard focus lifts the tab above its neighbors, so the ring's bottom edge isn't hidden under the next tab (the
+    // palette layout's tabs touch), but not above the palette (z-index 2), which always stays on top (Mike, 12/24)
+    &:focus-visible {
+      position: relative;
+      z-index: 1;
+    }
   }
 
   .intro-dialog-panel {
@@ -420,6 +443,15 @@ $intro-pointer-reach: vars.$palette-pointer-size - 1px; // 9px
       color: vars.$accent;
       text-decoration: underline;
     }
+  }
+
+  // the "opens another site" icon after new-tab links (Mike, 12/23): 24px (the icon minimum), centered on the text
+  .intro-dialog-open-link-icon {
+    display: inline-block;
+    height: 24px;
+    margin-left: 2px;
+    vertical-align: middle;
+    width: 24px;
   }
 
   // ---- cards (examples and providers) ----
@@ -453,33 +485,36 @@ $intro-pointer-reach: vars.$palette-pointer-size - 1px; // 9px
       }
       @include intro-focus;
 
-      // a little bouncy grow of the icon circle on hover / keyboard focus, held while pressed (Mike, 12/18)
+      // a little bouncy grow of the card image on hover / keyboard focus, held while pressed (Mike, 12/18;
+      // was the icon circle until the images replaced it, 12/23)
       &:hover, &:focus-visible, &:active {
-        .intro-dialog-card-icon {
-          transform: scale($intro-icon-hover-scale);
+        .intro-dialog-card-image {
+          transform: scale($intro-card-image-hover-scale);
         }
       }
     }
   }
 
-  .intro-dialog-card-icon {
-    align-items: center;
-    background-color: vars.$icon-fill-light; // #d3f4ff, the cards' hover color, in every state (Mike, 12/18)
-    border-radius: 50%; // a circle (Mike, 12/18)
-    display: flex;
+  // Card image (Mike, 12/23), replacing the 44px icon circle. Square, as the art is (1024×1024); sized to a 3-line
+  // card's text ($intro-card-image-size).
+  // Cards without art get a stand-in box with a color of its own (set inline from intro-dialog.tsx).
+  .intro-dialog-card-image {
+    border-radius: 4px;
     flex-shrink: 0;
-    height: $intro-target;
-    justify-content: center;
+    height: $intro-card-image-size;
+    overflow: hidden;
     transition: transform 300ms $intro-bounce;
-    width: $intro-target;
+    width: $intro-card-image-size;
 
     @media (prefers-reduced-motion: reduce) {
       transition: none; // still grows, but without the animation
     }
 
-    svg {
-      height: 28px;
-      width: 28px;
+    img {
+      display: block;
+      height: 100%;
+      object-fit: cover;
+      width: 100%;
     }
   }
 
@@ -498,8 +533,9 @@ $intro-pointer-reach: vars.$palette-pointer-size - 1px; // 9px
 
   .intro-dialog-card-description {
     color: $intro-text;    // #222
+    font-size: $intro-card-description-size; // 14px, trying (see the variable)
     font-weight: 400;      // set here, not inherited, so it can't pick up the modal body's 500
-    line-height: 1.3;
+    line-height: 1.3;      // 18.2px
   }
 
   // ---- open view ----
@@ -536,21 +572,24 @@ $intro-pointer-reach: vars.$palette-pointer-size - 1px; // 9px
     display: none;
   }
 
-  // ---- footer ----
-  .intro-dialog-footer {
-    border-top: 1px solid vars.$charcoal-light-4;
-    justify-content: space-between;
-    margin-top: 12px;
-    padding: 0 20px;
+  // Back (the "Open a document" view's footer), with CODAP's chevron turned to point left
+  .intro-dialog-action.back {
+    @include chrome.modal-button-leading-chevron;
+    margin-left: auto; // on the right even when alone, like the Libraries Back (Mike, 12/24)
+  }
+  .intro-dialog-back-chevron {
+    @include chrome.modal-chevron(left);
   }
 
-  .intro-dialog-link-button {
-    color: vars.$accent;
-    font-size: $intro-font-size;
-    min-height: $intro-target;
-    text-decoration: underline;
-    @include intro-focus;
+  // ---- footer ----
+  .intro-dialog-footer {
+    @include chrome.modal-footer;
+    justify-content: space-between;
+    // 12px from the palette's bottom to this rule, the same as from the rule above to the palette's top: the body's 10px
+    // bottom padding (dataset-info-modal.scss's unscoped `padding: 10px !important`) + 2px (Mike, 12/24; was 12px, 22px)
+    margin-top: 2px;
   }
+
 }
 
 // The intro dialog sits in front of the announcement (survey) banner: its backdrop covers the whole window, and the
@@ -657,9 +696,49 @@ $intro-prototype-red: #c2185b;
   visibility: hidden;
 }
 
-// The loading screen's scrim matches the dialog's (Mike, 12/21): Chakra's modal overlay, blackAlpha.600 =
-// rgba(0, 0, 0, 0.48), instead of CFM's .modal rgba(119, 119, 119, 0.5). Only the splash; CFM's own dialogs keep theirs.
-// The splash also serves as CODAP's busy indicator (app.tsx), so that gets this scrim too.
-#splash-screen.modal {
-  background-color: rgba(0, 0, 0, 0.48);
+// One scrim for every modal (Mike, 12/24): chrome.$modal-scrim, black at 48%, painted by ONE shared layer,
+// #codap-app-id::after, rather than by each modal. Going from one modal to the next (Welcome -> About, About -> Welcome, Welcome -> a CFM
+// dialog) used to flash: each Chakra overlay fades itself in and out, so the old scrim vanished and the new one faded up
+// from nothing, or two half-faded copies overlapped. The shared layer stays put across the swap.
+// - it shows the moment any modal is up, with no fade, and when the last one goes it waits 100ms before fading out, so
+//   the gap between one modal closing and the next opening never shows
+// - modals' own backdrops are see-through but still there, so they still block clicks
+// - the Welcome dialog's drop-zone layer (app.scss, #77777780) painted a second, gray scrim; it's see-through too and
+//   keeps its drag highlight
+// - the splash keeps its own scrim (the startup splash -> Welcome hand-off swaps the two in one frame,
+//   splash-handoff.ts), so a Welcome backdrop still hidden for the hand-off doesn't count
+// - it lives inside #codap-app-id, not on <body>: #codap-app-id is position: fixed, so it's a stacking context, and the
+//   Welcome dialog sits inside it, in the drop-zone layer (z-index 200, app.scss). A scrim on <body> covered Welcome.
+//   At 199 it's under Welcome and over the rest of the app; About and the CFM dialogs are outside #codap-app-id, above
+//   the whole app
+#codap-app-id::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 199; // just under the drop-zone layer that holds the Welcome dialog (200, app.scss)
+  background-color: chrome.$modal-scrim;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 150ms linear 100ms;
+}
+body:has(
+  .chakra-modal__overlay:not(.intro-dialog-handoff-pending),
+  .chakra-modal__overlay[style*="visibility: visible"],
+  > .modal:not(#splash-screen)
+) #codap-app-id::after {
+  opacity: 1;
+  transition: none;
+}
+html .chakra-modal__overlay, // html: Chakra's own (emotion) class comes later and would win a tie
+.modal:not(#splash-screen),
+#user-entry-drop-overlay:has(.intro-dialog) {
+  background-color: transparent;
+}
+html #splash-screen.modal {
+  background-color: chrome.$modal-scrim;
+}
+// Google's file picker (Open or Save's Google Drive tab, deployed builds only) adds its own white wash,
+// .picker-dialog-bg, over the scrim; it's see-through too, and still blocks clicks
+body > .picker-dialog-bg {
+  background-color: transparent !important;
 }
