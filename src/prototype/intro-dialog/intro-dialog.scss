@@ -458,7 +458,9 @@ $intro-pointer-reach: vars.$palette-pointer-size - 1px; // 9px
   // #d3f4ff on hover/focus, #a5e3f6 pressed. The selected tab keeps the light-blue v3Default fill.
   .intro-dialog-tab {
     align-items: center;
-    background-color: white;
+    // CODAP's lightest teal, the theme's tealLightActive (theme.ts), as the tabs' default fill (Mike, 12/26)
+    // (was white): white -> #eaf9ff, then #d3f4ff hover, #bbefff selected, #a5e3f6 pressed
+    background-color: #eaf9ff;
     border: 1px solid transparent;       // no visible border; keeps the tabs' size unchanged
     border-radius: vars.$border-radius-four-corners;
     display: flex;
