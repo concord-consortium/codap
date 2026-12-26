@@ -647,26 +647,24 @@ function CategoryPanel({ category, onItemClick }: ICategoryPanelProps) {
           )
         })}
       </ul>
-      {/* Getting Started points to CODAP Help; every other tab points to more examples, as a line like the help
-          one (Mike, 12/23; was a "See more" card at the end of every tab's cards) */}
-      {category.helpLink
-        ? <p className="intro-dialog-help">
-            <strong>Need more help?</strong>{" "}
-            <a href={kIntroHelpUrl} target="_blank" rel="noreferrer">
-              <OpenLinkText text="Visit CODAP Help" iconClassName="intro-dialog-open-link-icon"/>
-              <span className="codap-visually-hidden"> (opens in a new tab)</span>
-            </a>
-          </p>
-        : <p className="intro-dialog-help">
-            <strong>Want more examples?</strong>{" "}
-            <a href={introSeeMoreUrl(category.seeMoreKeyword)} target="_blank" rel="noreferrer"
-              data-testid="intro-dialog-see-more"
-            >
-              <OpenLinkText text="Browse the CODAP Resource Database" iconClassName="intro-dialog-open-link-icon"/>
-              <span className="codap-visually-hidden"> (opens in a new tab)</span>
-            </a>
-          </p>
-      }
+      {/* one line on every tab (Mike, 12/26): CODAP Help and the CODAP Resource Database together. It was "Need more
+          help? Visit CODAP Help" on Getting Started and "Want more examples? Browse the CODAP Resource Database" on
+          the others (12/23; before that a "See more" card at the end of every tab's cards). 581px of the palette's
+          680px, measured. The database link still carries each tab's search keyword. */}
+      <p className="intro-dialog-help">
+        <strong>Need more?</strong> Visit{" "}
+        <a href={kIntroHelpUrl} target="_blank" rel="noreferrer" data-testid="intro-dialog-help-link">
+          <OpenLinkText text="CODAP Help" iconClassName="intro-dialog-open-link-icon"/>
+          <span className="codap-visually-hidden"> (opens in a new tab)</span>
+        </a>
+        {" "}or browse the{" "}
+        <a href={introSeeMoreUrl(category.seeMoreKeyword)} target="_blank" rel="noreferrer"
+          data-testid="intro-dialog-see-more"
+        >
+          <OpenLinkText text="CODAP Resource Database" iconClassName="intro-dialog-open-link-icon"/>
+          <span className="codap-visually-hidden"> (opens in a new tab)</span>
+        </a>
+      </p>
     </div>
   )
 }

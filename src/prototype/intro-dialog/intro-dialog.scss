@@ -316,12 +316,30 @@ $intro-pointer-reach: vars.$palette-pointer-size - 1px; // 9px
     min-width: 0;
     overflow: hidden;
 
+    // The "Want more examples?" / "Need more help?" line sits at the palette's bottom on every tab, even a tab with
+    // fewer cards (Mike, 12/26: Partner Examples 2 shows 3). The panel is a column and the line's margin-top: auto
+    // takes the space left over; the 11px above it moves to the cards list, so full tabs are unchanged.
+    // Bottom padding 8.25px = where the line sat on the full tabs, measured (12/26): the panel's height is fixed, so
+    // the line stays level with the About button's text (1px above its baseline) and the palette doesn't scroll.
+    // It leaves room for the link's 5px focus ring. (12px, then 11px, then 0 with the line resting there, 12/25)
+    // Pinned whatever the cards measure (12/26): the cards list may shrink (min-height: 0) and the panel never scrolls
+    // (overflow: hidden), so if the cards ever come out a little taller than the space (browser zoom, font metrics),
+    // they run into the 11px gap instead of pushing the line down on full tabs only (measured: 1px taller cards moved
+    // it 3px down on full tabs, and the 3-card tab's stayed put)
     .intro-dialog-panel {
+      display: flex;
       flex: 1;
-      // room for the cards' 5px focus ring, inside the palette. Nothing below the "Want more examples?" / "Need more
-      // help?" line (Mike, 12/25: so the palette never scrolls; was 12px, then 11px): the panel's height is fixed, so
-      // the line stays where it was; its link ends 7.25px above the panel's edge, room for the 5px focus ring
-      padding: 12px 12px 0;
+      flex-direction: column;
+      overflow: hidden;
+      padding: 12px 12px 8.25px; // 12px: room for the cards' 5px focus ring, inside the palette
+    }
+    .intro-dialog-cards {
+      margin-bottom: 11px; // the line's 11px (Mike, 12/25)
+      min-height: 0;
+    }
+    .intro-dialog-help {
+      flex-shrink: 0;
+      margin-top: auto;
     }
   }
 

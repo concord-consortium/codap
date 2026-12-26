@@ -34,8 +34,6 @@ export interface IIntroCategory {
   title: string
   description: string
   items: IIntroItem[]
-  // Getting Started only: the doc's "Go to help!"
-  helpLink?: boolean
   // the "See more" card's search on the CODAP Resource Database (Mike chose keywords, 12/20). Counts are that
   // page's matches on 12/20. Getting Started and Extending CODAP have none (the page has no tutorials and no
   // plugins), so their card opens the full, unfiltered database (Mike, 12/20).
@@ -49,7 +47,6 @@ export const kIntroCategories: IIntroCategory[] = [
     id: "getting-started",
     title: "Getting Started",
     description: "New to CODAP? Start here",
-    helpLink: true,
     items: [
       // description: the tutorial's own tasks (Mike, 12/23; was "Learn to do basic CODAP tasks")
       { title: "Getting started tutorial 1",
@@ -175,8 +172,9 @@ export const kIntroCategories: IIntroCategory[] = [
 // examples" switch on. Placeholder cards; each tab's stand-in images are one color family (cool, then warm), a
 // different hue per card.
 // Card titles: "Partner Example 1: A" to "Partner Example 1: F", the tab's number and a letter (Mike, 12/25).
-function partnerItems(tab: number): IIntroItem[] {
-  return ["A", "B", "C", "D", "E", "F"].map(letter =>
+// count: how many cards the tab shows, A onward (Partner Examples 2 shows 3, Mike 12/26, to see a short tab)
+function partnerItems(tab: number, count = 6): IIntroItem[] {
+  return ["A", "B", "C", "D", "E", "F"].slice(0, count).map(letter =>
     ({ title: `Partner Example ${tab}: ${letter}`, description: "A short description is coming soon",
       kind: "coming-soon" }))
 }
@@ -192,7 +190,7 @@ export const kIntroPartnerCategories: IIntroCategory[] = [
     id: "partner-2",
     title: "Partner Examples 2",
     description: "More examples from our partner",
-    items: partnerItems(2),
+    items: partnerItems(2, 3),
     standInColors: [5, 25, 45, 290, 315, 340].map(h => `hsl(${h} 60% 80%)`)
   }
 ]

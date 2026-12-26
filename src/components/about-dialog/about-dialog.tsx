@@ -204,7 +204,7 @@ function PartnerIdentity() {
   )
 }
 
-// PROTOTYPE (Mike, 12/25): with the prototype panel's "Partner logo and examples" switch on, the partner logo's
+// PROTOTYPE (Mike, 12/25): with the prototype panel's "Partner logo, examples, and about" switch on, the partner logo's
 // stand-in sits 20px to the right of ours, our logo's size, as in the intro dialog
 const Logos = observer(function Logos() {
   return (

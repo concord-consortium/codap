@@ -57,7 +57,7 @@ export const IntroPrototypePanel = observer(function IntroPrototypePanel() {
         {/* the store is shared: the Welcome dialog shows the partner tabs and the About dialog the stand-in */}
         <input type="checkbox" checked={introPartnerState.on} onChange={e => introPartnerState.setOn(e.target.checked)}
           data-testid="intro-partner-logo-toggle"/>
-        <span>Partner logo and examples</span>
+        <span>Partner logo, examples, and about</span>
       </label>
     </div>,
     document.body
