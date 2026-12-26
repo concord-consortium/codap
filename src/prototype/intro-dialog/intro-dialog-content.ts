@@ -207,5 +207,5 @@ export function introSeeMoreUrl(keyword?: string) {
   return keyword ? `${kIntroResourceDatabaseUrl}?keyword=${encodeURIComponent(keyword)}` : kIntroResourceDatabaseUrl
 }
 // shown on two lines in the prototype panel (top right of the window)
-export const kIntroPrototypeVersion = "Intro Screens v0.5"
+export const kIntroPrototypeVersion = "Intro Screens v0.6"
 export const kIntroPrototypeUpdated = "12/26/26"
