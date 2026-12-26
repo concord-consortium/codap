@@ -51,6 +51,7 @@ import { requestSplashHide } from "../prototype/intro-dialog/splash-handoff"
 import { IntroDialog } from "../prototype/intro-dialog/intro-dialog"
 import { introDialogMenuState } from "../prototype/intro-dialog/intro-dialog-menu"
 import { ChromebookLine } from "../prototype/chromebook-line"
+import { IntroPrototypePanel } from "../prototype/intro-dialog/intro-prototype-panel"
 import { Progress } from "./progress"
 import { ToolShelf } from "./tool-shelf/tool-shelf"
 import { kWebViewTileType } from "./web-view/web-view-defs"
@@ -312,6 +313,8 @@ export const App = observer(function App() {
             />
             {/* PROTOTYPE: bottom of a school Chromebook's viewport */}
             <ChromebookLine />
+            {/* PROTOTYPE: version box + partner switch, always on screen */}
+            <IntroPrototypePanel />
             <ClipboardHost />
             <Progress />
             <LogMonitorSidebar />

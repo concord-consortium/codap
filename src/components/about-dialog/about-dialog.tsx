@@ -1,6 +1,7 @@
 import {
   Badge, Button, Checkbox, Input, ModalBody, ModalFooter, ModalHeader, VisuallyHidden
 } from "@chakra-ui/react"
+import { clsx } from "clsx"
 import { observer } from "mobx-react-lite"
 import React, { RefObject, useEffect, useMemo, useRef, useState } from "react"
 import build from "../../../build_number.json"
@@ -13,6 +14,7 @@ import FormatCodeIcon from "../../assets/icons/inspector-panel/format-code-icon.
 import InfoIcon from "../../prototype/intro-dialog/info-icon.svg"
 import { OpenLinkText } from "../../prototype/intro-dialog/open-link-text"
 import ModalLogo from "../../prototype/intro-dialog/splash/modal-logo.nosvgo.svg"
+import { introPartnerState } from "../../prototype/intro-dialog/intro-dialog-menu"
 import { getPartnerLogo, getPartnerTerms } from "../../models/partner-settings/partner-branding"
 import { getPartnerSetting } from "../../models/partner-settings/partner-settings"
 import { persistentState } from "../../models/persistent-state"
@@ -202,14 +204,32 @@ function PartnerIdentity() {
   )
 }
 
-function Logos() {
+// PROTOTYPE (Mike, 12/25): with the prototype panel's "Partner logo and examples" switch on, the partner logo's
+// stand-in sits 20px to the right of ours, our logo's size, as in the intro dialog
+const Logos = observer(function Logos() {
   return (
-    <div className="about-dialog-logos">
+    <div className={clsx("about-dialog-logos", { "with-partner-stand-in": introPartnerState.on })}>
       <CodapLogo/>
+      {introPartnerState.on &&
+        <div className="about-dialog-partner-stand-in" data-testid="about-dialog-partner-stand-in">Partner logo</div>
+      }
       <PartnerIdentity/>
     </div>
   )
-}
+})
+
+// PROTOTYPE (Mike, 12/25): with the prototype panel's partner switch on, a partner's terms link on its own line under
+// ours. A stand-in: it goes nowhere when clicked
+const PartnerTermsStandIn = observer(function PartnerTermsStandIn() {
+  if (!introPartnerState.on) return null
+  return (
+    <div className="about-dialog-links-line">
+      <a href="#" onClick={e => e.preventDefault()} data-testid="about-dialog-links-partner-terms-stand-in">
+        <OpenLinkText text="Partner Learning Terms of Use" iconClassName="about-dialog-open-link-icon"/>
+      </a>
+    </div>
+  )
+})
 
 interface IAboutViewProps {
   acknowledgementsButtonRef: React.RefObject<HTMLButtonElement>
@@ -278,6 +298,7 @@ function AboutView({ acknowledgementsButtonRef, librariesState, onShowLibraries 
         <ExternalLink href={kSourceCodeUrl} data-testid="about-dialog-links-source-code">
           <OpenLinkText text={t("V3.AboutDialog.links.sourceCode")} iconClassName="about-dialog-open-link-icon"/>
         </ExternalLink>
+        <PartnerTermsStandIn/>
       </div>
       <Button ref={acknowledgementsButtonRef} className="about-dialog-action" variant="v3Clear" size="sm" width="100%"
           mt="auto"

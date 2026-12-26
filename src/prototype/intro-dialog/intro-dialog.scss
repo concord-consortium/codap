@@ -1,24 +1,26 @@
 // PROTOTYPE (never merged): CODAP intro dialog.
 // Accessibility floor for this prototype: text >= 16px, targets >= 44px, WCAG AA contrast,
 // and every hover look is also shown on :focus-visible.
+@use "sass:math";
 @use "../../components/vars";
 @use "modal-chrome" as chrome; // the shared footer and button rules (also the About dialog's)
 
 $intro-header-height: 44px;
+$intro-logo-width: 194.25px; // TRYING (Mike, 12/25): see .intro-dialog-logo
 $intro-target: 44px;
 $intro-font-size: 16px;
 $intro-radius: 8px;
 // TRYING 14px card descriptions (Mike, 12/23; below the 16px house minimum, WCAG has no size floor)
 $intro-card-description-size: 14px;
-// 80×80 (Mike, 12/23; was 80px, then 88.4px and 80.6px sized to a 3-line card's text). A 3-line card's text is
-// 80.6px tall (24px title line + 2px gap + 3 × 18.2px), so the image sits 0.6px short of an even bottom gutter.
-$intro-card-image-size: 80px;
+// 74×74 (Mike, 12/25; tried 78, 76 and 75 the same day; 80×80 from 12/23, and before that 80px, 88.4px and 80.6px
+// sized to a 3-line card's text)
+$intro-card-image-size: 74px;
 $intro-text: vars.$label-color;          // #222
 $intro-text-secondary: vars.$charcoal-dark-1; // #545454, 7.5:1 on white
 $intro-card-border: vars.$charcoal-light-2;   // #bfbfbf
 $intro-hover-bg: vars.$icon-fill-light;       // #d3f4ff
 // card icon circle: a little bouncy grow on hover/focus/press. easeOutBack overshoots the scale a bit, then settles.
-$intro-card-image-hover-scale: 1.05; // 80px -> 84px (Mike, 12/23: less than the icons' 1.15)
+$intro-card-image-hover-scale: 1.05; // 74px -> 77.7px (Mike, 12/23: less than the icons' 1.15)
 $intro-bounce: cubic-bezier(0.34, 1.56, 0.64, 1);
 // palette layout: how far the palette overlaps the tabs, as CODAP's palette overlaps its inspector buttons
 $intro-palette-overlap: 5px;
@@ -45,48 +47,41 @@ $intro-pointer-reach: vars.$palette-pointer-size - 1px; // 9px
   }
 
   .intro-dialog-header {
-    height: $intro-header-height;
+    @include chrome.modal-header; // the shared header (_modal-chrome.scss), also the About and File-menu dialogs'
 
     .codap-header-title-v3 {
-      font-size: $intro-font-size;
-      font-weight: 500;
-      height: $intro-header-height;
-      line-height: $intro-header-height;
-      padding-left: 12px;
+      @include chrome.modal-title;
     }
-
-
-    // 10px from the dialog's edge, 8px to the title, as the About dialog's header icon (about-dialog.scss)
     .intro-dialog-header-icon {
-      flex-shrink: 0;
-      height: 24px;
-      margin-left: 10px;
-      width: 24px;
+      @include chrome.modal-header-icon;
     }
     .codap-header-title-v3.with-icon {
-      padding-left: 8px;
+      padding-left: chrome.$modal-header-icon-gap;
+    }
+    .intro-dialog-close {
+      @include chrome.modal-close;
     }
 
-    .intro-dialog-close {
-      align-items: center;
-      display: flex;
-      height: $intro-target;
-      justify-content: center;
-      width: $intro-target;
-
-      // Close-button states (Mike, 12/21): hover #d3f4ff, pressed #eaf9ff,
-      // focus = the hover fill plus a 2px #0957d0 ring drawn inside the button's edge.
-      &:hover {
-        background-color: #d3f4ff;
-      }
-      &:focus-visible {
-        background-color: #d3f4ff;
-        outline: 2px solid #0957d0;
-        outline-offset: -2px;
-      }
-      &:active {
-        background-color: #eaf9ff;
-      }
+    // with a partner logo (Mike, 12/25): "Welcome to CODAP | tagline", the palette header's divider (1px #006c8e,
+    // 18px tall: its 34px header less 8px above and below) with 12px clear on each side, the tagline at weight 400
+    // only as wide as its text, so the divider follows it (CODAP's codap-modal-v3.scss sets calc(100% - 44px))
+    .codap-header-title-v3.with-tagline {
+      width: auto;
+    }
+    .intro-dialog-header-divider {
+      align-self: center;
+      background-color: vars.$accent;
+      flex-shrink: 0;
+      height: vars.$palette-header-height - 16px;
+      margin: 0 12px;
+      width: 1px;
+    }
+    .intro-dialog-header-tagline {
+      flex: 1;
+      font-size: chrome.$modal-font-size;
+      font-weight: chrome.$modal-weight-regular;
+      margin: 0;
+      white-space: nowrap;
     }
   }
 
@@ -130,10 +125,37 @@ $intro-pointer-reach: vars.$palette-pointer-size - 1px; // 9px
   }
 
   // Mike's dialog logo at its own size, 204×63 (12/23; the old image was 150px wide, ~55px tall)
-  .intro-dialog-logo {
+  // our logo and, with the prototype switch on, the partner logo's stand-in 20px to its right (Mike, 12/25), which
+  // puts the stand-in's left edge in line with the palette's
+  .intro-dialog-logos {
+    align-items: flex-start;
+    display: flex;
     flex-shrink: 0;
-    height: 63px;
-    width: 204px;
+    gap: 20px;
+  }
+  // The stand-in is as tall as our logomark (the tiles), level with it (Mike, 12/25; was our whole logo's 60px box).
+  // Measured in the 194.25 × 60 logo: the logomark's ink runs from 0.5px to 57.75px down, 57.25px tall, so as
+  // fractions of the logo's height it starts at 0.5/60 and is 57.25/60 tall: right at any logo size (About's too).
+  .intro-dialog-partner-logo {
+    align-items: center;
+    height: $intro-logo-width * math.div(63, 204) * math.div(57.25, 60);
+    margin-top: $intro-logo-width * math.div(63, 204) * math.div(0.5, 60);
+    background-color: #f2f2f2;
+    border: 1px dashed vars.$charcoal-light-2;  // #bfbfbf
+    color: $intro-text-secondary;     // #545454
+    display: flex;
+    justify-content: center;
+    width: $intro-logo-width;
+  }
+
+  // TRYING (Mike, 12/25): sized so its right edge is 20px left of the palette's left edge (234.25px in), with the
+  // same 20px on its left: 194.25px wide, 204:63 kept, so 59.99px tall. Was 204×63. The splash hand-off's logo
+  // animation still targets the old size; not fixed yet (Mike).
+  .intro-dialog-logo {
+    aspect-ratio: 204 / 63;
+    flex-shrink: 0;
+    height: auto;
+    width: $intro-logo-width;
   }
 
   // CODAP's teal, as the splash's "Common Online Data Analysis Platform" line, which fades out as this appears
@@ -192,9 +214,9 @@ $intro-pointer-reach: vars.$palette-pointer-size - 1px; // 9px
     grid-template-columns: max-content minmax(0, 1fr);
     grid-template-rows: auto minmax(0, 1fr);
     min-height: 0;
-    // 20px from the dialog's left and right edges with the body's 10px padding, as the logo row and the footer
-    // (Mike, 12/23; was 12px 20px 0, 30px in)
-    padding: 12px 10px 0;
+    // 20px from the dialog's left, right and bottom edges with the body's 10px padding, as the logo row (Mike, 12/23;
+    // was 12px 20px 0, 30px in). The bottom 10px since the footer went (Mike, 12/25; was 0, 10px from the edge).
+    padding: 12px 10px 10px;
     position: relative; // the palette pointer measures the tabs' and palette's offsetTop from here
     row-gap: 8px;
 
@@ -207,10 +229,18 @@ $intro-pointer-reach: vars.$palette-pointer-size - 1px; // 9px
       .intro-dialog-explore-heading {
         align-self: center;
       }
-      .intro-dialog-tabs {
-        gap: 0; // stacked edge to edge, like CODAP's inspector buttons (Mike, 12/20; the Tabs layout keeps 10px)
+      .intro-dialog-nav {
         grid-column: 1;
         grid-row: 2;
+      }
+      // in the tabs' grid cell, at its bottom; it comes after the palette in the page, for the Tab order
+      .intro-dialog-about {
+        align-self: end;
+        grid-column: 1;
+        grid-row: 2;
+      }
+      .intro-dialog-tabs {
+        gap: 0; // stacked edge to edge, like CODAP's inspector buttons (Mike, 12/20; the Tabs layout keeps 10px)
       }
       // The palette covers each tab's right 5px and the pointer's tip reaches 14px into the tab. The right padding
       // is sized so the tip stops 12px (the tabs' left padding) from the end of the longest label's text, "Science
@@ -288,7 +318,10 @@ $intro-pointer-reach: vars.$palette-pointer-size - 1px; // 9px
 
     .intro-dialog-panel {
       flex: 1;
-      padding: 12px; // room for the cards' 5px focus ring, inside the palette
+      // room for the cards' 5px focus ring, inside the palette. Nothing below the "Want more examples?" / "Need more
+      // help?" line (Mike, 12/25: so the palette never scrolls; was 12px, then 11px): the panel's height is fixed, so
+      // the line stays where it was; its link ends 7.25px above the panel's edge, room for the 5px focus ring
+      padding: 12px 12px 0;
     }
   }
 
@@ -337,6 +370,60 @@ $intro-pointer-reach: vars.$palette-pointer-size - 1px; // 9px
       flex-shrink: 0;
       height: 24px;
       width: 24px;
+    }
+  }
+
+  // the left column: the tabs (About & Terms of Use is drawn at its bottom, from the palette rules above)
+  .intro-dialog-nav {
+    align-items: flex-start;
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+    min-height: 0;
+  }
+
+  // About & Terms of Use (Mike, 12/25), at the bottom of the left column: 20px from the dialog's left and bottom edges
+  // and 20px short of the palette (the logo's width), with the Cancel button's look (Import dialog, CFM app.css:
+  // white, a 1px #006c8e border, 4px corners; #a5e3f6 on hover, #8ddaf2 pressed; keyboard focus a 2px #0957d0 ring
+  // 2px out) plus the hover fill on keyboard focus (house rule).
+  // Its contents are our button's (16px/500 text, 0.2px tracking, a 24px icon 10px in, 8px to the text, 12px to the
+  // edge, 44px tall), all scaled down together to fit the width: measured, that button is 214.11px wide with this
+  // label (160.11px of text), so everything is 194.25 / 214.11 = 0.907 of it: 14.52px text, a 21.77px icon, 39.92px
+  // tall. Sized in em so they scale as one; the 1px border doesn't scale. Below the 16px / 44px floor: Mike's call.
+  $intro-about-scale: math.div(194.25, 214.11);
+  .intro-dialog-about {
+    align-items: center;
+    background-color: white;
+    border: 1px solid vars.$accent;
+    border-radius: vars.$border-radius-four-corners;
+    color: $intro-text;
+    display: flex;
+    flex-shrink: 0;
+    font-size: 16px * $intro-about-scale;
+    font-weight: chrome.$modal-weight-emphasis;
+    gap: 0.5em;                        // 8px at 16px
+    height: 2.75em;                    // 44px at 16px
+    letter-spacing: 0.0125em;          // 0.2px at 16px
+    padding: 0 calc(0.75em - 1px) 0 calc(0.625em - 1px); // 12px and 10px to the edge at 16px, less the border
+    white-space: nowrap;
+    width: $intro-logo-width;
+
+    .intro-dialog-about-icon {
+      color: chrome.$modal-icon-color;
+      flex-shrink: 0;
+      height: 1.5em;                   // 24px at 16px
+      width: 1.5em;
+    }
+
+    &:hover, &:focus-visible {
+      background-color: vars.$accent-light-2;  // #a5e3f6
+    }
+    &:active {
+      background-color: vars.$accent-light-1;  // #8ddaf2
+    }
+    &:focus-visible {
+      outline: 2px solid vars.$focus-outline-color;
+      outline-offset: 2px;
     }
   }
 
@@ -437,11 +524,18 @@ $intro-pointer-reach: vars.$palette-pointer-size - 1px; // 9px
   }
 
   .intro-dialog-help {
-    margin-top: 12px;
+    margin-top: 11px; // (Mike, 12/25; was 12px)
+    // 1px down (Mike, 12/25): 2px put its baseline level with the About button's text (measured, the "W" of "Want"
+    // against the "A" of "About", palette scrolled to the top), then 1px back up; relative, so the palette's scroll
+    // height doesn't change
+    position: relative;
+    top: 1px;
 
     a {
-      color: vars.$accent;
-      text-decoration: underline;
+      @include chrome.modal-link;  // #006c8e, underlined; hover and keyboard-focus states (Mike, 12/25)
+      // one box, so the focus ring is a plain rectangle: inline, the 24px icon stood taller than this line's text and
+      // the ring stepped out around it
+      display: inline-block;
     }
   }
 
@@ -462,8 +556,10 @@ $intro-pointer-reach: vars.$palette-pointer-size - 1px; // 9px
     border-radius: $intro-radius;
     display: flex;
     gap: 12px;
-    height: 100%;
-    min-height: 88px;
+    // every card 100px (Mike, 12/25): 1 + 12 + the 74px image + 12 + 1 (101px with the 75px image, 102px with 76px,
+    // 104px with 78px, 106px with 80px; before that height: 100%, min-height: 88px). A 3-line card's text is 80.56px (24px title + 2px + 3 × 18.2px), so it runs
+    // into the bottom padding rather than making its row taller
+    height: calc(#{$intro-card-image-size} + 26px);
     padding: 12px;
     text-align: left;
     width: 100%;
@@ -523,6 +619,10 @@ $intro-pointer-reach: vars.$palette-pointer-size - 1px; // 9px
     flex-direction: column;
     gap: 2px;
     min-width: 0;
+    // TRYING (Mike, 12/25): the title and description 4px higher (2px, then 1px, then 1px more); relative, so nothing
+    // else in the card moves
+    position: relative;
+    top: -4px;
   }
 
   // card titles and descriptions both #222 (Mike, 12/18)
@@ -536,6 +636,9 @@ $intro-pointer-reach: vars.$palette-pointer-size - 1px; // 9px
     font-size: $intro-card-description-size; // 14px, trying (see the variable)
     font-weight: 400;      // set here, not inherited, so it can't pick up the modal body's 500
     line-height: 1.3;      // 18.2px
+    // TRYING (Mike, 12/25): 2px closer to the title (1px, then 1px more), on top of the text block's raise
+    position: relative;
+    top: -2px;
   }
 
   // ---- open view ----
@@ -617,8 +720,10 @@ $intro-prototype-red: #c2185b;
   padding: 10px 12px 12px;
   position: fixed;
   right: 10px; // (Mike, 12/20)
-  top: 10px;
+  top: 10px; // until the workspace is measured: then 10px below its top edge (intro-prototype-panel.tsx, Mike 12/25)
   z-index: 3000; // above Chakra modals (1400), like the Chromebook line
+  // as wide as its widest line plus the 12px padding each side, so the right margin matches the left (Mike, 12/25;
+  // was 180.47px, the width the Layout buttons gave it); the partner switch's label wraps inside it
 
   .intro-prototype-version {
     border-bottom: 1px solid rgba($intro-prototype-red, 0.3); // a soft rule between "what this is" and the control
@@ -630,6 +735,29 @@ $intro-prototype-red: #c2185b;
   }
   .intro-prototype-name {
     font-weight: 500;
+  }
+
+  // the partner-logo switch: a 44px-tall row under the Layout buttons
+  // Its label wraps rather than widening the panel (Mike, 12/25): width 0 with a 100% minimum, so the panel keeps
+  // the width the Layout buttons give it
+  .intro-prototype-checkbox {
+    align-items: center;
+    min-width: 100%;
+    width: 0;
+    cursor: pointer;
+    display: flex;
+    gap: 8px;
+    margin-top: 6px;
+    min-height: 44px;
+
+    input {
+      accent-color: $intro-prototype-red;
+      height: 18px;
+      width: 18px;
+    }
+    input:focus-visible {
+      @include vars.button-focus-outline;
+    }
   }
 
   .intro-prototype-layout-label {
@@ -741,4 +869,42 @@ html #splash-screen.modal {
 // .picker-dialog-bg, over the scrim; it's see-through too, and still blocks clicks
 body > .picker-dialog-bg {
   background-color: transparent !important;
+}
+
+// The File menu's dialogs (Mike, 12/24): Open, Save, Import, Rename, Share, Confirm and Alert all come from CFM's
+// ModalDialogView, so these rules restyle every one. They take the shared header and Close button
+// (_modal-chrome.scss), as the Welcome and About dialogs. CFM's own: 34px #8ddaf2 header, 14px title, icon 5px in and
+// 5px to the title, a 24×24 Close with no hover, pressed or focus look. Corners were already 4px.
+// CFM's rules (app.css) start ".modal .modal-content .modal-dialog .modal-dialog-wrapper", so these do too, plus html.
+html .modal .modal-content .modal-dialog .modal-dialog-wrapper {
+  border-radius: chrome.$modal-radius;
+
+  .modal-dialog-title {
+    @include chrome.modal-header;
+    border-radius: chrome.$modal-radius chrome.$modal-radius 0 0;
+    padding: 0;
+
+    > span {
+      @include chrome.modal-title;
+    }
+
+    // the icon dialogs: CFM draws the icon as the header's background image, for these five classes only (app.css)
+    &.dialog-open, &.dialog-save, &.dialog-import, &.dialog-rename, &.dialog-share {
+      background-position: chrome.$modal-header-icon-inset center;
+      background-size: chrome.$modal-icon-size chrome.$modal-icon-size;
+      padding-left: 0; // CFM's 34px; the title's own padding clears the icon
+
+      > span {
+        padding-left: chrome.$modal-header-icon-inset + chrome.$modal-icon-size + chrome.$modal-header-icon-gap;
+      }
+    }
+
+    .modal-dialog-title-close {
+      @include chrome.modal-close;
+      background-size: chrome.$modal-icon-size chrome.$modal-icon-size; // CFM's X, drawn as a background image
+      // the corner: the wrapper doesn't clip (the Welcome and About dialogs do), so the button rounds its own
+      border-top-right-radius: chrome.$modal-radius;
+      margin: 0 0 0 auto;
+    }
+  }
 }

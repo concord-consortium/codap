@@ -169,51 +169,23 @@ $about-rule: chrome.$modal-rule; // #ddd, every rule in both dialogs (_modal-chr
     letter-spacing: inherit;
   }
 
-  // ---- header: as .intro-dialog-header ----
+  // ---- header: the shared header (_modal-chrome.scss), as the Welcome and File-menu dialogs' ----
   .codap-modal-header-v3 {
-    flex-shrink: 0;
-    height: $about-target;
+    @include chrome.modal-header;
 
     .codap-header-title-v3 {
-      font-size: $about-font-size;
-      font-weight: 500;
-      height: $about-target;
-      line-height: $about-target;
-      padding-left: 12px;
+      @include chrome.modal-title;
     }
-
-    // 10px from the dialog's edge, 8px to the title: the intro dialog's icon spacing (buttons, palette header)
     .about-dialog-header-icon {
-      flex-shrink: 0;
-      height: 24px;
-      margin-left: 10px;
-      width: 24px;
+      @include chrome.modal-header-icon;
     }
     .codap-header-title-v3.with-icon {
-      padding-left: 8px;
+      padding-left: chrome.$modal-header-icon-gap;
     }
-
   }
 
   .about-dialog-close {
-    align-items: center;
-    display: flex;
-    flex-shrink: 0;
-    height: $about-target;
-    justify-content: center;
-    width: $about-target;
-
-    &:hover {
-      background-color: #d3f4ff;
-    }
-    &:focus-visible {
-      background-color: #d3f4ff;
-      outline: 2px solid #0957d0;
-      outline-offset: -2px;
-    }
-    &:active {
-      background-color: #eaf9ff;
-    }
+    @include chrome.modal-close;
   }
 
   // CODAP's 24px chevron (assets/icons/arrow.svg, which points down), turned to point right on the Acknowledgments
@@ -275,8 +247,7 @@ $about-rule: chrome.$modal-rule; // #ddd, every rule in both dialogs (_modal-chr
     padding: 16px 20px;
 
     a {
-      color: vars.$accent;  // #006c8e
-      text-decoration: underline;
+      @include chrome.modal-link;  // #006c8e, underlined; hover and keyboard-focus states (Mike, 12/25)
     }
 
     // the libraries view fills the dialog's fixed height; its list takes what's left (was max-height: 300px)
@@ -352,6 +323,27 @@ $about-rule: chrome.$modal-rule; // #ddd, every rule in both dialogs (_modal-chr
     width: 254px;
   }
 
+  // PROTOTYPE (Mike, 12/25): the partner logo's stand-in, our logo's size, 30px to its right (Mike, 12/25; was 20px,
+  // as the intro dialog's .intro-dialog-partner-logo, which stays at 20px)
+  .about-dialog-logos.with-partner-stand-in {
+    gap: 30px;
+  }
+  // as tall as our logomark and level with it (Mike, 12/25), the fractions measured in the intro dialog's logo
+  // (intro-dialog.scss .intro-dialog-partner-logo): it starts 0.5/60 of the logo's height down and is 57.25/60 tall
+  .about-dialog-partner-stand-in {
+    align-items: center;
+    align-self: flex-start;
+    height: calc(254px * 63 / 204 * 57.25 / 60);
+    margin-top: calc(254px * 63 / 204 * 0.5 / 60);
+    background-color: #f2f2f2;
+    border: 1px dashed vars.$charcoal-light-2;  // #bfbfbf
+    color: vars.$charcoal-dark-1;               // #545454
+    display: flex;
+    flex-shrink: 0;
+    justify-content: center;
+    width: 254px;
+  }
+
   .about-dialog-version {
     font-size: 14px;  // TRYING (Mike, 12/23; was 16px), the intro dialog's card-description size
     padding: 0 12px;
@@ -378,6 +370,16 @@ $about-rule: chrome.$modal-rule; // #ddd, every rule in both dialogs (_modal-chr
 
   .about-dialog-links {
     gap: 8px 24px;
+  }
+  // PROTOTYPE (Mike, 12/25): a line of its own in the links row, for the partner's terms stand-in
+  .about-dialog-links-line {
+    flex-basis: 100%;
+  }
+  // with that line showing (partner switch on), 12px above and below the rules instead of 20px, so it fits without
+  // scrolling; the content above the top rule and the Acknowledgments button stay put (Mike, 12/25). Without a
+  // partner, the 20px layout stays
+  .about-dialog-body-about:has(.about-dialog-links-line) .about-dialog-divider {
+    margin: 12px 0;
   }
 
   .about-dialog-open-link-icon {

@@ -22,6 +22,14 @@
 //   12px apart. No Close in a footer: the header's Close button and Escape close the dialog.
 // - Icons: 24px, #006c8e. 10px from the button's edge to the icon, 8px icon to text, 12px text to the far edge.
 //   The chevron has its own ~8.6px of space each side, so it takes a 1px gap and a 3px edge padding instead.
+// - Header (Mike, 12/24: every dialog, the File menu's too): 44px, #a5e3f6, the title 16px/500 #222 12px from the
+//   left edge; with a 24px icon, the icon 10px in and 8px to the title. Close: 44×44 in the top-right corner, a 24px
+//   teal X; #d3f4ff on hover, #eaf9ff pressed, keyboard focus = the hover fill plus a 2px #0957d0 ring inside the edge.
+// - Corners: 4px (CODAP's $border-radius-four-corners), every dialog.
+// - Links (Mike, 12/25): #006c8e, underlined. Hover thickens the underline to 2px (the color stays, so the contrast
+//   does); keyboard focus = the same underline plus CODAP's focus ring (3px #0957d0, 2px out) with 2px corners. A
+//   new-tab link's icon has two states: its arrow moves 1px up and 1px right on hover, focus and press. Every link in
+//   both dialogs: @include modal-link.
 // - A view without a footer whose last control is a button (the About view's Acknowledgments) puts it where a footer
 //   button sits: 12px above the dialog's bottom edge, so switching views doesn't shift it.
 @use "../../components/vars";
@@ -46,6 +54,85 @@ $modal-scrim: rgba(0, 0, 0, 0.48);
 
   strong, b, a {
     font-weight: $modal-weight-emphasis;
+  }
+}
+
+$modal-header-height: 44px;
+$modal-header-bg: vars.$accent-light-2;   // #a5e3f6
+$modal-title-inset: 12px;                 // title from the left edge, no icon
+$modal-header-icon-inset: 10px;           // icon from the left edge
+$modal-header-icon-gap: 8px;              // icon to title
+$modal-radius: vars.$border-radius-four-corners; // 4px
+
+// a text link: hover thickens the underline; keyboard focus adds CODAP's focus ring (Mike, 12/25: links had no hover
+// look and Chrome's thin default focus ring)
+@mixin modal-link {
+  color: vars.$accent;  // #006c8e
+  text-decoration: underline;
+
+  &:hover, &:focus-visible {
+    text-decoration-thickness: 2px;
+  }
+  // a new-tab link's icon: its arrow moves 1px up and 1px right, a second state with no animation (Mike, 12/25)
+  &:hover, &:focus-visible, &:active {
+    .open-link-icon-arrow {
+      transform: translate(1px, -1px);  // (Mike, 12/25: 1px, was 2px)
+    }
+  }
+  &:focus-visible {
+    @include vars.button-focus-outline;  // 3px #0957d0, 2px out
+    border-radius: 2px;
+  }
+  // when focus scrolls a link into view, scroll the ring (3px, 2px out) in too: the palette's "Browse the CODAP
+  // Resource Database" stopped flush with the panel's edge and its ring's bottom was cut off
+  scroll-margin: 5px;
+}
+
+// the header row: title (and its icon) on the left, the Close button in the right corner
+@mixin modal-header {
+  align-items: center;
+  background-color: $modal-header-bg;
+  display: flex;
+  flex-shrink: 0;
+  height: $modal-header-height;
+}
+
+@mixin modal-title {
+  color: $modal-text;
+  font-size: $modal-font-size;
+  font-weight: $modal-weight-emphasis;
+  height: $modal-header-height;
+  letter-spacing: vars.$letter-spacing;   // 0.2px
+  line-height: $modal-header-height;
+  padding-left: $modal-title-inset;
+}
+
+@mixin modal-header-icon {
+  flex-shrink: 0;
+  height: $modal-icon-size;
+  margin-left: $modal-header-icon-inset;
+  width: $modal-icon-size;
+}
+
+// the header's Close button; its 24px X is the button's child or, in CFM's dialogs, its background image
+@mixin modal-close {
+  align-items: center;
+  display: flex;
+  flex-shrink: 0;
+  height: $modal-header-height;
+  justify-content: center;
+  width: $modal-header-height;
+
+  &:hover {
+    background-color: vars.$icon-fill-light;      // #d3f4ff
+  }
+  &:focus-visible {
+    background-color: vars.$icon-fill-light;
+    outline: 2px solid vars.$focus-outline-color; // #0957d0
+    outline-offset: -2px;
+  }
+  &:active {
+    background-color: #eaf9ff;
   }
 }
 

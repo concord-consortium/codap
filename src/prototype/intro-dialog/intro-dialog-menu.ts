@@ -16,3 +16,20 @@ class IntroDialogMenuState {
 }
 
 export const introDialogMenuState = new IntroDialogMenuState()
+
+// PROTOTYPE SWITCH, "Partner logo and examples" (Mike, 12/25): set from the prototype panel (intro-dialog.tsx) and
+// read by both the intro dialog and the About dialog, which shows the partner logo's stand-in too. Plain module
+// state, so a reload puts it back to off.
+class IntroPartnerState {
+  on = false
+
+  constructor() {
+    makeObservable(this, { on: observable, setOn: action })
+  }
+
+  setOn(on: boolean) {
+    this.on = on
+  }
+}
+
+export const introPartnerState = new IntroPartnerState()

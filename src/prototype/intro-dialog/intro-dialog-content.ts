@@ -10,7 +10,8 @@
 // and are marked `draftDescription: true` so content design can find them.
 
 export type IntroCategoryId =
-  "getting-started" | "data-on-maps" | "statistics-math" | "science-simulations" | "extending-codap"
+  "getting-started" | "data-on-maps" | "statistics-math" | "science-simulations" | "extending-codap" |
+  "partner-1" | "partner-2"
 
 export type IntroItemKind = "document" | "plugin" | "coming-soon"
 
@@ -39,6 +40,8 @@ export interface IIntroCategory {
   // page's matches on 12/20. Getting Started and Extending CODAP have none (the page has no tutorials and no
   // plugins), so their card opens the full, unfiltered database (Mike, 12/20).
   seeMoreKeyword?: string
+  // PROTOTYPE (partner tabs): the cards' stand-in image colors, one per card
+  standInColors?: string[]
 }
 
 export const kIntroCategories: IIntroCategory[] = [
@@ -168,6 +171,32 @@ export const kIntroCategories: IIntroCategory[] = [
   }
 ]
 
+// PROTOTYPE (Mike, 12/25): a partner's own tabs, below ours, shown only with the prototype panel's "Partner logo and
+// examples" switch on. Placeholder cards; each tab's stand-in images are one color family (cool, then warm), a
+// different hue per card.
+// Card titles: "Partner Example 1: A" to "Partner Example 1: F", the tab's number and a letter (Mike, 12/25).
+function partnerItems(tab: number): IIntroItem[] {
+  return ["A", "B", "C", "D", "E", "F"].map(letter =>
+    ({ title: `Partner Example ${tab}: ${letter}`, description: "A short description is coming soon",
+      kind: "coming-soon" }))
+}
+export const kIntroPartnerCategories: IIntroCategory[] = [
+  {
+    id: "partner-1",
+    title: "Partner Examples 1",
+    description: "Examples from our partner",
+    items: partnerItems(1),
+    standInColors: [150, 175, 195, 215, 235, 260].map(h => `hsl(${h} 55% 78%)`)
+  },
+  {
+    id: "partner-2",
+    title: "Partner Examples 2",
+    description: "More examples from our partner",
+    items: partnerItems(2),
+    standInColors: [5, 25, 45, 290, 315, 340].map(h => `hsl(${h} 60% 80%)`)
+  }
+]
+
 export const kIntroHelpUrl = "https://codap.concord.org/help"
 
 // "See more" card (story description, Mike 12/20): opens the CODAP Resource Database (so named on the card,
@@ -181,4 +210,4 @@ export function introSeeMoreUrl(keyword?: string) {
 }
 // shown on two lines in the prototype panel (top right of the window)
 export const kIntroPrototypeVersion = "Intro Screens v0.3"
-export const kIntroPrototypeUpdated = "12/24/26"
+export const kIntroPrototypeUpdated = "12/26/26"

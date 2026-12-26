@@ -10,10 +10,12 @@
 // anywhere on the window while it's open still imports the file.
 import { Modal, ModalBody, ModalContent, ModalFooter, ModalHeader, ModalOverlay } from "@chakra-ui/react"
 import { clsx } from "clsx"
+import { observer } from "mobx-react-lite"
 import React, { RefObject, useEffect, useLayoutEffect, useRef, useState } from "react"
-import ReactDOM from "react-dom"
 // Mike's dialog logo (12/23; was ../../assets/codap-about-screen.png), from splash/modal-logo.svg via inline-splash.py
 import ModalLogo from "./splash/modal-logo.nosvgo.svg"
+import InfoIcon from "./info-icon.svg"
+import { introPartnerState } from "./intro-dialog-menu"
 // CODAP's File-menu icons (the CFM menu uses the same files)
 import FileNewIcon from "../../assets/cfm/file-new-icon.nosvgr.svg"
 import FileOpenIcon from "../../assets/cfm/file-open-icon.nosvgr.svg"
@@ -26,7 +28,6 @@ import SliderIcon from "../../assets/icons/icon-slider.svg"
 import CloseModalIcon from "./close-modal-icon.svg"
 // after every link that opens another site in a new tab (Mike, 12/23)
 import { OpenLinkText } from "./open-link-text"
-import InfoIcon from "./info-icon.svg"
 import ChevronIcon from "../../assets/icons/arrow.svg"
 import BiologyLabImage from "./images/BiologyLab.png"
 import ChemistryLabImage from "./images/ChemistryLab.png"
@@ -56,8 +57,8 @@ import { useDocumentContent } from "../../hooks/use-document-content"
 import { uiState } from "../../models/ui-state"
 import { canParseUrl } from "../../utilities/urls"
 import {
-  IIntroCategory, IIntroItem, IntroCategoryId, kIntroCategories, kIntroHelpUrl, kIntroPrototypeVersion,
-  kIntroPrototypeUpdated, introSeeMoreUrl
+  IIntroCategory, IIntroItem, IntroCategoryId, kIntroCategories, kIntroPartnerCategories, kIntroHelpUrl,
+  introSeeMoreUrl
 } from "./intro-dialog-content"
 
 import "../../components/codap-modal-v3.scss"
@@ -70,7 +71,10 @@ const kCategoryIcons: Record<IntroCategoryId, SvgIcon> = {
   "data-on-maps": MapIcon,
   "statistics-math": GraphIcon,
   "science-simulations": SliderIcon,
-  "extending-codap": PluginsIcon
+  "extending-codap": PluginsIcon,
+  // the partner tabs use Statistics/Math's icon (Mike, 12/25; was CODAP's layers icon), until a partner brings its own
+  "partner-1": GraphIcon,
+  "partner-2": GraphIcon
 }
 
 const standardPlugins = (_standardPlugins as PluginMenuConfig).flatMap(group => group.plugins)
@@ -90,23 +94,45 @@ type IntroView = "home" | "open"
 //   "tabs":    the category description sits above the cards, and the cards sit loose beside the tabs
 //   "palette": the cards sit in a panel styled like CODAP's inspector palettes (inspector-panel.scss), with the
 //              category in its header and a pointer aimed at the selected tab
-// Palette is the default (Mike, 12/21). Chosen with the prototype panel's switch; Tabs is kept in the URL
-// (?introLayout=tabs) so a refresh keeps it.
+// Palette is the default (Mike, 12/21), chosen with the prototype panel's switch.
 type IntroLayout = "tabs" | "palette"
-const kIntroLayoutParam = "introLayout"
-function initialLayout(): IntroLayout {
-  return new URLSearchParams(window.location.search).get(kIntroLayoutParam) === "tabs" ? "tabs" : "palette"
-}
+
+// PROTOTYPE SWITCH, partner logo (Mike, 12/25): a stand-in for a partner's logo beside ours, off by default. With it
+// on, the tagline moves from the logo row into the header.
+//
+// A reload puts both switches back to their defaults (Mike, 12/25; they were kept in the URL, ?introLayout=tabs and
+// ?introPartnerLogo). Those parameters are cleared from the address if an old link still has them.
+const kIntroOldParams = ["introLayout", "introPartnerLogo"]
+const kIntroTagline = "Explore, analyze, and visualize data right in your browser"
 
 // the dialog's total height (Mike, 12/18): fits a school Chromebook's 609px viewport with 10px above and below
 const kIntroDialogHeight = 589
 
-export const IntroDialog = ({ isOpen, onClose, onFileChosen, containerRef, openedFromMenu }: IProps) => {
+// an observer: the partner switch lives in introPartnerState, shared with the About dialog
+export const IntroDialog = observer(function IntroDialog(
+  { isOpen, onClose, onFileChosen, containerRef, openedFromMenu }: IProps
+) {
   const cfm = useCfmContext()
   const documentContent = useDocumentContent()
   const [view, setView] = useState<IntroView>("home")
   const [categoryId, setCategoryId] = useState<IntroCategoryId>("getting-started")
-  const [layout, setLayout] = useState<IntroLayout>(initialLayout)
+  // The Layout switch is gone from the prototype panel (Mike, 12/25: Palette only); the Tabs layout's code stays.
+  // To see it again, start this at "tabs".
+  const [layout] = useState<IntroLayout>("palette")
+  const partnerLogo = introPartnerState.on
+  // with the partner switch on, the partner's tabs follow ours; turning it off while one is selected goes back to
+  // Getting Started
+  const categories = partnerLogo ? [...kIntroCategories, ...kIntroPartnerCategories] : kIntroCategories
+  // the switch is in the prototype panel (intro-prototype-panel.tsx), which is always mounted
+  useEffect(() => {
+    if (!partnerLogo && categoryId.startsWith("partner-")) setCategoryId("getting-started")
+  }, [partnerLogo, categoryId])
+  useEffect(() => {
+    const url = new URL(window.location.href)
+    if (!kIntroOldParams.some(p => url.searchParams.has(p))) return
+    kIntroOldParams.forEach(p => url.searchParams.delete(p))
+    window.history.replaceState(window.history.state, "", url.toString())
+  }, [])
   const openButtonRef = useRef<HTMLButtonElement>(null)
   const closeButtonRef = useRef<HTMLButtonElement>(null)
   // focus starts on "New document" (Mike, 12/21; was the selected category tab)
@@ -217,15 +243,9 @@ export const IntroDialog = ({ isOpen, onClose, onFileChosen, containerRef, opene
     // "coming-soon": nothing to open yet
   }
 
-  function changeLayout(newLayout: IntroLayout) {
-    setLayout(newLayout)
-    const url = new URL(window.location.href)
-    if (newLayout === "tabs") url.searchParams.set(kIntroLayoutParam, "tabs")
-    else url.searchParams.delete(kIntroLayoutParam)
-    window.history.replaceState(window.history.state, "", url.toString())
-  }
-
   const title = view === "home" ? "Welcome to CODAP" : "Open a document"
+  // the tagline sits in the header, after a divider, when the partner logo takes its place in the logo row
+  const headerTagline = view === "home" && partnerLogo
 
   return (
     <>
@@ -241,10 +261,17 @@ export const IntroDialog = ({ isOpen, onClose, onFileChosen, containerRef, opene
           {/* the "Open a document" view's header starts with the "Open a document…" button's icon, as the About
               dialog's header starts with the info icon; its Back button is in the footer (Mike, 12/23) */}
           {view === "open" && <img className="intro-dialog-header-icon" src={FileOpenIcon} alt=""/>}
-          <ModalHeader as="h2" className={clsx("codap-header-title-v3", { "with-icon": view === "open" })}
-            p={0} flex="1" boxShadow="none">
+          <ModalHeader as="h2"
+            className={clsx("codap-header-title-v3", { "with-icon": view === "open", "with-tagline": headerTagline })}
+            p={0} flex={headerTagline ? "none" : "1"} boxShadow="none">
             {title}
           </ModalHeader>
+          {headerTagline &&
+            <>
+              <span className="intro-dialog-header-divider" aria-hidden="true"/>
+              <p className="intro-dialog-header-tagline">{kIntroTagline}</p>
+            </>
+          }
           <button type="button" ref={closeButtonRef} className="intro-dialog-close" aria-label="Close" onClick={onClose}
             data-testid="intro-dialog-close"
           >
@@ -256,6 +283,8 @@ export const IntroDialog = ({ isOpen, onClose, onFileChosen, containerRef, opene
           <div className={clsx("intro-dialog-home", { hidden: view !== "home" })}>
             <HomeView
               layout={layout}
+              partnerLogo={partnerLogo}
+              categories={categories}
               categoryId={categoryId}
               onCategoryChange={setCategoryId}
               onNewDocument={newDocument}
@@ -270,60 +299,29 @@ export const IntroDialog = ({ isOpen, onClose, onFileChosen, containerRef, opene
           </div>
           {view === "open" && <OpenView onFileChosen={onFileChosen} onClose={onClose}/>}
         </ModalBody>
-        <ModalFooter className="intro-dialog-footer">
-          {/* a button with Mike's info icon, styled as "Open a document…" (Mike, 12/23; was an underlined text
-              link). Home view only (Mike, 12/24): the open view is one task, and About is a Back away */}
-          {view === "home" &&
-            <button type="button" className="intro-dialog-action" data-testid="intro-dialog-about"
-              onClick={() => uiState.openAboutDialog("about")}
-            >
-              <InfoIcon className="intro-dialog-action-icon" aria-hidden="true" focusable="false"/>
-              About &amp; Terms of Use
-            </button>
-          }
-          {/* Back (Mike, 12/23; was in the header), with CODAP's 24px chevron icon; alone in the open view's footer
-              and kept on the right (margin-left: auto), like the Libraries Back (Mike, 12/24) */}
-          {view === "open" &&
+        {/* No footer on the home view (Mike, 12/25): About & Terms of Use moved to the header, so the examples get the
+            footer's 69px. The open view keeps one for Back, on the right like the Libraries Back (Mike, 12/24). */}
+        {view === "open" &&
+          <ModalFooter className="intro-dialog-footer">
             <button type="button" className="intro-dialog-action back" onClick={() => showView("home", openButtonRef)}
               data-testid="intro-dialog-back"
             >
               <ChevronIcon className="intro-dialog-back-chevron" aria-hidden="true" focusable="false"/>
               Back
             </button>
-          }
-        </ModalFooter>
+          </ModalFooter>
+        }
       </ModalContent>
     </Modal>
-    {/* prototype-only controls, off the dialog (Mike, 12/20): fixed at the window's top right, in the annotation
-        red like the Chromebook label. Always shown, so it labels the whole prototype. */}
-    {ReactDOM.createPortal(
-      <div className="intro-prototype-panel" data-testid="intro-prototype-panel">
-        {/* four lines (Mike, 12/20): version / updated: date / Layout: / the two buttons */}
-        <div className="intro-prototype-version">
-          <span className="intro-prototype-name">{kIntroPrototypeVersion}</span>
-          <span className="intro-prototype-updated">updated: {kIntroPrototypeUpdated}</span>
-        </div>
-        <span id="intro-prototype-layout-label" className="intro-prototype-layout-label">Layout:</span>
-        <div className="intro-prototype-layout-switch" role="group" aria-labelledby="intro-prototype-layout-label">
-          {(["tabs", "palette"] as const).map(l =>
-            <button key={l} type="button" aria-pressed={layout === l} onClick={() => changeLayout(l)}
-              data-testid={`intro-layout-${l}`}
-            >
-              <span className="intro-prototype-switch-label" data-label={l === "tabs" ? "Tabs" : "Palette"}>
-                {l === "tabs" ? "Tabs" : "Palette"}
-              </span>
-            </button>
-          )}
-        </div>
-      </div>,
-      document.body
-    )}
+    {/* the prototype panel moved to intro-prototype-panel.tsx, mounted by App so it's always on screen */}
     </>
   )
-}
+})
 
 interface IHomeViewProps {
   layout: IntroLayout
+  partnerLogo: boolean
+  categories: IIntroCategory[]
   categoryId: IntroCategoryId
   onCategoryChange: (id: IntroCategoryId) => void
   onNewDocument: () => void
@@ -337,11 +335,11 @@ interface IHomeViewProps {
 }
 
 function HomeView({
-  layout, categoryId, onCategoryChange, onNewDocument, onShowOpen, onItemClick, openButtonRef, newButtonRef,
-  hideNewButtonRing, onNewButtonBlur,
+  layout, partnerLogo, categories, categoryId, onCategoryChange, onNewDocument, onShowOpen, onItemClick, openButtonRef,
+  newButtonRef, hideNewButtonRing, onNewButtonBlur,
   tabListRef
 }: IHomeViewProps) {
-  const category = kIntroCategories.find(c => c.id === categoryId) ?? kIntroCategories[0]
+  const category = categories.find(c => c.id === categoryId) ?? categories[0]
   const isPalette = layout === "palette"
   const CategoryIcon = kCategoryIcons[category.id]
   const paletteRef = useRef<HTMLDivElement>(null)
@@ -366,9 +364,17 @@ function HomeView({
   return (
     <>
       <div className="intro-dialog-top">
-        <ModalLogo className="intro-dialog-logo" role="img" aria-label="CODAP"/>
-        {/* always breaks after "data" (Mike, 12/23) */}
-        <p className="intro-dialog-intro">Explore, analyze, and visualize data<br/>right in your browser</p>
+        <div className="intro-dialog-logos">
+          <ModalLogo className="intro-dialog-logo" role="img" aria-label="CODAP"/>
+          {/* the partner logo's stand-in: our logo's size, 20px to its right (Mike, 12/25) */}
+          {partnerLogo &&
+            <div className="intro-dialog-partner-logo" data-testid="intro-dialog-partner-logo">Partner logo</div>
+          }
+        </div>
+        {/* always breaks after "data" (Mike, 12/23); in the header instead when there's a partner logo */}
+        {!partnerLogo &&
+          <p className="intro-dialog-intro">Explore, analyze, and visualize data<br/>right in your browser</p>
+        }
         <div className="intro-dialog-actions">
           <button type="button" ref={newButtonRef} className="intro-dialog-action primary" onClick={onNewDocument}
             onBlur={onNewButtonBlur} data-hide-focus-ring={hideNewButtonRing || undefined}
@@ -400,7 +406,12 @@ function HomeView({
             {category.description}
           </p>
         }
-        <CategoryTabs categoryId={categoryId} onChange={onCategoryChange} selectedTabRef={tabListRef}/>
+        {/* the left column: the category tabs; About & Terms of Use shows at the column's bottom but comes after the
+            palette in the page, below */}
+        <div className="intro-dialog-nav">
+          <CategoryTabs categories={categories} categoryId={categoryId} onChange={onCategoryChange}
+            selectedTabRef={tabListRef}/>
+        </div>
         {/* the panel is keyed by category so each tab gets a fresh card area: one tab's scroll position doesn't carry
             over to the next (Mike, 12/20) */}
         {isPalette
@@ -422,23 +433,36 @@ function HomeView({
             </div>
           : panel
         }
+        {/* About & Terms of Use (Mike, 12/25; was in the header, before that the footer), drawn at the bottom of the
+            left column (intro-dialog.scss) but placed after the palette in the page, so Tab goes from the selected
+            tab into its cards, as the tabs pattern expects, and reaches this button after them (it sat between the
+            tabs and the cards). Outside the tab list, so it's a plain button to assistive tech, not a tab. */}
+        <button type="button" className="intro-dialog-about" data-testid="intro-dialog-about"
+          onClick={() => uiState.openAboutDialog("about")}
+        >
+          {/* viewBox: the build's SVG optimizer strips the file's, so without it the 24px drawing would be cropped
+              to this smaller box rather than scaled to it */}
+          <InfoIcon className="intro-dialog-about-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"/>
+          About &amp; Terms of Use
+        </button>
       </section>
     </>
   )
 }
 
 interface ICategoryTabsProps {
+  categories: IIntroCategory[]
   categoryId: IntroCategoryId
   onChange: (id: IntroCategoryId) => void
   selectedTabRef: RefObject<HTMLDivElement>
 }
 
 // a vertical tab list (WAI-ARIA tabs pattern, selection follows focus)
-function CategoryTabs({ categoryId, onChange, selectedTabRef }: ICategoryTabsProps) {
+function CategoryTabs({ categories, categoryId, onChange, selectedTabRef }: ICategoryTabsProps) {
   const tabRefs = useRef<Array<HTMLButtonElement | null>>([])
 
   function handleKeyDown(e: React.KeyboardEvent, index: number) {
-    const count = kIntroCategories.length
+    const count = categories.length
     let next: number | undefined
     switch (e.key) {
       case "ArrowDown": next = (index + 1) % count; break
@@ -448,14 +472,14 @@ function CategoryTabs({ categoryId, onChange, selectedTabRef }: ICategoryTabsPro
     }
     if (next != null) {
       e.preventDefault()
-      onChange(kIntroCategories[next].id)
+      onChange(categories[next].id)
       tabRefs.current[next]?.focus()
     }
   }
 
   return (
     <div className="intro-dialog-tabs" role="tablist" aria-orientation="vertical" aria-label="Example categories">
-      {kIntroCategories.map((c, i) => {
+      {categories.map((c, i) => {
         const Icon = kCategoryIcons[c.id]
         const selected = c.id === categoryId
         return (
@@ -583,14 +607,14 @@ const kStandInColors: Record<string, string[]> = (() => {
   return Object.fromEntries(kIntroCategories.map(c => [c.id, [...c.items.map(color), color()]]))
 })()
 
-function CardImage({ categoryId, index, title }: { categoryId: string, index: number, title?: string }) {
+function CardImage({ category, index, title }: { category: IIntroCategory, index: number, title?: string }) {
   const strip = title ? kCardFilmstrips[title] : undefined
   if (strip) return <FilmstripImage strip={strip}/>
   const src = title ? kCardImages[title] : undefined
   return src
     ? <span className="intro-dialog-card-image" aria-hidden="true"><img src={src} alt=""/></span>
     : <span className="intro-dialog-card-image stand-in" aria-hidden="true"
-        style={{ backgroundColor: kStandInColors[categoryId][index] }}/>
+        style={{ backgroundColor: (category.standInColors ?? kStandInColors[category.id])[index] }}/>
 }
 
 function CategoryPanel({ category, onItemClick }: ICategoryPanelProps) {
@@ -602,7 +626,7 @@ function CategoryPanel({ category, onItemClick }: ICategoryPanelProps) {
         {category.items.map((item, i) => {
           const body = (
             <>
-              <CardImage categoryId={category.id} index={i} title={item.title}/>
+              <CardImage category={category} index={i} title={item.title}/>
               <span className="intro-dialog-card-text">
                 <span className="intro-dialog-card-title">{item.title}</span>
                 {item.description &&
