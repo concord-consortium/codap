@@ -346,7 +346,8 @@ export const InspectorPalette = ({children, Icon, id, title, paletteClassName, p
       paletteRef.current.focus({ preventScroll: true })
     }
     return () => {
-      previousFocus?.focus()
+      // The button may have been scrolled out of view, so don't scroll the canvas back to it.
+      previousFocus?.focus({ preventScroll: true })
     }
   }, [])
 

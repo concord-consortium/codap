@@ -314,7 +314,7 @@ describe("InspectorPalette positioning", () => {
       const rect = originalGetBoundingClientRect.call(this)
       if (!this.classList.contains("codap-inspector-palette")) return rect
       const top = kPanelTop + (parseFloat(this.parentElement?.style.top ?? "") || 0)
-      return { ...rect, top, y: top, bottom: top + kPaletteHeight, height: kPaletteHeight } as DOMRect
+      return { ...rect, top, y: top, bottom: top + kPaletteHeight, height: kPaletteHeight }
     }
   })
 
@@ -350,12 +350,15 @@ describe("InspectorPalette positioning", () => {
     }
   })
 
-  it("limits the palette's height to the tile row", () => {
+  it("keeps the palette within the tile row", () => {
     const kTileRowHeight = 150
     const clientHeight = jest.spyOn(Element.prototype, "clientHeight", "get").mockReturnValue(kTileRowHeight)
     render(<div className="tile-row">{renderPalette("content")}</div>)
+    const palette = screen.getByRole("group", { name: "Config" })
     // leaves a 5px gap above and below
-    expect(screen.getByRole("group", { name: "Config" })).toHaveStyle({ maxHeight: `${kTileRowHeight - 10}px` })
+    expect(palette).toHaveStyle({ maxHeight: `${kTileRowHeight - 10}px` })
+    // eslint-disable-next-line testing-library/no-node-access
+    expect(palette.parentElement!.style.top).toBe(`${5 - kPanelTop}px`)
     clientHeight.mockRestore()
   })
 })
