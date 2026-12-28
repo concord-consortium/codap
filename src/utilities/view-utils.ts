@@ -4,7 +4,7 @@ import {
 } from "../components/constants"
 
 const kCodapAppHeader = 120
-const kGap = 5 // Also used to increment during search
+export const kGap = 5 // Also used to increment during search
 
 export const getPositionOfNewComponent = (componentSize: { width?: number, height?: number }, iPosition = "top") => {
   // note that this will only work when the document content is a single FreeTileRow
@@ -130,16 +130,21 @@ interface IPaletteTopPositionArgs {
   pointerMid: number
   // screen top of the area the palette must stay within, e.g. the bottom of the app header
   minTop?: number
+  // screen bottom of the area the palette must stay within
+  maxBottom?: number
 }
 
 /**
  * Returns the palette's top relative to the inspector panel's top. The palette is centered on its
- * pointer, but its top is kept below `minTop`. Every input is independent of the palette's current
- * position, so re-rendering with the result applied gives the same result.
+ * pointer, but is kept between `minTop` and `maxBottom`, favoring `minTop` if it doesn't fit. Every
+ * input is independent of the palette's current position, so re-rendering with the result applied
+ * gives the same result.
  */
-export const getPaletteTopPosition =
-  ({ panelTop, paletteHeight, pointerMid, minTop = kCodapAppHeader }: IPaletteTopPositionArgs) => {
-    const centeredTop = pointerMid - paletteHeight / 2
-    const minAllowedTop = minTop + kGap - panelTop
-    return Math.max(centeredTop, minAllowedTop)
-  }
+export const getPaletteTopPosition = ({
+  panelTop, paletteHeight, pointerMid, minTop = kCodapAppHeader, maxBottom = Infinity
+}: IPaletteTopPositionArgs) => {
+  const centeredTop = pointerMid - paletteHeight / 2
+  const minAllowedTop = minTop + kGap - panelTop
+  const maxAllowedTop = maxBottom - kGap - paletteHeight - panelTop
+  return Math.max(Math.min(centeredTop, maxAllowedTop), minAllowedTop)
+}

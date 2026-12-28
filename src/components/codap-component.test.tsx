@@ -1,6 +1,7 @@
-import { render, screen } from "@testing-library/react"
+import { fireEvent, render, screen } from "@testing-library/react"
 import { ITileLikeModel } from "../models/tiles/tile-content-info"
 import { TileModel } from "../models/tiles/tile-model"
+import { uiState } from "../models/ui-state"
 import { CodapComponent } from "./codap-component"
 
 // Mock getTitle to return a known value
@@ -45,5 +46,21 @@ describe("CodapComponent", () => {
     const container = screen.getByTestId("mock-tile")
     expect(container).toHaveAttribute("aria-label", "Test Title")
     expect(container).not.toHaveAttribute("aria-labelledby")
+  })
+
+  it("focuses the tile on pointer down only if it isn't already focused", () => {
+    const setFocusedTile = jest.spyOn(uiState, "setFocusedTile")
+    const tile = TileModel.create({ _title: "Test Title", content: {} })
+    render(<CodapComponent tile={tile} onCloseTile={jest.fn()} />)
+
+    fireEvent.pointerDown(screen.getByTestId("mock-component"))
+    expect(uiState.isFocusedTile(tile.id)).toBe(true)
+    expect(setFocusedTile).toHaveBeenCalledTimes(1)
+
+    // focusing again would scroll the tile back into view
+    fireEvent.pointerDown(screen.getByTestId("mock-component"))
+    expect(setFocusedTile).toHaveBeenCalledTimes(1)
+
+    setFocusedTile.mockRestore()
   })
 })
