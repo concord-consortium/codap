@@ -1,6 +1,6 @@
 import { clsx } from "clsx"
 import React, {
-  createContext, forwardRef, ReactNode, useCallback, useContext, useEffect, useRef, useState
+  createContext, forwardRef, ReactNode, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState
 } from "react"
 import { Button, Menu, MenuTrigger, Popover, Tooltip, TooltipTrigger } from "react-aria-components"
 
@@ -320,9 +320,12 @@ export const InspectorPalette = ({children, Icon, id, title, paletteClassName, p
   }, [panelRight, viewportEl])
 
   // Track palette height changes so positioning updates when content shrinks/grows
-  useEffect(() => {
+  // PROTOTYPE (Mike 12/29): measured before the first paint (layout effect + an immediate read), so the palette
+  // doesn't flash at the top and then drop into place
+  useLayoutEffect(() => {
     const el = paletteRef.current
     if (!el) return
+    setPaletteHeight(el.offsetHeight)
     const observer = new ResizeObserver(() => {
       setPaletteHeight(el.offsetHeight)
     })
@@ -336,15 +339,20 @@ export const InspectorPalette = ({children, Icon, id, title, paletteClassName, p
     }
   }
 
-  useEffect(() => {
+  // PROTOTYPE (Mike 12/29): a layout effect, and the side check runs here too, so the palette's first paint is
+  // already on the correct side (it flashed beside the inspector, then on the left, then moved right)
+  useLayoutEffect(() => {
     const previousFocus = document.activeElement as HTMLElement | null
     if (paletteRef.current) {
       setPaletteWidth(paletteRef.current.offsetWidth)
+      if (panelRight) setInBounds(isWithinBounds(panelRight, paletteRef.current))
       paletteRef.current.focus()
     }
     return () => {
       previousFocus?.focus()
     }
+  // mount only: the ResizeObserver above keeps the side current afterwards
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
   const panelWidth = panelRect?.width || 72

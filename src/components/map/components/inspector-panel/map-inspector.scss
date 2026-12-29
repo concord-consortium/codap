@@ -107,14 +107,19 @@ $map-checkbox-check: "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/sv
 // PROTOTYPE (Mike 12/29): an open Layers (or other) palette draws above everything else in the map tile.
 // - Inside the map component: Leaflet's panes and controls (z-index 400-1000) share its stacking context, so the
 //   inspector goes above them (a palette opening on the left, over the map).
-// - The tile's resize corners and edges are siblings of the map component, after it in the DOM, and CODAP gives the
-//   component z-index 0 -- so they drew over a palette they overlapped. While a palette is open, the component rises
-//   above them (the corners then sit under the tile's content until the palette closes).
+// - The tile's resize corners are siblings of the map component, after it in the DOM, and CODAP gives the component
+//   z-index 0 (its own stacking context) -- so a corner drew over a palette it overlapped. While a palette is open,
+//   the component drops its stacking context (z auto), so its layers stack with the corners: the map body
+//   (.map-container, z 5) < the corners (z 6, still visible -- Mike 12/29) < the inspector and its palette (z 1001).
 .inspector-panel.map {
   z-index: 1001;
 }
 .codap-component.codap-map:has(.inspector-panel .codap-inspector-palette) {
-  z-index: 1;
+  z-index: auto;
+}
+.free-tile-component:has(> .codap-component.codap-map .inspector-panel .codap-inspector-palette)
+    > .codap-component-corner {
+  z-index: 6;
 }
 
 .inspector-panel.map.data-display {
@@ -707,6 +712,10 @@ $map-checkbox-check: "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/sv
     }
 
     @media (prefers-reduced-motion: reduce) {
+      transition: none;
+    }
+    // the palette's first frames: shown already open, no slide (Mike 12/29; LayerDisclosureProvider sets this)
+    body[data-layers-palette-settling] & {
       transition: none;
     }
   }

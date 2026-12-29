@@ -19,7 +19,7 @@
 // so the checkbox square, raised above it, stays its own control: no interactive element is nested in another.
 
 import { clsx } from "clsx"
-import { createContext, ReactNode, useCallback, useContext, useEffect, useRef, useState } from "react"
+import { createContext, ReactNode, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState } from "react"
 
 interface IDisclosureState {
   openLayer: string | null
@@ -60,8 +60,22 @@ export function LayerDisclosureProvider({ tileId, layerIds, children }: IProvide
 
   useEffect(() => { sStateByTile.set(tileId, state) }, [state, tileId])
 
-  // after the children's mount effects: settle the starting sections
-  useEffect(() => {
+  // Mike 12/29: the palette appears with its open layer and section already open -- no slide. Until the starting
+  // sections have settled (two frames), the map-inspector.scss slide is off; after that, opening and closing slide.
+  useLayoutEffect(() => {
+    document.body.setAttribute("data-layers-palette-settling", "")
+    let frame = requestAnimationFrame(() => {
+      frame = requestAnimationFrame(() => document.body.removeAttribute("data-layers-palette-settling"))
+    })
+    return () => {
+      cancelAnimationFrame(frame)
+      document.body.removeAttribute("data-layers-palette-settling")
+    }
+  }, [])
+
+  // after the children's mount effects: settle the starting sections. Layout effects (here and in the rows'
+  // registration), so the palette's first paint already has them open (Mike 12/29: no slide, no flash).
+  useLayoutEffect(() => {
     if (pendingInit.current.size === 0 && layerIds.every(id => state.initializedLayers.has(id))) return
     setState(s => {
       const openSection = { ...s.openSection }
@@ -147,7 +161,7 @@ export function DisclosureRow({ layerId, sectionKey, checked = false, label, has
     })
   })
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (ctx && sectionKey) ctx.registerSection(layerId, sectionKey, checked)
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
