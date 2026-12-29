@@ -49,6 +49,9 @@ import { Container } from "./container/container"
 import { MenuBar, kMenuBarElementId } from "./menu-bar/menu-bar"
 import { UserEntryModal } from "./menu-bar/user-entry-modal"
 import { Progress } from "./progress"
+// PROTOTYPE (layers palette): Chromebook viewport line + version box
+import { ChromebookLine } from "../prototype/chromebook-line"
+import { PrototypeVersionBox } from "../prototype/prototype-version-box"
 import { ToolShelf } from "./tool-shelf/tool-shelf"
 import { kWebViewTileType } from "./web-view/web-view-defs"
 import { isWebViewModel, IWebViewModel } from "./web-view/web-view-model"
@@ -297,6 +300,9 @@ export const App = observer(function App() {
               returnFocusRef={uiState.aboutDialogReturnFocusRef}
               onClose={() => uiState.closeAboutDialog()}
             />
+            {/* PROTOTYPE: bottom of a school Chromebook's viewport, and the prototype's version box */}
+            <ChromebookLine />
+            <PrototypeVersionBox />
             <ClipboardHost />
             <Progress />
             <LogMonitorSidebar />

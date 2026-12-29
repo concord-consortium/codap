@@ -1390,18 +1390,19 @@
     "V3.graph.Inspector.Config": "Config",
     "V3.graph.Inspector.Format": "Format",
     "V3.graph.Inspector.Image": "Image",
-    "V3.Inspector.map.hotSpot": "Hot spot",
+    "V3.Inspector.map.hotSpot": "Hot Spot",  // PROTOTYPE (Mike 12/29): was "Hot spot"
     "V3.Inspector.map.hotSpotResolution": "Resolution",
     "V3.Inspector.map.hotSpotOpacity": "Opacity",
+    "V3.Inspector.map.gridSize": "Grid Size",  // PROTOTYPE (Mike 12/29)
     "V3.Inspector.map.hotSpotColorRamp": "Color",
     "V3.Inspector.map.hotSpotColorRamp.heat": "Heat",
     "V3.Inspector.map.hotSpotColorRamp.viridis": "Viridis",
     "V3.Inspector.map.hotSpotColorRamp.cividis": "Cividis",
     "V3.Inspector.map.hotSpotColorRamp.monochrome": "Monochrome",
     "V3.Inspector.map.hotSpotColorRamp.custom": "Custom",
-    "V3.Inspector.map.hotSpotLowColor": "Low color",
-    "V3.Inspector.map.hotSpotHighColor": "High color",
-    "V3.Inspector.map.hotSpotColorBinning": "Color binning",
+    "V3.Inspector.map.hotSpotLowColor": "Low Color",  // PROTOTYPE (Mike 12/29): was "Low color"
+    "V3.Inspector.map.hotSpotHighColor": "High Color",  // PROTOTYPE (Mike 12/29): was "High color"
+    "V3.Inspector.map.hotSpotColorBinning": "Color Binning",  // PROTOTYPE: was "Color binning" (Mike 12/29)
     "V3.Inspector.map.hotSpotColorBinning.classes": "%@ classes",
     "V3.Inspector.map.hotSpotColorBinning.continuous": "Continuous",
     "V3.Inspector.graph.legendBins": "Legend Bins",

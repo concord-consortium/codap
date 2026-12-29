@@ -11,6 +11,7 @@ import { DEBUG_CFM_EVENTS, DEBUG_CFM_NO_AUTO_SAVE } from "../debug"
 import { Logger } from "../logger"
 import { wrapCfmCallback } from "./cfm-utils"
 import { resolveDocument } from "./resolve-document"
+import { nameStartDocument } from "../../prototype/layers-palette-prototype"
 
 // -1 is used to disable autosave because the CFM's client.autoSave function only takes
 // numbers and -1 it is more clear than 0. Also if the autoSaveInterval is falsy, then
@@ -107,6 +108,8 @@ export async function handleCFMEvent(cfmClient: CloudFileManagerClient, event: C
 
         const resolvedDocument = await resolveDocument(content, metadata)
         await appState.setDocument(resolvedDocument, metadata)
+        // PROTOTYPE (layers palette): name the built-in start document
+        nameStartDocument(appState.document, metadata, cfmClient.state.metadata)
 
         // Enable autoSave only after the new document is set as appState.document.
         // Otherwise the CFM might save the previous document while the new one is

@@ -47,6 +47,8 @@ export function MapHotSpotColorRampSelect({ colorRamp, lowColor, highColor, isDi
       <Popover
         className="react-aria-Popover hot-spot-color-ramp-popover"
         data-testid="map-hot-spot-color-ramp-popover"
+        placement="bottom" // PROTOTYPE (Mike 12/29): centered under the button; Select's default is "bottom start"
+        offset={0} // PROTOTYPE (Mike 12/29): right under the button, as the color panels open (RAC's default is 8)
       >
         <ListBox>
           {HotSpotColorRamps.map(ramp =>

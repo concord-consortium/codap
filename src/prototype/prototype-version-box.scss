@@ -1,0 +1,34 @@
+// PROTOTYPE (never merged): see prototype-version-box.tsx
+// Values copied from the Intro Screens prototype's .intro-prototype-panel / .intro-prototype-version
+// (CODAPIntroScreens intro-dialog.scss). #c2185b is 5.9:1 on white.
+$prototype-red: #c2185b;
+
+.prototype-version-box {
+  background-color: white;
+  border: 1px solid $prototype-red;
+  border-radius: 8px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15); // lifts it off the tool shelf it sits in front of
+  color: $prototype-red;
+  display: flex;
+  flex-direction: column; // version / updated: date
+  font: 400 16px Roboto, sans-serif;
+  gap: 2px;
+  letter-spacing: 0.2px;
+  padding: 5px 12px; // 10px shorter than the Intro Screens box (Mike, 12/24)
+  pointer-events: none;
+  position: absolute; // against .tool-shelf-right-buttons (below), whose first button is Undo
+  right: calc(100% + 20px); // the box's right edge 20px left of the Undo button's left edge (Mike, 12/24)
+  top: 50%;
+  transform: translateY(-50%); // centered on the tool shelf's height
+  white-space: nowrap; // the group is only as wide as its buttons; don't let that squeeze the box
+  z-index: 3000; // above Chakra modals (1400), like the Chromebook line
+
+  .prototype-version-name {
+    font-weight: 500;
+  }
+}
+
+// the box's positioning parent: CODAP leaves this group static, and relative adds no offset of its own
+.tool-shelf-right-buttons:has(> .prototype-version-box) {
+  position: relative;
+}

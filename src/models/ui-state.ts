@@ -342,8 +342,12 @@ export class UIState {
 
   @action
   setFocusedTile(tileId = "") {
+    // PROTOTYPE (Mike 12/29): scroll a tile into view only when focus MOVES to it. Every pointerdown inside a tile
+    // re-focuses it, so clicking a control in its inspector palette (a Layers checkbox scrolled into view below the
+    // fold) smooth-scrolled the workspace back up to the tile and the control slid out from under the pointer.
+    const isNewFocus = tileId !== this.focusTileId
     this.focusTileId = tileId
-    if (tileId) {
+    if (tileId && isNewFocus) {
       scrollTileIntoView(tileId)
     }
   }

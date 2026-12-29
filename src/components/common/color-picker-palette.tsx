@@ -8,7 +8,18 @@ import { t } from "../../utilities/translation/translate"
 
 import "./color-picker-palette.scss"
 
+// PROTOTYPE (Mike 12/29): the map's "Same as fill" option, replacing its "Border color same as fill" checkbox.
+// Choosing it LINKS the border to the fill (the same setting the checkbox set), so the border follows later fill
+// changes, and on a boundary layer colored by a legend each region's border takes its own legend color.
+export interface ISameAsFillOption {
+  color: string       // the fill color the swatch shows
+  isSelected: boolean
+  label: string
+  onSelect: () => void
+}
+
 interface IColorPickerPaletteProps {
+  sameAsFill?: ISameAsFillOption
   swatchBackgroundColor: string
   inputValue: string
   onColorChange: (color: string) => void
@@ -38,7 +49,7 @@ const paletteColorNames: Record<string, string> = {
   "#81c57a": "V3.Inspector.colorPicker.color.lightGreen",
 }
 
-export const ColorPickerPalette = ({ swatchBackgroundColor: rawSwatchBgColor, inputValue: rawInputValue,
+export const ColorPickerPalette = ({ sameAsFill, swatchBackgroundColor: rawSwatchBgColor, inputValue: rawInputValue,
                 onColorChange, onAccept, onCommitColor, onExpandedChange,
                 onReject, onUpdateValue }: IColorPickerPaletteProps) => {
   const swatchBackgroundColor = rawSwatchBgColor.toLowerCase()
@@ -118,6 +129,17 @@ export const ColorPickerPalette = ({ swatchBackgroundColor: rawSwatchBgColor, in
     }
   }
 
+  // PROTOTYPE (Mike 12/29, per the Color Dropdown States spec): double-clicking a swatch picks it and closes the
+  // panel. The first click has already selected it (as a single click does); this accepts that color.
+  const handleSwatchDoubleClick = (e: React.MouseEvent) => {
+    const cell = (e.target as HTMLElement).closest<HTMLElement>(".color-swatch-cell")
+    const color = cell?.dataset.key
+    if (!color) return
+    setSelectedColor(color)
+    onAccept(color)
+    setShowColorPicker(false)
+  }
+
   const handleSwatchKeyDown = (e: React.KeyboardEvent) => {
     if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(e.key)) {
       e.stopPropagation()
@@ -126,14 +148,14 @@ export const ColorPickerPalette = ({ swatchBackgroundColor: rawSwatchBgColor, in
 
   return (
     <div className="color-picker-palette" onKeyDownCapture={handleKeyDownCapture} onKeyDown={handleKeyDown}>
-      <div className="color-swatch-palette" onKeyDown={handleSwatchKeyDown}>
+      <div className="color-swatch-palette" onDoubleClick={handleSwatchDoubleClick} onKeyDown={handleSwatchKeyDown}>
         <ListBox
           className="color-swatch-grid"
           aria-label={t("DG.Inspector.colorPicker.swatchGrid")}
           layout="grid"
           selectionMode="single"
           autoFocus
-          selectedKeys={[selectedColor]}
+          selectedKeys={sameAsFill?.isSelected ? [] : [selectedColor]}
           onSelectionChange={handleSelectionChange}
         >
           {paletteColors.map((pColor) => (
@@ -155,6 +177,25 @@ export const ColorPickerPalette = ({ swatchBackgroundColor: rawSwatchBgColor, in
             />
           </If>
         </ListBox>
+        {sameAsFill &&
+          // under the swatch grid, set off by a divider: a linked choice, not a color (Mike 12/29)
+          <div className="color-same-as-fill-section">
+            <button
+              aria-pressed={sameAsFill.isSelected}
+              className="color-same-as-fill"
+              data-testid="color-same-as-fill-button"
+              onClick={sameAsFill.onSelect}
+              type="button"
+            >
+              <span aria-hidden="true"
+                className={clsx("color-swatch-cell", { "light": colord(sameAsFill.color).isLight() })}
+                data-selected={sameAsFill.isSelected || undefined}
+                style={{ backgroundColor: sameAsFill.color }}
+              />
+              {sameAsFill.label}
+            </button>
+          </div>
+        }
         <div className="color-swatch-footer">
           <button
             aria-expanded={showColorPicker}

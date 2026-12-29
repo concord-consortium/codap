@@ -9,6 +9,7 @@ import { t } from "../../../utilities/translation/translate"
 import { ColorSetting } from "../../common/color-setting"
 import { If } from "../../common/if"
 import { PaletteCheckbox } from "../../palette-checkbox"
+import { DisclosureRow } from "../../../prototype/layer-disclosure"
 import { IMapPointLayerModel, isMapPointDisplayType } from "../../map/models/map-point-layer-model"
 import {
   changeStrokeColorAndAlphaNotification, toggleStrokeSameAsFillNotification
@@ -55,6 +56,8 @@ interface IDisplayItemFormatControlProps {
   // The map layers palette omits this: it repeats these controls per layer under the layer's own
   // name, so a heading inside each would be noise.
   showSectionHeaders?: boolean
+  // PROTOTYPE (Mike 12/29): the map puts "Same as fill" in the Border Color panel instead of the checkbox
+  sameAsFillInBorderPicker?: boolean
 }
 
 export const DisplayItemFormatControl = observer(function DisplayItemFormatControl(
@@ -63,7 +66,7 @@ export const DisplayItemFormatControl = observer(function DisplayItemFormatContr
   const {
     dataConfiguration, displayItemDescription, mapPointLayerModel, pointDisplayType,
     isTransparent, onBackgroundTransparencyChange, plotBackgroundColor, onBackgroundColorChange,
-    showSectionHeaders
+    showSectionHeaders, sameAsFillInBorderPicker
   } = props
   const { tile } = useTileModelContext()
   const legendAttrID = dataConfiguration.attributeID("legend")
@@ -71,7 +74,8 @@ export const DisplayItemFormatControl = observer(function DisplayItemFormatContr
   const dataPointsTitle = showSectionHeaders ? t("V3.Inspector.section.dataPoints") : undefined
   const graphTitle = showSectionHeaders ? t("V3.Inspector.section.graph") : undefined
   const optionsDisabled = !!mapPointLayerModel && !mapPointLayerModel.pointsAreVisible
-  const strokeDisabled = optionsDisabled || displayItemDescription.pointStrokeSameAsFill
+  // with "Same as fill" in the panel, the Border Color button stays usable while the border is linked
+  const strokeDisabled = optionsDisabled || (!sameAsFillInBorderPicker && displayItemDescription.pointStrokeSameAsFill)
 
   const handlePointTypeChange = (pointType: string) => {
     if (!isMapPointDisplayType(pointType)) return
@@ -100,7 +104,11 @@ export const DisplayItemFormatControl = observer(function DisplayItemFormatContr
 
   const handlePointStrokeColorChange = (color: string) => {
     displayItemDescription.applyModelChange(
-      () => displayItemDescription.setPointStrokeColor(color),
+      () => {
+        displayItemDescription.setPointStrokeColor(color)
+        // PROTOTYPE: picking a color in the panel unlinks "Same as fill"
+        if (sameAsFillInBorderPicker) displayItemDescription.setPointStrokeSameAsFill(false)
+      },
       {
         notify: () => changeStrokeColorAndAlphaNotification(tile, color),
         undoStringKey: "DG.Undo.graph.changeStrokeColor",
@@ -114,12 +122,15 @@ export const DisplayItemFormatControl = observer(function DisplayItemFormatContr
     <div className="palette-form">
       <PaletteSection title={dataPointsTitle}>
         {mapPointLayerModel &&
-          <PaletteCheckbox data-testid={`map-layers-checkbox-points-${mapPointLayerModel.id}`}
-            isSelected={mapPointLayerModel.pointsAreVisible}
-            onChange={handlePointsVisibilityChange}
-          >
-            {t("DG.Inspector.mapPoints")}
-          </PaletteCheckbox>
+          <DisclosureRow layerId={mapPointLayerModel.id} sectionKey="points"
+            checked={mapPointLayerModel.pointsAreVisible} label={t("DG.Inspector.mapPoints")}>
+            <PaletteCheckbox data-testid={`map-layers-checkbox-points-${mapPointLayerModel.id}`}
+              isSelected={mapPointLayerModel.pointsAreVisible}
+              onChange={handlePointsVisibilityChange}
+            >
+              {t("DG.Inspector.mapPoints")}
+            </PaletteCheckbox>
+          </DisclosureRow>
         }
         <If condition={!!(mapPointLayerModel && legendAttrID)}>
           <RadioGroup
@@ -180,9 +191,24 @@ export const DisplayItemFormatControl = observer(function DisplayItemFormatContr
             <ColorSetting propertyLabel={t("DG.Inspector.stroke")} testIdSuffix="stroke"
                               disabled={strokeDisabled}
                               onColorChange={(color) => handlePointStrokeColorChange(color)}
-                              swatchBackgroundColor={displayItemDescription.pointStrokeColor}/>
+                              swatchBackgroundColor={displayItemDescription.pointStrokeColor}
+                              sameAsFill={sameAsFillInBorderPicker ? {
+                                color: displayItemDescription.pointColor,
+                                isSelected: displayItemDescription.pointStrokeSameAsFill,
+                                label: t("DG.Inspector.strokeSameAsFill"),  // "Border color same as fill" (Mike 12/29)
+                                onSelect: () => displayItemDescription.applyModelChange(
+                                  () => displayItemDescription.setPointStrokeSameAsFill(true),
+                                  {
+                                    notify: () => toggleStrokeSameAsFillNotification(tile, true),
+                                    undoStringKey: "DG.Undo.graph.changeStrokeColor",
+                                    redoStringKey: "DG.Redo.graph.changeStrokeColor",
+                                    log: "Changed stroke color"
+                                  }
+                                )
+                              } : undefined}/>
           </div>
         </div>
+        <If condition={!sameAsFillInBorderPicker}>
         <PaletteCheckbox
           data-testid="stroke-same-as-fill-checkbox"
           isDisabled={optionsDisabled}
@@ -201,6 +227,7 @@ export const DisplayItemFormatControl = observer(function DisplayItemFormatContr
         >
           {t("DG.Inspector.strokeSameAsFill")}
         </PaletteCheckbox>
+        </If>
       </PaletteSection>
 
       <If condition={!!(onBackgroundTransparencyChange && onBackgroundColorChange)}>

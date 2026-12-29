@@ -25,6 +25,9 @@ import {MapGridSlider} from "./map-grid-slider"
 
 import "leaflet/dist/leaflet.css"
 import "./map.scss"
+
+const kShowMapGridSlider = false  // PROTOTYPE (Mike 12/29)
+
 interface IProps {
   setMapRef: (ref: HTMLDivElement | null) => void
   rendererArray: PointRendererArray
@@ -128,7 +131,9 @@ export const CodapMap = observer(function CodapMap({
   }, [layout, mapRef])
 
   const renderSliderIfAppropriate = useCallback(() => {
-    if (mapModel.layers.some(layer => isMapPointLayerModel(layer) && layer.gridModel.isVisible)) {
+    // PROTOTYPE (Mike 12/29): no grid-size slider on the map; it is the Grid Size slider in the Layers palette
+    // (src/prototype/grid-size-slider.tsx)
+    if (kShowMapGridSlider && mapModel.layers.some(layer => isMapPointLayerModel(layer) && layer.gridModel.isVisible)) {
       return <MapGridSlider mapModel={mapModel} mapRef={mapRef}/>
     }
   }, [mapModel, mapRef])

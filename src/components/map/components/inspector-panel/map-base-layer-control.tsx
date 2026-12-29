@@ -58,22 +58,27 @@ export const MapBaseLayerControl = observer(function MapBaseLayerControl(
       >
         {t('V3.map.inspector.base')}
       </PaletteCheckbox>
-      <div className="map-base-segmented" role="group" aria-label={t('V3.map.inspector.baseMapType')}>
+      {/* PROTOTYPE (spec 12/28): the map type is disabled while the base map is hidden (the map is blank) */}
+      <div className={clsx("map-base-segmented", { disabled: !mapModel.baseMapLayerIsVisible })} role="group"
+        aria-label={t('V3.map.inspector.baseMapType')}>
         <button type="button" data-testid={`map-layers-base-oceans`}
           className={classNameForSegment('oceans')}
           aria-pressed={mapModel.baseMapLayerName === 'oceans'}
+          disabled={!mapModel.baseMapLayerIsVisible}
           onClick={()=>{ changeBaseMapLayer('oceans') }}>
           {t('V3.map.inspector.oceans')}
         </button>
         <button type="button" data-testid={`map-layers-base-topo`}
           className={classNameForSegment('topo')}
           aria-pressed={mapModel.baseMapLayerName === 'topo'}
+          disabled={!mapModel.baseMapLayerIsVisible}
           onClick={()=>{ changeBaseMapLayer('topo') }}>
           {t('V3.map.inspector.topo')}
         </button>
         <button type="button" data-testid={`map-layers-base-streets`}
           className={classNameForSegment('streets')}
           aria-pressed={mapModel.baseMapLayerName === 'streets'}
+          disabled={!mapModel.baseMapLayerIsVisible}
           onClick={()=>{ changeBaseMapLayer('streets') }}>
           {t('V3.map.inspector.streets')}
         </button>

@@ -1,5 +1,7 @@
 // must come first, before any dependency can call a built-in the browser lacks
 import "./utilities/polyfills"
+// PROTOTYPE (layers palette): must run before CODAP reads the URL -- opens the Roller Coasters document
+import "./prototype/layers-palette-prototype"
 // https://github.com/welldone-software/why-did-you-render#options
 // uncomment the line below to enable why-did-you-render (for development only)
 // import "../why-did-you-render"

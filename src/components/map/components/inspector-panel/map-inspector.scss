@@ -16,8 +16,105 @@
   border-radius: 2px;
 }
 
+// PROTOTYPE (Mike 12/29): the list's corners match its button's 4 (CODAP's popovers 3)
+.react-aria-Popover.hot-spot-color-ramp-popover {
+  border-radius: 4px;
+}
+
 .hot-spot-color-ramp-popover .react-aria-ListBoxItem {
   @include color-ramp-option;
+
+}
+// PROTOTYPE: the selected option in Medium, the palette's bolder text, not CODAP's bold 700 (Mike 12/29). Selector
+// outranks CODAP's .react-aria-Popover .react-aria-ListBox .react-aria-ListBoxItem[data-selected] (inspector-panel.scss).
+.react-aria-Popover.hot-spot-color-ramp-popover .react-aria-ListBox .react-aria-ListBoxItem[data-selected] {
+  font-weight: 500;
+}
+
+// PROTOTYPE: CODAP's checkbox design (Mike, 12/28), ported from the Intro Screens prototype's modal-checkbox
+// (CODAPIntroScreens src/prototype/intro-dialog/_modal-chrome.scss, from Checkbox.svg and its states chart), here
+// on the palettes' react-aria Checkbox (palette-checkbox.tsx). In a 24px box: an 18px square, a 1.5px #006c8e border
+// with 2px corners, white, or #bbefff with the svg's #006c8e check when checked. The svg's "Outer Hover Select State",
+// a 22px #d3f4ff square with 4px corners, shows only on hover, press and keyboard focus (anywhere on the row: the
+// whole label is the target); keyboard focus adds a 2px #0957d0 ring around it. Disabled: the row at 35%.
+// Scoped to the map's inspector so the other tiles' palettes keep CODAP's checkbox (inspector-panel.scss).
+$map-checkbox-check: "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E" +
+  "%3Cpolygon fill='%23006C8E' points='10.6 16.2 17.65 9.15 16.25 7.75 10.6 13.4 7.75 10.55 6.35 11.95'/%3E%3C/svg%3E";
+
+.inspector-panel.map.data-display .codap-inspector-palette .react-aria-Checkbox {
+  margin-left: 0;                                       // CODAP's 8px; the row's container sets the inset (spec)
+  padding: 0;                                           // CODAP's 2px top/bottom; the rows are 24px (spec)
+
+  .checkbox-indicator {
+    background-clip: content-box;                       // the highlight: 1px in, 22px, 4px corners
+    background-color: transparent;
+    border: 0;
+    border-radius: 5px;
+    box-sizing: border-box;
+    display: block;
+    flex-shrink: 0;
+    height: 24px;
+    padding: 1px;
+    position: relative;
+    width: 24px;
+
+    // the 18px box
+    &::before {
+      background-color: white;
+      border: 1.5px solid vars.$accent;                 // #006c8e
+      border-radius: 2px;
+      box-sizing: border-box;
+      content: "";
+      inset: 3px;
+      position: absolute;
+    }
+  }
+
+  &[data-selected] .checkbox-indicator {
+    background-color: transparent;                      // CODAP's checked fill moves into the box (below)
+
+    &::before {
+      background-color: vars.$accent-light-3;           // #bbefff
+    }
+    // the svg's check, replacing CODAP's rotated-border check
+    &::after {
+      background: url($map-checkbox-check) center / 24px 24px no-repeat;
+      border: 0;
+      content: "";
+      height: auto;
+      inset: 0;
+      position: absolute;
+      transform: none;
+      width: auto;
+    }
+  }
+
+  &[data-hovered], &[data-pressed], &[data-focus-visible] {
+    .checkbox-indicator {
+      background-color: vars.$palette-hover-bg;         // #d3f4ff, the svg's outer highlight
+    }
+  }
+  &[data-focus-visible] .checkbox-indicator {
+    outline: 2px solid vars.$focus-outline-color;       // #0957d0, around the highlight
+    outline-offset: -1px;
+  }
+  &[data-disabled] {
+    cursor: not-allowed;
+    opacity: 0.35;
+  }
+}
+
+// PROTOTYPE (Mike 12/29): an open Layers (or other) palette draws above everything else in the map tile.
+// - Inside the map component: Leaflet's panes and controls (z-index 400-1000) share its stacking context, so the
+//   inspector goes above them (a palette opening on the left, over the map).
+// - The tile's resize corners and edges are siblings of the map component, after it in the DOM, and CODAP gives the
+//   component z-index 0 -- so they drew over a palette they overlapped. While a palette is open, the component rises
+//   above them (the corners then sit under the tile's content until the palette closes).
+.inspector-panel.map {
+  z-index: 1001;
+}
+.codap-component.codap-map:has(.inspector-panel .codap-inspector-palette) {
+  z-index: 1;
 }
 
 .inspector-panel.map.data-display {
@@ -25,83 +122,290 @@
     width: 269px;
   }
 
+  // PROTOTYPE: spacing and weights from Mike's redline (12/28): 12px side insets, 24px rows, 10px below the
+  // header, layer dividers 5 / 1px / 5 inset 12; a layer's contents start at its label's column (12 + 24 + 6 = 42).
+  // Medium where the redline's text looks bolder (header, Map, layer names), Regular where it looks normal.
   .codap-inspector-palette {
+    .codap-inspector-palette-header .codap-inspector-palette-header-title {
+      font-weight: 500;                                 // CODAP's bold (700)
+    }
+
     .map-base-control {
       display: flex;
       flex-direction: row;
-      margin: 10px 0;
+      // Mike 12/29: the same size and insets as the layer rows: 43 tall, 12 in from the palette's edges, contents 5
+      // in from the row's edges; it fills from the header to the first layer's rule (was 10 / 24 / 6)
+      height: 43px;                                     // was 24
+      margin: 0 10px;                                   // Mike 12/29: 10 from the palette's edges (tried 2; was 12; before that 10px 0 0)
+      padding: 0 5px;                                   // was 0 12px
       align-items: center;
       font-weight: 500;
 
+      > .react-aria-Checkbox {
+        font-weight: 500;                               // "Map": CODAP's palette checkboxes are Regular
+        margin-right: 8px;                              // at least 8 to the buttons (the redline's gap), however tight
+      }
+
+      // PROTOTYPE: the Map Type Toggle Button spec (Mike, 12/28). Colors are the spec's, sampled and converted from
+      // the screenshots' display profile to sRGB, where they are CODAP's own tokens (except the hover fill).
       .map-base-segmented {
-        display: flex;
-        flex: 1;
-        height: 18px;
-        margin-left: 5px;
-        border: 1px solid vars.$charcoal;
+        box-sizing: border-box;
+        display: inline-grid;
+        flex: 1 1 auto; // Mike 12/29: fills from 8 after "Map" to the right end; the 3 segments share the width
+        grid-auto-columns: 1fr; // equal segments, each as wide as the widest label needs
+        grid-auto-flow: column;
+        height: 24px; // outer, borders included
+        // right end 5 in from the row's edge (254, the carets' line), as before (Mike 12/29)
+        border: 1px solid vars.$accent; // #006c8e
         border-radius: 4px;
+
+        &.disabled {
+          opacity: 0.35; // the spec's disabled colors are exactly the enabled ones at 35% over white
+        }
 
         .map-base-button {
           appearance: none;
-          background-color: vars.$palette-hover-bg;
+          position: relative; // for the focus ring
+          background-color: vars.$palette-hover-bg; // #d3f4ff
           border: none;
-          padding: 0;
+          color: vars.$label-color; // #222222
+          padding: 0 4px; // was 6 (spec); 4 so the control fits a 10px-inset row with 8 after "Map" (Mike 12/29)
           font: inherit;
+          font-size: 14px;
           font-weight: 500;
+          white-space: nowrap;
           cursor: pointer;
           display: flex;
-          flex: 1;
           align-items: center;
           justify-content: center;
-          overflow: hidden;
-          height: 100%;
 
-          &:focus-visible {
-            outline: 2px solid vars.$focus-outline-color;
-            outline-offset: 1px;
+          // the dividers: each segment after the first draws one at its left edge
+          & + .map-base-button {
+            border-left: 1px solid vars.$accent;
           }
-
-          &.oceans {
+          &:first-child {
             border-radius: 3px 0 0 3px;
           }
-          &.streets {
+          &:last-child {
             border-radius: 0 3px 3px 0;
           }
-          &.topo {
-            border-left: 1px solid vars.$charcoal;
-            border-right: 1px solid vars.$charcoal;
-            border-radius: 0;
+
+          &:hover:not(.selected):not(:disabled) {
+            background-color: #bceeff; // the spec's hover fill; not a CODAP token
           }
           &.selected {
-            background-color: vars.$accent-light-2;
-            font-weight: 700;
+            background-color: vars.$accent-light-2; // #a5e3f6; same weight as the other labels (spec)
+          }
+          // keyboard focus shows the hover fill even on the SELECTED segment, as in the spec (Mike 12/29);
+          // after .selected so it wins at equal specificity
+          &:focus-visible {
+            background-color: #bceeff;
+          }
+          &:disabled {
+            cursor: default;
+          }
+
+          // keyboard focus: a 2px ring drawn OVER the segment's edges (its dividers and the control's border),
+          // as in the spec. A ::after so the segment's own fill and text can't cover it.
+          &:focus-visible {
+            outline: none;
+          }
+          &:focus-visible::after {
+            border: 2px solid vars.$focus-outline-color; // #0957d0
+            border-radius: inherit;
+            content: "";
+            inset: -1px;
+            pointer-events: none;
+            position: absolute;
+            z-index: 1; // above the next segment's divider
+          }
+          &:first-child:focus-visible::after {
+            border-radius: 4px 0 0 4px;
+          }
+          &:last-child:focus-visible::after {
+            border-radius: 0 4px 4px 0;
           }
         }
       }
     }
 
     .map-layer-controls {
-      border-top: 1px solid vars.$charcoal-light-2;
-      margin: 10px;
-      padding-top: 10px;
+      border-top: 1px solid #dddddd;                    // the redline's divider (Mike 12/28; was $charcoal-light-2 #bfbfbf)
+      margin: 0 10px;                                   // Mike 12/29: rows and rules 10 from the palette's edges (tried 2; was 12)
+      // Mike 12/29: 44 from rule to rule, the layer's row filling the 43 under its rule (so its hover fill does too):
+      // no padding under the rule, and no margin above the rules after the first (the first keeps 6 under Map)
+      padding-top: 0;                                   // was 4
 
-      > :first-child.react-aria-Checkbox {
+      // the last layer (not :last-child: the palette has an unnamed element after the layers)
+      &:not(:has(~ .map-layer-controls)) {
+        margin-bottom: 0;                               // Mike 12/29: the last row's 43 is room enough (was 10)
+      }
+
+      // the layer's sections line up with the layer's label (42px from the palette's edge), right edges at 12
+      // Rows per the color-button redline (Mike 12/28): the layer's row, 5, a 32px color row, 5, a 32px color
+      // row, 5, a 24px checkbox row indented to 48 (12 + 36), then 12 to the end of the section.
+      > .palette-form {
+        padding: 0 5px 5px 32px;                        // Mike 12/29: 5 under an open section (was 12; tried 7). Was 10px
+                                                        // all round; then 0 0 12 30. Mike 12/29: the layer box
+                                                        // is 10 in; +32 keeps the sections' left edge at 42, and +5 ends
+                                                        // them 15 from the palette's edge, the Map buttons' and carets' line
+
+        > :first-child {
+          margin-top: 5px;                              // 5 below the layer's row (or the section's divider)
+        }
+        // a checkbox after the section's first row ("Border color same as fill"): 5 above, 6 further in
+        > .react-aria-Checkbox:not(:first-child) {
+          margin-left: 6px;
+          margin-top: 5px;
+        }
+      }
+      .palette-row.color-picker-row {
+        height: 32px;                                   // the button's height (was 30)
+        margin: 5px 0 0;                                // was 4px top and bottom
+        padding-right: 0;                               // CODAP's 5px; the color button sits at the 12px inset
+      }
+
+      // PROTOTYPE: the color button per Mike's redline + Color Dropdown States (12/28); colors sampled from the
+      // spec and converted from its display profile to sRGB. 50 x 32: a 22px swatch 5px in from the top, left
+      // and bottom, and a 24px area at the right holding a 10 x 5 arrow (down; up while the panel is open).
+      // Overrides display-item-format-control.scss (and the shared Select button rules it fights with !important).
+      .color-picker-thumb {
+        background-color: vars.$palette-hover-bg;       // #d3f4ff
+        border: 1px solid vars.$accent;                 // #006c8e
+        border-radius: 4px;
+        box-sizing: border-box;
+        gap: 0;
+        height: 32px !important;
+        margin: 0;                                      // CODAP's 2px 1px
+        padding: 0 0 0 4px !important;                  // the swatch 5px from the outer left edge
+        position: relative;
+        width: 50px;
+
+        .color-picker-thumb-swatch {
+          border: 1px solid #757575;                    // the spec's swatch border (not a CODAP token)
+          border-radius: 2px;
+          box-sizing: border-box;
+          height: 22px;
+          width: 22px;
+        }
+
+        // the arrow, centered in the right 24px (outer x 26-50): 10 wide at outer x 33-43, rows 14-19
+        &::after {
+          border-bottom: 0;
+          border-left: 5px solid transparent;
+          border-right: 5px solid transparent;
+          border-top: 5px solid vars.$accent;
+          left: 32px;                                   // from the padding box, inside the 1px border
+          position: absolute;
+          top: 13px;
+        }
+        &.open::after {
+          border-bottom: 5px solid vars.$accent;
+          border-top: 0;
+        }
+
+        &[data-hovered], &[data-focus-visible] {
+          background-color: #bceeff;                    // the spec's hover fill, as on the map type control
+        }
+        &.open:not([data-hovered]) {
+          background-color: vars.$accent-light-2;       // #a5e3f6 while the panel is open (Select)
+        }
+        // keyboard focus: a 2px ring in place of the border
+        &[data-focus-visible] {
+          outline: 2px solid vars.$focus-outline-color; // #0957d0
+          outline-offset: -2px;
+        }
+      }
+
+      > :first-child.react-aria-Checkbox,
+      > .disclosure-row.layer-row > .react-aria-Checkbox {
         font-weight: 500;
-        margin-bottom: 10px;
+        margin-bottom: 0;                               // was 10; the section's first row sets the 5 (redline)
       }
 
       .palette-row {
         font-weight: normal;
 
+        // PROTOTYPE: slider rows per Mike's redline (12/28) + "Point Size Slider" example (12/29): a 24px row,
+        // 5 above; the slider starts 6 after its label and ends at the 12px inset. The thumb is a 20px circle in a
+        // 24px box whose CENTER stops 12 in from each end, so the track's box spans thumb-center to thumb-center.
+        // On it: the 10px band with round caps centered on the two stops and a 1px teal line stop to stop. (The
+        // example's faded end thumbs only mark where the thumb stops; they aren't drawn -- Mike 12/29.)
         &.slider-row {
-          margin-top: 8px;
+          column-gap: 0;                                // CODAP's 10px; the track's margin is the whole gap
+          height: 24px;
+          margin-top: 0;                                // was 8; the slider sets the 5 above (below)
+
+          .react-aria-SliderTrack {
+            &::before {
+              height: 1px;                              // was 2
+            }
+            box-shadow: -5px 0 0 vars.$palette-hover-bg, 5px 0 0 vars.$palette-hover-bg;  // round caps, r 5
+            margin: 0 12px 0 18px;                      // 6 after the label + 12 to the first thumb center
+            min-width: 0;                               // CODAP's 100px pushed Color Binning past the 15px edge (Mike 12/29)
+          }
+          .react-aria-SliderThumb {
+            border-width: 1.5px;                        // was 2
+            // states per Mike's Slider Thumb States (12/29), the color buttons' fills: default and dropped #d3f4ff
+            // (CODAP's), hover #bceeff, pressed ("Select") and while dragging #a5e3f6 (CODAP darkened #d3f4ff 5%
+            // while dragging). The border stays $accent throughout. Cursor stays CODAP's (the track's pointer):
+            // the spec's grab/grabbing hands were tried and reverted (Mike 12/29).
+
+            &[data-hovered] {
+              background-color: #bceeff;                // the spec's hover fill; not a CODAP token
+            }
+            &[data-dragging] {
+              background-color: vars.$accent-light-2;   // #a5e3f6
+            }
+          }
+        }
+      }
+      .react-aria-Slider {
+        margin-top: 5px;
+      }
+
+      // PROTOTYPE: rule (Mike 12/29, revised) -- sliders DIRECTLY next to each other are all the length of the
+      // shortest of them, right-aligned: they start 6 after the widest of THEIR labels. A slider with no slider
+      // neighbor keeps its own length (6 after its own label). Done with a grid whose first column is the widest
+      // grouped label (max-content), shared into each grouped slider row by subgrid, so it re-measures itself
+      // (translations, font load); every other row spans both columns and lays out as before.
+      // LIMIT: two separate groups in ONE section would share a column. No section has that today.
+      $grouped: "> .react-aria-Slider:has(+ .react-aria-Slider), > .react-aria-Slider + .react-aria-Slider";
+      // Not while the section is collapsed (Mike 12/29): the grouped sliders' display: grid outranked the collapse's
+      // display: none, leaving Resolution and Opacity invisible but still in the Tab order.
+      > .palette-form:has(> .react-aria-Slider + .react-aria-Slider):not(:has(> .disclosure-row[data-expanded="false"])) {
+        display: grid;
+        grid-template-columns: max-content 1fr;
+
+        > * {
+          grid-column: 1 / -1;
+        }
+        #{$grouped} {
+          display: grid;
+          grid-template-columns: subgrid;
+
+          > * {
+            grid-column: 1 / -1;                        // the slider row, and any readout below it
+          }
+          > .slider-row {
+            align-items: center;                        // as the flex row did
+            display: grid;
+            grid-template-columns: subgrid;
+          }
         }
       }
 
+      // no line under the layer's own row: the redline goes straight from "States" to Fill Color (Mike 12/28)
+      > .react-aria-Checkbox + .palette-form,
+      > .disclosure-row + .palette-form {
+        border-top: 0;
+      }
       > .palette-form {
-        border-top: 1px solid vars.$charcoal-light-5;
+        border-top: 1px solid #dddddd;                  // Mike 12/29: matches the layer rules (was $charcoal-light-5 #e9e9e9)
 
-        > :first-child.react-aria-Checkbox {
+
+        > :first-child.react-aria-Checkbox,
+        > .disclosure-row > .react-aria-Checkbox {
           font-weight: 500;
         }
 
@@ -111,26 +415,310 @@
       }
 
       .map-hot-spot-controls {
-        .slider-readout {
-          text-align: right;
-          font-size: 12px;
-          color: vars.$charcoal;
+        // PROTOTYPE (Mike 12/29): the readout under a slider (Color Binning's "Continuous" / "N classes") in the
+        // labels' regular text (14px 400, their color; CODAP had 12px $charcoal), centered under the slider. The
+        // slider becomes a 2-column grid (label | track) so the readout can sit in the track's column with the
+        // track's margins: its center is then the track's center. Sliders already grouped by the
+        // shortest-slider rule share that column through subgrid, so this works there too.
+        .react-aria-Slider:has(> .slider-readout) {
+          display: grid;
+          grid-template-columns: max-content 1fr;
+
+          > .slider-row {
+            align-items: center;                        // as the flex row did
+            display: grid;
+            grid-column: 1 / -1;
+            grid-template-columns: subgrid;
+          }
+          > .slider-readout {
+            color: inherit;
+            font-size: 14px;                              // the labels' size (Mike 12/29: tried 12, kept 14)
+            grid-column: 2;
+            margin: -4px 12px -3px 18px;                 // the track's sides; top -4: closer to the slider; bottom -3: a descender would end 5
+                                                          // above the rule, the baseline 8 (Mike 12/29; trimming to the letters was tried, reverted)
+            text-align: center;
+          }
         }
 
         .color-ramp-row {
           justify-content: space-between;
           height: auto;
-          margin-top: 8px;
+          margin-top: 5px;                              // Mike 12/29: 5 below Opacity, like every other row (was 8)
 
           .react-aria-Button {
             min-width: 140px;
+            gap: 7px;                                   // Mike 12/29: 7 from the ramp name to the arrow, as after it (was 4)
+            // PROTOTYPE (Mike 12/29): border, radii and caret as on the color buttons
+            border-color: vars.$accent;                 // was $charcoal
+            border-radius: 4px;                         // was 3
+            // fills as on the color buttons (CODAP's #d3f4ff at rest is unchanged): hover and keyboard focus
+            // #bceeff (CODAP's hover was $accent-light-3 #bbefff, and its border already turned $accent), open
+            // #a5e3f6 unless hovered; keyboard focus a 2px #0957d0 ring inside the edge (CODAP's sat 2px outside)
+            &[data-hovered], &[data-focus-visible] {
+              background: #bceeff;                      // the spec's hover fill; not a CODAP token
+            }
+            &[aria-expanded="true"]:not([data-hovered]) {
+              background: vars.$accent-light-2;         // #a5e3f6
+            }
+            &[data-focus-visible] {
+              outline: 2px solid vars.$focus-outline-color;
+              outline-offset: -2px;
+            }
+
+            .select-arrow {
+              // the "▾" glyph is replaced by the color buttons' 10 x 5 triangle (still flips when open)
+              border-left: 5px solid transparent;
+              border-right: 5px solid transparent;
+              border-top: 5px solid vars.$accent;
+              font-size: 0;
+              height: 0;
+              transition: none;                         // flips instantly, as the color buttons' caret does (Mike 12/29)
+              transform: translateY(0.5px);             // Dropdown Arrow ICON spec: y 10-15 in a 24 box, 0.5px below true center
+              width: 0;
+            }
+            &[aria-expanded="true"] .select-arrow {
+              transform: translateY(-0.5px) rotate(180deg);  // the spec turned 180deg: y 9-14
+            }
           }
 
           .react-aria-SelectValue {
             @include color-ramp-option;
+            font-weight: 500;                           // Mike 12/29: the ramp name in the button is medium (was 400)
           }
         }
       }
     }
+  }
+}
+
+// PROTOTYPE (Mike 12/29): expand/collapse rows for layers and sections (src/prototype/layer-disclosure.tsx). The whole
+// row is the target, except the checkbox square: the disclosure <button> is stretched over the row by its ::before,
+// and the checkbox square is raised above it (the rest of the checkbox's label lets clicks through to the button).
+// The caret sits at the right end, in the dropdown carets' column (its right edge 7 in from the row's right edge), so
+// the redline's left edges don't move. Hover #d3f4ff ($palette-hover-bg) and pressed #a5e3f6 ($accent-light-2) across
+// the row; hovering the checkbox square shows only the checkbox's own highlight. Keyboard focus: hover fill + a 2px
+// #0957d0 ring inside the row. A collapsed row hides everything after it in its layer or section.
+.inspector-panel.map.data-display .codap-inspector-palette {
+  .disclosure-row {
+    align-items: center;
+    border-radius: 4px;
+    display: flex;
+    min-height: 24px;
+    position: relative;
+
+    &.layer-row {
+      border-radius: 0;                                 // the hover fill meets the rules square
+      min-height: 43px;                                 // Mike 12/29: fills rule to rule (44 = 1px rule + 43)
+
+      // Mike 12/29: the row sits 12 in from the palette's edges (as before); its contents sit 5 in from the row's
+      // edges: the checkbox's 24px box 5 from the left, the caret's 24px box 5 from the right
+      padding: 0 5px;
+      .disclosure-toggle::before {
+        border-radius: 0;                               // the focus ring too
+      }
+      // Mike 12/29: the layer-type icon sits 3 after the checkbox's 24px box (the checkbox's 6px gap, less 3); the
+      // name keeps its 6 after the icon, as section labels sit 6 after their checkbox box. Names then start at 72,
+      // the section labels' column.
+      > .react-aria-Checkbox > .layer-type-icon {
+        margin-left: -3px;
+      }
+
+      // Mike 12/29: the layer carets sit in a 24px circle, so they read as a level above the section carets. In the
+      // dropdown buttons' language: #d3f4ff fill, no outline (Mike), the same caret. Mike: the circle stays the
+      // row's hover color (#d3f4ff) when the row is hovered or focused; #a5e3f6 while pressed, like the row.
+      // The toggle is the circle (24 x 24, not stretched); its ::before still covers the whole row.
+      .disclosure-toggle {
+        align-self: center;
+        background-color: vars.$palette-hover-bg;       // #d3f4ff
+        border-radius: 50%;
+        height: 24px;
+      }
+      .disclosure-toggle:active {
+        background-color: vars.$accent-light-2;         // #a5e3f6
+      }
+    }
+
+    &.expandable {
+      > .react-aria-Checkbox {
+        pointer-events: none;
+        position: relative;
+        z-index: 1;
+
+        .checkbox-indicator {
+          pointer-events: auto;
+        }
+      }
+      &:hover:not(:has(.checkbox-indicator:hover)),
+      &:has(.disclosure-toggle:focus-visible) {
+        background-color: vars.$palette-hover-bg;       // #d3f4ff
+      }
+      // the same :not() guard as the hover rule, so pressed outranks hover (without it, hover won and pressed never showed)
+      &:has(.disclosure-toggle:active):not(:has(.checkbox-indicator:hover)) {
+        background-color: vars.$accent-light-2;         // #a5e3f6
+      }
+    }
+  }
+
+  .disclosure-toggle {
+    align-items: center;
+    align-self: stretch;
+    appearance: none;
+    background: none;
+    border: 0;
+    cursor: pointer;
+    display: flex;
+    flex: none;
+    justify-content: center;
+    margin-left: auto;
+    padding: 0;
+    width: 24px;
+
+    &::before {                                         // the row-wide target
+      border-radius: 4px;
+      content: "";
+      inset: 0;
+      position: absolute;
+    }
+    &:focus-visible {
+      outline: none;
+
+      &::before {
+        outline: 2px solid vars.$focus-outline-color;   // #0957d0
+        outline-offset: -2px;
+      }
+    }
+  }
+
+  // Mike 12/29: an unchecked layer disables everything under its row (inert, set in layer-disclosure.tsx), drawn at
+  // CODAP's disabled 35%. Controls CODAP already shows disabled inside it stay at 35%, not 35% of 35%.
+  .map-layer-controls[data-layer-disabled] > :not(.disclosure-row) {
+    opacity: 0.35;
+
+    [data-disabled], .disabled {
+      opacity: 1;
+    }
+  }
+
+  // the dropdowns' 10 x 5 triangle: pointing right when collapsed, down when open; flips instantly
+  .disclosure-caret {
+    border-bottom: 5px solid transparent;
+    border-left: 5px solid vars.$accent;
+    border-top: 5px solid transparent;
+    height: 0;
+    transform: translateX(0.5px);   // Dropdown Arrow ICON spec turned 90deg: x 10-15 in the 24 box, 0.5px right of center
+    width: 0;
+  }
+  .disclosure-row[data-expanded="true"] .disclosure-caret {
+    border-bottom: 0;
+    border-left: 5px solid transparent;
+    border-right: 5px solid transparent;
+    border-top: 5px solid vars.$accent;
+    transform: translateY(0.5px);   // Dropdown Arrow ICON spec: y 10-15 in a 24 box, 0.5px below center
+  }
+
+  // the OPEN layer gets a pale teal behind everything in it (Mike 12/29, brief item 2), so you can see which layer
+  // you're working in. #f0fbff: the hue of $palette-hover-bg #d3f4ff, much lighter, so the hover fill and the controls'
+  // #d3f4ff fills still show against it. Not a CODAP token.
+  .map-layer-controls:has(> .layer-row[data-expanded="true"]) {
+    background-color: #f0fbff;
+
+    > .palette-form {
+      background-color: transparent;                   // CODAP's sections are white
+    }
+  }
+
+  // Mike 12/29: section rows are 32 tall and fill the space between the rules: no 5 above the row, and a collapsed
+  // section has no 12 under it, so its rule sits right beneath the row (33 rule to rule). An open section keeps its
+  // 12 under the contents. Sections with no disclosure (Connecting Lines) get the same 32px row.
+  .map-layer-controls > .palette-form {
+    transition: padding-bottom 150ms ease-out;
+
+    @media (prefers-reduced-motion: reduce) {
+      transition: none;
+    }
+    > .disclosure-row.section-row,
+    > .react-aria-Checkbox:only-child {
+      margin-top: 0;
+      min-height: 32px;
+    }
+    // Mike 12/29: the section rows' fill spans the layer's full width, rule edge to rule edge (contents don't move),
+    // with square corners. ("Just to see"; the indented version was margin-left -5 / padding-left 5 -- bak18.)
+    > .disclosure-row.section-row {
+      border-radius: 0;
+      margin-left: -32px;                               // the section's 32 left padding
+      margin-right: -5px;                               // and its 5 right padding
+      padding: 0 5px 0 32px;
+
+      .disclosure-toggle::before {
+        border-radius: 0;                               // the focus ring too
+      }
+    }
+    &:has(> .disclosure-row.section-row[data-expanded="false"]),
+    &:has(> .react-aria-Checkbox:only-child) {
+      padding-bottom: 0;
+    }
+  }
+
+  // Mike 12/29: a legend's category color list scrolls once it has 3+ rows (it shows 2.5), and its scrollbar is an
+  // overlay (it takes no width) that painted over the color buttons. While it scrolls, the rows end 19 short of the
+  // list's right edge: the scrollbar's 14 (measured: Chrome's thin overlay track while hovered/scrolling) + 5.
+  // Then the list reaches 5 further right (Mike 12/29), into the section's right padding, so the scrollbar sits at
+  // the rows' 259 edge and the buttons end at 240.
+  .cat-color-setting:has(> .cat-color-picker:nth-child(3)) {
+    margin-right: -5px;
+    padding-right: 19px;
+    // Mike 12/29: a rule above and below the scrolling area, the list's width (42..259); the scrollbar runs between
+    border-bottom: 1px solid #dddddd;
+    border-top: 1px solid #dddddd;
+
+    // first in its section (a boundary layer's key, right under the layer's row): its top rule sits right under the
+    // row, no 5 between (Mike 12/29)
+    &:first-child {
+      margin-top: 0;
+    }
+  }
+
+  // collapsed: hide the rest of the layer, or of the section -- with a 150ms slide (Mike 12/29). Each hidden piece
+  // shrinks to nothing (height, vertical margins and padding, its top rule) and fades; opening runs it in reverse
+  // from @starting-style. Height animates to and from "auto" through interpolate-size (Chrome 129+, so Chromebooks);
+  // display flips at the end of a close / start of an open (allow-discrete). The caret itself still flips instantly.
+  // overflow: clip keeps the shrinking content inside its box; the clip margin leaves room for focus rings.
+  // Off for anyone whose system asks for reduced motion.
+  .map-layer-controls,
+  .palette-form {
+    interpolate-size: allow-keywords;
+  }
+  .map-layer-controls > :not(.disclosure-row),
+  .palette-form:has(> .disclosure-row) > :not(.disclosure-row) {
+    overflow: clip;
+    overflow-clip-margin: 6px;
+    transition: height 150ms ease-out, margin-top 150ms ease-out, margin-bottom 150ms ease-out,
+      padding-top 150ms ease-out, padding-bottom 150ms ease-out, border-top-width 150ms ease-out,
+      opacity 150ms ease-out, display 150ms allow-discrete;
+
+    @starting-style {
+      border-top-width: 0;
+      height: 0;
+      margin-bottom: 0;
+      margin-top: 0;
+      opacity: 0;
+      padding-bottom: 0;
+      padding-top: 0;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      transition: none;
+    }
+  }
+  .map-layer-controls:has(> .disclosure-row[data-expanded="false"]) > :not(.disclosure-row),
+  .palette-form:has(> .disclosure-row[data-expanded="false"]) > :not(.disclosure-row) {
+    border-top-width: 0;
+    display: none;
+    height: 0;
+    margin-bottom: 0;
+    margin-top: 0;
+    opacity: 0;
+    padding-bottom: 0;
+    padding-top: 0;
   }
 }

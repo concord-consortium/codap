@@ -8,10 +8,14 @@ import { InspectorPalette } from "../../../inspector-panel"
 import { PaletteCheckbox } from "../../../palette-checkbox"
 import { isMapContentModel } from "../../models/map-content-model"
 import { IMapLayerModel, isMapLayerModel } from "../../models/map-layer-model"
-import { IMapPinLayerModel, isMapPinLayerModel } from "../../models/map-pin-layer-model"
+import { isMapPinLayerModel } from "../../models/map-pin-layer-model"
 import { IMapPointLayerModel, isMapPointLayerModel } from "../../models/map-point-layer-model"
+import { isMapPolygonLayerModel } from "../../models/map-polygon-layer-model"
 import { MapHotSpotControl } from "./hot-spot/map-hot-spot-control"
 import { MapBaseLayerControl } from "./map-base-layer-control"
+import { DisclosureRow, LayerDisclosureProvider } from "../../../../prototype/layer-disclosure"
+import { GridSizeSlider } from "../../../../prototype/grid-size-slider"
+import { LayerKind, LayerTypeIcon, LayerTypeText } from "../../../../prototype/layer-type-icon"
 
 import "./map-inspector.scss"
 
@@ -33,6 +37,9 @@ export const MapLayersPalette = observer(function MapLayersPalette(
     const renderGridAndLinesSections = (pointLayer: IMapPointLayerModel) => (
       <>
         <div className="palette-form map-grid-controls">
+          {/* PROTOTYPE (Mike 12/29): Grid is a section with a Grid Size slider (moved here from the map) */}
+          <DisclosureRow layerId={pointLayer.id} sectionKey="grid" checked={pointLayer.gridModel.isVisible}
+            label={t("DG.Inspector.mapGrid")}>
           <PaletteCheckbox data-testid={`map-layers-checkbox-grid-${pointLayer.id}`}
             isSelected={pointLayer.gridModel.isVisible}
             onChange={(checked) => {
@@ -48,6 +55,8 @@ export const MapLayersPalette = observer(function MapLayersPalette(
           >
             {t("DG.Inspector.mapGrid")}
           </PaletteCheckbox>
+          </DisclosureRow>
+          <GridSizeSlider pointLayer={pointLayer}/>
         </div>
         <div className="palette-form map-lines-controls">
           <PaletteCheckbox data-testid={`map-layers-checkbox-lines-${pointLayer.id}`}
@@ -69,28 +78,9 @@ export const MapLayersPalette = observer(function MapLayersPalette(
       </>
     )
 
-    const renderPinLayerControls = (pinLayer: IMapPinLayerModel) => (
-      <div className="palette-form map-pins-controls">
-        <PaletteCheckbox data-testid={`map-layers-checkbox-pins-${pinLayer.id}`}
-          isSelected={pinLayer.pinsAreVisible}
-          onChange={(checked) => {
-            const op = checked ? 'show' : 'hide'
-            pinLayer.applyModelChange(() => {
-              pinLayer.setPinsAreVisible(checked)
-            }, {
-              undoStringKey: `V3.Undo.map.${op}Pins`,
-              redoStringKey: `V3.Redo.map.${op}Pins`,
-              log: logStringifiedObjectMessage("mapAction: %@", {mapAction: `${op}Pins`})
-            })
-          }}
-        >
-          {t("V3.map.inspector.pins")}
-        </PaletteCheckbox>
-      </div>
-    )
-
     const renderOneFormatControl = (layer: IMapLayerModel) => {
-      if (isMapPinLayerModel(layer)) return renderPinLayerControls(layer)
+      // PROTOTYPE (Mike 12/29): no inner "Pins" checkbox; the layer's own checkbox shows/hides its pins
+      if (isMapPinLayerModel(layer)) return null
 
       const mapPointLayerModel = isMapPointLayerModel(layer) ? layer : undefined
       return (
@@ -99,6 +89,7 @@ export const MapLayersPalette = observer(function MapLayersPalette(
             dataConfiguration={layer.dataConfiguration}
             displayItemDescription={layer.displayItemDescription}
             mapPointLayerModel={mapPointLayerModel}
+            sameAsFillInBorderPicker  // PROTOTYPE (Mike 12/29)
           />
           <MapHotSpotControl mapPointLayerModel={mapPointLayerModel}/>
           {mapPointLayerModel && renderGridAndLinesSections(mapPointLayerModel)}
@@ -109,8 +100,14 @@ export const MapLayersPalette = observer(function MapLayersPalette(
     return mapModel.layers.map(layer => {
       if (isMapLayerModel(layer)) {
         const layerLabelId = `map-layer-label-${layer.id}`
+        // PROTOTYPE (Mike 12/29): the layer's kind, shown as an icon before its name (brief item 2)
+        const layerKind: LayerKind | undefined = isMapPointLayerModel(layer) ? "points"
+          : isMapPolygonLayerModel(layer) ? "boundaries" : isMapPinLayerModel(layer) ? "pins" : undefined
+        const layerName = layer.titleCollection?.title ?? t("DG.Inspector.defaultLayerName")
         return (
           <div className="map-layer-controls" key={layer.id} role="group" aria-labelledby={layerLabelId}>
+            <DisclosureRow layerId={layer.id} label={layerKind ? `${layerName}, ${layerKind}` : layerName}
+              hasContent={!isMapPinLayerModel(layer)} contentsDisabled={!layer.isVisible}>
             <PaletteCheckbox
               data-testid={`map-layers-checkbox-layer-${layer.id}`}
               isSelected={layer.isVisible}
@@ -125,10 +122,13 @@ export const MapLayersPalette = observer(function MapLayersPalette(
                 })
               }}
             >
+              {layerKind && <LayerTypeIcon kind={layerKind}/>}
               <span id={layerLabelId}>
-                {layer.titleCollection?.title ?? t("DG.Inspector.defaultLayerName")}
+                {layerName}
+                {layerKind && <LayerTypeText kind={layerKind}/>}
               </span>
             </PaletteCheckbox>
+            </DisclosureRow>
             {renderOneFormatControl(layer)}
           </div>)
       }
@@ -146,7 +146,11 @@ export const MapLayersPalette = observer(function MapLayersPalette(
       tileType="map"
     >
       <MapBaseLayerControl tile={tile}/>
-      {renderLayersFormattingControls()}
+      {/* PROTOTYPE (Mike 12/29): expand/collapse for layers and sections */}
+      <LayerDisclosureProvider tileId={tile?.id ?? ""}
+        layerIds={mapModel.layers.filter(isMapLayerModel).map(layer => layer.id)}>
+        {renderLayersFormattingControls()}
+      </LayerDisclosureProvider>
     </InspectorPalette>
   )
 })

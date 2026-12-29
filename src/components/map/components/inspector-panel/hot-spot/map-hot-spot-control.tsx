@@ -16,6 +16,7 @@ import { HotSpotColorRamp } from "../../../utilities/hot-spot-color-ramps"
 import { MapHotSpotBinningSlider } from "./map-hot-spot-binning-slider"
 import { MapHotSpotColorRampSelect } from "./map-hot-spot-color-ramp-select"
 import { MapHotSpotResolutionSlider } from "./map-hot-spot-resolution-slider"
+import { DisclosureRow } from "../../../../../prototype/layer-disclosure"
 
 // Announce the opacity to screen readers as a percentage (e.g. "75%") rather than a raw fraction
 const kOpacityFormatOptions: Intl.NumberFormatOptions = { style: "percent" }
@@ -126,13 +127,16 @@ export const MapHotSpotControl = observer(function MapHotSpotControl({ mapPointL
 
   return (
     <div className="map-hot-spot-controls palette-form">
-      <PaletteCheckbox
-        data-testid="map-layers-checkbox-hot-spot"
-        isSelected={isVisible}
-        onChange={handleIsVisibleChange}
-      >
-        {t("V3.Inspector.map.hotSpot")}
-      </PaletteCheckbox>
+      <DisclosureRow layerId={mapPointLayerModel.id} sectionKey="hot-spot" checked={isVisible}
+        label={t("V3.Inspector.map.hotSpot")}>
+        <PaletteCheckbox
+          data-testid="map-layers-checkbox-hot-spot"
+          isSelected={isVisible}
+          onChange={handleIsVisibleChange}
+        >
+          {t("V3.Inspector.map.hotSpot")}
+        </PaletteCheckbox>
+      </DisclosureRow>
       <MapHotSpotResolutionSlider mapPointLayerModel={mapPointLayerModel}/>
       <Slider
         minValue={0}

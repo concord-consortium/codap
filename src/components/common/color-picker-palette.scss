@@ -28,8 +28,69 @@ $palette-width: 235px;
   }
 }
 
+// PROTOTYPE (Mike 12/29): swatch states per Mike's "Color Swatch States" spec. The check is the spec's
+// "Color Check ICON" (22 x 22, drawn to the swatch's outer edge, so placed from the border box); white on dark
+// swatches, black on light ones (.light), as CODAP's PNG checks were.
+//   Default: 1px #757575 frame. Hover and keyboard focus (not selected): the Select frame and the check at 50%
+//   (a preview). Select: 2px #2d6a8b frame + the check. Keyboard focus adds CODAP's 2px focus ring, 2 out.
+// #2d6a8b and #757575 are sampled from the spec (not CODAP tokens).
+$swatch-check-white: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 22 22'%3E%3Cpolygon fill='%23ffffff' points='9.36892595 15.6761594 17.3808718 7.66421356 15.9666583 6.25 9.36892595 12.8477323 6.02921356 9.50801993 4.615 10.9222335'/%3E%3C/svg%3E");
+$swatch-check-black: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 22 22'%3E%3Cpolygon fill='%23000000' points='9.36892595 15.6761594 17.3808718 7.66421356 15.9666583 6.25 9.36892595 12.8477323 6.02921356 9.50801993 4.615 10.9222335'/%3E%3C/svg%3E");
+$swatch-check-white-50: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 22 22'%3E%3Cpolygon fill='%23ffffff' fill-opacity='0.5' points='9.36892595 15.6761594 17.3808718 7.66421356 15.9666583 6.25 9.36892595 12.8477323 6.02921356 9.50801993 4.615 10.9222335'/%3E%3C/svg%3E");
+$swatch-check-black-50: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 22 22'%3E%3Cpolygon fill='%23000000' fill-opacity='0.5' points='9.36892595 15.6761594 17.3808718 7.66421356 15.9666583 6.25 9.36892595 12.8477323 6.02921356 9.50801993 4.615 10.9222335'/%3E%3C/svg%3E");
+$swatch-select-frame: #2d6a8b;
+
+@mixin swatch-preview {
+  background-image: $swatch-check-white-50;
+  border: 2px solid rgba($swatch-select-frame, 0.5);    // over the swatch's own color, as the spec's frames show
+
+  &.light {
+    background-image: $swatch-check-black-50;
+  }
+}
+
+%color-swatch-cell {
+  appearance: none;
+  cursor: pointer;
+  font: inherit;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  background-origin: border-box;
+  background-position: 0 0;
+  background-repeat: no-repeat;
+  background-size: 22px 22px;
+  border: solid 1px #757575;                            // the spec's default frame (was $charcoal-dark-1 #545454)
+  border-radius: 2px;
+
+  &[data-focus-visible] {
+    outline: 2px solid vars.$focus-outline-color;
+    outline-offset: 2px;
+  }
+  // React Aria's data-focus-visible decides; the browser's own focus outline (drawn when the panel focuses the
+  // selected swatch on open after a key press) would otherwise cover the Select frame in blue
+  &:focus:not([data-focus-visible]) {
+    outline: none;
+  }
+
+  &:not([data-selected])[data-hovered],
+  &:not([data-selected])[data-focus-visible] {
+    @include swatch-preview;
+  }
+
+  &[data-selected] {
+    background-image: $swatch-check-white;
+    border: 2px solid $swatch-select-frame;             // the spec's Select frame (was 1px #000)
+
+    &.light {
+      background-image: $swatch-check-black;
+    }
+  }
+}
+
 .react-aria-Popover {
   &.color-picker-popover {
+    border-radius: 4px;                                 // PROTOTYPE (Mike 12/29): the color buttons' 4 (CODAP's popovers 3)
     padding: 0;
   }
 }
@@ -53,35 +114,53 @@ $palette-width: 235px;
     .color-swatch-grid {
       display: grid;
       grid-template-columns: repeat(8, 22px);
-      grid-template-rows: repeat(3, 22px);
+      // PROTOTYPE (Mike 12/29): rows only as needed -- the third appears only when there is a custom ("More") color
+      // to hold. CODAP's grid-template-rows: repeat(3, 22px) always kept it, empty or not. Applies to every color panel.
+      grid-auto-rows: 22px;
       gap: 5px;
       width: 100%;
       align-content: start;
 
       .color-swatch-cell {
-        appearance: none;
-        cursor: pointer;
-        font: inherit;
-        width: 22px;
-        height: 22px;
-        padding: 0;
-        border: solid 1px vars.$charcoal-dark-1;
-        border-radius: 2px;
+        @extend %color-swatch-cell;
+      }
+    }
 
-        &[data-focus-visible] {
-          outline: 2px solid vars.$focus-outline-color;
-          outline-offset: 2px;
-        }
+    // PROTOTYPE (Mike 12/29): the map's "Same as fill" option, under the swatch grid and set off from it by a 1px
+    // #dddddd divider (the palette's divider color), the grid's 5px gap on each side of the line: the fill color in a
+    // swatch cell (with the grid's selected check when chosen) and its label, in the palette's 14px regular text.
+    .color-same-as-fill-section {
+      align-self: stretch;
+      border-top: 1px solid #dddddd;
+      margin-top: 5px;
+      padding-top: 5px;
+    }
+    .color-same-as-fill {
+      align-items: center;
+      align-self: stretch;
+      appearance: none;
+      background: none;
+      border: none;
+      border-radius: 4px;
+      color: vars.$label-color;
+      column-gap: 8px;
+      cursor: pointer;
+      display: flex;
+      font: inherit;
+      font-size: 14px;
+      padding: 0;
 
-        &[data-selected] {
-          border: 1px solid #000;
-          background-position: 50% 50%;
-          background-image: url(data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABIAAAASCAYAAABWzo5XAAAAAXNSR0IArs4c6QAAAARnQU1BAACxjwv8YQUAAAAJcEhZcwAADsMAAA7DAcdvqGQAAAAadEVYdFNvZnR3YXJlAFBhaW50Lk5FVCB2My41LjEwMPRyoQAAAMdJREFUOE+tkgsNwzAMRMugEAahEAahEAZhEAqlEAZhEAohEAYh81X2dIm8fKpEspLGvudPOsUYpxE2BIJCroJmEW9qJ+MKaBFhEMNabSy9oIcIPwrB+afvAUFoK4H0tMaQ3XtlrggDhOVVMuT4E5MMG0FBbCEYzjYT7OxLEvIHQLY2zWwQ3D+9luyOQTfKDiFD3iUIfPk8VqrKjgAiSfGFPecrg6HN6m/iBcwiDAo7WiBeawa+Kwh7tZoSCGLMqwlSAzVDhoK+6vH4G0P5wdkAAAAASUVORK5CYII=);
-
-          &.light {
-            background-image: url(data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABIAAAASCAYAAABWzo5XAAAAGXRFWHRTb2Z0d2FyZQBBZG9iZSBJbWFnZVJlYWR5ccllPAAAAIVJREFUeNpiYBhsgJFMffxAXABlN5JruT4Q3wfi/0DsT64h8UD8HmpIPCWG/KemIfOJCUB+Aoacx6EGBZyHBqI+WsDCwuQ9mhxeg2A210Ntfo8klk9sOMijaURm7yc1UP2RNCMbKE9ODK1HM6iegYLkfx8pligC9lCD7KmRof0ZhjQACDAAceovrtpVBRkAAAAASUVORK5CYII=);
-          }
-        }
+      .color-swatch-cell {
+        @extend %color-swatch-cell;
+        flex: none;
+      }
+      &:hover .color-swatch-cell:not([data-selected]),
+      &:focus-visible .color-swatch-cell:not([data-selected]) {
+        @include swatch-preview;                        // as the grid's swatches (it's a button, not a list item)
+      }
+      &:focus-visible {
+        outline: 2px solid vars.$focus-outline-color;
+        outline-offset: 2px;
       }
     }
 
@@ -91,8 +170,10 @@ $palette-width: 235px;
       align-items: center;
       width: 100%;
       height: 24px;
-      margin-top: 5px;
-      margin-bottom: 12px;
+      margin-top: 10px;                                 // PROTOTYPE (Mike 12/29): was 5; 10 above More in every panel
+      // PROTOTYPE (Mike 12/29): was margin-bottom 12, which with the palette's 12 padding left 24 under More; now the
+      // padding alone gives 12 from More to the panel's inside edge. The 12 moved to the expanded picker (below).
+      margin-bottom: 0;
     }
   }
 
@@ -101,6 +182,7 @@ $palette-width: 235px;
   }
 
   .color-picker-container {
+    margin-top: 12px;                                   // PROTOTYPE: the footer's old margin-bottom, so More..picker is unchanged
     width: 100%;
 
     .color-picker {
