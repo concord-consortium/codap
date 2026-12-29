@@ -114,10 +114,12 @@ $intro-pointer-reach: vars.$palette-pointer-size - 1px; // 9px
     align-items: center;
     border-bottom: 1px solid chrome.$modal-rule;  // #ddd, CODAP's menu separators (Mike, 12/23; was $charcoal-light-4)
     display: flex;
-    gap: 30px;  // at least this from logo to tagline to buttons (Mike, 12/23; was 16px, then 20px)
+    // at least this from logo to tagline to buttons (Mike, 12/23: 30px; was 16px, then 20px). 12/28: briefly 20px,
+    // until the tagline broke after "visualize"; with "Open/Import a document…" it measures 38.5px a side.
+    gap: 30px;
     justify-content: space-between; // the tagline centered between the logo and the buttons (Mike, 12/23)
     // The rule runs from 20px in on the left to 20px in on the right: the body's 10px padding + this 10px margin.
-    // The logo sits 20px from the dialog's left edge and 20px below the header, and the "Open a document…" button
+    // The logo sits 20px from the dialog's left edge and 20px below the header, and the "Open/Import a document…" button
     // 20px from its right edge, both lined up with the rule's ends (Mike, 12/23; was padding 16px 20px, which put
     // the logo 30px in and 26px down and the button 30px in).
     margin: 0 10px;
@@ -175,7 +177,7 @@ $intro-pointer-reach: vars.$palette-pointer-size - 1px; // 9px
     gap: 12px;
   }
 
-  // CODAP's own v3 button looks (theme.ts): "New document" = v3Default, "Open a document…" = v3Clear, with CODAP's
+  // CODAP's own v3 button looks (theme.ts): "New document" = v3Default, "Open/Import a document…" = v3Clear, with CODAP's
   // dialog text-button rule on top (codap-modal-v3.scss): #006c8e border, weight 500, 15px side padding.
   // Only the size differs (44px tall, 16px text, per the a11y floor; CODAP's is 14px text, 5px vertical padding).
   // Keyboard focus shows the hover look plus CODAP's focus ring.
@@ -454,7 +456,7 @@ $intro-pointer-reach: vars.$palette-pointer-size - 1px; // 9px
     width: max-content; // as wide as the longest category name, which stays on one line
   }
 
-  // Category tabs use the "Open a document…" button's fills (Mike, 12/18) but NO border: white,
+  // Category tabs use the "Open/Import a document…" button's fills (Mike, 12/18) but NO border: white,
   // #d3f4ff on hover/focus, #a5e3f6 pressed. The selected tab keeps the light-blue v3Default fill.
   .intro-dialog-tab {
     align-items: center;
@@ -584,7 +586,7 @@ $intro-pointer-reach: vars.$palette-pointer-size - 1px; // 9px
     text-align: left;
     width: 100%;
 
-    // working cards have the "Open a document…" button's states (Mike, 12/18): white with a #006c8e border,
+    // working cards have the "Open/Import a document…" button's states (Mike, 12/18): white with a #006c8e border,
     // #d3f4ff on hover/focus, #a5e3f6 pressed, plus the focus ring
     // the "See more" card is a link (opens a new tab) but looks and behaves like the other cards
     &:is(a) {
@@ -682,8 +684,20 @@ $intro-pointer-reach: vars.$palette-pointer-size - 1px; // 9px
     list-style: none;
   }
 
+  // the providers ("This computer", Google Drive) have no image: as tall as their text, at least 72px. The example
+  // cards' fixed height (the image + 26px, 12/25) made them 100px tall (fixed 12/27)
   .intro-dialog-card.provider {
+    height: auto;
     min-height: 72px;
+
+    // the Open/Import dialog's first card, focused when it opens: no ring and no focus fill until a key is pressed,
+    // as "New document" in the Welcome dialog (12/21). A real mouse hover still shows the hover fill.
+    &[data-hide-focus-ring]:focus-visible {
+      outline: none;
+      &:not(:hover) {
+        background-color: white;
+      }
+    }
   }
 
   .intro-dialog-drop-hint {
@@ -695,7 +709,7 @@ $intro-pointer-reach: vars.$palette-pointer-size - 1px; // 9px
     display: none;
   }
 
-  // Back (the "Open a document" view's footer), with CODAP's chevron turned to point left
+  // Back (the "Open/Import a document" view's footer), with CODAP's chevron turned to point left
   .intro-dialog-action.back {
     @include chrome.modal-button-leading-chevron;
     margin-left: auto; // on the right even when alone, like the Libraries Back (Mike, 12/24)
@@ -711,6 +725,398 @@ $intro-pointer-reach: vars.$palette-pointer-size - 1px; // 9px
     // 12px from the palette's bottom to this rule, the same as from the rule above to the palette's top: the body's 10px
     // bottom padding (dataset-info-modal.scss's unscoped `padding: 10px !important`) + 2px (Mike, 12/24; was 12px, 22px)
     margin-top: 2px;
+  }
+
+  // ---- File > Open/Import (open-import-dialog.tsx, Mike 12/27): CODAP's Open and Import Data tabs in the Welcome
+  // dialog's palette layout (tabs on the left, the palette with its header and pointer on the right) ----
+  // 20px from the dialog's edges: 10px here + the body's 10px (dataset-info-modal.scss's unscoped padding). No heading
+  // above the tabs, so they start level with the palette's top.
+  // the tabs sit in row 2, under the palette header's row, as in the Welcome: the first tab is the same distance
+  // below the palette's top edge in both dialogs (Mike, 12/27; was grid-row 1 / 3, level with the palette's top)
+  .intro-dialog-explore.open-import-explore {
+    padding: 10px;
+    padding-bottom: 0; // the palette reaches where the footer's rule was (Mike, 12/28); see .open-import-footer
+
+    // then 22px back up (Mike, 12/27): the first tab 45px below the dialog's header (25px up, then 3px back down)
+    .intro-dialog-nav {
+      margin-top: -22px;
+    }
+  }
+
+  .open-import-panel {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: 12px;
+    min-height: 0;
+    padding: 12px;
+  }
+
+  // "Filter results…" and the URL field: the shared text field
+  .open-import-input {
+    @include chrome.modal-input;
+    flex-shrink: 0;
+    width: 100%;
+  }
+
+  // the example documents: a list in the dialogs' teal border (as the Libraries list), scrolling inside it
+  // the teal frame, and the list scrolling inside it, cropped to its corners (Mike, 12/28; see the mixins)
+  .open-import-list-frame {
+    @include chrome.modal-scroll-frame;
+    flex: 1;
+  }
+  .open-import-list {
+    @include chrome.modal-scroll-list;
+  }
+  .open-import-list-note {
+    color: $intro-text-secondary;
+    padding: 12px;
+  }
+  // a row: the document icon and the name, 44px tall; the tabs' fills (#d3f4ff hover, #bbefff chosen)
+  .open-import-option {
+    align-items: center;
+    cursor: pointer;
+    display: flex;
+    gap: 8px;
+    min-height: $intro-target;
+    padding: 0 12px 0 10px;
+
+    &:hover {
+      background-color: vars.$icon-fill-light;  // #d3f4ff
+    }
+    &.selected {
+      background-color: vars.$accent-light-3;   // #bbefff
+      font-weight: chrome.$modal-weight-emphasis;
+    }
+    // inside the list's edge, which would clip a ring outside the row
+    &:focus-visible {
+      outline: 3px solid vars.$focus-outline-color;
+      outline-offset: -3px;
+    }
+  }
+  .open-import-option-icon {
+    @include chrome.modal-icon;
+  }
+
+  // Google's "G", on the Google Drive tab's Sign in with Google button: its longest side, the height, 21px (Mike, 12/27).
+  // The file paints it 21.5 wide x 22 tall (measured) in a 24px box, so it's scaled evenly by 21/22 about its center,
+  // inside the same 24px box, so it stays lined up with the other icons.
+  .open-import-google-g {
+    transform: scale(calc(21 / 22));
+  }
+
+  // the footer's buttons on the right (the shared footer spreads them to both ends); 69px tall with or without one
+  .intro-dialog-footer.open-import-footer {
+    justify-content: flex-end;
+    // no rule (Mike, 12/28): the palette reaches where it was, 20px above the buttons (the footer's top padding). Up 10px
+    // over the body's bottom padding (dataset-info-modal.scss's unscoped `padding: 10px !important`); the explore
+    // section has none at the bottom. Was 20px from the palette to the rule.
+    margin-top: -10px;
+    min-height: chrome.$modal-footer-padding-top + chrome.$modal-target + chrome.$modal-footer-padding-y; // 20+44+20
+
+    gap: chrome.$modal-button-gap;  // 12px between buttons
+
+    // Cancel and the action, as wide as each other (Mike, 12/28)
+    .intro-dialog-button-group {
+      @include chrome.modal-button-group;
+    }
+
+    // Back on the left, away from Cancel and the action (the shared Back sits on the right when alone)
+    .intro-dialog-action.back {
+      margin-left: 0;
+      margin-right: auto;
+    }
+  }
+
+  // CODAP's dashed drop box ("Drop file here or click here to select a file."), in the dialogs' teal. Local File's is
+  // also the button that opens the file picker: the hover fill on hover and keyboard focus, plus the focus ring
+  .open-import-drop {
+    align-items: center;
+    background-color: white;
+    border: 2px dashed vars.$accent;
+    border-radius: vars.$border-radius-four-corners;
+    color: $intro-text;
+    display: flex;
+    flex: 1;
+    justify-content: center;
+    min-height: 0;
+    padding: 12px;
+    text-align: center;
+
+    &.over, &:is(button):hover, &:is(button):focus-visible {
+      background-color: vars.$icon-fill-light;  // #d3f4ff
+    }
+    &:is(button):focus-visible {
+      @include vars.button-focus-outline;
+    }
+  }
+
+  .open-import-url {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: 12px;
+    min-height: 0;
+  }
+
+  // the message and its buttons centered in the palette, both ways (Mike, 12/28; were at its top left)
+  .open-import-drive {
+    align-items: center;
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: 12px;
+    justify-content: center;
+    text-align: center;
+  }
+  .open-import-drive-buttons {
+    display: flex;
+    gap: 12px;
+  }
+
+  // ---- File > Save (save-dialog.tsx, Mike 12/28): the name field at the top, as Open/Import's URL field ----
+  .save-form {
+    align-items: flex-start;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .save-share-info {
+    @include chrome.modal-checkbox-row;
+    align-items: center;
+    display: flex;
+    gap: 6px;   // the checkbox design's 24px box to its label
+    min-height: $intro-target;
+
+    // CODAP's checkbox design (Mike, 12/28: Checkbox.svg; was the inspector palettes', then the browser's)
+    input[type="checkbox"] {
+      @include chrome.modal-checkbox;
+    }
+  }
+  // a line of text and its button: "Save in: My Drive" with Change folder…, and "Signed in as …" with Sign out
+  .save-drive-row {
+    align-items: center;
+    display: flex;
+    gap: 12px;
+    margin: 0;
+  }
+
+  // ---- File > Share > Get link (share-dialog.tsx, Mike 12/28) ----
+  // the dialog is only as tall as its tallest tab; if a renderer ever lays a tab out taller, the panel scrolls
+  .share-dialog-v3 .open-import-panel {
+    overflow-y: auto;
+  }
+  // the copy toast: centered 12px above the palette's bottom, over its content, for 2 seconds after Copy. White, the
+  // teal border, a shadow; the checkbox's check in teal, then 16px #222 text (Mike, 12/28)
+  .share-dialog-v3.chakra-modal__content {
+    position: relative;   // the toast's frame (the palette and its panel would clip it)
+  }
+  // the wait while sharing is enabled or stopped: the spinner 8px to the left of the prompt, centered with it as one unit
+  .share-wait-busy {
+    align-items: center;
+    display: flex;
+    gap: 8px;
+    justify-content: center;
+  }
+  .share-spinner {
+    flex-shrink: 0;
+    height: 24px;
+    width: 24px;
+    circle {
+      animation: share-spinner-dot 1s linear infinite;
+      fill: vars.$accent;  // #006c8e
+      transform-box: fill-box;
+      transform-origin: center;
+    }
+    // reduced motion: the dots hold still, each at its own step of the fade, so the spinner still shows
+    @media (prefers-reduced-motion: reduce) {
+      circle { animation-play-state: paused; }
+    }
+  }
+  @keyframes share-spinner-dot {
+    from { opacity: 1; transform: scale(1.5); }
+    to { opacity: 0.1; transform: scale(1); }
+  }
+  // placed beside the clicked button by share-dialog.tsx (top/right below Copy, bottom/left above Update)
+  .share-toast-region {
+    pointer-events: none;
+    position: absolute;
+    white-space: nowrap;
+    z-index: 3;  // over the palette (z-index 2, which stays over the tabs)
+  }
+  .share-toast {
+    @include chrome.modal-toast;
+  }
+  .share-toast-error {
+    @include chrome.modal-toast-error;
+  }
+  .share-toast-check {
+    @include chrome.modal-toast-icon;
+  }
+  // the Activity Player options: their 44px rows touch (the panel's 12px gap would add to the 26px around each box)
+  .share-options {
+    display: flex;
+    flex-direction: column;
+  }
+  // Stop sharing and Preview on the left, as a group; Close and the main action on the right
+  // "Preview shared view": a link styled as a button, with the new-tab icon trailing (Mike, 12/28). No underline;
+  // the icon's side gets the leading-icon padding (9px), mirrored. Its arrow moves 1px up and right on hover, focus
+  // and press, as on the other new-tab links.
+  // Update shared view while it uploads: the spinner and "Updating…", at full strength with the busy cursor (Mike,
+  // 12/28: it's working, not unavailable; was the faded disabled look) and no hover or press change. The two labels
+  // share one grid cell, so the button keeps the longer one's width.
+  .share-update[aria-disabled="true"] {
+    cursor: progress;
+    &:hover, &:active {
+      background-color: white;
+    }
+  }
+  .share-update-label {
+    display: inline-grid;
+    > span {
+      grid-area: 1 / 1;
+      &[aria-hidden="true"] { visibility: hidden; }
+    }
+  }
+  .share-update-busy {
+    align-items: center;
+    display: inline-flex;
+    gap: 8px;
+    justify-content: center;  // the spinner and "Updating…" centered in the button (Mike, 12/28)
+    // the button's padding is 9px left (for leading icons), 11px right: 2px more on this side evens it out
+    padding-left: 2px;
+  }
+  .share-preview {
+    padding-left: 11px;
+    padding-right: 9px;
+    text-decoration: none;
+    &:hover, &:focus-visible, &:active {
+      .open-link-icon-arrow { transform: translate(1px, -1px); }
+    }
+  }
+
+  .share-footer-start {
+    display: flex;
+    gap: chrome.$modal-button-gap;
+    margin-right: auto;
+  }
+  // "Shared view: disabled": the dialog's 16px text, the state at 500, as "Signed in as <name>" in the Google Drive
+  // panels (Mike, 12/28; was 18px)
+  .share-off .share-status strong {
+    font-weight: chrome.$modal-weight-emphasis;
+  }
+  // the note under it: 60px narrower than the panel, 30px in from each side (Mike, 12/28: 20px narrower, then another
+  // 20px twice)
+  .share-off p:not(.share-status) {
+    // three lines tall on every tab, Link's (the longest), so "Shared view: disabled" and Enable sharing stay in the
+    // same place on all three (Mike, 12/28); a shorter note leaves its space below it
+    min-height: calc(3 * 1.5em);
+    padding: 0 30px;
+  }
+  // a link or the embed code, and its Copy button
+  .share-url-row {
+    align-items: flex-start;
+    display: flex;
+    gap: chrome.$modal-button-gap;
+    width: 100%;
+
+    .open-import-input {
+      flex: 1;
+      min-width: 0;
+    }
+  }
+  .share-embed {
+    height: auto;   // as tall as the code (share-dialog.tsx sets it), so all of it shows (Mike, 12/28; was 4 lines)
+    line-height: 1.5;
+    overflow: hidden;
+    padding: 10px 12px;
+    resize: none;
+  }
+  // Activity Player's Server URL: the label over its field
+  .share-field {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    width: 100%;
+  }
+  // Facebook and Twitter: 44px targets, 12px apart (the CFM's 32px)
+  .share-social {
+    display: flex;
+    gap: chrome.$modal-button-gap;
+  }
+  .share-social-link {
+    border-radius: 50%;
+    display: block;
+    height: chrome.$modal-target;
+    overflow: hidden;   // the icon's square mask, clipped to a circle (as the CFM's)
+    width: chrome.$modal-target;
+
+    svg {
+      display: block;
+      height: 100%;
+      width: 100%;
+    }
+    &:focus-visible {
+      outline: 2px solid vars.$focus-outline-color;
+      outline-offset: 2px;
+    }
+  }
+
+  // ---- stand-ins for Google's sign-in window and file picker, where Google Drive isn't set up
+  // (fake-google-drive.tsx, Mike 12/28) ----
+  // 20px from the dialog's edges; !important to beat dataset-info-modal.scss's unscoped `padding: 10px !important`
+  .open-import-fake-body {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: 12px;
+    min-height: 0;
+    padding: 20px !important;
+    // none at the bottom: the content reaches where the footer's rule was, 20px above the buttons (Mike, 12/28)
+    padding-bottom: 0 !important;
+
+    // the sign-in window's content centered, as the Google Drive tab's (Mike, 12/28)
+    &.centered {
+      align-items: center;
+      text-align: center;
+
+      .open-import-fake-account {
+        align-items: center;
+        width: auto;
+      }
+    }
+  }
+  // their bodies have no bottom padding, so the footer needs no pull-up: the content ends 20px above the buttons
+  &.open-import-fake .intro-dialog-footer.open-import-footer {
+    margin-top: 0;
+  }
+  .open-import-fake-title {
+    flex: 1;
+    margin: 0;
+  }
+  // the prototype controls' red (#c2185b, 5.9:1 on white; $intro-prototype-red, defined further down)
+  .open-import-fake-note {
+    color: #c2185b;
+  }
+  .open-import-fake-view {
+    font-weight: chrome.$modal-weight-emphasis;
+  }
+  // an account: name over email, in a full-width button
+  .open-import-fake-account {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 0;
+    height: auto;
+    justify-content: center;
+    padding: 8px 12px;
+    width: 100%;
+  }
+  .open-import-fake-account-name {
+    font-weight: chrome.$modal-weight-emphasis;
+  }
+  .open-import-fake-account-email {
+    color: $intro-text-secondary;
+    font-weight: 400;
   }
 
 }
@@ -896,6 +1302,17 @@ body > .picker-dialog-bg {
 // (_modal-chrome.scss), as the Welcome and About dialogs. CFM's own: 34px #8ddaf2 header, 14px title, icon 5px in and
 // 5px to the title, a 24×24 Close with no hover, pressed or focus look. Corners were already 4px.
 // CFM's rules (app.css) start ".modal .modal-content .modal-dialog .modal-dialog-wrapper", so these do too, plus html.
+// a CFM header's icon, drawn as its background image (CFM's way), 24px, 10px in, 8px to the title
+@mixin cfm-header-icon {
+  background-position: chrome.$modal-header-icon-inset center;
+  background-repeat: no-repeat;
+  background-size: chrome.$modal-icon-size chrome.$modal-icon-size;
+  padding-left: 0; // CFM's 34px; the title's own padding clears the icon
+
+  > span {
+    padding-left: chrome.$modal-header-icon-inset + chrome.$modal-icon-size + chrome.$modal-header-icon-gap;
+  }
+}
 html .modal .modal-content .modal-dialog .modal-dialog-wrapper {
   border-radius: chrome.$modal-radius;
 
@@ -909,14 +1326,13 @@ html .modal .modal-content .modal-dialog .modal-dialog-wrapper {
     }
 
     // the icon dialogs: CFM draws the icon as the header's background image, for these five classes only (app.css)
-    &.dialog-open, &.dialog-save, &.dialog-import, &.dialog-rename, &.dialog-share {
-      background-position: chrome.$modal-header-icon-inset center;
-      background-size: chrome.$modal-icon-size chrome.$modal-icon-size;
-      padding-left: 0; // CFM's 34px; the title's own padding clears the icon
-
-      > span {
-        padding-left: chrome.$modal-header-icon-inset + chrome.$modal-icon-size + chrome.$modal-header-icon-gap;
-      }
+    // "Shared View Updated" (Mike, 12/28): the alert after File > Share > Update shared view, marked by
+    // intro-dialog-menu.ts, gets that menu item's icon, set the same way
+    &.dialog-share-update {
+      background-image: url("../../assets/cfm/file-update-shared-view-icon.nosvgr.svg");
+    }
+    &.dialog-open, &.dialog-save, &.dialog-import, &.dialog-rename, &.dialog-share, &.dialog-share-update {
+      @include cfm-header-icon;
     }
 
     .modal-dialog-title-close {
@@ -927,4 +1343,205 @@ html .modal .modal-content .modal-dialog .modal-dialog-wrapper {
       margin: 0 0 0 auto;
     }
   }
+
+  // the confirms' icons (Mike, 12/28), found by the confirmKind the CFM puts in each one's test id
+  // (intro-dialog-menu.ts): Discard shows what asked (File > Close, New, Open/Import, the Welcome's examples); each
+  // Revert shows its menu item's icon
+  $confirm-header-icons: (
+    "discard-changes-close": "file-close-icon",
+    "discard-changes-new": "file-new-icon",
+    "discard-changes-open": "file-open-icon",
+    "discard-changes-example": "file-explore-examples-icon",
+    "revert-to-last-opened": "file-recently-opened-state-icon",
+    "revert-to-shared": "file-shared-view-icon",
+  );
+  @each $kind, $icon in $confirm-header-icons {
+    &:has([data-testid="cfm-dialog-confirm-#{$kind}"]) .modal-dialog-title {
+      @include cfm-header-icon;
+      background-image: url("../../assets/cfm/#{$icon}.nosvgr.svg");
+    }
+  }
+
+  // File > Rename... (Mike, 12/28): our text field and buttons, 20px in from every edge, 20px from the field to the
+  // buttons, no rule; Rename is the main action and, as in a footer, as wide as Cancel. CFM's own: a 14px field 30px
+  // tall, 30px buttons with 14px text, all #bbefff but Cancel, floated right, the box 15px in. CFM's 400px width stays.
+  .rename-dialog {
+    padding: chrome.$modal-edge chrome.$modal-edge 0;
+
+    input {
+      @include chrome.modal-input;
+      box-sizing: border-box;
+      display: block;
+      margin: 0;
+      width: 100%;
+    }
+
+    .buttons {
+      @include chrome.modal-button-group;
+      display: grid;
+      float: none;
+      margin: 0 0 0 auto;
+      padding: chrome.$modal-edge 0;
+      width: fit-content;
+
+      button {
+        @include chrome.modal-button;
+        box-shadow: none;                     // CFM's white ring around its focus outline
+        font-family: inherit;
+        line-height: normal;
+        margin: 0;
+      }
+      button[data-testid="cfm-dialog-rename-confirm-button"] {
+        @include chrome.modal-button-primary;
+        // CFM's own hover and press fills still reach a disabled button; keep it at its rest fill
+        &:disabled:hover, &:disabled:active {
+          background-color: vars.$accent-light-3;   // #bbefff
+        }
+      }
+    }
+  }
+
+  // The confirm and alert boxes (Mike, 12/27): "Are you sure?", and every alert CODAP shows through appState.alert.
+  // Our text and buttons, with a footer like the Welcome and About dialogs'. CFM's own: 14px #000 text at the theme's
+  // weight, 30px buttons with 14px text, all #bbefff, floated right 10px apart, the box 15px in all round.
+  // The widths stay CFM's: 500px confirm, 400px alert.
+  .confirm-dialog, .alert-dialog {
+    padding: 0;
+
+    .confirm-dialog-message, .alert-dialog-message {
+      @include chrome.modal-body-weights;
+      color: chrome.$modal-text;              // #222
+      font-size: chrome.$modal-font-size;     // 16px
+      margin: 0;
+      padding: chrome.$modal-edge;            // 20px all round, the dialogs' side inset
+    }
+
+    // the buttons: no footer rule (Mike, 12/27: a short question doesn't need one; was the dialogs' footer), on the
+    // right, 12px apart, 20px from the sides and bottom, 20px under the message (its own bottom padding)
+    // equal widths, the wider one's own (Mike, 12/28: No as wide as Yes, Yes unchanged; was each its own width
+    // while Cancel sat beside "Discard changes"). The group is only as wide as its buttons (fit-content), on the
+    // right, as Rename's: a full-width grid would stretch both.
+    .buttons {
+      @include chrome.modal-button-group;
+      display: grid;
+      padding: 0 chrome.$modal-edge chrome.$modal-edge;
+      float: none;
+      margin: 0 0 0 auto;
+      width: fit-content;
+
+      button {
+        @include chrome.modal-button;
+        box-shadow: none;                     // CFM's white ring around its focus outline
+        font-family: inherit;
+        line-height: normal;
+        margin: 0;
+      }
+    }
+  }
+  // Yes and an alert's OK are the main action (primary); No stays the default white button, and takes the focus
+  // when the box opens (CFM's choice, the safer answer)
+  .confirm-dialog .buttons button[data-testid="cfm-dialog-confirm-yes-button"],
+  .alert-dialog .buttons button:only-child {
+    @include chrome.modal-button-primary;
+  }
+  // Cancel (or No) before the action, as the Open/Import dialog's footer (Mike, 12/27); the CFM puts Yes first
+  .confirm-dialog .buttons button[data-testid="cfm-dialog-confirm-no-button"] {
+    order: -1;
+  }
+  // "Sign in with Google" (Google Drive's confirm): no message, the button centered, as CFM has it
+  .confirm-dialog.login-to-google-confirm-dialog .buttons {
+    margin: 0 auto;   // centered (the group is only as wide as its one button)
+    padding-top: chrome.$modal-edge;
+  }
+}
+
+// The "Copied … to the clipboard" notice (case table's ruler menu > Copy to Clipboard; Mike, 12/27): CODAP's own
+// Chakra AlertDialog (case-tile-common/copied-cases-alert.tsx), not CFM's, so the same look by hand: our text,
+// footer and primary OK. Chakra's own: 16px text at the theme's 500, 24px padding, a fixed 126px height, a blue
+// (#3182ce) OK with white text. No header: it has no title (adding one would be new wording).
+html .copied-cases-alert-overlay .chakra-modal__content-container .copied-cases-alert-content {
+  border-radius: chrome.$modal-radius;
+  height: auto;  // was 126px, sized for Chakra's padding
+
+  .chakra-modal__body {
+    @include chrome.modal-body-weights;
+    color: chrome.$modal-text;            // #222
+    font-size: chrome.$modal-font-size;   // 16px
+    // 20px all round, as the confirm and alert boxes. !important only to beat CODAP's own leak:
+    // dataset-info-modal.scss sets every .chakra-modal__body to "padding: 10px !important", unscoped.
+    padding: chrome.$modal-edge !important;
+  }
+  // no footer rule, as the confirm and alert boxes (Mike, 12/27): 20px from the sides and bottom
+  .chakra-modal__footer {
+    justify-content: flex-end;
+    padding: 0 chrome.$modal-edge chrome.$modal-edge;
+
+    button {
+      @include chrome.modal-button;
+      @include chrome.modal-button-primary;
+    }
+  }
+}
+
+// File > Make a copy (Mike, 12/28): the menu item says it opens in a new tab, with the new-tab icon at the row's right,
+// 18px like the menu's own icons (CFM's .menu-list-icon), and "(opens in a new tab)" for screen readers (generated
+// content's alt text). The CFM's menu takes a name or content, not both, so the icon is drawn here.
+// Right-aligned on the submenu arrows' center line (Mike, 12/28): their 26px image sits 2px from the row's right edge,
+// so its center is 15px in; the 18px icon's right edge goes 6px in, 4px past the row's 10px padding.
+// Highlighted (hover, keyboard focus, press): its arrow 1px up and 1px right, as on the prototype's new-tab links.
+[data-testid="cfm-menuitem-file-create-copy"] {
+  .menu-item-content {
+    align-items: center;
+    display: flex;
+    flex: 1;
+
+    &::after {
+      background: url("./open-link-icon.svg") center / 18px 18px no-repeat;
+      content: "" / " (opens in a new tab)";
+      flex-shrink: 0;
+      height: 18px;
+      margin: 0 -4px 0 auto;
+      padding-left: 8px;  // at least this from the name
+      background-origin: content-box;
+      box-sizing: content-box;
+      width: 18px;
+    }
+  }
+  &[data-hovered], &[data-focused], &[data-pressed] {
+    .menu-item-content::after {
+      background-image: url("./open-link-icon-raised.svg");
+    }
+  }
+}
+
+// The File menu's submenus (Revert, Share; Mike, 12/28): as wide as their longest label, at least the CFM's 197px.
+// The CFM fixes them at 197px with labels that don't wrap, so longer translations ran past the right edge. (The main
+// menu already sizes to its labels.)
+html .sub-menu .menu-list-container {
+  min-width: 197px;
+  width: max-content;
+}
+
+// the toast in a copy's or shared-view preview's tab (new-tab-toast.tsx): centered in the window, both ways, over CODAP (Mike, 12/28; was 24px
+// above the bottom)
+.new-tab-toast-region {
+  align-items: center;
+  bottom: 0;
+  display: flex;
+  font-family: Roboto, sans-serif;
+  justify-content: center;
+  left: 0;
+  letter-spacing: vars.$letter-spacing;
+  pointer-events: none;
+  position: fixed;
+  right: 0;
+  top: 0;
+  white-space: nowrap;
+  z-index: 1500;  // over CODAP, its menus and its dialogs (Chakra's 1400)
+}
+.new-tab-toast {
+  @include chrome.modal-toast;
+}
+.new-tab-toast-icon {
+  @include chrome.modal-toast-icon;
 }

@@ -14,7 +14,17 @@ const kClaimWaitMs = 500
 // The splash stays up at least this long, counted from when the page started loading (Mike, 12/21). A floor, not a
 // delay: if CODAP takes longer to load, nothing is added. Override with ?splashMin=<seconds>, e.g. ?splashMin=0.
 const kSplashMinSeconds = 2.5
+// A document load (a copy from File > Make a copy, a shared link, a file or url link) shows no Welcome dialog to hand
+// off to, so the splash goes as soon as CODAP is ready, as CODAP's does (Mike, 12/28; it waited out the minimum, then
+// kClaimWaitMs more). The CFM's links are in the hash (#copy=, #shared=, #file=), CODAP's in the query (?url=). Read
+// once, as this module loads: the CFM clears the hash when it opens the document, before CODAP is ready.
+const kIsDocumentLoad = (() => {
+  const hash = new URLSearchParams(window.location.hash.replace(/^#/, ""))
+  const query = new URLSearchParams(window.location.search)
+  return ["copy", "shared", "file"].some(key => hash.has(key)) || query.has("url")
+})()
 function splashMinMs() {
+  if (kIsDocumentLoad) return 0
   const param = new URLSearchParams(window.location.search).get("splashMin")
   const seconds = param != null && param !== "" && isFinite(Number(param)) ? Number(param) : kSplashMinSeconds
   return Math.max(0, seconds) * 1000
@@ -90,8 +100,95 @@ export function requestSplashHide() {
   readyToHide = true
   readyWaiters.splice(0).forEach(resolve => resolve())
   if (!claimed) {
-    fallbackTimer = window.setTimeout(() => { if (!claimed) hideSplashScreen() }, kClaimWaitMs)
+    if (kIsDocumentLoad) {
+      liftCoverWhenDrawn()
+    }
+    else {
+      fallbackTimer = window.setTimeout(() => { if (!claimed) hideSplashScreen() }, kClaimWaitMs)
+    }
   }
+}
+
+// A document link opens under index.html's white cover (.splash-wait). When the document is in, CODAP is still
+// drawing: the menu bar's own menu and the tiles' contents arrive over the next few hundred ms (measured on a copy of
+// Mammals, 12/28). So the cover stays until the page stops changing for kSettleQuietMs (at most kSettleMaxMs), then
+// fades out: one change from white to the finished document. Attribute changes inside SVG don't count: they are the
+// graphs' points easing into place, CODAP's own on-load animation, meant to be seen (~1s of them on Mammals, 12/28).
+// CODAP can be ready before the document has arrived: a url or shared link is downloaded after (Mike, 12/28: cover
+// slow downloads too). So the drawing starts only once the document has arrived (noteDocumentArrived, from
+// handle-cfm-event.ts), the CFM shows a dialog (a failed download's alert, which the cover mustn't hide), or
+// kArrivalMaxMs has passed. The splash's 2s timer (index.html) stops on arrival: only a slow download brings up the
+// splash, never the drawing.
+const kSettleQuietMs = 150
+const kSettleMaxMs = 1500
+const kCoverFadeMs = 150
+const kArrivalMaxMs = 60000
+let documentArrived = false
+let arrivalWaiter: (() => void) | undefined
+
+// handle-cfm-event.ts calls this when an opened document is in place, or failed to open (its error dialog is up)
+export function noteDocumentArrived() {
+  documentArrived = true
+  arrivalWaiter?.()
+}
+
+function whenDocumentArrives(then: () => void) {
+  if (documentArrived) {
+    then()
+    return
+  }
+  let done = false
+  let frame = 0
+  const arrive = () => {
+    if (done) return
+    done = true
+    arrivalWaiter = undefined
+    window.cancelAnimationFrame(frame)
+    window.clearTimeout(maxTimer)
+    then()
+  }
+  arrivalWaiter = arrive
+  const watchForDialog = () => {
+    if (document.querySelector('[data-testid^="cfm-dialog"]')) arrive()
+    else frame = window.requestAnimationFrame(watchForDialog)
+  }
+  watchForDialog()
+  const maxTimer = window.setTimeout(arrive, kArrivalMaxMs)
+}
+
+function liftCoverWhenDrawn() {
+  const splash = getSplash()
+  if (!splash) return
+  whenDocumentArrives(() => settleThenLift(splash))
+}
+
+function settleThenLift(splash: HTMLElement) {
+  splash.classList.add("splash-drawing")
+  let quietTimer: number | undefined
+  const lift = () => {
+    observer.disconnect()
+    window.clearTimeout(quietTimer)
+    window.clearTimeout(maxTimer)
+    const fade = splash.animate([{ opacity: getComputedStyle(splash).opacity }, { opacity: 0 }],
+      { duration: prefersReducedMotion() ? 0 : kCoverFadeMs, fill: "forwards" })
+    fade.finished.catch(() => undefined).then(() => {
+      hideSplashScreen()
+      // the cover's class must not delay CODAP's busy indicator, which reuses the splash
+      splash.classList.remove("splash-wait", "splash-drawing")
+      fade.cancel()
+    })
+  }
+  const restart = () => {
+    window.clearTimeout(quietTimer)
+    quietTimer = window.setTimeout(lift, kSettleQuietMs)
+  }
+  const observer = new MutationObserver(mutations => {
+    if (mutations.some(m => !(m.type === "attributes" && m.target instanceof SVGElement))) restart()
+  })
+  observer.observe(document.getElementById("codap-app-id") ?? document.body,
+    { attributes: true, characterData: true, childList: true, subtree: true })
+  const maxTimer = window.setTimeout(lift, kSettleMaxMs)
+  restart()
 }
 
 // The intro dialog claims the splash, then waits until CODAP is ready to hide it. Resolves to the splash element if

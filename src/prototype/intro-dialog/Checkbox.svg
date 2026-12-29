@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg width="24px" height="24px" viewBox="0 0 24 24" version="1.1" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">
+    <title>Checkbox</title>
+    <g id="Checkbox" stroke="none" fill="none">
+        <rect id="Rectangle" fill-rule="nonzero" x="0" y="0" width="24" height="24"></rect>
+        <rect id="Outer-Hover-Select-State" fill="#FFFFFF" fill-rule="nonzero" x="1" y="1" width="22" height="22" rx="4"></rect>
+        <path d="M5,21 C4.45,21 3.97916667,20.8041667 3.5875,20.4125 C3.19583333,20.0208333 3,19.55 3,19 L3,5 C3,4.45 3.19583333,3.97916667 3.5875,3.5875 C3.97916667,3.19583333 4.45,3 5,3 L19,3 C19.55,3 20.0208333,3.19583333 20.4125,3.5875 C20.8041667,3.97916667 21,4.45 21,5 L21,19 C21,19.55 20.8041667,20.0208333 20.4125,20.4125 C20.0208333,20.8041667 19.55,21 19,21 L5,21 Z" id="Outline" fill="#006C8E" fill-rule="evenodd"></path>
+        <polygon id="Fill" fill="#FFFFFF" fill-rule="evenodd" points="4.5 19.5 19.5 19.5 19.5 4.5 4.5 4.5"></polygon>
+        <polygon id="Check-Mark" fill="#006C8E" fill-rule="evenodd" points="10.6 16.2 17.65 9.15 16.25 7.75 10.6 13.4 7.75 10.55 6.35 11.95"></polygon>
+    </g>
+</svg>

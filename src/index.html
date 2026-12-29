@@ -196,6 +196,31 @@
         from { opacity: 1; }
         to { opacity: 0.15; }
       }
+      /* PROTOTYPE (intro dialog): a document link (the script after the splash) covers the page in plain white instead
+         of the splash (Mike, 12/28). CODAP draws itself in stages that the splash normally hides (the app's gray, then
+         the menu bar's dark teal before its menu arrives, then the tiles filling in); the cover hides them without
+         flashing the splash on a quick load. If the load takes more than 2s, the splash fades in over 200ms. 2s clears
+         a copy's load on the dev server (CODAP ready at 1.33-1.56s) with room to spare. splash-handoff.ts lifts the cover
+         once CODAP has finished drawing. html + .modal: beats intro-dialog.scss's scrim, which loads later */
+      html #splash-screen.modal.splash-wait {
+        animation: splash-wait-scrim 200ms linear 2s forwards;
+        background-color: #fff;
+      }
+      html #splash-screen.splash-wait > * {
+        animation: splash-wait-in 200ms linear 2s forwards;
+        opacity: 0;
+      }
+      /* CODAP is ready, so the document has arrived and the splash isn't needed: its timer stops (splash-handoff.ts) */
+      html #splash-screen.splash-wait.splash-drawing,
+      html #splash-screen.splash-wait.splash-drawing > * {
+        animation-play-state: paused;
+      }
+      @keyframes splash-wait-scrim {
+        to { background-color: rgba(0, 0, 0, 0.48); } /* the splash's scrim, $modal-scrim in _modal-chrome.scss */
+      }
+      @keyframes splash-wait-in {
+        to { opacity: 1; }
+      }
       /* reduced motion: the dots still take turns, but four times slower */
       @media (prefers-reduced-motion: reduce) {
         .splash-spinner { --spin: 6.2s; }
@@ -332,6 +357,19 @@
         </div>
       </div>
     </div>
+    <script>
+      // PROTOTYPE (intro dialog): a document link (a copy from File > Make a copy, a shared, file or url link) opens
+      // under a plain white cover, with the splash only if the load is slow (Mike, 12/28). See .splash-wait above;
+      // splash-handoff.ts lifts it when CODAP has finished drawing. The CFM's links
+      // are in the hash (#copy=, #shared=, #file=), CODAP's in the query (?url=), as splash-handoff.ts reads them.
+      (function() {
+        var hash = new URLSearchParams(window.location.hash.replace(/^#/, ''));
+        var query = new URLSearchParams(window.location.search);
+        if (['copy', 'shared', 'file'].some(function(key) { return hash.has(key); }) || query.has('url')) {
+          document.getElementById('splash-screen').classList.add('splash-wait');
+        }
+      })();
+    </script>
     <div id="codap-app-id"></div>
   </body>
 </html>

@@ -14,7 +14,7 @@ import { persistentState } from "../../models/persistent-state"
 import { uiState } from "../../models/ui-state"
 import { gLocale } from "../../utilities/translation/locale"
 import { t } from "../../utilities/translation/translate"
-import { hasInteractiveApiContext, removeDevUrlParams } from "../../utilities/url-params"
+import { hasInteractiveApiContext } from "../../utilities/url-params"
 import { DEBUG_CFM_LOCAL_STORAGE } from "../debug"
 import { Logger } from "../logger"
 import { handleLogLaraData } from "./cfm-log-utils"
@@ -29,13 +29,15 @@ import LanguageMenuIcon from "../../assets/cfm/language-menu-icon.nosvgr.svg"
 import FileMenuIcon from "../../assets/cfm/file-menu-icon.nosvgr.svg"
 import FileCloseIcon from "../../assets/cfm/file-close-icon.nosvgr.svg"
 import FileGetLinkToSharedViewIcon from "../../assets/cfm/file-get-link-to-shared-view-icon.nosvgr.svg"
-import FileImportIcon from "../../assets/cfm/file-import-icon.nosvgr.svg"
 import FileMakeACopyIcon from "../../assets/cfm/file-make-a-copy-icon.nosvgr.svg"
 import FileNewIcon from "../../assets/cfm/file-new-icon.nosvgr.svg"
 import FileOpenIcon from "../../assets/cfm/file-open-icon.nosvgr.svg"
 // PROTOTYPE (intro dialog): File > "Explore examples…"
 import FileExploreExamplesIcon from "../../assets/cfm/file-explore-examples-icon.nosvgr.svg"
-import { introDialogMenuState } from "../../prototype/intro-dialog/intro-dialog-menu"
+import {
+  canRevertDocument, closeDocument, introDialogMenuState, markShareUpdateAlert, newDocumentInPlace,
+  openImportDialogState, renameDocument, renameExampleDocuments, revertDocument, saveDialogState, shareDialogState
+} from "../../prototype/intro-dialog/intro-dialog-menu"
 import FileRecentlyOpenedStateIcon from "../../assets/cfm/file-recently-opened-state-icon.nosvgr.svg"
 import FileRenameIcon from "../../assets/cfm/file-rename-icon.nosvgr.svg"
 import FileRevertIcon from "../../assets/cfm/file-revert-icon.nosvgr.svg"
@@ -174,46 +176,47 @@ const locales = [
 export function getFileMenuConfig(cfm: CloudFileManager) {
   const hideShare = getPartnerSetting("hideShare")
   return [
-    { name: t('DG.fileMenu.menuItem.newDocument'), action: 'newFileDialog', icon: FileNewIcon },
-    { name: t('DG.fileMenu.menuItem.openDocument'), action: 'openFileDialog', icon: FileOpenIcon },
+    // PROTOTYPE (Mike, 12/27): a blank document in this tab, not the CFM's 'newFileDialog' (a new browser tab)
+    { name: t('DG.fileMenu.menuItem.newDocument'), action: () => newDocumentInPlace(cfm), icon: FileNewIcon },
+    // PROTOTYPE (Mike, 12/27, from content design): one "Open/Import..." item opens the Open/Import dialog in place of
+    // "Open..." (the CFM's Open dialog) and "Import..." (removed below); not translated
+    { name: "Open/Import...", action: () => openImportDialogState.open(), icon: FileOpenIcon },
     // PROTOTYPE (intro dialog): reopens the welcome dialog (Mike, 12/23); not translated
     { name: "Explore examples...", action: () => introDialogMenuState.requestOpen(), icon: FileExploreExamplesIcon },
-    {
-      name: t('DG.fileMenu.menuItem.closeDocument'),
-      action() {
-        cfm.client.closeFileDialog(function() {
-          removeDevUrlParams()
-          appState.setDocument({type: "CODAP"})
-        })
-      },
-      icon: FileCloseIcon
-    },
-    { name: t('DG.fileMenu.menuItem.importFile'), action: 'importDataDialog', icon: FileImportIcon },
+    // PROTOTYPE (Mike, 12/28): our "Discard unsaved changes?" confirm, as New's, in place of the CFM's closeFileDialog
+    { name: t('DG.fileMenu.menuItem.closeDocument'), action: () => closeDocument(cfm), icon: FileCloseIcon },
+    // PROTOTYPE (Mike, 12/28): each item enabled only when it can do something (canRevertDocument), as the CFM's own
+    // items were, with rules that make sense
     {
       name: t('DG.fileMenu.menuItem.revertTo'), icon: FileRevertIcon,
+      enabled: () => canRevertDocument(cfm, "opened") || (!hideShare && canRevertDocument(cfm, "shared")),
       items: [
-        { name: t('DG.fileMenu.menuItem.revertToOpened'), action: 'revertToLastOpenedDialog',
-          icon: FileRecentlyOpenedStateIcon },
+        // PROTOTYPE (Mike, 12/28): our confirms in place of the CFM's revertToLastOpenedDialog/revertToSharedDialog
+        { name: t('DG.fileMenu.menuItem.revertToOpened'), action: () => revertDocument(cfm, "opened"),
+          enabled: () => canRevertDocument(cfm, "opened"), icon: FileRecentlyOpenedStateIcon },
         ...(hideShare
           ? []
-          : [{ name: t('DG.fileMenu.menuItem.revertToShared'), action: 'revertToSharedDialog',
-              icon: FileSharedViewIcon }])
+          : [{ name: t('DG.fileMenu.menuItem.revertToShared'), action: () => revertDocument(cfm, "shared"),
+              enabled: () => canRevertDocument(cfm, "shared"), icon: FileSharedViewIcon }])
       ]
     },
     'separator',
-    { name: t('DG.fileMenu.menuItem.saveDocument'), action: 'saveFileAsDialog', icon: FileSaveIcon },
+    // PROTOTYPE (Mike, 12/28): our Save dialog (save-dialog.tsx) in place of the CFM's 'saveFileAsDialog'
+    { name: t('DG.fileMenu.menuItem.saveDocument'), action: () => saveDialogState.open(), icon: FileSaveIcon },
     { name: t('DG.fileMenu.menuItem.copyDocument'), action: 'createCopy', icon: FileMakeACopyIcon },
     ...(hideShare
       ? []
       : [{
           name: t('DG.fileMenu.menuItem.share'), icon: FileShareIcon,
           items: [
-            { name: t('DG.fileMenu.menuItem.shareGetLink'), action: 'shareGetLink',
+            // PROTOTYPE (Mike, 12/28): our Share dialog (share-dialog.tsx) in place of the CFM's 'shareGetLink'
+            { name: t('DG.fileMenu.menuItem.shareGetLink'), action: () => shareDialogState.open(),
               icon: FileGetLinkToSharedViewIcon },
             { name: t('DG.fileMenu.menuItem.shareUpdate'), action: 'shareUpdate', icon: FileUpdateSharedViewIcon },
           ]
         }]),
-    { name: t('DG.fileMenu.menuItem.renameDocument'), action: 'renameDialog', icon: FileRenameIcon }
+    // PROTOTYPE (Mike, 12/28): the field starts with the document's name, selected, and says "Document name"
+    { name: t('DG.fileMenu.menuItem.renameDocument'), action: () => renameDocument(cfm), icon: FileRenameIcon }
   ]
 }
 
@@ -480,6 +483,10 @@ export function useCloudFileManager(optionsArg: CFMAppOptions, hookOptions?: IUs
     }
 
     cfm.init(_options)
+    // PROTOTYPE (Mike, 12/28): the "Shared View Updated" alert gets the menu item's icon in its header
+    markShareUpdateAlert(cfm)
+    // PROTOTYPE: our names for some example documents (intro-dialog-menu.ts)
+    renameExampleDocuments(cfm)
 
     // Forward all CODAP log events to CFM for LARA/Activity Player forwarding.
     // CFM PR #419 adds a listener in InteractiveApiProvider that forwards

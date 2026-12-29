@@ -144,7 +144,7 @@ export function AboutDialog({ isOpen, initialView, returnFocusRef, onClose }: IP
           Libraries view's footer has only Back, on the right, as the intro dialog's "Open a document" view. The
           welcome view keeps its footer for "Get started" and "Don't show this again". */}
       {view === "libraries" &&
-        <ModalFooter className="about-dialog-footer">
+        <ModalFooter className="about-dialog-footer about-dialog-footer-libraries">
           <Button className="about-dialog-action back" variant="v3Clear"
             onClick={() => showView("about", acknowledgementsButtonRef)} data-testid="about-dialog-footer-back"
           >
@@ -301,7 +301,6 @@ function AboutView({ acknowledgementsButtonRef, librariesState, onShowLibraries 
         <PartnerTermsStandIn/>
       </div>
       <Button ref={acknowledgementsButtonRef} className="about-dialog-action" variant="v3Clear" size="sm" width="100%"
-          mt="auto"
           justifyContent="space-between" onClick={onShowLibraries} data-testid="about-dialog-acknowledgements">
         {/* PROTOTYPE (Mike, 12/23): CODAP's text-tile "Code" icon (</>) before the label */}
         <span className="about-dialog-acknowledgements-label">
@@ -419,24 +418,29 @@ function LibrariesView({ librariesState }: ILibrariesViewProps) {
         aria-label={searchLabel}
         data-testid="about-dialog-library-search"
       />
-      <div
-        className="about-dialog-library-list"
-        tabIndex={0}
-        role="region"
-        aria-label={t("V3.AboutDialog.libraries.title")}
-      >
-        {renderLibraries()}
+      {/* PROTOTYPE (Mike, 12/28): a frame around the list, so the list can be cropped to its corners */}
+      <div className="about-dialog-library-list-frame">
+        <div
+          className="about-dialog-library-list"
+          tabIndex={0}
+          role="region"
+          aria-label={t("V3.AboutDialog.libraries.title")}
+        >
+          {renderLibraries()}
+        </div>
       </div>
       <VisuallyHidden aria-live="polite">
         {librariesState.status === "loaded" ? resultCountText(matches.length) : ""}
       </VisuallyHidden>
+      {/* PROTOTYPE (Mike, 12/28): CODAP's sentence (V3.AboutDialog.libraries.footer), moved down so its link, on the
+          second line, sits where the About view's "Terms of Use" is. The link in sentence case, as the About view's
+          links (was THIRD-PARTY-NOTICES, the file's name); that link text isn't translated. */}
       <p className="about-dialog-libraries-footer">
         {translateToElements("V3.AboutDialog.libraries.footer", {
           noticesLink:
             <ExternalLink href={getBuildAssetUrl(kThirdPartyNoticesFile)}
               data-testid="about-dialog-libraries-notices">
-              <OpenLinkText text={t("V3.AboutDialog.libraries.noticesLink")}
-                iconClassName="about-dialog-open-link-icon"/>
+              <OpenLinkText text="Third-party notices" iconClassName="about-dialog-open-link-icon"/>
             </ExternalLink>
         })}
       </p>

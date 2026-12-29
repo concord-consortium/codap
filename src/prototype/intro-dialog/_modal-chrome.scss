@@ -10,12 +10,12 @@
 // - Text fields: 44px, 16px/400 #222 text 12px in, 4px corners, a 1px #006c8e border (CODAP's theme intends this for
 //   every Input; Chakra's default variant was overriding it with #e2e8f0, 1.23:1), placeholder #545454 (7.5:1; was
 //   #718096, 4.02:1), CODAP's focus ring on keyboard focus, no hover change, no animation.
-// - Rules: every horizontal rule is 1px #ddd ($modal-rule): the footers' top edge, the Welcome dialog's rule under the
-//   logo row, the About view's two dividers (Mike, 12/23; the footers were #dfdfdf, CODAP's charcoal-light-4).
-// - Footer: a 1px rule on top, 12px above and below its buttons, 20px from the
-//   dialog's left and right edges. Every footer is 69px tall: 1 + 12 + 44 + 12.
+// - Rules: every horizontal rule is 1px #ddd ($modal-rule): the Welcome dialog's rule under the logo row, the About
+//   view's two dividers (Mike, 12/23). The footers have none (Mike, 12/28).
+// - Footer: no rule; 20px above and below its buttons and 20px from the dialog's left and right edges (Mike, 12/28;
+//   was a rule with 12px above and below). Every footer is 84px tall: 20 + 44 + 20.
 // - Buttons: 44px tall, 16px text at weight 500, 4px corners, a 1px #006c8e border, no color animation.
-//   - default ("Open a document…"): white; #d3f4ff on hover and keyboard focus; #a5e3f6 pressed
+//   - default ("Open/Import a document…"): white; #d3f4ff on hover and keyboard focus; #a5e3f6 pressed
 //   - primary ("New document", the main action): #bbefff; #a5e3f6 on hover and keyboard focus; #8ddaf2 pressed
 //   - keyboard focus also shows CODAP's focus ring (3px #0957d0, 2px out)
 // - Placement: actions that go elsewhere (About & Terms of Use) on the left; Back and the main action on the right,
@@ -31,14 +31,15 @@
 //   new-tab link's icon has two states: its arrow moves 1px up and 1px right on hover, focus and press. Every link in
 //   both dialogs: @include modal-link.
 // - A view without a footer whose last control is a button (the About view's Acknowledgments) puts it where a footer
-//   button sits: 12px above the dialog's bottom edge, so switching views doesn't shift it.
+//   button sits: 20px above the dialog's bottom edge, so switching views doesn't shift it.
 @use "../../components/vars";
 
 $modal-target: 44px;
 $modal-font-size: 16px;
 $modal-text: vars.$label-color;           // #222
 $modal-edge: 20px;                        // the dialogs' left and right insets
-$modal-footer-padding-y: 12px;
+$modal-footer-padding-y: 20px;            // below the buttons (Mike, 12/28; was 12px)
+$modal-footer-padding-top: 20px;          // above them: 20px from the content (Mike, 12/28; was 12px)
 $modal-rule: #ddd;                        // every horizontal rule; CODAP's menu separators (menu-bar.scss)
 $modal-button-gap: 12px;                  // between buttons side by side
 $modal-icon-size: 24px;
@@ -136,10 +137,10 @@ $modal-radius: vars.$border-radius-four-corners; // 4px
   }
 }
 
+// no rule above it (Mike, 12/28: removed from every dialog; the content above now reaches where the rule was)
 @mixin modal-footer {
-  border-top: 1px solid $modal-rule;
   flex-shrink: 0;
-  padding: $modal-footer-padding-y $modal-edge;
+  padding: $modal-footer-padding-top $modal-edge $modal-footer-padding-y;
 }
 
 // the default button; 12px from each edge to the text (11px padding + the 1px border)
@@ -157,14 +158,34 @@ $modal-radius: vars.$border-radius-four-corners; // 4px
   transition: none;  // Chakra's buttons fade their fill over ~0.2s; plain buttons change at once. Same for all.
   white-space: nowrap;
 
-  &:hover, &:focus-visible {
+  &:hover:not(:disabled), &:focus-visible {
     background-color: vars.$icon-fill-light;  // #d3f4ff
   }
-  &:active {
+  &:active:not(:disabled) {
     background-color: vars.$accent-light-2;   // #a5e3f6
   }
   &:focus-visible {
     @include vars.button-focus-outline;
+  }
+  // CODAP's disabled look (Mike, 12/28): the button as it is, faded, with the not-allowed cursor and no hover or press
+  // change. 0.4 is Chakra's, which CODAP's own dialog buttons use (Paste Data's Import); the CFM's dialogs use 0.35.
+  // Was white with a gray (#bfbfbf) border and gray (#545454) text, which read as an enabled button.
+  &:disabled {
+    cursor: not-allowed;
+    opacity: 0.4;
+  }
+}
+
+// Buttons side by side are all as wide as the widest (Mike, 12/28): an inline grid of equal (1fr) columns, which
+// shrink-wraps to the widest button's width times the count. Each button's label is centered in its width.
+@mixin modal-button-group {
+  display: inline-grid;
+  gap: $modal-button-gap;
+  grid-auto-columns: 1fr;
+  grid-auto-flow: column;
+
+  > button {
+    justify-content: center;
   }
 }
 
@@ -173,10 +194,10 @@ $modal-radius: vars.$border-radius-four-corners; // 4px
 @mixin modal-button-primary {
   background-color: vars.$accent-light-3;   // #bbefff
 
-  &:hover, &:focus-visible {
+  &:hover:not(:disabled), &:focus-visible {
     background-color: vars.$accent-light-2; // #a5e3f6
   }
-  &:active {
+  &:active:not(:disabled) {
     background-color: vars.$accent-light-1; // #8ddaf2
   }
 }
@@ -224,6 +245,99 @@ $modal-radius: vars.$border-radius-four-corners; // 4px
   }
 }
 
+// A scrolling list in the dialogs' teal frame (the Open/Import examples, the fake Drive picker, About's Libraries):
+// two elements. The frame draws the 1px border and 4px corners; the list inside it scrolls, cropped (clip-path) to
+// the border's 3px inside curve, so the scrollbar can't cut into the corners (Mike, 12/28: at full width, the Mac's
+// overlay scrollbar did). A crop on one element can't do both: at its inside edge it would cut off its own border.
+@mixin modal-scroll-frame {
+  border: 1px solid vars.$accent;                     // #006c8e
+  border-radius: vars.$border-radius-four-corners;   // 4px
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+@mixin modal-scroll-list {
+  clip-path: inset(0 round (vars.$border-radius-four-corners - 1px));   // 3px, the border's inside curve
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+
+  // the crop would cut a ring drawn outside the list, so it goes just inside the frame's border
+  &:focus-visible {
+    @include vars.button-focus-outline;   // 3px #0957d0
+    outline-offset: -3px;
+  }
+}
+
+// A native checkbox drawn as CODAP's checkbox design (Mike, 12/28: prototype/intro-dialog/Checkbox.svg and its states
+// chart). In a 24px box: an 18px square, a 1.5px #006c8e border with 2px corners, white, or #bbefff with the svg's
+// #006c8e check when checked. The svg's "Outer Hover Select State", a 22px #d3f4ff square with 4px corners, shows only
+// on hover, press and keyboard focus; keyboard focus adds a 2px #0957d0 ring around it. Disabled: the row at 35%.
+// The whole row is the target: use modal-checkbox-row on the label around it.
+$modal-checkbox-check: "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E" +
+  "%3Cpolygon fill='%23006C8E' points='10.6 16.2 17.65 9.15 16.25 7.75 10.6 13.4 7.75 10.55 6.35 11.95'/%3E%3C/svg%3E";
+@mixin modal-checkbox-highlight {
+  background-color: vars.$palette-hover-bg;             // #d3f4ff, the svg's outer highlight
+}
+@mixin modal-checkbox {
+  appearance: none;
+  background-clip: content-box;                         // the highlight: 1px in, 22px, 4px corners
+  background-color: transparent;
+  border: 0;
+  border-radius: 5px;
+  box-sizing: border-box;
+  cursor: pointer;
+  flex-shrink: 0;
+  height: 24px;
+  margin: 0;
+  padding: 1px;
+  position: relative;
+  width: 24px;
+
+  // the 18px box
+  &::before {
+    background-color: white;
+    border: 1.5px solid vars.$accent;                   // #006c8e
+    border-radius: 2px;
+    box-sizing: border-box;
+    content: "";
+    inset: 3px;
+    position: absolute;
+  }
+  &:checked::before {
+    background-color: vars.$accent-light-3;             // #bbefff
+  }
+  &:checked::after {
+    background: url($modal-checkbox-check) center / 24px 24px no-repeat;
+    content: "";
+    inset: 0;
+    position: absolute;
+  }
+  &:hover, &:active, &:focus-visible {
+    @include modal-checkbox-highlight;
+  }
+  &:focus-visible {
+    outline: 2px solid vars.$focus-outline-color;       // #0957d0, around the highlight
+    outline-offset: -1px;
+  }
+  &:disabled {
+    cursor: not-allowed;
+  }
+}
+// the label around a modal-checkbox: all of it is the target, so hovering or pressing anywhere on it shows the
+// highlight; disabled, the row fades to 35% (the chart's disabled states)
+@mixin modal-checkbox-row {
+  cursor: pointer;
+
+  &:hover input[type="checkbox"]:not(:disabled), &:active input[type="checkbox"]:not(:disabled) {
+    @include modal-checkbox-highlight;
+  }
+  &:has(input[type="checkbox"]:disabled) {
+    cursor: not-allowed;
+    opacity: 0.35;
+  }
+}
+
 @mixin modal-icon {
   flex-shrink: 0;
   height: $modal-icon-size;
@@ -239,4 +353,39 @@ $modal-radius: vars.$border-radius-four-corners; // 4px
   } @else if $direction == right {
     transform: rotate(-90deg);
   }
+}
+
+// a toast (Mike, 12/28): a pill, the default tab color with a teal border, the 24px icon 10px from the border on the
+// left (and above and below), 16px from the text to the border on the right (both measured at 4x). Used by the Share
+// dialog's toasts and the new-tab toast (new-tab-toast.tsx).
+@mixin modal-toast {
+  align-items: center;
+  animation: modal-toast-in 150ms ease-out;
+  background-color: #eaf9ff;  // the default tab color (Mike, 12/28; was white)
+  border: 1px solid vars.$accent;
+  border-radius: calc($modal-target / 2);  // a pill: fully round ends (Mike, 12/28; was 4px)
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
+  color: $modal-text;
+  display: flex;
+  font-size: $modal-font-size;
+  gap: 8px;
+  min-height: $modal-target;
+  // from the border to the ink (Mike, 12/28; measured at 4x): left 10px, as above and below the circle (9px + the
+  // icon's 1px inset); right 16px (14.5px + a final "d"'s ~1.5px side bearing; the Share messages end in "d")
+  padding: 0 14.5px 0 9px;
+}
+// the failure toast: the success toast's colors in red, each matching the luminance of the teal it replaces, so
+// every contrast is the same (Mike, 12/28): fill #fff4f4 for #eaf9ff, border #c02626 for #006c8e (5.5:1 on the fill)
+@mixin modal-toast-error {
+  background-color: #fff4f4;
+  border-color: #c02626;
+}
+@mixin modal-toast-icon {
+  flex-shrink: 0;
+  height: 24px;
+  width: 24px;
+}
+@keyframes modal-toast-in {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: none; }
 }

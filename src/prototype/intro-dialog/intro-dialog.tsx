@@ -3,19 +3,23 @@
 // One startup dialog that replaces today's chain of three (About dialog's welcome view -> "What would you like to
 // do?" -> the CFM Open dialog). It has three paths:
 //   1. New document: closes the dialog, leaving the blank document CODAP already made.
-//   2. Open a document: switches THIS dialog to a "providers" view (this computer, Google Drive, a partner's
-//      storage), with a Back button to the first view.
+//   2. Open/Import a document: closes this dialog and opens File > "Open/Import..."'s dialog
+//      (open-import-dialog.tsx), so both ways in show the same dialog (Mike, 12/27; was a "providers" view inside
+//      this dialog, with Back).
 //   3. Explore Examples: six categories of cards; one click opens the document or plugin.
 // It is rendered where App rendered the UserEntryModal, inside the same drop overlay, so dropping a file
 // anywhere on the window while it's open still imports the file.
-import { Modal, ModalBody, ModalContent, ModalFooter, ModalHeader, ModalOverlay } from "@chakra-ui/react"
+import { Modal, ModalBody, ModalContent, ModalHeader, ModalOverlay } from "@chakra-ui/react"
 import { clsx } from "clsx"
 import { observer } from "mobx-react-lite"
 import React, { RefObject, useEffect, useLayoutEffect, useRef, useState } from "react"
 // Mike's dialog logo (12/23; was ../../assets/codap-about-screen.png), from splash/modal-logo.svg via inline-splash.py
 import ModalLogo from "./splash/modal-logo.nosvgo.svg"
 import InfoIcon from "./info-icon.svg"
-import { introPartnerState } from "./intro-dialog-menu"
+import {
+  confirmDiscardChanges, introPartnerState, newDocumentInPlace, openExampleDocument as openExampleFromList,
+  openImportDialogState
+} from "./intro-dialog-menu"
 // CODAP's File-menu icons (the CFM menu uses the same files)
 import FileNewIcon from "../../assets/cfm/file-new-icon.nosvgr.svg"
 import FileOpenIcon from "../../assets/cfm/file-open-icon.nosvgr.svg"
@@ -28,7 +32,6 @@ import SliderIcon from "../../assets/icons/icon-slider.svg"
 import CloseModalIcon from "./close-modal-icon.svg"
 // after every link that opens another site in a new tab (Mike, 12/23)
 import { OpenLinkText } from "./open-link-text"
-import ChevronIcon from "../../assets/icons/arrow.svg"
 import BiologyLabImage from "./images/BiologyLab.png"
 import ChemistryLabImage from "./images/ChemistryLab.png"
 import DuckPondImage from "./images/DuckPond.png"
@@ -77,18 +80,30 @@ const kCategoryIcons: Record<IntroCategoryId, SvgIcon> = {
   "partner-2": GraphIcon
 }
 
+// An example document that's also one of this dialog's cards: its card title, and whether it's one of the Getting
+// Started tutorials. File > Open/Import's examples list uses them, so a document has one name in both dialogs and the
+// tutorials have the open book (Mike, 12/27). Matched by file name, which both lists share
+// (example-documents/documents/<file>); our tabs only, not the partner stand-ins.
+const kTutorialFiles = ["get_started.codap", "get_started_2.codap"]
+export function findWelcomeExample(url: string): { title: string, isTutorial: boolean } | undefined {
+  const file = url.split("/").pop()?.toLowerCase()
+  for (const category of kIntroCategories) {
+    const item = category.items.find(i => i.kind === "document" && i.file?.toLowerCase() === file)
+    if (item) return { title: item.title, isTutorial: kTutorialFiles.includes(file ?? "") }
+  }
+}
+
 const standardPlugins = (_standardPlugins as PluginMenuConfig).flatMap(group => group.plugins)
 
 interface IProps {
   isOpen: boolean
   onClose: () => void
-  onFileChosen: (file: File) => void
+  // unused since "Open/Import a document…" moved to the Open/Import dialog (12/27); App still passes it
+  onFileChosen?: (file: File) => void
   containerRef?: RefObject<HTMLElement>
   // true once File > "Explore examples…" has reopened the dialog (intro-dialog-menu.ts)
   openedFromMenu?: boolean
 }
-
-type IntroView = "home" | "open"
 
 // PROTOTYPE SWITCH (Mike, 12/20): how "Explore Examples" is laid out.
 //   "tabs":    the category description sits above the cards, and the cards sit loose beside the tabs
@@ -110,11 +125,10 @@ const kIntroDialogHeight = 589
 
 // an observer: the partner switch lives in introPartnerState, shared with the About dialog
 export const IntroDialog = observer(function IntroDialog(
-  { isOpen, onClose, onFileChosen, containerRef, openedFromMenu }: IProps
+  { isOpen, onClose, containerRef, openedFromMenu }: IProps
 ) {
   const cfm = useCfmContext()
   const documentContent = useDocumentContent()
-  const [view, setView] = useState<IntroView>("home")
   const [categoryId, setCategoryId] = useState<IntroCategoryId>("getting-started")
   // The Layout switch is gone from the prototype panel (Mike, 12/25: Palette only); the Tabs layout's code stays.
   // To see it again, start this at "tabs".
@@ -134,12 +148,10 @@ export const IntroDialog = observer(function IntroDialog(
     window.history.replaceState(window.history.state, "", url.toString())
   }, [])
   const openButtonRef = useRef<HTMLButtonElement>(null)
-  const closeButtonRef = useRef<HTMLButtonElement>(null)
   // focus starts on "New document" (Mike, 12/21; was the selected category tab)
   const newButtonRef = useRef<HTMLButtonElement>(null)
   // the selected category tab: the palette layout aims its pointer at it
   const selectedTabRef = useRef<HTMLDivElement>(null)
-  const pendingFocusRef = useRef<RefObject<HTMLElement>>()
 
   // Loading screen -> dialog hand-off (splash-handoff.ts, Mike 12/21). If CODAP's splash is up when the dialog first
   // opens, the dialog stays hidden (handoff-pending) until CODAP is ready, then the splash animates into it.
@@ -190,14 +202,10 @@ export const IntroDialog = observer(function IntroDialog(
     return () => window.removeEventListener("keydown", showRing, { capture: true })
   }, [isOpen])
 
-  useEffect(() => {
-    pendingFocusRef.current?.current?.focus()
-    pendingFocusRef.current = undefined
-  }, [view])
-
-  function showView(newView: IntroView, focusTarget: RefObject<HTMLElement>) {
-    pendingFocusRef.current = focusTarget
-    setView(newView)
+  // the same dialog as File > "Open/Import..." (Mike, 12/27)
+  function showOpenImport() {
+    onClose()
+    openImportDialogState.open(true)
   }
 
   function openExampleDocument(item: IIntroItem) {
@@ -205,19 +213,15 @@ export const IntroDialog = observer(function IntroDialog(
     const url = codapResourcesUrl(`example-documents/documents/${item.file}`)
     onClose()
     // reopened from the File menu, a document may have unsaved changes: ask first, as File > Open does
-    if (cfm.client.state.dirty) {
-      cfm.client.confirm("You have unsaved changes. Are you sure you want to open a new document?",
-        () => cfm.client.openUrlFile(url))
-    } else {
-      cfm.client.openUrlFile(url)
-    }
+    // through the examples list, so it takes the list's name (intro-dialog-menu.ts)
+    confirmDiscardChanges(cfm, "example", () => openExampleFromList(cfm, url))
   }
 
   // At startup the empty document is already the new document, so "New document" just closes the dialog. Reopened
-  // from the File menu, it starts a new one, as File > New does (which asks first if there are unsaved changes).
+  // from the File menu, it starts a new one in this tab, as File > New does (asking first about unsaved changes).
   function newDocument() {
     onClose()
-    if (openedFromMenu) cfm?.client.newFileDialog()
+    if (openedFromMenu && cfm) newDocumentInPlace(cfm)
   }
 
   // same as choosing the plugin from the Plugins menu (tool-shelf/plugins-button.tsx)
@@ -243,9 +247,9 @@ export const IntroDialog = observer(function IntroDialog(
     // "coming-soon": nothing to open yet
   }
 
-  const title = view === "home" ? "Welcome to CODAP" : "Open a document"
+  const title = "Welcome to CODAP"
   // the tagline sits in the header, after a divider, when the partner logo takes its place in the logo row
-  const headerTagline = view === "home" && partnerLogo
+  const headerTagline = partnerLogo
 
   return (
     <>
@@ -258,11 +262,8 @@ export const IntroDialog = observer(function IntroDialog(
         data-testid="intro-dialog" w="960px" maxW="960px"
         h={`${kIntroDialogHeight}px`}>
         <div className="chakra-modal__header codap-modal-header-v3 intro-dialog-header">
-          {/* the "Open a document" view's header starts with the "Open a document…" button's icon, as the About
-              dialog's header starts with the info icon; its Back button is in the footer (Mike, 12/23) */}
-          {view === "open" && <img className="intro-dialog-header-icon" src={FileOpenIcon} alt=""/>}
           <ModalHeader as="h2"
-            className={clsx("codap-header-title-v3", { "with-icon": view === "open", "with-tagline": headerTagline })}
+            className={clsx("codap-header-title-v3", { "with-tagline": headerTagline })}
             p={0} flex={headerTagline ? "none" : "1"} boxShadow="none">
             {title}
           </ModalHeader>
@@ -272,15 +273,14 @@ export const IntroDialog = observer(function IntroDialog(
               <p className="intro-dialog-header-tagline">{kIntroTagline}</p>
             </>
           }
-          <button type="button" ref={closeButtonRef} className="intro-dialog-close" aria-label="Close" onClick={onClose}
+          <button type="button" className="intro-dialog-close" aria-label="Close" onClick={onClose}
             data-testid="intro-dialog-close"
           >
             <CloseModalIcon aria-hidden="true" focusable="false"/>
           </button>
         </div>
         <ModalBody className="intro-dialog-body" p={0}>
-          {/* The home view stays in the layout (hidden) under the open view, so the dialog keeps its size. */}
-          <div className={clsx("intro-dialog-home", { hidden: view !== "home" })}>
+          <div className="intro-dialog-home">
             <HomeView
               layout={layout}
               partnerLogo={partnerLogo}
@@ -288,7 +288,7 @@ export const IntroDialog = observer(function IntroDialog(
               categoryId={categoryId}
               onCategoryChange={setCategoryId}
               onNewDocument={newDocument}
-              onShowOpen={() => showView("open", closeButtonRef)}
+              onShowOpen={showOpenImport}
               onItemClick={handleItemClick}
               openButtonRef={openButtonRef}
               newButtonRef={newButtonRef}
@@ -297,20 +297,7 @@ export const IntroDialog = observer(function IntroDialog(
               tabListRef={selectedTabRef}
             />
           </div>
-          {view === "open" && <OpenView onFileChosen={onFileChosen} onClose={onClose}/>}
         </ModalBody>
-        {/* No footer on the home view (Mike, 12/25): About & Terms of Use moved to the header, so the examples get the
-            footer's 69px. The open view keeps one for Back, on the right like the Libraries Back (Mike, 12/24). */}
-        {view === "open" &&
-          <ModalFooter className="intro-dialog-footer">
-            <button type="button" className="intro-dialog-action back" onClick={() => showView("home", openButtonRef)}
-              data-testid="intro-dialog-back"
-            >
-              <ChevronIcon className="intro-dialog-back-chevron" aria-hidden="true" focusable="false"/>
-              Back
-            </button>
-          </ModalFooter>
-        }
       </ModalContent>
     </Modal>
     {/* the prototype panel moved to intro-prototype-panel.tsx, mounted by App so it's always on screen */}
@@ -371,9 +358,10 @@ function HomeView({
             <div className="intro-dialog-partner-logo" data-testid="intro-dialog-partner-logo">Partner logo</div>
           }
         </div>
-        {/* always breaks after "data" (Mike, 12/23); in the header instead when there's a partner logo */}
+        {/* always breaks after "visualize" (Mike, 12/28; 12/23 after "data", which fit with only 0.25px to spare
+            beside "Open/Import a document…"); in the header instead when there's a partner logo */}
         {!partnerLogo &&
-          <p className="intro-dialog-intro">Explore, analyze, and visualize data<br/>right in your browser</p>
+          <p className="intro-dialog-intro">Explore, analyze, and visualize<br/>data right in your browser</p>
         }
         <div className="intro-dialog-actions">
           <button type="button" ref={newButtonRef} className="intro-dialog-action primary" onClick={onNewDocument}
@@ -387,7 +375,8 @@ function HomeView({
             data-testid="intro-dialog-open"
           >
             <img className="intro-dialog-action-icon" src={FileOpenIcon} alt=""/>
-            Open a document…
+            {/* the Open/Import dialog's own name (Mike, 12/28; was "Open/Import a document…") */}
+            Open/Import a document…
           </button>
         </div>
       </div>
@@ -669,12 +658,7 @@ function CategoryPanel({ category, onItemClick }: ICategoryPanelProps) {
   )
 }
 
-interface IOpenViewProps {
-  onFileChosen: (file: File) => void
-  onClose: () => void
-}
-
-interface IProviderChoice {
+export interface IProviderChoice {
   key: string
   label: string
   description: string
@@ -683,8 +667,10 @@ interface IProviderChoice {
 
 // Opens the CFM's own Open dialog and switches it to the provider's tab. The CFM picks its first tab itself
 // (or the provider of the current document), so the tab is clicked once it renders.
-function openCfmDialogOnTab(cfm: ReturnType<typeof useCfmContext>, label: string) {
-  cfm?.client.openFileDialog()
+// opens the CFM's Open dialog, or with `save` its Save dialog (Mike, 12/28: File > Save's Google Drive tab)
+export function openCfmDialogOnTab(cfm: ReturnType<typeof useCfmContext>, label: string, save = false) {
+  if (save) cfm?.client.saveFileAsDialog()
+  else cfm?.client.openFileDialog()
   let tries = 0
   const pick = () => {
     const tab = Array.from(document.querySelectorAll<HTMLElement>(".workspace-tab"))
@@ -695,18 +681,11 @@ function openCfmDialogOnTab(cfm: ReturnType<typeof useCfmContext>, label: string
   requestAnimationFrame(pick)
 }
 
-function OpenView({ onFileChosen, onClose }: IOpenViewProps) {
-  const cfm = useCfmContext()
-  const fileInputRef = useRef<HTMLInputElement>(null)
-
-  const choices: IProviderChoice[] = [{
-    key: "local",
-    label: "This computer",
-    description: "Open a CODAP document or a data file (.csv and more) from your computer",
-    onChoose: () => fileInputRef.current?.click()
-  }]
-  // the CFM's other providers that can list files: Google Drive (when configured) and a partner's storage.
-  // The examples provider is left out (examples live in "Explore Examples"), as is the deprecated Concord Cloud.
+// the CFM's other providers that can list files: Google Drive (when configured) and a partner's storage.
+// The examples provider is left out (examples live in "Explore Examples"), as is the deprecated Concord Cloud.
+// Shared with File > Open/Import (open-import-dialog.tsx).
+export function getStorageChoices(cfm: ReturnType<typeof useCfmContext>, onClose: () => void) {
+  const choices: IProviderChoice[] = []
   const providers = cfm?.client.state.availableProviders ?? []
   providers.forEach(provider => {
     const isExamples = provider.name === "readOnly" && provider.urlDisplayName === "examples"
@@ -725,32 +704,5 @@ function OpenView({ onFileChosen, onClose }: IOpenViewProps) {
       }
     })
   })
-
-  return (
-    <div className="intro-dialog-open">
-      <p className="intro-dialog-open-prompt">Where is your document?</p>
-      <ul className="intro-dialog-providers">
-        {choices.map(choice => (
-          <li key={choice.key}>
-            <button type="button" className="intro-dialog-card provider" onClick={choice.onChoose}
-              data-testid={`intro-provider-${choice.key}`}
-            >
-              <span className="intro-dialog-card-text">
-                <span className="intro-dialog-card-title">{choice.label}</span>
-                <span className="intro-dialog-card-description">{choice.description}</span>
-              </span>
-            </button>
-          </li>
-        ))}
-      </ul>
-      <p className="intro-dialog-drop-hint">You can also drag a file anywhere onto this window.</p>
-      <input ref={fileInputRef} type="file" className="intro-dialog-file-input" tabIndex={-1} aria-hidden="true"
-        onChange={e => {
-          const file = e.target.files?.[0]
-          if (file) onFileChosen(file)
-          e.target.value = ""
-        }}
-      />
-    </div>
-  )
+  return choices
 }

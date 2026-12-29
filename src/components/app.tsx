@@ -52,6 +52,10 @@ import { IntroDialog } from "../prototype/intro-dialog/intro-dialog"
 import { introDialogMenuState } from "../prototype/intro-dialog/intro-dialog-menu"
 import { ChromebookLine } from "../prototype/chromebook-line"
 import { IntroPrototypePanel } from "../prototype/intro-dialog/intro-prototype-panel"
+import { OpenImportDialog } from "../prototype/intro-dialog/open-import-dialog"
+import { SaveDialog } from "../prototype/intro-dialog/save-dialog"
+import { ShareDialog } from "../prototype/intro-dialog/share-dialog"
+import { NewTabToast } from "../prototype/intro-dialog/new-tab-toast"
 import { Progress } from "./progress"
 import { ToolShelf } from "./tool-shelf/tool-shelf"
 import { kWebViewTileType } from "./web-view/web-view-defs"
@@ -305,6 +309,17 @@ export const App = observer(function App() {
                 />
               </div>
             </If>
+            {/* PROTOTYPE: File > Open/Import... (in place of the CFM's Open and Import dialogs) */}
+            <OpenImportDialog
+              onFileChosen={file => handleFileImported({ name: file.name, contents: "", object: file })}
+              onUrlChosen={handleUrlImported}
+            />
+            {/* PROTOTYPE: File > Save... (in place of the CFM's Save As dialog) */}
+            <SaveDialog/>
+            {/* PROTOTYPE: File > Share > Get link to shared view... (in place of the CFM's Share dialog) */}
+            <ShareDialog/>
+            {/* PROTOTYPE: in a copy's tab (File > Make a copy), says it's the copy */}
+            <NewTabToast/>
             <AboutDialog
               isOpen={!!uiState.initialAboutDialogView}
               initialView={uiState.initialAboutDialogView ?? "about"}

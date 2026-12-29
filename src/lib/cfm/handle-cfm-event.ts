@@ -4,6 +4,7 @@ import build from "../../../build_number.json"
 import pkg from "../../../package.json"
 import { appState } from "../../models/app-state"
 import { uiState } from "../../models/ui-state"
+import { noteDocumentArrived } from "../../prototype/intro-dialog/splash-handoff"
 import { t } from "../../utilities/translation/translate"
 import { removeDevUrlParams, urlParams } from "../../utilities/url-params"
 import { displayVersion } from "../../utilities/version-utils"
@@ -115,6 +116,8 @@ export async function handleCFMEvent(cfmClient: CloudFileManagerClient, event: C
 
         // acknowledge a successful open and return shared metadata
         event.callback(null, clonedCfmSharedMetadata)
+        // PROTOTYPE: a document link's white cover can lift (splash-handoff.ts)
+        noteDocumentArrived()
       } catch (e) {
         // Log the error to the console so we can debug the problem. The browser console shows
         // the full error. Rollbar converts object arguments to JSON, so if `e` is an Error,
@@ -133,6 +136,8 @@ export async function handleCFMEvent(cfmClient: CloudFileManagerClient, event: C
 
         // Have the CFM show an error dialog
         event.callback(t("DG.AppController.openDocument.error.general"))
+        // PROTOTYPE: lift a document link's white cover so the error shows (splash-handoff.ts)
+        noteDocumentArrived()
         // Clear the dirty state so the red "unsaved" badge isn't visible behind the error message
         if ("state" in event && typeof event.state === "object") {
           event.state.dirty = false

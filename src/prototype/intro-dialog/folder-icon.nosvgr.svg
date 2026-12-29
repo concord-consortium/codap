@@ -1,0 +1,9 @@
+<!-- PROTOTYPE stand-in (12/28): a folder in the style of CODAP's document icon (assets/cfm/file-new-icon): teal
+     outline, light fill, 24x24. For the Google Drive folder picker stand-in. -->
+<svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+    <g fill="none">
+        <path d="M0 0h24v24H0z"/>
+        <path d="M4 20c-.55 0-1.02-.196-1.413-.587A1.926 1.926 0 0 1 2 18V6c0-.55.196-1.02.587-1.412A1.926 1.926 0 0 1 4 4h6l2 2h8c.55 0 1.02.196 1.413.588.391.391.587.862.587 1.412v10c0 .55-.196 1.02-.587 1.413A1.926 1.926 0 0 1 20 20H4z" fill="#006C8E" fill-rule="evenodd"/>
+        <path fill="#D3F4FF" fill-rule="evenodd" d="M4 18h16V8h-8.825l-2-2H4z"/>
+    </g>
+</svg>

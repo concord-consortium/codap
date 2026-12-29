@@ -200,9 +200,11 @@ $about-rule: chrome.$modal-rule; // #ddd, every rule in both dialogs (_modal-chr
     }
   }
 
-  // Back (Libraries footer)
+  // Back (Libraries footer): on the left, as the Open/Import dialog's Back (Mike, 12/28; was on the right)
   .about-dialog-action.back {
     @include chrome.modal-button-leading-chevron;
+    margin-left: 0;
+    margin-right: auto;
   }
 
   .about-dialog-acknowledgements-count {
@@ -255,40 +257,45 @@ $about-rule: chrome.$modal-rule; // #ddd, every rule in both dialogs (_modal-chr
       display: flex;
       flex-direction: column;
       height: 100%;
+      // the notices reach where the footer's rule was, 20px above Back (Mike, 12/28; was 16px above the rule)
+      padding-bottom: 0;
 
       // a keyboard stop (Tab in to scroll it), so it gets the teal border (3:1+ for WCAG 1.4.11; was #e2e6ea, 1.2:1),
       // the dialogs' 4px corners (was 6px) and CODAP's focus ring (it showed none) (Mike, 12/24)
-      .about-dialog-library-list {
-        border-color: vars.$accent;  // #006c8e
-        border-radius: vars.$border-radius-four-corners;
+      // the teal frame, and the list scrolling inside it, cropped to its corners, with the focus ring just inside
+      // the border (Mike, 12/28; see the mixins). CODAP's list rule (border, 6px corners, 8px margin) is undone here
+      .about-dialog-library-list-frame {
+        @include chrome.modal-scroll-frame;
         flex: 1;
+        margin-top: 8px;
+      }
+      .about-dialog-library-list {
+        @include chrome.modal-scroll-list;
+        border: 0;
+        border-radius: 0;
+        margin-top: 0;
         max-height: none;
-        min-height: 0;
-
-        &:focus-visible {
-          @include vars.button-focus-outline;  // 3px #0957d0, 2px out
-        }
       }
     }
   }
 
   // About view: the logo 20px below the header, as in the intro dialog. The logo, name, version and copyright stay
   // stacked and centered (Mike, 12/23; briefly a row, logo left, while the dialog still had a footer)
-  // The Acknowledgments button sits exactly where the Libraries view's footer Back sits, 12px above the dialog's
-  // bottom edge, so switching views doesn't shift it (Mike, 12/23; it was 8.94px higher). The body fills the dialog's
-  // height and the button's margin-top: auto pushes it to the bottom; the space left over goes above it (at least the
-  // 20px below the links row).
+  // The Acknowledgments button sits exactly where the Libraries view's footer Back sits, 20px above the dialog's
+  // bottom edge (Mike, 12/28; was 12px, with the footer), so switching views doesn't shift it (Mike, 12/23; it was 8.94px higher). The body fills the dialog's
+  // height; the rule gaps (margin: auto, below) take the space left over, which puts the button at the bottom.
   .about-dialog-body-about {
     display: flex;
     flex-direction: column;
     min-height: 100%;
-    padding-bottom: 12px;
+    padding-bottom: chrome.$modal-footer-padding-y; // 20px, as the footer's
     padding-top: 20px;
 
-    // at least 12px from the links row to the pinned button; whatever is left over goes here (15.5px with the 254px
-    // logo; it was 20px+ before the logo grew)
+    // 20px of painted space from the links row's lowest ink (the new-tab icons) to the button, with or without the
+    // partner line (Mike, 12/28; was a stretchy gap, 15px on Mike's Mac). The icons' ink ends above the row's box,
+    // 2.5px above the row's box bottom (measured in painted pixels at 2x), so the margin is 20px less that offset
     .about-dialog-links {
-      margin-bottom: 12px;
+      margin-bottom: 17px;
     }
     .about-dialog-identity {
       flex-shrink: 0;
@@ -356,7 +363,10 @@ $about-rule: chrome.$modal-rule; // #ddd, every rule in both dialogs (_modal-chr
 
   .about-dialog-divider {
     border-color: $about-rule;
-    margin: 20px 0;  // the intro dialog's 20px spacing (Mike, 12/23; was 16px, then the footer came out)
+    // the four gaps above and below the two rules share whatever height is left, equally (Mike, 12/28), so the
+    // links-to-button gap and the button's 20px from the bottom stay fixed however the text renders. Was 19px
+    // (11px with the partner line), with the leftover going above the button instead.
+    margin: auto 0;
     opacity: 1;
   }
 
@@ -374,12 +384,6 @@ $about-rule: chrome.$modal-rule; // #ddd, every rule in both dialogs (_modal-chr
   // PROTOTYPE (Mike, 12/25): a line of its own in the links row, for the partner's terms stand-in
   .about-dialog-links-line {
     flex-basis: 100%;
-  }
-  // with that line showing (partner switch on), 12px above and below the rules instead of 20px, so it fits without
-  // scrolling; the content above the top rule and the Acknowledgments button stay put (Mike, 12/25). Without a
-  // partner, the 20px layout stays
-  .about-dialog-body-about:has(.about-dialog-links-line) .about-dialog-divider {
-    margin: 12px 0;
   }
 
   .about-dialog-open-link-icon {
@@ -427,6 +431,17 @@ $about-rule: chrome.$modal-rule; // #ddd, every rule in both dialogs (_modal-chr
   // ---- footer: the shared rules, as the intro dialog's ----
   .about-dialog-footer {
     @include chrome.modal-footer;
+
+    // the Libraries view's "Full license texts:" line painted where the About view's links row is (Mike, 12/28):
+    // the footer reaches up into the body's last line's space, so the body ends that much lower (the list above
+    // takes it) and nothing scrolls or clips (a negative margin on the line itself clipped its underline)
+    &.about-dialog-footer-libraries {
+      background-color: transparent;  // was white, which covered the line's bottom 3px
+      // -3px: the notices line's box ends 17px above Back, as the About view's links row ends 17px above the
+      // Acknowledgments button (.about-dialog-links margin-bottom), so "Third-party notices" and "Terms of Use"
+      // paint on the same rows on any renderer (Mike, 12/28; was -6px, 3px lower here and 6px lower on Mike's Mac)
+      margin-top: -3px;
+    }
 
     .chakra-checkbox__label {
       font-size: $about-font-size;

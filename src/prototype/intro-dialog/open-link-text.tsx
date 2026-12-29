@@ -12,7 +12,7 @@ const kOpenLinkBox = "M5,21 C4.44666667,21 3.97666667,20.8033333 3.59,20.41 C3.2
   "20.41 C20.0166667,20.8033333 19.5466667,21 19,21 L5,21 Z"
 const kOpenLinkArrow = "M9.7,15.7 L8.3,14.3 L17.6,5 L14,5 L14,3 L21,3 L21,10 L19,10 L19,6.4 L9.7,15.7 Z"
 
-function OpenLinkIcon({ className }: { className: string }) {
+export function OpenLinkIcon({ className }: { className: string }) {
   return (
     <svg className={className} viewBox="0 0 24 24" fill="#006C8E" aria-hidden="true" focusable="false">
       <path d={kOpenLinkBox}/>
