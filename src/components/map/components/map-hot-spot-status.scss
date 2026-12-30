@@ -1,0 +1,44 @@
+@use "../../vars";
+
+// The browser can't run JavaScript or repaint while the hot spot is computed, so animate only opacity and transform,
+// which it can keep animating on its compositor thread.
+.map-hot-spot-computing {
+  align-items: center;
+  // Avoid a flash when the computation is quick
+  animation: map-hot-spot-appear 100ms 150ms both;
+  background: white;
+  border-radius: vars.$border-radius-four-corners;
+  box-shadow: 0 1px 5px rgba(0, 0, 0, 0.4);
+  color: vars.$charcoal-dark-2;
+  display: flex;
+  font-size: 14px;
+  gap: 8px;
+  // Beside the zoom controls, where the inspector's palette is least likely to cover it
+  left: 54px;
+  padding: 8px 12px;
+  pointer-events: none;
+  position: absolute;
+  top: 10px;
+  white-space: nowrap;
+}
+
+.map-hot-spot-spinner {
+  animation: map-hot-spot-spin 1s linear infinite;
+  border: 2px solid vars.$charcoal-light-3;
+  border-radius: 50%;
+  border-top-color: vars.$teal-dark;
+  height: 16px;
+  width: 16px;
+
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+}
+
+@keyframes map-hot-spot-appear {
+  from { opacity: 0; }
+}
+
+@keyframes map-hot-spot-spin {
+  to { transform: rotate(360deg); }
+}

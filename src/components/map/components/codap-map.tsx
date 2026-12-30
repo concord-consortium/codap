@@ -22,6 +22,7 @@ import {MapMarqueeSelectButton} from "./map-marquee-select-button"
 import {IDataSet} from "../../../models/data/data-set"
 import {isMapPointLayerModel} from "../models/map-point-layer-model"
 import {MapGridSlider} from "./map-grid-slider"
+import {MapHotSpotStatus} from "./map-hot-spot-status"
 
 import "leaflet/dist/leaflet.css"
 import "./map.scss"
@@ -150,6 +151,7 @@ export const CodapMap = observer(function CodapMap({
           <MapInterior/>
         </MapContainer>
         <MapBackground mapModel={mapModel} rendererArray={rendererArray}/>
+        <MapHotSpotStatus mapModel={mapModel}/>
       </div>
       {renderSliderIfAppropriate()}
       <DroppableMapArea

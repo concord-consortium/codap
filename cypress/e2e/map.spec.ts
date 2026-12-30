@@ -723,6 +723,7 @@ context("Map hot spots", () => {
     map.getDisplayConfigButton().click()
     map.getHotSpotCheckbox().click()
     map.getMapTile().find(".codap-hot-spot-canvas").should("exist")
+    map.getMapTile().should("contain", "Hot spot ready")
     map.getHotSpotCheckbox().click()
     map.getMapTile().find(".codap-hot-spot-canvas").should("not.exist")
   })

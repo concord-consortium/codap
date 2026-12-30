@@ -132,6 +132,28 @@ describe("MapHotSpotResolutionSlider", () => {
     expect(hotSpotModel.bandwidth).toBeUndefined()
   })
 
+  it("looks busy but stays enabled while the final hot spot is computed", () => {
+    const pointLayer = createPointLayer()
+    const { hotSpotModel } = pointLayer
+    hotSpotModel.setIsVisible(true)
+    render(<MapHotSpotResolutionSlider mapPointLayerModel={pointLayer}/>)
+
+    const slider = screen.getByTestId("map-hot-spot-resolution-slider")
+    // while dragging
+    act(() => {
+      hotSpotModel.setDynamicBandwidth(5000)
+      hotSpotModel.setIsComputing(true)
+    })
+    expect(slider).not.toHaveClass("busy")
+
+    act(() => hotSpotModel.setBandwidth(5000))
+    expect(slider).toHaveClass("busy")
+    expect(slider).not.toHaveAttribute("data-disabled")
+
+    act(() => hotSpotModel.setIsComputing(false))
+    expect(slider).not.toHaveClass("busy")
+  })
+
   it("widens the range to include a bandwidth outside the usual range", () => {
     const pointLayer = createPointLayer()
     // the 10 km default times the range factor squared (10^0.9, about 79 km) is at resolution -2

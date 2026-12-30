@@ -1,3 +1,4 @@
+import { clsx } from "clsx"
 import { observer } from "mobx-react-lite"
 import { Label, Slider, SliderTrack } from "react-aria-components"
 import { useTileModelContext } from "../../../../../hooks/use-tile-model-context"
@@ -37,6 +38,8 @@ export const MapHotSpotResolutionSlider = observer(function MapHotSpotResolution
   const limit = resolutionLimit(bandwidthToResolution(hotSpotModel.effectiveBandwidth, defaultBandwidth),
     kResolutionStep)
   const bandwidthText = formatBandwidth(displayBandwidth)
+  // Look busy while the final hot spot is computed, but stay enabled so that the slider keeps keyboard focus
+  const isBusy = hotSpotModel.isComputing && !hotSpotModel.shouldOptimize
 
   const commitBandwidth = (bandwidth: number) => {
     const from = hotSpotModel.effectiveBandwidth
@@ -70,6 +73,7 @@ export const MapHotSpotResolutionSlider = observer(function MapHotSpotResolution
 
   return (
     <Slider
+      className={clsx("react-aria-Slider", { busy: isBusy })}
       minValue={-limit}
       maxValue={limit}
       step={kResolutionStep}

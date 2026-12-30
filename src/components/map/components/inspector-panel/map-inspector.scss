@@ -111,6 +111,11 @@
       }
 
       .map-hot-spot-controls {
+        // Dim with the same delay as the map's computing indicator
+        .react-aria-Slider.busy {
+          animation: map-hot-spot-dim 100ms 150ms both;
+        }
+
         .slider-readout {
           text-align: right;
           font-size: 12px;
@@ -133,4 +138,8 @@
       }
     }
   }
+}
+
+@keyframes map-hot-spot-dim {
+  to { opacity: 0.5; }
 }
