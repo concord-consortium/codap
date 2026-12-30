@@ -2,10 +2,10 @@ import { act, render, waitFor } from "@testing-library/react"
 import { Map as LeafletMap, Point } from "leaflet"
 import { MapContainer } from "react-leaflet"
 import { featureFlagManager } from "../../../models/feature-flags/feature-flag-manager"
+import { afterNextPaint } from "../../../utilities/dom-utils"
 import { IMapPointLayerModel, MapPointLayerModel } from "../models/map-point-layer-model"
-import { HotSpotCanvasLayer } from "../utilities/hot-spot-canvas-layer"
 import { getHotSpotRampInterpolator } from "../utilities/hot-spot-color-ramps"
-import { buildColorLUT } from "../utilities/hot-spot-utils"
+import { buildColorLUT, computeHotSpotSurface } from "../utilities/hot-spot-utils"
 import { kHotSpotPaneName, MapHotSpotLayer } from "./map-hot-spot-layer"
 
 // Wraps the real function so tests can see which ramp the layer draws with
@@ -14,10 +14,14 @@ jest.mock("../utilities/hot-spot-color-ramps", () => {
   return { ...actual, getHotSpotRampInterpolator: jest.fn(actual.getHotSpotRampInterpolator) }
 })
 
-// Wraps the real function so tests can see which color bins the layer draws with
+// Wraps the real functions so tests can see which color bins the layer draws with and when it computes the surface
 jest.mock("../utilities/hot-spot-utils", () => {
   const actual = jest.requireActual("../utilities/hot-spot-utils")
-  return { ...actual, buildColorLUT: jest.fn(actual.buildColorLUT) }
+  return {
+    ...actual,
+    buildColorLUT: jest.fn(actual.buildColorLUT),
+    computeHotSpotSurface: jest.fn(actual.computeHotSpotSurface)
+  }
 })
 
 describe("MapHotSpotLayer", () => {
@@ -81,30 +85,90 @@ describe("MapHotSpotLayer", () => {
     expect(hotSpotCanvas(leafletMap)).toBeTruthy()
   })
 
-  it("redraws at most once per frame when the surface changes", () => {
+  const twoPoints = { plottedLatLongs: [{ lat: 0, long: 0 }, { lat: 1, long: 1 }] }
+  const computeSurface = jest.mocked(computeHotSpotSurface)
+  const nextPaint = () => act(() => new Promise<void>(resolve => { afterNextPaint(resolve) }))
+
+  it("waits for the browser to paint before computing the hot spot", async () => {
     featureFlagManager.setServerConfig({ mapHotSpot: "on" })
-    const { pointLayer } = mountHotSpotLayer(layer => {
-      layer.hotSpotModel.setLatLongSource({ plottedLatLongs: [{ lat: 0, long: 0 }, { lat: 1, long: 1 }] })
+    computeSurface.mockClear()
+    const { pointLayer: { hotSpotModel } } = mountHotSpotLayer(layer => {
+      layer.hotSpotModel.setLatLongSource(twoPoints)
     })
-    const frameCallbacks: FrameRequestCallback[] = []
-    const rafSpy = jest.spyOn(window, "requestAnimationFrame").mockImplementation(callback => {
-      frameCallbacks.push(callback)
-      return frameCallbacks.length
+    await act(async () => {
+      // just before the browser paints
+      await new Promise(requestAnimationFrame)
+      expect(hotSpotModel.isComputing).toBe(true)
+      expect(computeSurface).not.toHaveBeenCalled()
     })
-    const redrawSpy = jest.spyOn(HotSpotCanvasLayer.prototype, "redraw")
 
+    await nextPaint()
+    expect(hotSpotModel.isComputing).toBe(false)
+    expect(computeSurface).toHaveBeenCalledTimes(1)
+
+    // changing the points recomputes the surface
+    const newPoints = [{ lat: 2, long: 2 }]
+    act(() => hotSpotModel.setLatLongSource({ plottedLatLongs: newPoints }))
+    expect(hotSpotModel.isComputing).toBe(true)
+    await nextPaint()
+    expect(hotSpotModel.isComputing).toBe(false)
+    expect(computeSurface).toHaveBeenCalledTimes(2)
+    expect(computeSurface).toHaveBeenLastCalledWith(newPoints, expect.anything(), false)
+  })
+
+  it("doesn't show that it's computing when there are no points", async () => {
+    featureFlagManager.setServerConfig({ mapHotSpot: "on" })
+    const { pointLayer: { hotSpotModel } } = mountHotSpotLayer()
+    expect(hotSpotModel.isComputing).toBe(false)
+
+    act(() => hotSpotModel.setLatLongSource(twoPoints))
+    await nextPaint()
+    act(() => hotSpotModel.setLatLongSource({ plottedLatLongs: [] }))
+    expect(hotSpotModel.isComputing).toBe(false)
+    // it still updates, to clear the drawn hot spot
+    await nextPaint()
+    expect(computeSurface).toHaveBeenLastCalledWith([], expect.anything(), false)
+  })
+
+  it("cancels computing the hot spot if it is hidden first", async () => {
+    featureFlagManager.setServerConfig({ mapHotSpot: "on" })
+    computeSurface.mockClear()
+    const { pointLayer: { hotSpotModel } } = mountHotSpotLayer(layer => {
+      layer.hotSpotModel.setLatLongSource(twoPoints)
+    })
+    act(() => hotSpotModel.setIsVisible(false))
+    expect(hotSpotModel.isComputing).toBe(false)
+
+    await nextPaint()
+    expect(computeSurface).not.toHaveBeenCalled()
+  })
+
+  it("shows that it's computing from the first interactive change until the final surface is drawn", async () => {
+    featureFlagManager.setServerConfig({ mapHotSpot: "on" })
+    const { pointLayer: { hotSpotModel } } = mountHotSpotLayer(layer => {
+      layer.hotSpotModel.setLatLongSource(twoPoints)
+    })
+    await nextPaint()
+    computeSurface.mockClear()
+
+    // a burst of changes is computed once
     act(() => {
-      pointLayer.hotSpotModel.setDynamicBandwidth(5000)
-      pointLayer.hotSpotModel.setDynamicBandwidth(6000)
-      pointLayer.hotSpotModel.setDynamicBandwidth(7000)
+      hotSpotModel.setDynamicBandwidth(5000)
+      hotSpotModel.setDynamicBandwidth(6000)
+      hotSpotModel.setDynamicBandwidth(7000)
     })
-    expect(redrawSpy).not.toHaveBeenCalled()
+    expect(hotSpotModel.isComputing).toBe(true)
+    await nextPaint()
+    expect(hotSpotModel.isComputing).toBe(true)
+    expect(computeSurface).toHaveBeenCalledTimes(1)
+    expect(computeSurface).toHaveBeenLastCalledWith(twoPoints.plottedLatLongs, 7000, true)
 
-    act(() => frameCallbacks.splice(0).forEach(callback => callback(0)))
-    expect(redrawSpy).toHaveBeenCalledTimes(1)
-
-    rafSpy.mockRestore()
-    redrawSpy.mockRestore()
+    act(() => hotSpotModel.setBandwidth(7000))
+    expect(hotSpotModel.isComputing).toBe(true)
+    await nextPaint()
+    expect(hotSpotModel.isComputing).toBe(false)
+    expect(computeSurface).toHaveBeenCalledTimes(2)
+    expect(computeSurface).toHaveBeenLastCalledWith(twoPoints.plottedLatLongs, 7000, false)
   })
 
   it("applies the hot spot opacity to the canvas", () => {
@@ -113,7 +177,7 @@ describe("MapHotSpotLayer", () => {
     expect(hotSpotCanvas(leafletMap)?.style.opacity).toBe("0.75")
   })
 
-  it("redraws with the model's color ramp when it changes", async () => {
+  it("redraws without recomputing when the color ramp changes or the map moves", async () => {
     featureFlagManager.setServerConfig({ mapHotSpot: "on" })
     // jsdom gives the map no size and the canvas no context, and the layer draws only when it has both
     jest.spyOn(LeafletMap.prototype, "getSize").mockReturnValue(new Point(100, 100))
@@ -123,10 +187,12 @@ describe("MapHotSpotLayer", () => {
     }
     jest.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(context as any)
     const getInterpolator = jest.mocked(getHotSpotRampInterpolator)
+    computeSurface.mockClear()
 
-    const { pointLayer } = mountHotSpotLayer(layer => {
+    const { leafletMap, pointLayer } = mountHotSpotLayer(layer => {
       layer.hotSpotModel.setLatLongSource({ plottedLatLongs: [{ lat: 0, long: 0 }] })
     })
+    await nextPaint()
     expect(getInterpolator).toHaveBeenLastCalledWith("heat", "#5b1a8c", "#fff3a3")
     expect(context.putImageData).toHaveBeenCalledTimes(1)
 
@@ -134,6 +200,10 @@ describe("MapHotSpotLayer", () => {
     // the redraw is debounced
     await waitFor(() => expect(getInterpolator).toHaveBeenLastCalledWith("viridis", "#5b1a8c", "#fff3a3"))
     expect(context.putImageData).toHaveBeenCalledTimes(2)
+
+    act(() => { leafletMap.fire("moveend") })
+    expect(context.putImageData).toHaveBeenCalledTimes(3)
+    expect(computeSurface).toHaveBeenCalledTimes(1)
   })
 
   it("redraws with the model's color bins when they change", async () => {
@@ -150,6 +220,7 @@ describe("MapHotSpotLayer", () => {
     const { pointLayer } = mountHotSpotLayer(layer => {
       layer.hotSpotModel.setLatLongSource({ plottedLatLongs: [{ lat: 0, long: 0 }] })
     })
+    await nextPaint()
     expect(buildLUT).toHaveBeenLastCalledWith(expect.any(Function), "continuous")
     expect(context.putImageData).toHaveBeenCalledTimes(1)
 

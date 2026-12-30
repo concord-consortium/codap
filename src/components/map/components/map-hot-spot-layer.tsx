@@ -3,11 +3,13 @@ import { observer } from "mobx-react-lite"
 import { Map as LeafletMap } from "leaflet"
 import { useMap } from "react-leaflet"
 import { isFeatureEnabled } from "../../../models/feature-flags/feature-flag-manager"
+import { afterNextPaint } from "../../../utilities/dom-utils"
 import { mstReaction } from "../../../utilities/mst-reaction"
+import { isAliveSafe } from "../../../utilities/mst-utils"
 import { IMapPointLayerModel } from "../models/map-point-layer-model"
 import { HotSpotCanvasLayer } from "../utilities/hot-spot-canvas-layer"
 import { getHotSpotRampInterpolator } from "../utilities/hot-spot-color-ramps"
-import { buildColorLUT, renderHotSpotSurface } from "../utilities/hot-spot-utils"
+import { buildColorLUT, IHotSpotSurface, renderHotSpotSurface } from "../utilities/hot-spot-utils"
 import { createLatLongProjector } from "../utilities/map-utils"
 
 export const kHotSpotPaneName = "codapHotSpotPane"
@@ -49,23 +51,19 @@ export const MapHotSpotLayer = observer(function MapHotSpotLayer({ mapPointLayer
     const layer = new HotSpotCanvasLayer({ pane: kHotSpotPaneName })
     layerRef.current = layer
 
-    // Observing the surface keeps MobX's cached copy alive while the hot spots are shown.
-    // Install this before the first draw so that draw reads the cached surface.
-    // (MobX doesn't use the scheduler for the first run, which only starts observing,
-    // so the surface is still cached before the first draw.)
-    const disposeReaction = mstReaction(
+    const disposeColorReaction = mstReaction(
       () => [
-        hotSpotModel.hotSpotSurface, hotSpotModel.colorRamp, hotSpotModel.lowColor, hotSpotModel.highColor,
-        hotSpotModel.displayColorBins
+        hotSpotModel.colorRamp, hotSpotModel.lowColor, hotSpotModel.highColor, hotSpotModel.displayColorBins
       ],
       () => layer.redraw(),
-      // Coalesce bursts of changes so that the surface is recomputed and redrawn at most once per frame
+      // Coalesce bursts of changes so that the surface is redrawn at most once per frame
       { name: "MapHotSpotLayer.redraw", scheduler: run => requestAnimationFrame(run) },
       hotSpotModel
     )
 
+    let hotSpotSurface: Maybe<IHotSpotSurface>
     layer.setDrawFunction((context, region) => {
-      const { colorRamp, displayColorBins, highColor, lowColor, hotSpotSurface } = hotSpotModel
+      const { colorRamp, displayColorBins, highColor, lowColor } = hotSpotModel
       if (!hotSpotSurface) return
 
       const imageData = context.createImageData(region.cols, region.rows)
@@ -76,10 +74,33 @@ export const MapHotSpotLayer = observer(function MapHotSpotLayer({ mapPointLayer
     })
     layer.addTo(leafletMap)
 
+    // Computing the surface can block for a long time, so let the browser show that it's computing first.
+    // Observe the surface's inputs because MobX would compute an observed surface as soon as they changed.
+    let cancelUpdate: Maybe<() => void>
+    const disposeSurfaceReaction = mstReaction(
+      () => [hotSpotModel.plottedLatLongs, hotSpotModel.displayBandwidth, hotSpotModel.shouldOptimize],
+      () => {
+        if (hotSpotModel.plottedLatLongs.length > 0) hotSpotModel.setIsComputing(true)
+        // A pending update will include this change
+        cancelUpdate ??= afterNextPaint(() => {
+          cancelUpdate = undefined
+          hotSpotSurface = hotSpotModel.hotSpotSurface
+          layer.redraw()
+          // During an interactive change this is only an approximation, so the final surface is still to come
+          if (!hotSpotModel.shouldOptimize) hotSpotModel.setIsComputing(false)
+        })
+      },
+      { name: "MapHotSpotLayer.updateSurface", fireImmediately: true },
+      hotSpotModel
+    )
+
     return () => {
-      disposeReaction()
+      disposeColorReaction()
+      disposeSurfaceReaction()
+      cancelUpdate?.()
       layer.remove()
       layerRef.current = undefined
+      if (isAliveSafe(hotSpotModel)) hotSpotModel.setIsComputing(false)
     }
   }, [hotSpotModel, leafletMap, mapPointLayerModel, show])
 

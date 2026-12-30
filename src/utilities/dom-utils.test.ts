@@ -1,4 +1,4 @@
-import { scrollTileIntoView } from "./dom-utils"
+import { afterNextPaint, scrollTileIntoView } from "./dom-utils"
 
 describe("scrollTileIntoView", () => {
   let getElementByIdSpy: jest.SpyInstance
@@ -115,5 +115,30 @@ describe("scrollTileIntoView", () => {
     getElementByIdSpy.mockReturnValue(el)
     scrollTileIntoView("out-of-view")
     expect(scrollToSpy).toHaveBeenCalledWith({ left: expect.any(Number), top: expect.any(Number), behavior: "smooth" })
+  })
+})
+
+describe("afterNextPaint", () => {
+  beforeEach(() => { jest.useFakeTimers() })
+  afterEach(() => { jest.useRealTimers() })
+
+  it("calls the callback in a timeout after the next animation frame", () => {
+    const callback = jest.fn()
+    afterNextPaint(callback)
+    // runs after the frame callback above, but before its timeout
+    requestAnimationFrame(() => expect(callback).not.toHaveBeenCalled())
+    expect(callback).not.toHaveBeenCalled()
+    jest.runAllTimers()
+    expect(callback).toHaveBeenCalledTimes(1)
+  })
+
+  it("can be canceled before or after the animation frame", () => {
+    const callback = jest.fn()
+    afterNextPaint(callback)()
+
+    const cancel = afterNextPaint(callback)
+    requestAnimationFrame(cancel)
+    jest.runAllTimers()
+    expect(callback).not.toHaveBeenCalled()
   })
 })

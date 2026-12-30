@@ -45,7 +45,9 @@ export const MapHotSpotModel = BaseMapHotSpotModel
     latLongSource: undefined as Maybe<ILatLongSource>,
     dynamicOpacity: undefined as Maybe<number>,
     dynamicBandwidth: undefined as Maybe<number>,
-    dynamicColorBins: undefined as Maybe<HotSpotColorBins>
+    dynamicColorBins: undefined as Maybe<HotSpotColorBins>,
+    // True from when the hot spot needs to be computed until its final version is drawn
+    isComputing: false
   }))
   .views(self => ({
     // True while the bandwidth is changing interactively, so rendering should favor speed over quality
@@ -126,6 +128,9 @@ export const MapHotSpotModel = BaseMapHotSpotModel
     },
     setLatLongSource(latLongSource: ILatLongSource) {
       self.latLongSource = latLongSource
+    },
+    setIsComputing(isComputing: boolean) {
+      self.isComputing = isComputing
     }
   }))
   .actions(applyModelChange)
