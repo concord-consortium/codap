@@ -131,7 +131,11 @@ $inspector-panel-border-width: 2px;
 .codap-inspector-palette {
   background-color: vars.$palette-bg;
   border-radius: 4px;
-  overflow: hidden;
+  // The palette scrolls when it's taller than the canvas, without also scrolling the canvas.
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  // Contains absolutely positioned descendants (e.g. visually hidden inputs) so they scroll with the palette.
+  position: relative;
   font-family: Roboto, "museo-sans", sans-serif;
   font-size: 14px;
   min-width: vars.$palette-min-width;

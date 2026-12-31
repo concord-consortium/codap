@@ -45,7 +45,10 @@ class TileSelectionHandler implements ITileSelection {
   }
 
   selectTile = () => {
-    uiState.setFocusedTile(this.tile.id)
+    // Focusing a tile scrolls it into view, which would undo the user's scrolling if it's already focused.
+    if (!this.isTileSelected()) {
+      uiState.setFocusedTile(this.tile.id)
+    }
   }
 
   handleFocusEvent = (event: React.FocusEvent<HTMLDivElement> | React.PointerEvent<HTMLDivElement>) => {

@@ -42,6 +42,20 @@ describe("getPaletteTopPosition", () => {
     expect(position(panelTop, 26)).toBe(minAllowedTop(panelTop))
   })
 
+  it("keeps the palette's bottom above maxBottom, but its top below minTop when it doesn't fit", () => {
+    const panelTop = 300
+    const pointerMid = 150
+    const args = { panelTop, paletteHeight: kPaletteHeight, pointerMid, minTop: kMinTop }
+    const centeredBottom = panelTop + centeredTop(pointerMid) + kPaletteHeight
+    // room to spare below
+    expect(getPaletteTopPosition({ ...args, maxBottom: centeredBottom + kGap })).toBe(centeredTop(pointerMid))
+    // centering would put the palette's bottom 40px too low
+    expect(getPaletteTopPosition({ ...args, maxBottom: centeredBottom + kGap - 40 }))
+      .toBe(centeredTop(pointerMid) - 40)
+    // not enough room for the whole palette
+    expect(getPaletteTopPosition({ ...args, maxBottom: kMinTop + kPaletteHeight / 2 })).toBe(minAllowedTop(panelTop))
+  })
+
   it("uses the default app header height when no minTop is given", () => {
     const pointerMid = 50
     const panelTop = 150

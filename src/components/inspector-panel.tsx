@@ -11,7 +11,7 @@ import { returnToTileContent } from "../hooks/use-tile-navigation"
 import { useMouseTooltipRef } from "../hooks/use-mouse-tooltip-ref"
 import { useRovingToolbarFocus } from "../hooks/use-roving-toolbar-focus"
 import { useOutsidePointerDown } from "../hooks/use-outside-pointer-down"
-import { isWithinBounds, getPaletteTopPosition } from "../utilities/view-utils"
+import { getPaletteTopPosition, isWithinBounds, kGap } from "../utilities/view-utils"
 
 import "./inspector-panel.scss"
 
@@ -295,6 +295,7 @@ export const InspectorPalette = ({children, Icon, id, title, paletteClassName, p
   const buttonHeight = buttonRect?.height || 52
   const [paletteWidth, setPaletteWidth] = useState(0)
   const [paletteHeight, setPaletteHeight] = useState(0)
+  const [viewportHeight, setViewportHeight] = useState<number>()
   const paletteRef = useRef<HTMLDivElement>(null)
   useFocusTrap(paletteRef)
   const pointerRef = useRef<HTMLDivElement>(null)
@@ -302,15 +303,16 @@ export const InspectorPalette = ({children, Icon, id, title, paletteClassName, p
   const [inBounds, setInBounds] = useState(() => isWithinBounds(panelRight, paletteRef.current))
   const pointerTop = buttonTop - panelTop + buttonHeight / 2 - pointerSize
   const pointerMidpoint = pointerTop + pointerSize
-  // The tile row is the scrolling area below the app header, so its top is the highest the palette can go.
+  // The tile row is the scrolling area below the app header, so the palette must stay within it.
+  const minTop = viewportEl?.getBoundingClientRect().top
+  const maxBottom = minTop != null && viewportHeight ? minTop + viewportHeight : undefined
   const paletteTop = paletteHeight
-    ? getPaletteTopPosition({
-        panelTop, paletteHeight, pointerMid: pointerMidpoint, minTop: viewportEl?.getBoundingClientRect().top
-      })
+    ? getPaletteTopPosition({ panelTop, paletteHeight, pointerMid: pointerMidpoint, minTop, maxBottom })
     : 0
   const headerId = title ? `palette-header-${title.replace(/\s+/g, "-").toLowerCase()}` : undefined
   useEffect(()=> {
     const observer = viewportEl && new ResizeObserver(() => {
+      setViewportHeight(viewportEl.clientHeight)
       if (panelRight && paletteRef.current) {
         setInBounds(isWithinBounds(panelRight, paletteRef.current))
       }
@@ -340,16 +342,19 @@ export const InspectorPalette = ({children, Icon, id, title, paletteClassName, p
     const previousFocus = document.activeElement as HTMLElement | null
     if (paletteRef.current) {
       setPaletteWidth(paletteRef.current.offsetWidth)
-      paletteRef.current.focus()
+      // The palette hasn't been positioned yet, so scrolling to it would move the canvas unnecessarily.
+      paletteRef.current.focus({ preventScroll: true })
     }
     return () => {
-      previousFocus?.focus()
+      // The button may have been scrolled out of view, so don't scroll the canvas back to it.
+      previousFocus?.focus({ preventScroll: true })
     }
   }, [])
 
   const panelWidth = panelRect?.width || 72
   const paletteLeft = inBounds ? panelWidth - 5 : -(paletteWidth - 5)
   const wrapperStyle = {top: paletteTop, left: paletteLeft, zIndex: 250}
+  const paletteStyle = { maxHeight: viewportHeight ? viewportHeight - 2 * kGap : undefined }
   const pointerStyle = inBounds
     ? { left: -(pointerSize - 1) }
     : { right: -(pointerSize - 1) }
@@ -359,7 +364,7 @@ export const InspectorPalette = ({children, Icon, id, title, paletteClassName, p
           style={{top: pointerTop - paletteTop, ...pointerStyle}} />
       <div ref={paletteRef} className={clsx("codap-inspector-palette", paletteClassName)} id={id} tabIndex={-1}
           role={kInspectorPaletteAriaRole} aria-labelledby={headerId}
-          data-testid={`inspector-palette-${tileType}`}
+          data-testid={`inspector-palette-${tileType}`} style={paletteStyle}
           onKeyDown={handleKeyDown}>
         <PaletteHeader id={headerId} Icon={Icon} title={title} />
         {children}
