@@ -1706,6 +1706,8 @@
     "V3.Redo.legendAttributeRemove": "Redo removing map legend attribute",
     "V3.Undo.attributeTreatAs": "Undo changing attribute treatment",
     "V3.Redo.attributeTreatAs": "Redo changing attribute treatment",
+    "V3.map.hotSpotComputing": "Computing hot spot…",
+    "V3.map.hotSpotReady": "Hot spot ready",
     "V3.map.legendDrop": "Color regions by values of %@",
     "V3.DataDisplayMenu.treatAsDate": "Treat as Date",
     "V3.DataDisplayMenu.noAttributesAvailable": "No attributes available",

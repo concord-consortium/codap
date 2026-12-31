@@ -75,3 +75,18 @@ export const scrollTileIntoView = (tileId: string) => {
     }
   })
 }
+
+/**
+ * Calls the callback after the browser next paints. Animation frame callbacks run just before a paint, so
+ * a timeout set in one runs after it. Returns a function that cancels the call.
+ */
+export function afterNextPaint(callback: () => void) {
+  let timeoutId: Maybe<ReturnType<typeof setTimeout>>
+  const frameId = requestAnimationFrame(() => {
+    timeoutId = setTimeout(callback)
+  })
+  return () => {
+    cancelAnimationFrame(frameId)
+    clearTimeout(timeoutId)
+  }
+}
