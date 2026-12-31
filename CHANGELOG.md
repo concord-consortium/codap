@@ -1,6 +1,6 @@
 # Changelog
 
-## Version 3.2.2 - January 7, 2027
+## Version 3.2.2 - January 6, 2027
 
 ### ✨ Features & Improvements:
 - **CODAP-1640:** Date/time bins can be set in seconds, minutes or hours
