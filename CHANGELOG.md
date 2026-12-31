@@ -1,5 +1,29 @@
 # Changelog
 
+## Version 3.2.2 - January 6, 2027
+
+### ✨ Features & Improvements:
+- **CODAP-1640:** Date/time bins can be set in seconds, minutes or hours
+
+### 🐞 Bug Fixes:
+- **CODAP-1441:** Dragging attributes to plugins by touch now works on iPad
+- **CODAP-1453:** Case table displays correctly on older browsers (Chrome < 112, Safari < 16.5)
+- **CODAP-1684:** CODAP runs on iPadOS 15, and older unsupported browsers get a message instead of hanging on the splash screen
+- **CODAP-1692:** Fix Google Drive failures when opening and saving documents, and when the sign-in expires
+
+_Plugin API_
+- **CODAP-1567:** Component create makes the web view requested; fix map get and calculator create
+- **CODAP-1617:** Collection, data context and dataContextFromURL requests behave as in V2
+- **CODAP-1756:** A case table opens automatically for data sent from a Lab interactive, as in V2
+- **CODAP-1793:** Choosy's show/hide attribute toggles work again; plugins receive the notices V2 sent for their own changes
+- **CODAP-1813:** Slider bounds and animation rates that aren't finite numbers are refused, instead of making the document unopenable
+
+### Asset Sizes
+|      File |          Size | % Change from Previous Release |
+|-----------|---------------|--------------------------------|
+|  main.css |  261488 bytes |                         -0.25% |
+|  index.js | 7776578 bytes |                         -0.03% |
+
 ## Version 3.2.1 - December 15, 2026
 
 ### ✨ Features & Improvements:

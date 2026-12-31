@@ -1672,5 +1672,11 @@
     "V3.DI.Error.invalidImageDataUri": "Failed to parse image data uri: %@",
     "V3.Partner.termsOfUse": "Partner Terms of Use",
     "V3.Partner.termsOfUseNamed": "%{partnerName} Terms of Use",
-    "V3.Partner.documentsLabel": "Partner Documents"
+    "V3.Partner.documentsLabel": "Partner Documents",
+    "V3.Inspector.graphBinWidthUnit": "Bin width unit",
+    "V3.HistogramView.dateBarTipNoLegendSingular": "%@ of %@ (%@%) is between %@ and %@",
+    "V3.HistogramView.dateBarTipNoLegendPlural": "%@ of %@ (%@%) are between %@ and %@",
+    "V3.DI.Error.cannotDeleteOnlyCollection": "Cannot delete a data context's only collection",
+    "V3.DI.Error.invalidGuideItems": "items must be an array of objects whose itemTitle and url are strings",
+    "V3.DI.Error.valueNotNonZeroNumber": "%@ must be a number other than 0."
 }
